@@ -1201,5 +1201,14 @@
  "1 modification demandée à valider": "تعديل واحد مطلوب مراجعته",
  "{0} modifications demandées à valider": "{0} تعديلات مطلوب مراجعتها",
  "La commande attend votre décision : elle n'est ni confirmée ni expédiée.": "الطلب ينتظر قرارك: لم يتم تأكيده ولا إرساله.",
- "Traiter →": "معالجة ←"
+ "Traiter →": "معالجة ←",
+ "Choisissez votre plan": "اختر خطتك",
+ "Inscription gratuite. Compte activé après un abonnement à notre Instagram et l’envoi de la capture sur WhatsApp. {0} livraisons offertes, puis {1} DH par commande livrée. Recharge dès {2} DH.": "تسجيل مجاني. يتم تفعيل الحساب بعد متابعة حسابنا على إنستغرام وإرسال لقطة الشاشة عبر واتساب. {0} توصيلات مجانية، ثم {1} درهم لكل طلب تم توصيله. الشحن ابتداءً من {2} درهم.",
+ "{0} DH de crédits offerts à l'inscription. Recharge minimum {1} DH. {2} DH par commande livrée.": "{0} درهم من الرصيد مجاناً عند التسجيل. الحد الأدنى للشحن {1} درهم. {2} درهم لكل طلب تم توصيله.",
+ "Votre compte est activé": "تم تفعيل حسابك",
+ "Votre compte s’active depuis l’étape « Mettre en ligne » de votre boutique.": "يتم تفعيل حسابك من خطوة « انشر المتجر » في متجرك.",
+ "Tant que votre compte n’est pas activé, les commandes de votre site sont gardées en attente : aucun message WhatsApp n’est envoyé. Elles sont traitées dès l’activation.": "ما دام حسابك غير مفعّل، تبقى طلبات موقعك في الانتظار: لا تُرسل أي رسالة واتساب. تتم معالجتها فور التفعيل.",
+ "Contactez le support Sellio sur WhatsApp.": "تواصل مع دعم Sellio عبر واتساب.",
+ "À l’activation : {0} livraisons offertes, puis {1} DH par commande livrée.": "عند التفعيل: {0} توصيلات مجانية، ثم {1} درهم لكل طلب تم توصيله.",
+ "Plan Démarrage": "خطة Démarrage"
 }

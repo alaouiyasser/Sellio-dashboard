@@ -2,35 +2,49 @@
 
 import { useEffect, useState, useSyncExternalStore } from 'react'
 import { toast } from 'sonner'
-import { Loader2, ArrowLeft, Globe, Store } from 'lucide-react'
+import { Loader2, ArrowLeft, Globe, Store, Sprout, TrendingUp } from 'lucide-react'
 import { createClient } from '@/lib/supabase'
 import { apiPost, inputCls, primaryBtn } from '@/lib/auth-client'
 import { AuthShell } from '@/components/auth/AuthShell'
 import { PasswordField } from '@/components/auth/PasswordField'
 
 import { tx } from '@/lib/i18n'
-import { PLAN_LABEL, PLAN_PRICE_DH, parsePlan, type Plan } from '@/lib/store-api'
+import {
+  CROISSANCE_WELCOME_CREDITS_DH, FREE_DELIVERIES_ON_ACTIVATION, PLAN_LABEL, PLAN_MIN_RECHARGE_DH, PLAN_PRICE_DH, parsePlan, signupRedirect, type Plan,
+} from '@/lib/store-api'
 
 const noSubscribe = () => () => {}
+const choiceCls = 'flex items-start gap-3 rounded-xl border border-border bg-card p-4 text-start transition hover:border-brand'
 
 export default function SignupPage() {
   const supabase = createClient()
   const [formStep, setStep] = useState<'form' | 'otp'>('form')
-  // ?plan=demarrage|croissance from the pricing page is kept and sent to the API. Without it we
-  // ask whether the merchant already has a website (yes → Croissance, no → Démarrage).
+  // ?plan=demarrage|croissance from the pricing page is kept and sent to the API. Without it we ask
+  // whether the merchant already has a website: no → Démarrage (Sellio store); yes → he chooses
+  // Démarrage or Croissance (Démarrage is open to merchants with a site since 30 Nov 2026).
+  // ?plan=demarrage still asks the website question: it decides where he lands after signup.
   const search = useSyncExternalStore(noSubscribe, () => window.location.search, () => null)
   const ready = search !== null
   const urlPlan = parsePlan(new URLSearchParams(search ?? '').get('plan'))
   const [picked, setPicked] = useState<Plan | null>(null)
   const [asking, setAsking] = useState(false)
-  const plan = picked ?? urlPlan
-  const step: 'site' | 'form' | 'otp' = !plan || asking ? 'site' : formStep
+  const [hasSite, setHasSite] = useState<boolean | null>(null)
+  const plan = picked ?? (asking ? null : urlPlan)
+  const step: 'site' | 'plan' | 'form' | 'otp' = !plan
+    ? (hasSite ? 'plan' : 'site')
+    : plan === 'demarrage' && hasSite === null ? 'site' : formStep
   function choosePlan(p: Plan) {
     setPicked(p); setAsking(false)
     const u = new URL(window.location.href)
     u.searchParams.set('plan', p)
     window.history.replaceState(null, '', u.toString())
   }
+  function answerSite(yes: boolean) {
+    setHasSite(yes)
+    if (!yes) choosePlan('demarrage')   // no website → plan Démarrage, Sellio store
+    // yes: a plan already chosen (?plan=demarrage) is kept, otherwise the plan choice is shown
+  }
+  function restart() { setPicked(null); setHasSite(null); setAsking(true) }
   const [loading, setLoading] = useState(false)
   const [cooldown, setCooldown] = useState(0)
 
@@ -94,7 +108,7 @@ export default function SignupPage() {
       if (!(res.ok && data.status === 'authenticated')) {
         if (data.error === 'email_already_registered') toast.error(tx("Cet email a deja un compte"))
         else if (data.error === 'phone_already_registered') toast.error(tx("Ce numero a deja un compte"))
-        else if (data.error === 'invalid_plan') { toast.error(tx("Plan inconnu, choisissez à nouveau")); setStep('form'); setAsking(true) }
+        else if (data.error === 'invalid_plan') { toast.error(tx("Plan inconnu, choisissez à nouveau")); setStep('form'); restart() }
         else toast.error(tx("Creation echouee"))
         return
       }
@@ -108,8 +122,9 @@ export default function SignupPage() {
       }
 
       toast.success(tx("Compte cree"))
-      // No website → build the Sellio store; with a website → connect Shopify / YouCan / WooCommerce.
-      window.location.href = chosen === 'demarrage' ? '/store' : '/onboarding'
+      // Démarrage without a website → build the Sellio store; with a website (Démarrage or Croissance)
+      // → onboarding, to connect Shopify / YouCan / WooCommerce.
+      window.location.href = signupRedirect(chosen, hasSite)
     } finally { setLoading(false) }
   }
 
@@ -127,20 +142,39 @@ export default function SignupPage() {
       ) : step === 'site' ? (
         <div className="flex flex-col gap-3">
           <p className="text-center text-base font-semibold text-foreground">{tx("Vous avez déjà un site ?")}</p>
-          <button type="button" onClick={() => choosePlan('croissance')}
-            className="flex items-start gap-3 rounded-xl border border-border bg-card p-4 text-start transition hover:border-brand">
+          <button type="button" onClick={() => answerSite(true)} className={choiceCls}>
             <Globe className="mt-0.5 h-5 w-5 shrink-0 text-brand" />
             <span>
               <span className="block text-sm font-semibold text-foreground">{tx("Oui, j'ai un site")}</span>
               <span className="block text-xs text-muted-foreground">{tx("Shopify, YouCan ou WooCommerce : vous le connectez à Sellio.")}</span>
             </span>
           </button>
-          <button type="button" onClick={() => choosePlan('demarrage')}
-            className="flex items-start gap-3 rounded-xl border border-border bg-card p-4 text-start transition hover:border-brand">
+          <button type="button" onClick={() => answerSite(false)} className={choiceCls}>
             <Store className="mt-0.5 h-5 w-5 shrink-0 text-brand" />
             <span>
               <span className="block text-sm font-semibold text-foreground">{tx("Non, je crée ma boutique Sellio")}</span>
               <span className="block text-xs text-muted-foreground">{tx("Plan Démarrage proposé : inscription gratuite, 0 crédit au départ. Compte activé manuellement après un abonnement à notre Instagram et l’envoi de la capture sur WhatsApp, sans paiement. Ensuite {0} DH par commande livrée.", [PLAN_PRICE_DH])}</span>
+            </span>
+          </button>
+        </div>
+      ) : step === 'plan' ? (
+        <div className="flex flex-col gap-3">
+          <button type="button" onClick={() => setHasSite(null)} className="flex items-center gap-1 self-start text-xs text-muted-foreground hover:text-foreground">
+            <ArrowLeft className="h-3.5 w-3.5" /> {tx("Retour")}
+          </button>
+          <p className="text-center text-base font-semibold text-foreground">{tx("Choisissez votre plan")}</p>
+          <button type="button" onClick={() => choosePlan('demarrage')} className={choiceCls}>
+            <Sprout className="mt-0.5 h-5 w-5 shrink-0 text-brand" />
+            <span>
+              <span className="block text-sm font-semibold text-foreground">{tx("Plan {0}", [tx(PLAN_LABEL.demarrage)])}</span>
+              <span className="block text-xs text-muted-foreground">{tx("Inscription gratuite. Compte activé après un abonnement à notre Instagram et l’envoi de la capture sur WhatsApp. {0} livraisons offertes, puis {1} DH par commande livrée. Recharge dès {2} DH.", [FREE_DELIVERIES_ON_ACTIVATION, PLAN_PRICE_DH, PLAN_MIN_RECHARGE_DH.demarrage])}</span>
+            </span>
+          </button>
+          <button type="button" onClick={() => choosePlan('croissance')} className={choiceCls}>
+            <TrendingUp className="mt-0.5 h-5 w-5 shrink-0 text-brand" />
+            <span>
+              <span className="block text-sm font-semibold text-foreground">{tx("Plan {0}", [tx(PLAN_LABEL.croissance)])}</span>
+              <span className="block text-xs text-muted-foreground">{tx("{0} DH de crédits offerts à l'inscription. Recharge minimum {1} DH. {2} DH par commande livrée.", [CROISSANCE_WELCOME_CREDITS_DH, PLAN_MIN_RECHARGE_DH.croissance, PLAN_PRICE_DH])}</span>
             </span>
           </button>
         </div>
@@ -151,7 +185,7 @@ export default function SignupPage() {
               <span className="text-muted-foreground">
                 <span className="font-semibold text-foreground">{tx("Plan {0}", [tx(PLAN_LABEL[plan])])}</span>{tx(" : {0} DH par commande livrée", [PLAN_PRICE_DH])}
               </span>
-              <button type="button" onClick={() => setAsking(true)} className="shrink-0 font-medium text-brand hover:underline">{tx("Changer")}</button>
+              <button type="button" onClick={restart} className="shrink-0 font-medium text-brand hover:underline">{tx("Changer")}</button>
             </div>
           )}
           {plan === 'demarrage' && (

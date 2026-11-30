@@ -1199,5 +1199,14 @@
  "1 modification demandée à valider": "1 cambio solicitado por validar",
  "{0} modifications demandées à valider": "{0} cambios solicitados por validar",
  "La commande attend votre décision : elle n'est ni confirmée ni expédiée.": "El pedido espera tu decisión: no está confirmado ni enviado.",
- "Traiter →": "Revisar →"
+ "Traiter →": "Revisar →",
+ "Choisissez votre plan": "Elige tu plan",
+ "Inscription gratuite. Compte activé après un abonnement à notre Instagram et l’envoi de la capture sur WhatsApp. {0} livraisons offertes, puis {1} DH par commande livrée. Recharge dès {2} DH.": "Registro gratuito. Cuenta activada tras seguir nuestro Instagram y enviar la captura por WhatsApp. {0} entregas gratis, luego {1} DH por pedido entregado. Recarga desde {2} DH.",
+ "{0} DH de crédits offerts à l'inscription. Recharge minimum {1} DH. {2} DH par commande livrée.": "{0} DH de créditos de regalo al registrarte. Recarga mínima {1} DH. {2} DH por pedido entregado.",
+ "Votre compte est activé": "Tu cuenta está activada",
+ "Votre compte s’active depuis l’étape « Mettre en ligne » de votre boutique.": "Tu cuenta se activa desde el paso « Publicar » de tu tienda.",
+ "Tant que votre compte n’est pas activé, les commandes de votre site sont gardées en attente : aucun message WhatsApp n’est envoyé. Elles sont traitées dès l’activation.": "Mientras tu cuenta no esté activada, los pedidos de tu sitio quedan en espera: no se envía ningún mensaje de WhatsApp. Se procesan en cuanto se activa.",
+ "Contactez le support Sellio sur WhatsApp.": "Contacta con el soporte de Sellio por WhatsApp.",
+ "À l’activation : {0} livraisons offertes, puis {1} DH par commande livrée.": "Al activarse: {0} entregas gratis, luego {1} DH por pedido entregado.",
+ "Plan Démarrage": "Plan Démarrage"
 }
