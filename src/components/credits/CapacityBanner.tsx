@@ -6,9 +6,11 @@ import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { AlertTriangle, CheckCircle2, Clock, PauseCircle } from 'lucide-react'
 import { capacityBanner, creditsApi, type CapacityStateName, type CreditsBalance } from '@/lib/credits-api'
+import { storeApi } from '@/lib/store-api'
 import { tx } from '@/lib/i18n'
 
 const LOOK: Record<CapacityStateName, { icon: typeof Clock; color: string; href: string }> = {
+  // With a Sellio store: its « Mettre en ligne » step; without one (own website): /activation.
   not_activated: { icon: Clock, color: 'var(--warning)', href: '/store' },
   ok: { icon: CheckCircle2, color: 'var(--success)', href: '/credits' },
   low: { icon: AlertTriangle, color: 'var(--warning)', href: '/credits' },
@@ -18,6 +20,8 @@ const LOOK: Record<CapacityStateName, { icon: typeof Clock; color: string; href:
 export default function CapacityBanner() {
   const pathname = usePathname()
   const [data, setData] = useState<CreditsBalance | null>(null)
+  /** Not activated only: does the merchant have a Sellio store? null = not known yet. */
+  const [hasStore, setHasStore] = useState<boolean | null>(null)
 
   // Refreshed on each page, like the credits pill of the top bar.
   useEffect(() => {
@@ -26,9 +30,18 @@ export default function CapacityBanner() {
     return () => { alive = false }
   }, [pathname])
 
+  const notActivated = capacityBanner(data)?.state === 'not_activated'
+  useEffect(() => {
+    if (!notActivated || hasStore !== null) return
+    let alive = true
+    storeApi.get().then((st) => { if (alive) setHasStore(!!st) }).catch(() => { if (alive) setHasStore(false) })
+    return () => { alive = false }
+  }, [notActivated, hasStore])
+
   const view = capacityBanner(data)
   if (!view) return null
-  const { icon: Icon, color, href } = LOOK[view.state]
+  const { icon: Icon, color } = LOOK[view.state]
+  const href = view.state === 'not_activated' ? (hasStore ? '/store' : '/activation') : LOOK[view.state].href
   const message = {
     not_activated: tx('Votre compte n’est pas encore activé.'),
     ok: tx('Capacité disponible : {0} livraison(s)', [view.available]),
@@ -45,7 +58,7 @@ export default function CapacityBanner() {
     }}>
       <Icon size={16} strokeWidth={2} color={color} style={{ flexShrink: 0 }} aria-hidden />
       <span style={{ flex: 1, minWidth: 180, fontWeight: 600 }}>{message}</span>
-      {pathname !== href && <Link href={href} style={{ color: 'var(--brand)', fontWeight: 700, textDecoration: 'none', whiteSpace: 'nowrap' }}>{action}</Link>}
+      {pathname !== href && !(view.state === 'not_activated' && hasStore === null) && <Link href={href} style={{ color: 'var(--brand)', fontWeight: 700, textDecoration: 'none', whiteSpace: 'nowrap' }}>{action}</Link>}
     </div>
   )
 }

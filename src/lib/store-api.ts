@@ -49,7 +49,11 @@ export interface ProductInput {
 
 /** GET/POST /store/activation (activationInfo() of the API): Instagram follow + screenshot on WhatsApp, no payment. */
 export interface Activation {
-  status: StoreStatus; configured: boolean
+  /** Status of the Sellio store; null when the merchant has none (Démarrage with his own website). */
+  status: StoreStatus | null; configured: boolean
+  hasStore?: boolean
+  /** false only for a Démarrage account the founder has not activated yet. */
+  accountActivated?: boolean
   instagramHandle: string | null; instagramUrl: string | null
   supportWhatsapp: string | null; whatsappLink: string | null; message: string
   request: { id: string; status: 'pending' | 'approved' | 'rejected'; reason: string | null; created_at: string; decided_at: string | null } | null
@@ -391,6 +395,18 @@ export type Plan = 'demarrage' | 'croissance'
 export const PLAN_LABEL: Record<Plan, string> = { demarrage: 'Démarrage', croissance: 'Croissance' }
 /** Both plans: 5 DH per delivered order (sellio/apps/api/src/modules/agents/sellio-knowledge.ts). */
 export const PLAN_PRICE_DH = 5
+/** Plan Démarrage: deliveries offered at the activation (FREE_DELIVERIES_ON_ACTIVATION of the API). */
+export const FREE_DELIVERIES_ON_ACTIVATION = 20
+/** Welcome credits of plan Croissance (welcomeCredits() of the API auth routes). */
+export const CROISSANCE_WELCOME_CREDITS_DH = 250
+/** Lowest recharge: Démarrage from 100 DH (more when orders are held), Croissance 250 DH. */
+export const PLAN_MIN_RECHARGE_DH: Record<Plan, number> = { demarrage: 100, croissance: 250 }
+/**
+ * Where a new account lands: Démarrage without a website → its Sellio store; with a website
+ * (Démarrage or Croissance) → onboarding, to connect Shopify / YouCan / WooCommerce.
+ */
+export const signupRedirect = (plan: Plan, hasSite: boolean | null): '/store' | '/onboarding' =>
+  plan === 'demarrage' && !hasSite ? '/store' : '/onboarding'
 export const parsePlan = (v: unknown): Plan | null => {
   const s = String(v ?? '').trim().toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')
   return s === 'demarrage' || s === 'croissance' ? s : null

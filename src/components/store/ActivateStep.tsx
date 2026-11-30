@@ -6,23 +6,23 @@
 import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
 import { AtSign, CheckCircle2, Clock, ExternalLink, Loader2, MessageCircle, XCircle } from 'lucide-react'
-import { storeApi, storeUrl, type Activation } from '@/lib/store-api'
+import { storeApi, storeUrl, type Activation, type StoreStatus } from '@/lib/store-api'
 import { tx } from '@/lib/i18n'
 import { CopyButton, btn, card, h2, muted } from './ui'
 
 export default function ActivateStep({ slug, activeProducts, onStatus }: {
-  slug: string; activeProducts: number; onStatus: (s: Activation['status']) => void
+  slug: string; activeProducts: number; onStatus: (s: StoreStatus) => void
 }) {
   const [a, setA] = useState<Activation | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [sending, setSending] = useState(false)
 
-  const load = () => storeApi.activation().then((x) => { setA(x); onStatus(x.status) }).catch((e) => setError((e as Error).message))
+  const load = () => storeApi.activation().then((x) => { setA(x); if (x.status) onStatus(x.status) }).catch((e) => setError((e as Error).message))
   useEffect(() => { load() }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
   async function request() {
     setSending(true)
-    try { const x = await storeApi.requestActivation(); setA(x); onStatus(x.status); toast.success(tx('Demande envoyée')) }
+    try { const x = await storeApi.requestActivation(); setA(x); if (x.status) onStatus(x.status); toast.success(tx('Demande envoyée')) }
     catch (e) { toast.error((e as Error).message) }
     finally { setSending(false) }
   }
