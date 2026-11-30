@@ -1,10 +1,11 @@
 'use client'
 // Account activation WITHOUT a Sellio store (plan Démarrage merchant who already has a Shopify / YouCan /
 // WooCommerce site). Same steps as the wizard's « Mettre en ligne »: follow Sellio on Instagram, send the
-// screenshot on WhatsApp, the founder activates by hand. The request already exists from the signup, so
-// there is no button to send: the founder sees it in the admin. Everything (Instagram account, support
+// screenshot on WhatsApp, the founder activates by hand. The request already exists from the signup; the
+// « J’ai envoyé la capture » button only shows after a refusal (or when no request exists). Everything (Instagram account, support
 // number, links) comes from GET /api/store/activation; nothing is hard-coded here.
 import { useEffect, useState } from 'react'
+import { toast } from 'sonner'
 import Link from 'next/link'
 import { AtSign, CheckCircle2, Loader2, MessageCircle, Store, XCircle } from 'lucide-react'
 import { storeApi, FREE_DELIVERIES_ON_ACTIVATION, PLAN_PRICE_DH, type Activation } from '@/lib/store-api'
@@ -14,6 +15,7 @@ import { CopyButton, btn, card, h2, muted } from './ui'
 export default function AccountActivation() {
   const [a, setA] = useState<Activation | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [sending, setSending] = useState(false)
 
   useEffect(() => { storeApi.activation().then(setA).catch((e) => setError((e as Error).message)) }, [])
 
@@ -39,6 +41,14 @@ export default function AccountActivation() {
   }
 
   const rejected = a.request?.status === 'rejected'
+  const canRequest = rejected || !a.request
+
+  async function request() {
+    setSending(true)
+    try { setA(await storeApi.requestActivation()); toast.success(tx('Demande envoyée')) }
+    catch (e) { toast.error((e as Error).message) }
+    finally { setSending(false) }
+  }
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
@@ -51,7 +61,7 @@ export default function AccountActivation() {
         <div style={{ ...card, borderColor: 'var(--destructive)' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, color: 'var(--destructive)', fontWeight: 700 }}><XCircle size={18} /> {tx('Activation refusée')}</div>
           {a.request?.reason && <p style={{ ...muted, marginTop: 6, color: 'var(--text)' }}>{tx('Raison : {0}', [a.request.reason])}</p>}
-          <p style={{ ...muted, marginTop: 6 }}>{tx('Contactez le support Sellio sur WhatsApp.')}</p>
+          <p style={{ ...muted, marginTop: 6 }}>{tx('Corrigez puis renvoyez votre demande.')}</p>
         </div>
       )}
 
@@ -70,6 +80,7 @@ export default function AccountActivation() {
             <li>{tx('Abonnez-vous à @{0} sur Instagram.', [a.instagramHandle])}</li>
             <li>{tx('Faites une capture d’écran de votre abonnement.')}</li>
             <li>{tx('Envoyez la capture au support Sellio sur WhatsApp.')}</li>
+            {canRequest && <li>{tx('Cliquez « J’ai envoyé la capture » pour demander l’activation.')}</li>}
           </ol>
           <p style={{ ...muted, marginTop: 10 }}>{tx('À l’activation : {0} livraisons offertes, puis {1} DH par commande livrée.', [FREE_DELIVERIES_ON_ACTIVATION, PLAN_PRICE_DH])}</p>
           <div style={{ display: 'flex', gap: 8, marginTop: 14, flexWrap: 'wrap' }}>
@@ -82,6 +93,11 @@ export default function AccountActivation() {
               <a href={a.whatsappLink} target="_blank" rel="noreferrer" style={{ ...btn('ghost'), textDecoration: 'none', color: '#128c7e', borderColor: '#25d366' }}>
                 <MessageCircle size={14} /> {tx('Envoyer la capture sur WhatsApp')}
               </a>
+            )}
+            {canRequest && (
+              <button type="button" onClick={request} disabled={sending} style={btn('primary', sending)}>
+                {sending && <Loader2 size={14} className="animate-spin" />} {tx('J’ai envoyé la capture')}
+              </button>
             )}
           </div>
         </div>
