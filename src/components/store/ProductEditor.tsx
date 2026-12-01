@@ -34,6 +34,7 @@ export default function ProductEditor({ productId, initialCategoryId = '', requi
   const [description, setDescription] = useState('')
   const [price, setPrice] = useState('')
   const [compareAt, setCompareAt] = useState('')
+  const [surcharge, setSurcharge] = useState('')
   const [images, setImages] = useState<string[]>([])
   const [categoryId, setCategoryId] = useState<string>(initialCategoryId)
   const [options, setOptions] = useState<OptionDef[]>([])
@@ -48,7 +49,7 @@ export default function ProductEditor({ productId, initialCategoryId = '', requi
     if (!productId) return
     storeApi.product(productId).then((p) => {
       setName(p.name); setDescription(p.description ?? ''); setPrice(String(p.price ?? ''))
-      setCompareAt(p.compare_at_price ? String(p.compare_at_price) : ''); setImages(p.images ?? []); setCategoryId(p.category_id ?? initialCategoryId)
+      setCompareAt(p.compare_at_price ? String(p.compare_at_price) : ''); setSurcharge(p.shipping_fee != null ? String(p.shipping_fee) : ''); setImages(p.images ?? []); setCategoryId(p.category_id ?? initialCategoryId)
       const defs = p.option_defs ?? []
       setOptions(defs)
       const r: Record<string, Row> = {}
@@ -156,6 +157,7 @@ export default function ProductEditor({ productId, initialCategoryId = '', requi
     if (requireCategory && !categories.some((c) => c.id === categoryId)) { toast.error(tx('Choisissez la catégorie du produit')); return }
     if (!(num(price) > 0)) { toast.error(tx('Indiquez le prix')); return }
     if (compareAt.trim() && !(num(compareAt) > num(price))) { toast.error(tx('L’ancien prix doit être plus élevé que le prix')); return }
+    if (surcharge.trim() && !(num(surcharge) >= 0)) { toast.error(tx('Supplément de livraison invalide')); return }
     const empty = options.find((o) => !o.values.length)
     if (empty) { toast.error(tx('Option « {0} » : choisissez au moins une valeur', [empty.name])); return }
     if (tooMany) { toast.error(tx('{0} combinaisons au maximum : retirez des valeurs', [MAX_VARIANTS])); return }
@@ -172,7 +174,7 @@ export default function ProductEditor({ productId, initialCategoryId = '', requi
     try {
       const body = {
         name: name.trim(), description: description.trim() || null, images, options, price: num(price),
-        compareAtPrice: compareAt.trim() ? num(compareAt) : null, categoryId: categoryId || null, status: 'active' as const,
+        compareAtPrice: compareAt.trim() ? num(compareAt) : null, shippingFee: surcharge.trim() ? num(surcharge) : null, categoryId: categoryId || null, status: 'active' as const,
       }
       const p = productId ? await storeApi.updateProduct(productId, body) : await storeApi.createProduct(body)
       const saved = await storeApi.setVariants(p.id, variants.map(({ c, r }) => ({ options: c, price: num(r.price), stock: Math.round(num(r.stock || '0')), sku: r.sku.trim() || null })))
@@ -233,6 +235,11 @@ export default function ProductEditor({ productId, initialCategoryId = '', requi
         <div>
           <span style={label}>{tx('Ancien prix barré (DH, facultatif)')}</span>
           <input inputMode="decimal" value={compareAt} onChange={(e) => setCompareAt(e.target.value)} style={input} />
+        </div>
+        <div style={{ gridColumn: '1 / -1' }}>
+          <span style={label}>{tx('Supplément de livraison (DH, facultatif)')}</span>
+          <input inputMode="decimal" value={surcharge} onChange={(e) => setSurcharge(e.target.value)} style={input} placeholder="0" />
+          <p style={{ ...muted, marginTop: 4, fontSize: 12 }}>{tx('Pour un produit lourd ou volumineux : ajouté aux frais de livraison de la commande (si plusieurs produits ont un supplément, seul le plus élevé compte).')}</p>
         </div>
         {(requireCategory || tops.length > 0) && (
           <div>

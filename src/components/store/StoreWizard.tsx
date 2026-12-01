@@ -26,6 +26,7 @@ import MessagesStep from './MessagesStep'
 import ActivateStep from './ActivateStep'
 import Celebration from './Celebration'
 import PagesPanel from './PagesPanel'
+import ShippingSettings from './ShippingSettings'
 import { CopyButton, btn, card, choice, h2, input, label, muted } from './ui'
 
 const STEPS = [
@@ -462,6 +463,7 @@ export default function StoreWizard() {
       case 'settings': return (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
           <div>{bodyOf(4)}{saveBar([4], ['name', 'slug', 'logoUrl', 'whatsapp', 'city', 'deliveryText', 'returnText'])}</div>
+          <ShippingSettings />
           <div id="store-activation" style={{ scrollMarginTop: 16 }}>{activate}</div>
           <div style={card}>
             <h2 style={h2}>{tx('Assistant de création')}</h2>
