@@ -282,7 +282,11 @@ export function moroccanPhone(input: unknown): string | null {
 
 const clean = (v: unknown, max: number) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, max)
 
-export interface OrderForm { name: string; phone: string; city: string; address: string }
+/**
+ * `city` is what the buyer sees / typed; `cityKey` is the city picked in the closed list (GET /shipping-cities).
+ * No key = « Ma ville n'est pas listée »: the city is free text and the store's default delivery fee applies.
+ */
+export interface OrderForm { name: string; phone: string; city: string; address: string; cityKey?: string | null }
 export interface OrderLine { variantId: string; quantity: number }
 export type OrderCheck =
   | { ok: true; body: OrderForm & { items: OrderLine[] } }
@@ -294,7 +298,7 @@ export function checkOrder(form: OrderForm, lines: OrderLine[]): OrderCheck {
   if (name.length < 2) return { ok: false, field: 'name', message: 'Indiquez votre nom' }
   if (!moroccanPhone(form.phone)) return { ok: false, field: 'phone', message: 'Numéro de téléphone invalide (ex : 06 12 34 56 78)' }
   const city = clean(form.city, 60)
-  if (city.length < 2) return { ok: false, field: 'city', message: 'Indiquez votre ville' }
+  if (city.length < 2) return { ok: false, field: 'city', message: form.cityKey === undefined ? 'Indiquez votre ville' : 'Choisissez votre ville dans la liste, ou « Ma ville n’est pas listée »' }
   const address = clean(form.address, 200)
   if (address.length < 4) return { ok: false, field: 'address', message: 'Indiquez votre adresse' }
   if (!lines.length) return { ok: false, field: 'items', message: 'Choisissez un produit' }
@@ -307,8 +311,67 @@ export function checkOrder(form: OrderForm, lines: OrderLine[]): OrderCheck {
     merged.set(l.variantId, (merged.get(l.variantId) ?? 0) + q)
   }
   if ([...merged.values()].some((q) => q > ORDER_LIMITS.quantity)) return { ok: false, field: 'quantity', message: `Quantité entre 1 et ${ORDER_LIMITS.quantity}` }
-  return { ok: true, body: { name, phone: form.phone.trim(), city, address, items: [...merged].map(([variantId, quantity]) => ({ variantId, quantity })) } }
+  return { ok: true, body: { name, phone: form.phone.trim(), city, ...(form.cityKey ? { cityKey: form.cityKey } : {}), address, items: [...merged].map(([variantId, quantity]) => ({ variantId, quantity })) } }
 }
+
+// ─── Delivery fees (API: modules/shipping-fees, POST /s/<slug>/shipping-quote, GET /shipping-cities) ─────
+
+/** One entry of the closed list of cities. Show `name` (or `ar`), send `key`: keys never change. */
+export interface ShippingCity { key: string; name: string; ar?: string; aliases?: string[] }
+
+/** Answer of POST /s/<slug>/shipping-quote: the real prices, computed by the API like the order itself. */
+export interface ShippingQuote {
+  subtotal: number; shippingFee: number; total: number
+  /** The merchant configured delivery and it costs 0: only then may the page say « Livraison gratuite ». */
+  freeShipping: boolean
+  freeThreshold: number | null
+  city: { key: string; name: string } | null
+}
+
+/** Lower case, no accents, Arabic letters unified, punctuation → spaces: what a search compares. */
+export function searchKey(s: string): string {
+  return String(s ?? '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f\u064b-\u0652\u0640]/g, '')
+    .replace(/[أإآٱ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه')
+    .replace(/[^\p{L}\p{N}]+/gu, ' ').trim()
+}
+
+/**
+ * Cities matching what the buyer typed (name, Arabic name, everyday spellings), best first: name starting
+ * with it, then a word starting with it, then containing it; the same cities are listed once.
+ */
+export function searchCities(cities: ShippingCity[], query: string, limit = 8): ShippingCity[] {
+  const q = searchKey(query)
+  if (!q) return []
+  const scored: Array<{ c: ShippingCity; score: number }> = []
+  for (const c of cities) {
+    let best = Infinity
+    ;[c.name, c.ar ?? '', ...(c.aliases ?? [])].forEach((label, i) => {
+      const k = searchKey(label)
+      if (!k) return
+      const alias = i >= 2 ? 0.5 : 0                                    // the name itself wins over a spelling
+      const score = k.startsWith(q) ? 0 : k.split(' ').some((w) => w.startsWith(q)) ? 1 : k.includes(q) ? 2 : Infinity
+      if (score + alias < best) best = score + alias
+    })
+    if (best !== Infinity) scored.push({ c, score: best })
+  }
+  return scored.sort((a, b) => a.score - b.score || a.c.name.length - b.c.name.length || a.c.name.localeCompare(b.c.name, 'fr')).slice(0, limit).map((x) => x.c)
+}
+
+/**
+ * The delivery row of the order summary, or null when there is nothing honest to say: a store that
+ * configured no delivery (fee 0, not free) shows no row, never « gratuite ».
+ * `cityKnown` false: the fee may depend on the city not chosen yet.
+ */
+export function deliveryRow(q: ShippingQuote | null, cityKnown: boolean): { label: string; value: string } | null {
+  if (!q) return null
+  if (q.freeShipping) return { label: 'Livraison', value: 'Gratuite' }
+  if (q.shippingFee > 0) return { label: 'Livraison', value: cityKnown ? fmtDh(q.shippingFee) : 'selon votre ville' }
+  return null
+}
+
+/** What to show as the total: the API's (delivery included) once the fee is certain, else the items only. */
+export const payableTotal = (q: ShippingQuote | null, cityKnown: boolean, items: number): number =>
+  q && (cityKnown || q.freeShipping || q.shippingFee === 0) ? q.total : items
 
 // ─── Links ───────────────────────────────────────────────────────────────────
 

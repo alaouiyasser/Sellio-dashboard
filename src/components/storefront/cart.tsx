@@ -7,10 +7,11 @@ import { CircleCheck, Loader2, Minus, Plus, ShoppingBag, Trash2, X } from 'lucid
 import { toast } from 'sonner'
 import { API_BASE } from '@/lib/auth-client'
 import {
-  ORDER_LIMITS, checkOrder, fmtDh, lineTotal,
-  type BundleOffer, type OrderForm as OrderFormValues, type OrderLine,
+  ORDER_LIMITS, checkOrder, deliveryRow, fmtDh, lineTotal, payableTotal,
+  type BundleOffer, type OrderForm as OrderFormValues, type OrderLine, type ShippingQuote,
 } from '@/lib/storefront'
 import { Img, btnStyle, ghostBtnStyle, type Look } from './kit'
+import { CityField, EMPTY_CITY, type CityValue } from './CityField'
 
 export interface CartLine {
   variantId: string; productSlug: string; name: string; variantLabel: string; unitPrice: number
@@ -132,7 +133,7 @@ export function CartDrawer({ l, preview }: { l: Look; preview: boolean }) {
               </div>
             ))}
             <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 800, fontSize: 18, margin: '16px 0 20px' }}>
-              <span>Total</span><span>{fmtDh(cart.total)}</span>
+              <span>Sous-total</span><span>{fmtDh(cart.total)}</span>
             </div>
             <OrderForm l={l} preview={preview} lines={cart.lines.map((x) => ({ variantId: x.variantId, quantity: x.quantity }))}
               total={cart.total} onDone={() => cart.clear()} />
@@ -157,15 +158,17 @@ export function Qty({ l, value, onChange, max = ORDER_LIMITS.quantity }: { l: Lo
 // ─── COD form ────────────────────────────────────────────────────────────────
 
 /** Same address as GET /s/<slug>: the dashboard's /storefront-api rewrite (next.config.ts), or the local API. */
-const ordersUrl = (slug: string) => `${API_BASE ? `${API_BASE}/s` : '/storefront-api'}/${encodeURIComponent(slug)}/orders`
+const storeUrl = (slug: string, path: string) => `${API_BASE ? `${API_BASE}/s` : '/storefront-api'}/${encodeURIComponent(slug)}/${path}`
+const ordersUrl = (slug: string) => storeUrl(slug, 'orders')
+const quoteUrl = (slug: string) => storeUrl(slug, 'shipping-quote')
 
-type FieldKey = keyof OrderFormValues
-const FIELDS: Array<{ key: FieldKey; label: string; type: string; autoComplete: string; placeholder: string; inputMode?: 'tel' | 'text' }> = [
+type FieldKey = 'name' | 'phone' | 'city' | 'address'
+// The city has its own field (CityField): picked in the list of cities, never prefilled with the store's own.
+const FIELDS: Array<{ key: Exclude<FieldKey, 'city'>; label: string; type: string; autoComplete: string; placeholder: string; inputMode?: 'tel' | 'text' }> = [
   { key: 'name', label: 'Nom complet', type: 'text', autoComplete: 'name', placeholder: 'Votre nom' },
   { key: 'phone', label: 'Téléphone', type: 'tel', autoComplete: 'tel', placeholder: '06 12 34 56 78', inputMode: 'tel' },
-  { key: 'city', label: 'Ville', type: 'text', autoComplete: 'address-level2', placeholder: 'Votre ville' },
-  { key: 'address', label: 'Adresse', type: 'text', autoComplete: 'street-address', placeholder: 'Quartier, rue, numéro' },
 ]
+const ADDRESS_FIELD = { key: 'address', label: 'Adresse', type: 'text', autoComplete: 'street-address', placeholder: 'Quartier, rue, numéro' } as const
 
 const newId = () => (typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : null)
 
@@ -173,13 +176,42 @@ export function OrderForm({ l, preview, lines, total, onDone, slug }: {
   l: Look; preview: boolean; lines: OrderLine[]; total: number; onDone?: () => void; slug?: string
 }) {
   const storeSlug = slug ?? l.store.slug
-  const [v, setV] = useState<OrderFormValues>({ name: '', phone: '', city: l.store.city ?? '', address: '' })
+  // No city is prefilled (not even the store's own): a buyer elsewhere would pay the wrong delivery fee.
+  const [v, setV] = useState<Pick<OrderFormValues, 'name' | 'phone' | 'address'>>({ name: '', phone: '', address: '' })
+  const [city, setCity] = useState<CityValue>(EMPTY_CITY)
   const [hp, setHp] = useState('')
   const [errors, setErrors] = useState<Partial<Record<FieldKey | 'items' | 'form', string>>>({})
   const [busy, setBusy] = useState(false)
-  const [done, setDone] = useState<{ total: number | null } | null>(null)
+  const [done, setDone] = useState<{ total: number | null; shippingFee: number | null } | null>(null)
   // One id per filled form: a retry or a double click is the same order (API: clientOrderId).
   const clientOrderId = useRef<string | null>(null)
+
+  // Delivery fee: asked to the API (same calculation as the order), for this cart and this city.
+  const reqKey = `${JSON.stringify(lines)}|${city.key ?? ''}`
+  const [answer, setAnswer] = useState<{ key: string; quote: ShippingQuote } | null>(null)
+  useEffect(() => {
+    if (preview || lines.length === 0) return
+    const ctrl = new AbortController()
+    const timer = setTimeout(async () => {
+      try {
+        const res = await fetch(quoteUrl(storeSlug), {
+          method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: ctrl.signal,
+          body: JSON.stringify({ items: lines, ...(city.key ? { cityKey: city.key } : {}) }),
+        })
+        const data = await res.json().catch(() => null) as ({ ok?: boolean } & Partial<ShippingQuote>) | null
+        if (res.ok && data?.ok && typeof data.total === 'number') setAnswer({ key: reqKey, quote: data as ShippingQuote })
+        else setAnswer(null)
+      } catch { if (!ctrl.signal.aborted) setAnswer(null) }
+    }, 250)
+    return () => { clearTimeout(timer); ctrl.abort() }
+    // lines is summarised by reqKey
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [reqKey, storeSlug, preview])
+  // An answer for another cart or city is never shown: the total follows what is on screen.
+  const quote = answer?.key === reqKey ? answer.quote : null
+  const cityKnown = city.key !== null || (city.free && city.text.trim().length >= 2)
+  const row = deliveryRow(quote, cityKnown)
+  const payable = payableTotal(quote, cityKnown, total)
 
   if (done) {
     return (
@@ -187,6 +219,7 @@ export function OrderForm({ l, preview, lines, total, onDone, slug }: {
         <CircleCheck size={36} style={{ color: l.c.primary, margin: '0 auto 8px', display: 'block' }} />
         <div style={{ fontWeight: 800, fontSize: 18 }}>Commande reçue, merci !</div>
         {done.total !== null && <div>Total à payer à la livraison : <strong>{fmtDh(done.total)}</strong></div>}
+        {done.total !== null && !!done.shippingFee && <div style={{ fontSize: 14, opacity: 0.8 }}>dont livraison : {fmtDh(done.shippingFee)}</div>}
         <div style={{ opacity: 0.8, marginTop: 6 }}>Nous vous écrivons sur WhatsApp pour confirmer votre commande.</div>
         <button type="button" onClick={() => setDone(null)} style={ghostBtnStyle(l, { marginTop: 16 })}>Nouvelle commande</button>
       </div>
@@ -196,7 +229,7 @@ export function OrderForm({ l, preview, lines, total, onDone, slug }: {
   async function submit(e: React.FormEvent) {
     e.preventDefault()
     if (busy || preview) return
-    const check = checkOrder(v, lines)
+    const check = checkOrder({ ...v, city: city.text, cityKey: city.key }, lines)
     if (!check.ok) {
       setErrors({ [check.field === 'quantity' ? 'items' : check.field]: check.message })
       return
@@ -209,10 +242,10 @@ export function OrderForm({ l, preview, lines, total, onDone, slug }: {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ ...check.body, clientOrderId: clientOrderId.current, sellio_hp: hp }),
       })
-      const data = await res.json().catch(() => ({})) as { ok?: boolean; total?: number; duplicate?: boolean; message?: string; field?: string }
+      const data = await res.json().catch(() => ({})) as { ok?: boolean; total?: number; shippingFee?: number; duplicate?: boolean; message?: string; field?: string }
       if (res.ok && data.ok) {
         clientOrderId.current = null
-        setDone({ total: typeof data.total === 'number' ? data.total : null })
+        setDone({ total: typeof data.total === 'number' ? data.total : null, shippingFee: typeof data.shippingFee === 'number' ? data.shippingFee : null })
         setV((x) => ({ ...x, address: '' }))
         onDone?.()
         return
@@ -227,23 +260,34 @@ export function OrderForm({ l, preview, lines, total, onDone, slug }: {
   }
 
   const err = (k: FieldKey) => errors[k]
+  const field = (f: { key: Exclude<FieldKey, 'city'>; label: string; type: string; autoComplete: string; placeholder: string; inputMode?: 'tel' | 'text' }) => (
+    <label key={f.key} style={{ display: 'grid', gap: 5, fontSize: 14, fontWeight: 600 }}>
+      {f.label}
+      <input className="sf-input" name={f.key} type={f.type} inputMode={f.inputMode} autoComplete={f.autoComplete} placeholder={f.placeholder}
+        value={v[f.key]} onChange={(e) => { setV((x) => ({ ...x, [f.key]: e.target.value })); if (errors[f.key]) setErrors((x) => ({ ...x, [f.key]: undefined })) }}
+        aria-invalid={!!err(f.key)} aria-describedby={err(f.key) ? `sf-err-${f.key}` : undefined} maxLength={f.key === 'address' ? 200 : 80} required />
+      {err(f.key) && <span id={`sf-err-${f.key}`} style={{ color: '#dc2626', fontWeight: 500, fontSize: 13 }}>{err(f.key)}</span>}
+    </label>
+  )
   return (
     <form onSubmit={submit} noValidate style={{ display: 'grid', gap: 12 }}>
-      {FIELDS.map((f) => (
-        <label key={f.key} style={{ display: 'grid', gap: 5, fontSize: 14, fontWeight: 600 }}>
-          {f.label}
-          <input className="sf-input" name={f.key} type={f.type} inputMode={f.inputMode} autoComplete={f.autoComplete} placeholder={f.placeholder}
-            value={v[f.key]} onChange={(e) => { setV((x) => ({ ...x, [f.key]: e.target.value })); if (errors[f.key]) setErrors((x) => ({ ...x, [f.key]: undefined })) }}
-            aria-invalid={!!err(f.key)} aria-describedby={err(f.key) ? `sf-err-${f.key}` : undefined} maxLength={f.key === 'address' ? 200 : 80} required />
-          {err(f.key) && <span id={`sf-err-${f.key}`} style={{ color: '#dc2626', fontWeight: 500, fontSize: 13 }}>{err(f.key)}</span>}
-        </label>
-      ))}
+      {FIELDS.map(field)}
+      <CityField l={l} value={city} error={err('city')} errorId="sf-err-city"
+        onChange={(c) => { setCity(c); if (errors.city) setErrors((x) => ({ ...x, city: undefined })) }} />
+      {field(ADDRESS_FIELD)}
       <Honeypot value={hp} onChange={setHp} />
       {errors.items && <div role="alert" style={{ color: '#dc2626', fontSize: 14 }}>{errors.items}</div>}
       {errors.form && <div role="alert" style={{ color: '#dc2626', fontSize: 14 }}>{errors.form}</div>}
+      {row && (
+        <dl aria-live="polite" style={{ margin: '4px 0 0', display: 'grid', gap: 4, fontSize: 14 }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between' }}><dt>Sous-total</dt><dd style={{ margin: 0 }}>{fmtDh(quote?.subtotal ?? total)}</dd></div>
+          <div style={{ display: 'flex', justifyContent: 'space-between' }}><dt>{row.label}</dt><dd style={{ margin: 0, fontWeight: 600 }}>{row.value}</dd></div>
+          <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 800, fontSize: 16 }}><dt>Total</dt><dd style={{ margin: 0 }}>{fmtDh(payable)}</dd></div>
+        </dl>
+      )}
       <button type="submit" disabled={busy || preview || lines.length === 0} style={btnStyle(l, { width: '100%', marginTop: 4 })}>
         {busy && <Loader2 size={18} className="animate-spin" />}
-        {preview ? 'Commandes désactivées (aperçu)' : `Commander — ${fmtDh(total)} à la livraison`}
+        {preview ? 'Commandes désactivées (aperçu)' : `Commander — ${fmtDh(payable)} à la livraison`}
       </button>
       <div style={{ fontSize: 12.5, opacity: 0.7, textAlign: 'center' }}>Paiement à la livraison. Confirmation sur WhatsApp.</div>
     </form>
