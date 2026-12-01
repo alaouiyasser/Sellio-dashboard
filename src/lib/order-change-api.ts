@@ -11,7 +11,9 @@ export const SOURCE_LABEL: Record<string, string> = {
 
 export type ChangeDecision =
   | { action: 'reject' }
-  | { action: 'apply'; line: number; productName: string; variantName: string; quantity: number; unitPrice?: number; total: number }
+  | { action: 'apply'; line: number; productName: string; variantName: string; quantity: number; unitPrice?: number; total: number
+      /** Sellio store order with a delivery fee: the fee INCLUDED in `total` (the API refuses it on other orders). */
+      shippingFee?: number }
 
 export async function decideOrderChange(tenantId: string, orderId: string, decision: ChangeDecision): Promise<{ messageQueued: boolean }> {
   const res = await authFetch(`${API_BASE}/api/orders/${tenantId}/${orderId}/change-request`, {

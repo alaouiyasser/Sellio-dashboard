@@ -40,12 +40,20 @@ export interface Product {
   id: string; category_id: string | null; name: string; slug: string; description: string | null; images: string[]
   option_defs: OptionDef[]; price: number; compare_at_price: number | null; reference: string | null
   status: 'draft' | 'active' | 'archived'; position: number; created_at?: string
+  /** Delivery surcharge of a heavy / bulky product, added to the delivery fee (null = none). */
+  shipping_fee?: number | null
   store_variants?: Variant[]; variants?: Variant[]; fitments?: Fitment[]
 }
 export interface ProductInput {
   name?: string; description?: string | null; images?: string[]; options?: OptionDef[]; price?: number
   compareAtPrice?: number | null; reference?: string | null; status?: 'draft' | 'active'; categoryId?: string | null
+  /** Surcharge; null clears it. */
+  shippingFee?: number | null
 }
+
+/** GET/PUT /store/shipping: delivery fees of the store (default fee, free-delivery threshold, fee per city). */
+export interface ShippingZone { cityKey: string; cityName: string; fee: number }
+export interface ShippingSettings { shippingFee: number; freeShippingThreshold: number | null; zones: ShippingZone[] }
 
 /** GET/POST /store/activation (activationInfo() of the API): Instagram follow + screenshot on WhatsApp, no payment. */
 export interface Activation {
@@ -111,6 +119,11 @@ export const storeApi = {
   /** Draft description by AI (gpt-4o-mini) from the first photo, name, niche and options. Nothing is saved. */
   describeProduct: (b: { imageUrl: string; name: string; niche: StoreProfile; options: OptionDef[]; lang: string }) =>
     call<{ description: string }>('/store/products/describe', json('POST', b)).then((d) => d.description),
+
+  shipping: () => call<{ shipping: ShippingSettings }>('/store/shipping').then((d) => d.shipping),
+  /** `zones` is the complete list; with zones, `shippingFee` must be sent too (0 accepted). */
+  updateShipping: (b: { shippingFee?: number; freeShippingThreshold?: number | null; zones?: ShippingZone[] }) =>
+    call<{ shipping: ShippingSettings }>('/store/shipping', json('PUT', b)).then((d) => d.shipping),
 
   activation: () => call<{ activation: Activation }>('/store/activation').then((d) => d.activation),
   requestActivation: () => call<{ activation: Activation }>('/store/activation', { method: 'POST' }).then((d) => d.activation),

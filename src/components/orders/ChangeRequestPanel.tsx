@@ -19,11 +19,14 @@ const nameOf = (i?: Item) => String(i?.productName ?? i?.title ?? i?.name ?? '')
 
 export default function ChangeRequestPanel({ tenantId, order, items, onDecided }: {
   tenantId: string
-  order: { id: string; source?: string | null; total_price?: number | string | null; pending_modification?: Pending | null }
+  order: { id: string; source?: string | null; total_price?: number | string | null; shipping_fee?: number | string | null; shipping_quote?: unknown; pending_modification?: Pending | null }
   items: Item[]
   onDecided: () => void | Promise<void>
 }) {
   const pending: Pending = order.pending_modification ?? {}
+  // Sellio store order with a delivery fee frozen on it (the API only accepts a fee for those): the total includes it.
+  const hasFee = order.source === 'sellio_store' && order.shipping_fee != null && Number.isFinite(Number(order.shipping_fee))
+    && !!order.shipping_quote && typeof order.shipping_quote === 'object'
   const initialLine = typeof pending.line === 'number' && items[pending.line] ? pending.line : items.length === 1 ? 0 : null
 
   const formFor = (line: number | null) => {
@@ -37,6 +40,7 @@ export default function ChangeRequestPanel({ tenantId, order, items, onDecided }
       unitPrice: String(item?.unitPrice ?? item?.price ?? ''),
       // A new quantity means a new total: the merchant types it.
       total: quantity === current ? String(order.total_price ?? '') : '',
+      shippingFee: hasFee ? String(Number(order.shipping_fee)) : '',
     }
   }
   const [line, setLine] = useState<number | null>(initialLine)
@@ -49,7 +53,8 @@ export default function ChangeRequestPanel({ tenantId, order, items, onDecided }
 
   const isStore = order.source === 'sellio_store'
   const platform = SOURCE_LABEL[order.source ?? ''] ?? tx('votre boutique')
-  const ready = line !== null && Number(form.quantity) >= 1 && Number(form.total) > 0 && form.productName.trim() !== ''
+  const feeOk = !hasFee || (form.shippingFee.trim() !== '' && Number(form.shippingFee) >= 0 && Number(form.total) >= Number(form.shippingFee))
+  const ready = line !== null && Number(form.quantity) >= 1 && Number(form.total) > 0 && form.productName.trim() !== '' && feeOk
 
   async function decide(action: 'apply' | 'reject') {
     if (busy) return
@@ -61,7 +66,7 @@ export default function ChangeRequestPanel({ tenantId, order, items, onDecided }
     try {
       const r = await decideOrderChange(tenantId, order.id, action === 'reject' ? { action } : {
         action, line: line!, productName: form.productName.trim(), variantName: form.variantName.trim(),
-        quantity: Number(form.quantity), total: Number(form.total),
+        quantity: Number(form.quantity), total: Number(form.total), ...(hasFee && { shippingFee: Number(form.shippingFee) }),
         ...(form.unitPrice.trim() !== '' && { unitPrice: Number(form.unitPrice) }),
       })
       if (r.messageQueued) toast.success(tx('Décision enregistrée : le client reçoit sa commande à confirmer.'))
@@ -109,13 +114,20 @@ export default function ChangeRequestPanel({ tenantId, order, items, onDecided }
         </div>
       )}
 
+      {line !== null && hasFee && (
+        <div style={{ fontSize: 12, color: 'var(--text-muted)', lineHeight: 1.5, marginBottom: 10 }}>
+          {tx('Le total inclut la livraison. Les frais figés sur la commande sont repris : changez-les seulement si le client change de ville.')}
+        </div>
+      )}
+
       {line !== null && (
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 10, marginBottom: 14 }}>
           {label(tx('Produit'), <input value={form.productName} onChange={set('productName')} style={input} />)}
           {label(tx('Couleur / taille'), <input value={form.variantName} onChange={set('variantName')} style={input} />)}
           {label(tx('Quantité'), <input type="number" min={1} max={100} value={form.quantity} onChange={set('quantity')} style={input} />)}
           {label(tx('Prix unitaire (DH)'), <input type="number" min={0} step="0.01" value={form.unitPrice} onChange={set('unitPrice')} style={input} />)}
-          {label(tx('Total de la commande (DH)'), <input type="number" min={0} step="0.01" value={form.total} onChange={set('total')} style={input} />)}
+          {hasFee && label(tx('Frais de livraison (DH)'), <input type="number" min={0} step="0.01" value={form.shippingFee} onChange={set('shippingFee')} style={input} />)}
+          {label(hasFee ? tx('Total de la commande, livraison incluse (DH)') : tx('Total de la commande (DH)'), <input type="number" min={0} step="0.01" value={form.total} onChange={set('total')} style={input} />)}
         </div>
       )}
 
