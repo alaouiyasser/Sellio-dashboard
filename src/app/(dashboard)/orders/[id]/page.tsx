@@ -163,6 +163,10 @@ export default function OrderDetailPage() {
   const s        = STATUS_CONFIG[order.status] ?? STATUS_CONFIG['pending']
   const timeline = buildTimeline(order)
   const items    = parseItems(order.items)
+  // Delivery fee frozen on a Sellio store order (API: orders.shipping_fee / shipping_quote); other sources have none.
+  const quote = (() => { try { const q = typeof order.shipping_quote === 'string' ? JSON.parse(order.shipping_quote) : order.shipping_quote; return q && typeof q === 'object' ? q : null } catch { return null } })()
+  const fee: number | null = order.source === 'sellio_store' && order.shipping_fee != null && Number.isFinite(Number(order.shipping_fee)) ? Number(order.shipping_fee) : null
+  const feeFree = fee === 0 && quote?.configured === true
   const isCanceled = order.status === 'canceled' || order.status === 'cancelled'
   // A number the customer asked to be called on (their WhatsApp number stays the same).
   const deliveryPhone = (() => { try { const a = typeof order.shipping_address === 'string' ? JSON.parse(order.shipping_address) : order.shipping_address; return a?.delivery_phone ?? null } catch { return null } })()
@@ -277,7 +281,13 @@ export default function OrderDetailPage() {
                     </div>
                   </div>
                 ))}
-                <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 14, paddingTop: 14, borderTop: '1px solid var(--border)' }}>
+                <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 4, marginTop: 14, paddingTop: 14, borderTop: '1px solid var(--border)' }}>
+                  {fee !== null && (
+                    <>
+                      <div style={{ fontSize: 13, color: 'var(--text-muted)' }}>{tx("Sous-total")} : {(Number(order.total_price) - fee).toLocaleString()} {tx("MAD")}</div>
+                      <div style={{ fontSize: 13, color: 'var(--text-muted)' }}>{tx("Livraison")} : {fee > 0 ? `${fee.toLocaleString()} ${tx("MAD")}` : feeFree ? tx("Gratuite") : '—'}</div>
+                    </>
+                  )}
                   <div style={{ fontSize: 15, fontWeight: 800, color: OLIVE }}>{tx("Total:")} {Number(order.total_price).toLocaleString()} {tx("MAD")}</div>
                 </div>
               </div>
