@@ -4,7 +4,20 @@ import { STORE_HOST_HEADER, storeSlugFromHost } from '@/lib/storefront-host'
 
 const PUBLIC_PREFIXES = ['/login', '/signup', '/auth', '/storefront']
 
+// The merchant must only ever see app.sellioagency.com. The old production address redirects there
+// (same path and query). Only that exact host: preview deployments (…-git-….vercel.app) stay reachable.
+// /api, /webhook and /storefront-api are outside the matcher, so OAuth callbacks (YouCan, Shopify) and
+// webhooks keep working on the old address.
+const OLD_HOST = 'sellio-dashboard.vercel.app'
+const PRIMARY_HOST = (process.env.DASHBOARD_PRIMARY_HOST || 'app.sellioagency.com').trim()
+
 export async function proxy(request: NextRequest) {
+  const host = (request.headers.get('host') ?? '').split(':')[0]!.toLowerCase()
+  if (host === OLD_HOST && PRIMARY_HOST && PRIMARY_HOST !== OLD_HOST) {
+    const url = new URL(request.nextUrl.pathname + request.nextUrl.search, `https://${PRIMARY_HOST}`)
+    return NextResponse.redirect(url, 308)
+  }
+
   // <slug>.sellioagency.store → the public store. No auth, no Supabase: buyers have no session.
   const slug = storeSlugFromHost(request.headers.get('host'))
   if (slug) {
