@@ -10,7 +10,7 @@ import { PasswordField } from '@/components/auth/PasswordField'
 
 import { tx } from '@/lib/i18n'
 import {
-  CROISSANCE_WELCOME_CREDITS_DH, FREE_DELIVERIES_ON_ACTIVATION, PLAN_LABEL, PLAN_MIN_RECHARGE_DH, PLAN_PRICE_DH, parsePlan, signupRedirect, type Plan,
+  CROISSANCE_WELCOME_CREDITS_DH, FREE_DELIVERIES_ON_ACTIVATION, PLAN_LABEL, PLAN_OPEN_AT_SIGNUP, PLAN_MIN_RECHARGE_DH, PLAN_PRICE_DH, parsePlan, signupRedirect, type Plan,
 } from '@/lib/store-api'
 
 const noSubscribe = () => () => {}
@@ -25,7 +25,9 @@ export default function SignupPage() {
   // ?plan=demarrage still asks the website question: it decides where he lands after signup.
   const search = useSyncExternalStore(noSubscribe, () => window.location.search, () => null)
   const ready = search !== null
-  const urlPlan = parsePlan(new URLSearchParams(search ?? '').get('plan'))
+  // A plan closed at signup (Croissance « Bientôt ») in the URL is ignored: the merchant chooses again.
+  const parsedUrlPlan = parsePlan(new URLSearchParams(search ?? '').get('plan'))
+  const urlPlan = parsedUrlPlan && PLAN_OPEN_AT_SIGNUP[parsedUrlPlan] ? parsedUrlPlan : null
   const [picked, setPicked] = useState<Plan | null>(null)
   const [asking, setAsking] = useState(false)
   const [hasSite, setHasSite] = useState<boolean | null>(null)
@@ -34,6 +36,7 @@ export default function SignupPage() {
     ? (hasSite ? 'plan' : 'site')
     : plan === 'demarrage' && hasSite === null ? 'site' : formStep
   function choosePlan(p: Plan) {
+    if (!PLAN_OPEN_AT_SIGNUP[p]) return
     setPicked(p); setAsking(false)
     const u = new URL(window.location.href)
     u.searchParams.set('plan', p)
@@ -103,7 +106,7 @@ export default function SignupPage() {
         return
       }
 
-      const chosen: Plan = plan ?? 'croissance'
+      const chosen: Plan = plan ?? 'demarrage'
       const { res, data } = await apiPost(`/api/auth/phone/complete-signup?plan=${chosen}`, { phone, email, storeName: store, rememberDevice: true, plan: chosen })
       if (!(res.ok && data.status === 'authenticated')) {
         if (data.error === 'email_already_registered') toast.error(tx("Cet email a deja un compte"))
@@ -170,10 +173,15 @@ export default function SignupPage() {
               <span className="block text-xs text-muted-foreground">{tx("Inscription gratuite. Compte activé après un abonnement à notre Instagram et l’envoi de la capture sur WhatsApp. {0} livraisons offertes, puis {1} DH par commande livrée. Recharge dès {2} DH.", [FREE_DELIVERIES_ON_ACTIVATION, PLAN_PRICE_DH, PLAN_MIN_RECHARGE_DH.demarrage])}</span>
             </span>
           </button>
-          <button type="button" onClick={() => choosePlan('croissance')} className={choiceCls}>
+          <button type="button" disabled={!PLAN_OPEN_AT_SIGNUP.croissance} aria-disabled={!PLAN_OPEN_AT_SIGNUP.croissance}
+            onClick={() => choosePlan('croissance')}
+            className={`${choiceCls} ${PLAN_OPEN_AT_SIGNUP.croissance ? '' : 'cursor-not-allowed opacity-60 hover:border-border'}`}>
             <TrendingUp className="mt-0.5 h-5 w-5 shrink-0 text-brand" />
             <span>
-              <span className="block text-sm font-semibold text-foreground">{tx("Plan {0}", [tx(PLAN_LABEL.croissance)])}</span>
+              <span className="flex items-center gap-2 text-sm font-semibold text-foreground">
+                {tx("Plan {0}", [tx(PLAN_LABEL.croissance)])}
+                {!PLAN_OPEN_AT_SIGNUP.croissance && <span className="rounded-full bg-muted px-2 py-0.5 text-[11px] font-semibold text-muted-foreground">{tx("Bientôt")}</span>}
+              </span>
               <span className="block text-xs text-muted-foreground">{tx("{0} DH de crédits offerts à l'inscription. Recharge minimum {1} DH. {2} DH par commande livrée.", [CROISSANCE_WELCOME_CREDITS_DH, PLAN_MIN_RECHARGE_DH.croissance, PLAN_PRICE_DH])}</span>
             </span>
           </button>
