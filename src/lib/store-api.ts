@@ -420,6 +420,11 @@ export const PLAN_MIN_RECHARGE_DH: Record<Plan, number> = { demarrage: 100, croi
  */
 export const signupRedirect = (plan: Plan, hasSite: boolean | null): '/store' | '/onboarding' =>
   plan === 'demarrage' && !hasSite ? '/store' : '/onboarding'
+/**
+ * Plans a NEW account can pick at signup. Croissance is « Bientôt » (closed to new accounts; the API
+ * refuses it too unless CROISSANCE_SIGNUP_OPEN=true). Existing Croissance accounts are unchanged.
+ */
+export const PLAN_OPEN_AT_SIGNUP: Record<Plan, boolean> = { demarrage: true, croissance: false }
 export const parsePlan = (v: unknown): Plan | null => {
   const s = String(v ?? '').trim().toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')
   return s === 'demarrage' || s === 'croissance' ? s : null
