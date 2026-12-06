@@ -17,6 +17,7 @@ import { Plus, Check, X, Settings2, Power, Loader2, MessageCircle, AlertTriangle
 import BrandLogo from '@/components/common/BrandLogo'
 import PageHeader from '@/components/layout/PageHeader'
 import ShipModeCard from '@/components/integrations/ShipModeCard'
+import EliteWebhookCard from '@/components/integrations/EliteWebhookCard'
 
 import { tx } from '@/lib/i18n'
 const card: React.CSSProperties = {
@@ -117,6 +118,8 @@ export default function IntegrationsManager({ scope = 'stores' }: { scope?: 'sto
     try {
       await connectIntegration(tid, modal.slug, form)
       toast.success(tx("{0} connecté", [modal.name]))
+      // Elite tracking only works once the merchant pastes their address in Elite (shown on the card).
+      if (modal.slug === 'elite' && !modal.connection) toast(tx("Dernière étape : copiez votre adresse de suivi et collez-la dans Elite."))
       setModal(null); await load(tid)
     } catch (e: any) { toast.error(e?.message || 'Erreur') }
     finally { setBusy(null) }
@@ -242,6 +245,8 @@ export default function IntegrationsManager({ scope = 'stores' }: { scope?: 'sto
         />
       ) : (
         <ConnectedSection
+          tenantId={tid}
+          onReload={() => tid ? load(tid) : undefined}
           icon={Truck}
           title={tx("Société de livraison")}
           connected={connected('carrier')}
@@ -373,7 +378,9 @@ export default function IntegrationsManager({ scope = 'stores' }: { scope?: 'sto
   )
 }
 
-function ConnectedSection({ icon: Icon, title, connected, available, single, onAdd, showAdd, onPick, onToggle, onRemove, busy }: {
+function ConnectedSection({ icon: Icon, title, connected, available, single, onAdd, showAdd, onPick, onToggle, onRemove, busy, tenantId, onReload }: {
+  tenantId?: string | null
+  onReload?: () => void | Promise<void>
   title: string
   connected: IntegrationItem[]
   available: IntegrationItem[]
@@ -435,6 +442,9 @@ function ConnectedSection({ icon: Icon, title, connected, available, single, onA
                 <button onClick={() => onToggle(item)} disabled={busy === item.slug} style={smallBtn}><Power size={14} /> {disabled ? tx("Activer") : tx("Désactiver")}</button>
                 <button onClick={() => onRemove(item)} disabled={busy === item.slug} style={{ ...smallBtn, color: 'var(--destructive)' }}><X size={14} /></button>
               </div>
+              {item.slug === 'elite' && tenantId && (
+                <EliteWebhookCard tenantId={tenantId} url={item.webhookUrl} onChanged={() => onReload?.()} />
+              )}
             </div>
           )
         })}

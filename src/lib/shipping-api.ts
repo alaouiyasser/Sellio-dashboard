@@ -5,9 +5,11 @@ import { API_BASE } from './auth-client'
 export const SHIP_ERROR_PREFIX = 'Erreur envoi'
 export const SHIPPABLE_STATUSES = ['confirmed', 'in_delivery']
 
-export const CARRIER_NAMES: Record<string, string> = { ozon: 'Ozon Express', ameex: 'Ameex', sendit: 'Sendit', coliix: 'Coliix' }
-/** Mirrors the API's POLLED_CARRIERS: Sellio reads the parcel status from these carriers itself. */
-export const TRACKED_CARRIERS = ['ozon', 'ameex', 'sendit', 'coliix']
+export const CARRIER_NAMES: Record<string, string> = { ozon: 'Ozon Express', ameex: 'Ameex', sendit: 'Sendit', coliix: 'Coliix', elite: 'Elite Delivery' }
+/** Mirrors the API's CARRIER_TRACKED: the parcel status comes from these carriers (polled, or webhook for Elite). */
+export const TRACKED_CARRIERS = ['ozon', 'ameex', 'sendit', 'coliix', 'elite']
+/** Mirrors the API's CODE_PENDING_STATUS: parcel probably created at the carrier, its code not read yet. */
+export const CODE_PENDING_STATUS = 'Envoyé au transporteur — code en attente'
 export const carrierName = (slug: string) => CARRIER_NAMES[slug] ?? slug
 
 export interface ShipCarrier { provider: string; isDefault: boolean }
@@ -46,9 +48,9 @@ async function call(path: string, init?: RequestInit) {
 export const fetchShipCarriers = (tid: string): Promise<ShipCarrier[]> =>
   call(`/api/orders/${tid}/ship-carriers`).then((d) => (d as { carriers?: ShipCarrier[] } | undefined)?.carriers ?? [])
 
-export const shipOrder = (tid: string, orderId: string, provider?: string): Promise<{ provider: string; trackingCode: string }> =>
+export const shipOrder = (tid: string, orderId: string, provider?: string): Promise<{ provider: string; trackingCode: string; codePending?: boolean }> =>
   call(`/api/orders/${tid}/${orderId}/ship`, { method: 'POST', body: JSON.stringify(provider ? { provider } : {}) })
-    .then((d) => d as { provider: string; trackingCode: string })
+    .then((d) => d as { provider: string; trackingCode: string; codePending?: boolean })
 
 // ─── shipping mode (when confirmed orders go to the carrier) ────────────────
 export type ShipMode = 'auto' | 'scheduled' | 'manual'

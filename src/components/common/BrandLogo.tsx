@@ -6,7 +6,7 @@
 import { useState } from 'react'
 import { Plug, Store, Truck, type LucideIcon } from 'lucide-react'
 
-const CARRIERS = ['sendit', 'ozon', 'ameex', 'coliix', 'aramex', 'forcelog', 'tawsilex', 'quicklivraison', 'olivraison', 'chronodiali', 'speedaf']
+const CARRIERS = ['sendit', 'ozon', 'ameex', 'coliix', 'elite', 'aramex', 'forcelog', 'tawsilex', 'quicklivraison', 'olivraison', 'chronodiali', 'speedaf']
 const PLATFORMS = ['youcan', 'shopify', 'woocommerce']
 
 const norm = (s: string | null | undefined) => String(s ?? '').toLowerCase().replace(/[^a-z0-9]/g, '')

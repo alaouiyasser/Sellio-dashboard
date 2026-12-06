@@ -5,7 +5,7 @@ import { Check, Copy } from 'lucide-react'
 import type { SetupGuide as Guide } from '@/lib/integrations-api'
 
 import { tx } from '@/lib/i18n'
-function CopyValue({ label, value }: { label: string; value: string }) {
+export function CopyValue({ label, value }: { label: string; value: string }) {
   const [done, setDone] = useState(false)
   async function copy() {
     try { await navigator.clipboard.writeText(value); setDone(true); setTimeout(() => setDone(false), 1800) } catch { /* select manually */ }

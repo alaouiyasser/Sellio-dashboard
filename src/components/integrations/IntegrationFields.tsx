@@ -49,7 +49,7 @@ export default function IntegrationFields({ item, form, onChange }: {
                 style={inputStyle}
               />
             )}
-            {f.help && <div style={{ fontSize: 11.5, color: 'var(--text-muted)', marginTop: 4 }}>{f.help}</div>}
+            {f.help && <div style={{ fontSize: 11.5, color: 'var(--text-muted)', marginTop: 4 }}>{tx(f.help)}</div>}
           </div>
         )
       })}

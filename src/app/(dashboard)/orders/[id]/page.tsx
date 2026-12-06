@@ -8,6 +8,7 @@ import { useParams, useRouter } from 'next/navigation'
 import { useIsMobile } from '@/hooks/useIsMobile'
 import { API_BASE } from '@/lib/auth-client'
 import ShipPanel from '@/components/orders/ShipPanel'
+import CarrierInfo from '@/components/orders/CarrierInfo'
 import ChangeRequestPanel from '@/components/orders/ChangeRequestPanel'
 import { AWAITING_MERCHANT_CHANGE, SOURCE_LABEL } from '@/lib/order-change-api'
 import { shipFailed, SHIPPABLE_STATUSES, carrierName, carrierTracked } from '@/lib/shipping-api'
@@ -259,6 +260,8 @@ export default function OrderDetailPage() {
                 </a>
               )}
 
+              <CarrierInfo order={order} />
+
               {order.livreur_phone && (
                 <div style={{ display: 'flex', alignItems: 'center', gap: 7, marginTop: 10, padding: '10px 14px', borderRadius: 10, background: 'color-mix(in srgb, var(--chart-2) 8%, transparent)', border: '1px solid color-mix(in srgb, var(--chart-2) 20%, transparent)', fontSize: 13, color: 'var(--chart-2)', fontWeight: 600 }}>
                   <Phone size={14} strokeWidth={2.2} /> {tx("Livreur:")} {order.livreur_phone}
@@ -295,7 +298,7 @@ export default function OrderDetailPage() {
           </div>
 
           <div style={{ background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 16, padding: '24px 20px', position: 'sticky', top: 0 }}>
-            {tenantId && SHIPPABLE_STATUSES.includes(order.status) && !order.delivery_tracking_code && (
+            {tenantId && SHIPPABLE_STATUSES.includes(order.status) && !order.delivery_tracking_code && !order.carrier_code_pending && (
               <ShipPanel tenantId={tenantId} order={order} onShipped={fetchOrder} />
             )}
 

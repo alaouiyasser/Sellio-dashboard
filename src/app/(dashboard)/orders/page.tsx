@@ -33,6 +33,8 @@ export default function OrdersPage() {
   const { t, locale } = useLang()
   const [orders, setOrders] = useState<any[]>([])
   const [alerts, setAlerts] = useState<any[]>([])
+  // Elite tracking is webhook-only: parcels with no news for 72 h, or whose code was not read (own query: new columns).
+  const [carrierWatch, setCarrierWatch] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
   const [search, setSearch] = useState('')
   const [group, setGroup] = useState('all')
@@ -73,6 +75,10 @@ export default function OrdersPage() {
     ])
     setOrders(rows)
     setAlerts(todo ?? [])
+    supabase.from('orders').select('id, external_id, customer_name, customer_phone, delivery_provider, delivery_tracking_code, carrier_code_pending, carrier_silent_flagged_at')
+      .eq('tenant_id', user.id).eq('delivery_provider', 'elite').in('status', ['confirmed', 'in_delivery'])
+      .or('carrier_code_pending.eq.true,carrier_silent_flagged_at.not.is.null').limit(50)
+      .then(({ data, error }) => setCarrierWatch(error ? [] : (data ?? [])))
     setLoadTick((n) => n + 1)
     setLoading(false)
   }
@@ -143,6 +149,10 @@ export default function OrdersPage() {
           notShipped.length === 1 ? tx("1 commande confirmée non envoyée au transporteur") : tx("{0} commandes confirmées non envoyées au transporteur", [notShipped.length]),
           tx("L'envoi automatique a échoué (ville, numéro…). Ouvrez la commande, corrigez puis « Renvoyer »."),
           notShipped, tx("Ouvrir →"), (o) => String(o.delivery_status ?? '').replace(/^Erreur envoi\s*/, ''))}
+        {carrierWatch.length > 0 && banner('var(--warning)',
+          carrierWatch.length === 1 ? tx("1 colis Elite à vérifier") : tx("{0} colis Elite à vérifier", [carrierWatch.length]),
+          tx("Elite n’a envoyé aucune nouvelle depuis 72 h, ou le code du colis n’a pas été reçu. Vérifiez dans votre espace Elite et que votre adresse de suivi y est bien collée (Livraison)."),
+          carrierWatch, tx("Ouvrir →"), (o) => o.carrier_code_pending ? tx("Code du colis en attente") : tx("Sans nouvelles depuis 72 h"))}
         {needsConfirm.length > 0 && banner('var(--warning)',
           needsConfirm.length === 1 ? tx("1 commande à confirmer") : tx("{0} commandes à confirmer", [needsConfirm.length]),
           tx("Le client n'a pas répondu. Confirmez le statut de livraison (Livré / Retourné / Refusé)."),
