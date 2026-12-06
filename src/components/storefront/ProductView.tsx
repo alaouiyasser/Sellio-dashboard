@@ -7,11 +7,12 @@ import { Clock, ShoppingBag } from 'lucide-react'
 import { isColorOption, swatchOf } from '@/lib/store-api'
 import { readable } from '@/lib/store-theme'
 import {
-  countdownLeft, enabledSections, fmtDh, hasCart, hasDirectOrder, lineTotal, productBlocks, sizeGuideOf, sizeOptions, valueAvailable, variantFor, variantLabelOf,
+  countdownLeft, enabledSections, fmtDh, hasCart, hasDirectOrder, lineTotal, productBlocks, sizeGuideOf, sizeOptions, soldOutSizes, valueAvailable, variantFor, variantLabelOf,
   ORDER_LIMITS, type PageBlock, type PublicProduct, type PublicStore,
 } from '@/lib/storefront'
 import { addedToast, OrderForm, Qty, useCart } from './cart'
 import { SizeGuideLink } from './SizeGuideModal'
+import { SIZE_GUIDE_SECTION_ID } from '@/lib/store-blocks'
 import {
   Benefits, Block, Delivery, Faq, Footer, Gallery, HowItWorks, HowToUse, Img, Price, SizeGuide, Trust,
   btnStyle, ghostBtnStyle, lookOf, priceOf, type Look,
@@ -29,6 +30,7 @@ export default function ProductView({ store, product: p, base, preview }: { stor
   const [qty, setQty] = useState(1)
   // « Guide des tailles »: only with a guide AND a size option (the link sits next to that option).
   const sizeGuide = useMemo(() => sizeGuideOf(p), [p])
+  const soldOutGuideSizes = useMemo(() => (sizeGuide ? soldOutSizes(p, sizeGuide.option) : new Set<string>()), [p, sizeGuide])
 
   const variant = variantFor(p, chosen)
   const unit = variant?.price ?? priceOf(p).price
@@ -44,6 +46,10 @@ export default function ProductView({ store, product: p, base, preview }: { stor
 
   const blocks = productBlocks(store)
   const on = enabledSections(store)
+  // The table of the guide, with the buyer's current pick (highlighted live, wherever the selector is).
+  const guideTable = sizeGuide && { guide: sizeGuide.guide, sizeLabel: sizeGuide.option.name, chosen: chosen[sizeGuide.option.name], soldOut: soldOutGuideSizes }
+  // The « Guide des tailles » section shows that table on this page: the link scrolls to it instead of opening the modal.
+  const tableInSection = !!guideTable && blocks.includes('size_guide')
   const landing = hasDirectOrder(store)
   const withCart = hasCart(store) && !!cart
 
@@ -94,7 +100,7 @@ export default function ProductView({ store, product: p, base, preview }: { stor
           <fieldset key={d.name} style={{ border: 'none', padding: 0, margin: 0 }}>
             <legend style={{ fontWeight: 700, fontSize: 14, marginBottom: 8, padding: 0, width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
               <span>{d.name}{chosen[d.name] ? ` : ${chosen[d.name]}` : ''}</span>
-              {sizeGuide?.option.name === d.name && <SizeGuideLink l={l} guide={sizeGuide.guide} sizeLabel={d.name} chosen={chosen[d.name]} />}
+              {guideTable && guideTable.sizeLabel === d.name && <SizeGuideLink l={l} data={guideTable} scrollTo={tableInSection ? SIZE_GUIDE_SECTION_ID : undefined} />}
             </legend>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
               {d.values.map((v) => {
@@ -189,6 +195,7 @@ export default function ProductView({ store, product: p, base, preview }: { stor
           </Block>
         )
       case 'size_guide': {
+        if (guideTable) return <SizeGuide key={b} l={l} table={guideTable} />
         const sizes = sizeOptions(p).map((d) => ({ name: d.name, values: d.values.map((v) => ({ value: v, available: valueAvailable(p, {}, d.name, v) })) }))
         return <SizeGuide key={b} l={l} sizes={sizes} />
       }
