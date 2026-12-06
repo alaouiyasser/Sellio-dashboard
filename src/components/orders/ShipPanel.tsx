@@ -45,7 +45,8 @@ export default function ShipPanel({ tenantId, order, onShipped }: {
     setBusy(true)
     try {
       const r = await shipOrder(tenantId, order.id, provider)
-      toast.success(tx("Colis créé chez {0} — suivi {1}", [carrierName(r.provider), r.trackingCode]))
+      if (r.codePending) toast.warning(tx("Envoyé à {0}, mais le code du colis n’a pas encore été reçu. Vérifiez dans votre espace {0} avant tout renvoi.", [carrierName(r.provider)]))
+      else toast.success(tx("Colis créé chez {0} — suivi {1}", [carrierName(r.provider), r.trackingCode]))
     } catch (e) {
       toast.error(e instanceof Error && e.message ? e.message : "Échec de l'envoi")
     } finally {
