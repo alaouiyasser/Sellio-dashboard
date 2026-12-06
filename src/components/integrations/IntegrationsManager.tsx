@@ -118,10 +118,8 @@ export default function IntegrationsManager({ scope = 'stores' }: { scope?: 'sto
     try {
       await connectIntegration(tid, modal.slug, form)
       toast.success(tx("{0} connecté", [modal.name]))
-      // Elite tracking only works once the merchant pastes their address in Elite (shown on the card).
-      if (modal.slug === 'elite' && !modal.connection) toast(tx("Dernière étape : copiez votre adresse de suivi et collez-la dans Elite."))
       setModal(null); await load(tid)
-    } catch (e: any) { toast.error(e?.message || 'Erreur') }
+    } catch (e: any) { toast.error(e?.message ? tx(e.message) : tx("Erreur")) }
     finally { setBusy(null) }
   }
   async function toggle(item: IntegrationItem) {
@@ -362,7 +360,7 @@ export default function IntegrationsManager({ scope = 'stores' }: { scope?: 'sto
               <StoreOneClick item={modal} tenantId={tid} returnTo="integrations"
                 onManual={modal.oneClick !== 'youcan-oauth' ? () => setManual(true) : undefined} />
             ) : (<>
-            <IntegrationFields item={modal} form={form} onChange={(k, v) => setForm((s) => ({ ...s, [k]: v }))} />
+            <IntegrationFields item={modal} form={form} tenantId={tid} onChange={(k, v) => setForm((s) => ({ ...s, [k]: v }))} />
             <div style={{ display: 'flex', gap: 8, marginTop: 20 }}>
               <button onClick={() => setModal(null)} disabled={!!busy} style={{ ...smallBtn, flex: 1, justifyContent: 'center', padding: 10 }}>{tx("Annuler")}</button>
               <button onClick={submitConnect} disabled={!!busy} style={{ ...addBtn, flex: 2, justifyContent: 'center', padding: 10 }}>

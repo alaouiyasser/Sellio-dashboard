@@ -2,6 +2,7 @@
 
 import type { IntegrationItem } from '@/lib/integrations-api'
 import SetupGuide from './SetupGuide'
+import EliteWebhookSetup from './EliteWebhookSetup'
 
 import { tx } from '@/lib/i18n'
 const inputStyle: React.CSSProperties = {
@@ -10,15 +11,20 @@ const inputStyle: React.CSSProperties = {
 }
 
 /** Renders an integration's credential/config fields (text, password, url, select). */
-export default function IntegrationFields({ item, form, onChange }: {
+export default function IntegrationFields({ item, form, onChange, tenantId }: {
   item: IntegrationItem
   form: Record<string, string>
   onChange: (key: string, value: string) => void
+  /** Needed for Elite: its webhook URL is shown (and created) before the token field. */
+  tenantId?: string | null
 }) {
   const editing = !!item.connection
+  const eliteSetup = item.slug === 'elite' && !!tenantId
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-      {item.guide && item.guide.steps.length > 0 && <SetupGuide guide={item.guide} open={!editing} />}
+      {eliteSetup
+        ? <EliteWebhookSetup tenantId={tenantId!} />
+        : item.guide && item.guide.steps.length > 0 && <SetupGuide guide={item.guide} open={!editing} />}
       {item.fields.map((f) => {
         const keepSecret = f.secret && editing
         return (
