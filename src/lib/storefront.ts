@@ -17,11 +17,18 @@ export interface PublicCategory { id: string; parent_id: string | null; name: st
 export interface PublicVariant { id: string; options: Record<string, string>; price: number; imageUrl: string | null; inStock: boolean; position: number }
 export interface PublicFitment { make: string; model: string; year_from: number | null; year_to: number | null }
 export interface BundleOffer { qty: number; price: number }
+/** The product's size guide (cells in cm; an empty cell is absent from `values`). */
+export interface PublicSizeGuide {
+  name: string; columns: Array<{ key: string; label: string }>; rows: Array<{ size: string; values: Record<string, string> }>
+  how_to_measure: string | null; image_url: string | null
+}
 export interface PublicProduct {
   id: string; category_id: string | null; name: string; slug: string; description: string | null; images: string[]
   option_defs: OptionDef[] | null; price: number; compare_at_price: number | null; reference: string | null
   details: Record<string, unknown> | null; bundle_offers: BundleOffer[] | null; countdown_ends_at: string | null
   position: number; variants: PublicVariant[]; fitments: PublicFitment[]
+  /** Absent before the API returns it (older API): same as null. */
+  size_guide?: PublicSizeGuide | null
   /** Not selected by the public API today; « Nouveautés » shows only when it is. */
   created_at?: string | null
 }
@@ -138,6 +145,22 @@ export function categoryIds(cs: PublicCategory[], id: string): Set<string> {
 
 const SIZE_OPTION = /^(taille|pointure|âge|age|longueur|taille de bague|size)$/i
 export const isSizeOption = (name: string) => SIZE_OPTION.test(name.trim())
+/**
+ * « Guide des tailles » link of the product page: only when the product has a guide with content AND a
+ * size option (the link sits next to that option). The option is the first size-like one.
+ */
+export function sizeGuideOf(p: PublicProduct): { guide: PublicSizeGuide; option: OptionDef } | null {
+  const g = p.size_guide
+  if (!g || !g.columns?.length || !g.rows?.length) return null
+  const option = sizeOptions(p)[0]
+  return option ? { guide: g, option } : null
+}
+/** Index of the guide row of the size the buyer picked (case and spaces ignored), else -1. */
+export const sizeGuideRowIndex = (g: PublicSizeGuide, chosen: string | undefined): number => {
+  const k = (chosen ?? '').trim().toLowerCase()
+  return k ? g.rows.findIndex((r) => r.size.trim().toLowerCase() === k) : -1
+}
+
 /** Size-like options of a product with their values (« Taille : S, M, L »), for the size guide. */
 export const sizeOptions = (p: PublicProduct) => (p.option_defs ?? []).filter((d) => isSizeOption(d.name) && d.values.length > 0)
 

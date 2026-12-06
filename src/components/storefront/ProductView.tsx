@@ -7,10 +7,11 @@ import { Clock, ShoppingBag } from 'lucide-react'
 import { isColorOption, swatchOf } from '@/lib/store-api'
 import { readable } from '@/lib/store-theme'
 import {
-  countdownLeft, enabledSections, fmtDh, hasCart, hasDirectOrder, lineTotal, productBlocks, sizeOptions, valueAvailable, variantFor, variantLabelOf,
+  countdownLeft, enabledSections, fmtDh, hasCart, hasDirectOrder, lineTotal, productBlocks, sizeGuideOf, sizeOptions, valueAvailable, variantFor, variantLabelOf,
   ORDER_LIMITS, type PageBlock, type PublicProduct, type PublicStore,
 } from '@/lib/storefront'
 import { addedToast, OrderForm, Qty, useCart } from './cart'
+import { SizeGuideLink } from './SizeGuideModal'
 import {
   Benefits, Block, Delivery, Faq, Footer, Gallery, HowItWorks, HowToUse, Img, Price, SizeGuide, Trust,
   btnStyle, ghostBtnStyle, lookOf, priceOf, type Look,
@@ -26,6 +27,8 @@ export default function ProductView({ store, product: p, base, preview }: { stor
     return Object.fromEntries(defs.map((d) => [d.name, d.values.length === 1 ? d.values[0] : first?.options?.[d.name] ?? '']).filter(([, v]) => v))
   })
   const [qty, setQty] = useState(1)
+  // « Guide des tailles »: only with a guide AND a size option (the link sits next to that option).
+  const sizeGuide = useMemo(() => sizeGuideOf(p), [p])
 
   const variant = variantFor(p, chosen)
   const unit = variant?.price ?? priceOf(p).price
@@ -89,7 +92,10 @@ export default function ProductView({ store, product: p, base, preview }: { stor
         const color = isColorOption(d.name)
         return (
           <fieldset key={d.name} style={{ border: 'none', padding: 0, margin: 0 }}>
-            <legend style={{ fontWeight: 700, fontSize: 14, marginBottom: 8 }}>{d.name}{chosen[d.name] ? ` : ${chosen[d.name]}` : ''}</legend>
+            <legend style={{ fontWeight: 700, fontSize: 14, marginBottom: 8, padding: 0, width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
+              <span>{d.name}{chosen[d.name] ? ` : ${chosen[d.name]}` : ''}</span>
+              {sizeGuide?.option.name === d.name && <SizeGuideLink l={l} guide={sizeGuide.guide} sizeLabel={d.name} chosen={chosen[d.name]} />}
+            </legend>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
               {d.values.map((v) => {
                 const sel = chosen[d.name] === v

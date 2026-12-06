@@ -42,6 +42,8 @@ export interface Product {
   status: 'draft' | 'active' | 'archived'; position: number; created_at?: string
   /** Delivery surcharge of a heavy / bulky product, added to the delivery fee (null = none). */
   shipping_fee?: number | null
+  /** The store's size guide shown on this product (null = none). */
+  size_guide_id?: string | null
   store_variants?: Variant[]; variants?: Variant[]; fitments?: Fitment[]
 }
 export interface ProductInput {
@@ -49,7 +51,35 @@ export interface ProductInput {
   compareAtPrice?: number | null; reference?: string | null; status?: 'draft' | 'active'; categoryId?: string | null
   /** Surcharge; null clears it. */
   shippingFee?: number | null
+  /** Size guide of the store; null detaches it. */
+  sizeGuideId?: string | null
 }
+
+/**
+ * Size guide (GET/POST/PATCH /store/size-guides): rows = sizes, columns = measurements in cm.
+ * A column keeps its key when renamed (row values point to it). Limits: SIZE_GUIDE_LIMITS of the API.
+ */
+export interface SizeGuideColumn { key: string; label: string }
+export interface SizeGuideRow { size: string; values: Record<string, string> }
+export interface SizeGuide {
+  id: string; name: string; columns: SizeGuideColumn[]; rows: SizeGuideRow[]
+  how_to_measure: string | null; image_url: string | null; position: number
+}
+export interface SizeGuideInput {
+  name?: string; columns?: SizeGuideColumn[]; rows?: SizeGuideRow[]; howToMeasure?: string | null; imageUrl?: string | null
+}
+export const SIZE_GUIDE_MAX = { columns: 8, rows: 30, label: 30, size: 20, value: 12, howToMeasure: 600 } as const
+
+/**
+ * Starting points: the measurements only. Labels are buyer-facing, so French like the storefront.
+ * Sizes come from the product's size option when it has one; the values are left for the merchant.
+ */
+export interface SizeGuidePreset { id: 'top' | 'pants' | 'shoes'; label: string; name: string; columns: string[]; sizes: string[] }
+export const SIZE_GUIDE_PRESETS: SizeGuidePreset[] = [
+  { id: 'top', label: 'Haut (t-shirt, chemise, veste)', name: 'Hauts', columns: ['Longueur', 'Largeur (poitrine)', 'Épaules', 'Manches'], sizes: ['S', 'M', 'L', 'XL', 'XXL'] },
+  { id: 'pants', label: 'Pantalon', name: 'Pantalons', columns: ['Tour de taille', 'Longueur', 'Hanches'], sizes: ['S', 'M', 'L', 'XL', 'XXL'] },
+  { id: 'shoes', label: 'Chaussures (pointure EU)', name: 'Chaussures', columns: ['Longueur du pied'], sizes: ['38', '39', '40', '41', '42', '43', '44', '45'] },
+]
 
 /** GET/PUT /store/shipping: delivery fees of the store (default fee, free-delivery threshold, fee per city). */
 export interface ShippingZone { cityKey: string; cityName: string; fee: number }
@@ -115,6 +145,11 @@ export const storeApi = {
     call<{ variants: Variant[] }>(`/store/products/${id}/variants`, json('PUT', { variants })).then((d) => d.variants),
   setFitments: (id: string, fitments: Array<{ make: string; model: string; yearFrom: number | null; yearTo: number | null }>) =>
     call<{ fitments: Fitment[] }>(`/store/products/${id}/fitments`, json('PUT', { fitments })).then((d) => d.fitments),
+
+  sizeGuides: () => call<{ sizeGuides: SizeGuide[] }>('/store/size-guides').then((d) => d.sizeGuides),
+  createSizeGuide: (b: SizeGuideInput) => call<{ sizeGuide: SizeGuide }>('/store/size-guides', json('POST', b)).then((d) => d.sizeGuide),
+  updateSizeGuide: (id: string, b: SizeGuideInput) => call<{ sizeGuide: SizeGuide }>(`/store/size-guides/${id}`, json('PATCH', b)).then((d) => d.sizeGuide),
+  deleteSizeGuide: (id: string) => call(`/store/size-guides/${id}`, { method: 'DELETE' }),
 
   /** Draft description by AI (gpt-4o-mini) from the first photo, name, niche and options. Nothing is saved. */
   describeProduct: (b: { imageUrl: string; name: string; niche: StoreProfile; options: OptionDef[]; lang: string }) =>
