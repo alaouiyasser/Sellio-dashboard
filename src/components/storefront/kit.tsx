@@ -8,10 +8,10 @@ import type { CSSProperties, ReactNode } from 'react'
 import { Banknote, CircleCheck, House, ImageIcon, MapPin, MessageCircle, PackageCheck, Ruler, Sparkles, Truck } from 'lucide-react'
 import { fontCss, type Colors, type ThemeId } from '@/lib/store-api'
 import { WEB_THEME, readable, type ThemeTokens } from '@/lib/store-theme'
-import { BLOCK_TITLES, benefitItems, howToUseTips, sizeGuideHelp, sizeGuideIntro } from '@/lib/store-blocks'
+import { BLOCK_TITLES, SIZE_GUIDE_SECTION_ID, benefitItems, howToUseTips, sizeGuideHelp, sizeGuideIntro } from '@/lib/store-blocks'
 import {
-  colorsOf, fmtDh, profileIdOf, themeOf, waLink,
-  type PublicCategory, type PublicProduct, type PublicStore,
+  colorsOf, fmtDh, profileIdOf, sizeGuideRowIndex, themeOf, waLink,
+  type PublicCategory, type PublicProduct, type PublicSizeGuide, type PublicStore,
 } from '@/lib/storefront'
 
 export interface Look { store: PublicStore; c: Colors; t: ThemeTokens; theme: ThemeId; font: string; base: string }
@@ -46,9 +46,9 @@ export function Img({ l, src, h, alt = '', ratio }: { l: Look; src: string | nul
     : <div aria-hidden style={{ ...box, background: l.c.secondary, display: 'grid', placeItems: 'center', color: l.c.text, opacity: 0.5 }}><ImageIcon size={28} /></div>
 }
 
-export function Block({ l, id, title, children, tinted, narrow }: { l: Look; id?: string; title?: ReactNode; children: ReactNode; tinted?: boolean; narrow?: boolean }) {
+export function Block({ l, id, title, children, tinted, narrow, style }: { l: Look; id?: string; title?: ReactNode; children: ReactNode; tinted?: boolean; narrow?: boolean; style?: CSSProperties }) {
   return (
-    <section id={id} style={{ background: tinted ? l.c.secondary : 'transparent', padding: '36px 0' }}>
+    <section id={id} style={{ background: tinted ? l.c.secondary : 'transparent', padding: '36px 0', ...style }}>
       <div className="sf-wrap" style={{ maxWidth: narrow ? 760 : undefined }}>
         {title && <h2 style={h2Style(l)}>{title}</h2>}
         {children}
@@ -266,11 +266,91 @@ export function HowItWorks({ l }: { l: Look }) {
   )
 }
 
-/** « Guide des tailles »: how to choose (by niche), plus the sizes this product really comes in (product page). */
-export function SizeGuide({ l, sizes }: { l: Look; sizes?: Array<{ name: string; values: Array<{ value: string; available: boolean }> }> }) {
-  const wa = waLink(l.store.whatsapp, 'Bonjour, j’ai une question sur les tailles : ')
+/** What the size guide table needs: the guide, the size option's name, the buyer's pick, the sold-out sizes. */
+export interface SizeGuideTableData { guide: PublicSizeGuide; sizeLabel: string; chosen?: string; soldOut: Set<string> }
+
+/**
+ * The merchant's table (sizes × measurements in cm), used by the « Guide des tailles » section and by
+ * the modal: sticky size column, horizontal scroll, row of the chosen size highlighted, sold-out sizes
+ * marked « épuisé », then « Comment mesurer » (text, image).
+ */
+export function SizeGuideTable({ l, data }: { l: Look; data: SizeGuideTableData }) {
+  const { c } = l
+  const { guide, sizeLabel, chosen, soldOut } = data
+  const current = sizeGuideRowIndex(guide, chosen)
+  const line = `1px solid ${c.text}1f`
+  const cell: CSSProperties = { padding: '10px 12px', borderBottom: line, textAlign: 'center', whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }
+  const sticky: CSSProperties = { position: 'sticky', left: 0, zIndex: 1, textAlign: 'left', fontWeight: 700 }
   return (
-    <Block l={l} id="guide-des-tailles" title={<span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}><Ruler size={20} />{BLOCK_TITLES.size_guide}</span>} narrow>
+    <div>
+      {current >= 0 && <p style={{ margin: '0 0 10px', fontSize: 13, opacity: 0.8 }}>La ligne surlignée correspond à la taille choisie ({guide.rows[current].size}).</p>}
+      <div tabIndex={0} role="region" aria-label="Tableau des tailles, défilement horizontal" style={{ overflowX: 'auto', border: line, borderRadius: Math.max(l.t.radius, 6) }}>
+        <table style={{ borderCollapse: 'separate', borderSpacing: 0, width: '100%', fontSize: 14 }}>
+          <thead>
+            <tr>
+              <th scope="col" style={{ ...cell, ...sticky, background: c.secondary }}>{sizeLabel}</th>
+              {guide.columns.map((col) => <th key={col.key} scope="col" style={{ ...cell, background: c.secondary, fontWeight: 700 }}>{col.label}</th>)}
+            </tr>
+          </thead>
+          <tbody>
+            {guide.rows.map((r, i) => {
+              const on = i === current
+              const out = soldOut.has(r.size.trim().toLowerCase())
+              const bg = on ? c.primary : c.background
+              const fg = on ? readable(c.primary) : c.text
+              return (
+                <tr key={r.size} aria-current={on ? 'true' : undefined} style={{ background: bg, color: fg, fontWeight: on ? 700 : 400 }}>
+                  <th scope="row" style={{ ...cell, ...sticky, background: bg, color: fg }}>
+                    {r.size}
+                    {out && <span style={{ marginInlineStart: 6, fontSize: 11, fontWeight: 600, opacity: 0.75, textTransform: 'lowercase' }}>épuisé</span>}
+                  </th>
+                  {guide.columns.map((col) => <td key={col.key} style={{ ...cell, opacity: out && !on ? 0.6 : 1 }}>{r.values?.[col.key] ?? '–'}</td>)}
+                </tr>
+              )
+            })}
+          </tbody>
+        </table>
+      </div>
+      {(guide.how_to_measure || guide.image_url) && (
+        <div style={{ marginTop: 18 }}>
+          <h3 style={{ margin: '0 0 8px', fontSize: 15, fontWeight: 700 }}>Comment mesurer</h3>
+          {guide.how_to_measure && <p style={{ margin: 0, lineHeight: 1.6, whiteSpace: 'pre-line', fontSize: 14, opacity: 0.9 }}>{guide.how_to_measure}</p>}
+          {guide.image_url && (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={guide.image_url} alt="Comment prendre les mesures" loading="lazy"
+              style={{ display: 'block', width: '100%', maxWidth: 420, height: 'auto', marginTop: 12, borderRadius: l.t.imgRadius, background: c.secondary }} />
+          )}
+        </div>
+      )}
+    </div>
+  )
+}
+
+/**
+ * « Guide des tailles ». With `table` (one clear product with a guide and a size option: landing page,
+ * product page): the merchant's real table. Otherwise (no guide, store home with several products):
+ * how to choose (by niche), plus the sizes this product really comes in (product page).
+ */
+export function SizeGuide({ l, sizes, table }: {
+  l: Look; sizes?: Array<{ name: string; values: Array<{ value: string; available: boolean }> }>; table?: SizeGuideTableData
+}) {
+  const wa = waLink(l.store.whatsapp, 'Bonjour, j’ai une question sur les tailles : ')
+  if (table) {
+    return (
+      // scroll-margin: the « Guide des tailles » link scrolls here, below the sticky header (64 px).
+      <Block l={l} id={SIZE_GUIDE_SECTION_ID} style={{ scrollMarginTop: 72, outline: 'none' }} title={<span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}><Ruler size={20} />{BLOCK_TITLES.size_guide}</span>} narrow>
+        <p style={{ margin: '0 0 14px', lineHeight: 1.6 }}>
+          Toutes les mesures sont en cm.{' '}
+          {wa
+            ? <>Un doute entre deux tailles ? <a href={wa} target="_blank" rel="noopener noreferrer" style={{ color: l.c.primary, fontWeight: 700 }}>Écrivez-nous sur WhatsApp.</a></>
+            : 'Un doute ? Indiquez-le lors de la confirmation de votre commande.'}
+        </p>
+        <SizeGuideTable l={l} data={table} />
+      </Block>
+    )
+  }
+  return (
+    <Block l={l} id={SIZE_GUIDE_SECTION_ID} title={<span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}><Ruler size={20} />{BLOCK_TITLES.size_guide}</span>} narrow>
       <p style={{ margin: '0 0 12px', lineHeight: 1.6 }}>
         {sizeGuideIntro(profileIdOf(l.store))}{' '}
         {wa ? <a href={wa} target="_blank" rel="noopener noreferrer" style={{ color: l.c.primary, fontWeight: 700 }}>{sizeGuideHelp(true)}</a> : sizeGuideHelp(false)}

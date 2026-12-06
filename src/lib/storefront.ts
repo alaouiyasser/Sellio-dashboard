@@ -155,6 +155,14 @@ export function sizeGuideOf(p: PublicProduct): { guide: PublicSizeGuide; option:
   const option = sizeOptions(p)[0]
   return option ? { guide: g, option } : null
 }
+/**
+ * Sizes of the option that are sold out in every combination (lowercased, trimmed): same rule as the
+ * size chips of the « Guide des tailles » section (valueAvailable with nothing else chosen). A guide
+ * size the product does not sell at all is not in the option, so it is never marked.
+ */
+export function soldOutSizes(p: PublicProduct, option: OptionDef): Set<string> {
+  return new Set(option.values.filter((v) => !valueAvailable(p, {}, option.name, v)).map((v) => v.trim().toLowerCase()))
+}
 /** Index of the guide row of the size the buyer picked (case and spaces ignored), else -1. */
 export const sizeGuideRowIndex = (g: PublicSizeGuide, chosen: string | undefined): number => {
   const k = (chosen ?? '').trim().toLowerCase()

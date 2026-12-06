@@ -39,6 +39,9 @@ export function sizeGuideIntro(niche: StoreProfile): string {
   }
 }
 /** Last line of the size guide: where to ask when in doubt. */
+/** Anchor of the « Guide des tailles » section (the link next to the size option scrolls to it). */
+export const SIZE_GUIDE_SECTION_ID = 'guide-des-tailles'
+
 export const sizeGuideHelp = (hasWhatsapp: boolean) => hasWhatsapp
   ? 'Un doute entre deux tailles ? Demandez-nous sur WhatsApp avant de commander.'
   : 'Un doute ? Indiquez-le lors de la confirmation de votre commande.'
