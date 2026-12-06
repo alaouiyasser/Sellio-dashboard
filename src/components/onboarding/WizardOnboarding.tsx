@@ -171,7 +171,7 @@ export default function WizardOnboarding({ tenantId, onComplete, carrierOnly = f
       await supabase.from('tenants').update({ delivery_provider: deliveryProvider }).eq('id', tenantId)
       toast.success(tx("Livraison configuree"))
       setStep(6)
-    } catch (e: any) { toast.error(e.message) } finally { setLoading(false) }
+    } catch (e: any) { toast.error(tx(e.message)) } finally { setLoading(false) }
   }
 
   async function finishOnboarding() {
@@ -374,7 +374,7 @@ export default function WizardOnboarding({ tenantId, onComplete, carrierOnly = f
             if (!c || c.method !== 'api' || c.fields.length === 0) return null
             return (
               <div style={{ marginBottom: 12 }}>
-                <IntegrationFields item={c} form={carrierForm} onChange={(k, v) => setCarrierForm((f) => ({ ...f, [k]: v }))} />
+                <IntegrationFields item={c} form={carrierForm} tenantId={tenantId} onChange={(k, v) => setCarrierForm((f) => ({ ...f, [k]: v }))} />
               </div>
             )
           })()}

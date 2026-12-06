@@ -71,7 +71,7 @@ export interface IntegrationItem {
   action?: { label: string; url: string }
   /** Step-by-step setup with values to copy (webhook URLs…). */
   guide?: SetupGuide | null
-  /** Elite: this merchant's own webhook URL (null when the server could not prepare it). */
+  /** Elite: this merchant's own webhook URL (null until the Elite form was opened once). */
   webhookUrl?: string | null
 }
 
@@ -112,6 +112,10 @@ export function readStoreReturn(): { store: 'youcan' | 'woocommerce' | 'shopify'
 
 export const connectIntegration = (tid: string, slug: string, credentials: Record<string, string>) =>
   req(`/api/integrations/${tid}/${slug}/connect`, { method: 'POST', body: JSON.stringify({ credentials }) })
+
+/** This merchant's Elite webhook URL, created on first call (before any token), then always the same. */
+export const fetchEliteWebhook = (tid: string) =>
+  req(`/api/integrations/${tid}/elite/webhook`).then((d) => d.webhookUrl as string)
 
 /** New Elite webhook URL: the previous one stops working at once. */
 export const rotateEliteWebhook = (tid: string) =>
