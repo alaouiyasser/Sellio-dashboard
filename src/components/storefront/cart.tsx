@@ -12,9 +12,11 @@ import {
 } from '@/lib/storefront'
 import { Img, btnStyle, ghostBtnStyle, type Look } from './kit'
 import { CityField, EMPTY_CITY, type CityValue } from './CityField'
+import { orderAttribution, productEvent, track, trackPurchase } from '@/lib/meta-pixel'
 
 export interface CartLine {
-  variantId: string; productSlug: string; name: string; variantLabel: string; unitPrice: number
+  /** productId: absent from carts saved before the Meta pixel (only used for its content_ids). */
+  variantId: string; productId?: string; productSlug: string; name: string; variantLabel: string; unitPrice: number
   image: string | null; quantity: number; offers: BundleOffer[]
 }
 
@@ -136,7 +138,7 @@ export function CartDrawer({ l, preview }: { l: Look; preview: boolean }) {
               <span>Sous-total</span><span>{fmtDh(cart.total)}</span>
             </div>
             <OrderForm l={l} preview={preview} lines={cart.lines.map((x) => ({ variantId: x.variantId, quantity: x.quantity }))}
-              total={cart.total} onDone={() => cart.clear()} />
+              total={cart.total} onDone={() => cart.clear()} contentIds={cart.lines.map((x) => x.productId ?? '')} />
           </>
         )}
       </div>
@@ -172,8 +174,10 @@ const ADDRESS_FIELD = { key: 'address', label: 'Adresse', type: 'text', autoComp
 
 const newId = () => (typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : null)
 
-export function OrderForm({ l, preview, lines, total, onDone, slug }: {
+export function OrderForm({ l, preview, lines, total, onDone, slug, contentIds = [] }: {
   l: Look; preview: boolean; lines: OrderLine[]; total: number; onDone?: () => void; slug?: string
+  /** Product ids of the lines, for the Meta pixel's content_ids (same ids as the API's CAPI events). */
+  contentIds?: string[]
 }) {
   const storeSlug = slug ?? l.store.slug
   // No city is prefilled (not even the store's own): a buyer elsewhere would pay the wrong delivery fee.
@@ -185,6 +189,14 @@ export function OrderForm({ l, preview, lines, total, onDone, slug }: {
   const [done, setDone] = useState<{ total: number | null; shippingFee: number | null } | null>(null)
   // One id per filled form: a retry or a double click is the same order (API: clientOrderId).
   const clientOrderId = useRef<string | null>(null)
+  // Meta pixel: InitiateCheckout once, at the first interaction with this form (no-op without the merchant's pixel).
+  const checkoutTracked = useRef(false)
+  const items = lines.reduce((n, x) => n + x.quantity, 0)
+  const startCheckout = () => {
+    if (checkoutTracked.current || preview) return
+    checkoutTracked.current = true
+    track('InitiateCheckout', productEvent(contentIds, total, items))
+  }
 
   // Delivery fee: asked to the API (same calculation as the order), for this cart and this city.
   const reqKey = `${JSON.stringify(lines)}|${city.key ?? ''}`
@@ -240,10 +252,14 @@ export function OrderForm({ l, preview, lines, total, onDone, slug }: {
     try {
       const res = await fetch(ordersUrl(storeSlug), {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ...check.body, clientOrderId: clientOrderId.current, sellio_hp: hp }),
+        // fbp / fbc / page URL only when the merchant's pixel is on (body only, never the URL).
+        body: JSON.stringify({ ...check.body, clientOrderId: clientOrderId.current, sellio_hp: hp, ...orderAttribution() }),
       })
-      const data = await res.json().catch(() => ({})) as { ok?: boolean; total?: number; shippingFee?: number; duplicate?: boolean; message?: string; field?: string }
+      const data = await res.json().catch(() => ({})) as { ok?: boolean; total?: number; shippingFee?: number; duplicate?: boolean; message?: string; field?: string; metaEventId?: string }
       if (res.ok && data.ok) {
+        // Purchase only after the API accepted the order, with ITS event id (deduplicated with the API's CAPI Purchase).
+        // No id back (pixel off, blocked order) → nothing fires.
+        trackPurchase(data, contentIds, payable ?? total, items)
         clientOrderId.current = null
         setDone({ total: typeof data.total === 'number' ? data.total : null, shippingFee: typeof data.shippingFee === 'number' ? data.shippingFee : null })
         setV((x) => ({ ...x, address: '' }))
@@ -270,7 +286,7 @@ export function OrderForm({ l, preview, lines, total, onDone, slug }: {
     </label>
   )
   return (
-    <form onSubmit={submit} noValidate style={{ display: 'grid', gap: 12 }}>
+    <form onSubmit={submit} onFocus={startCheckout} onInput={startCheckout} noValidate style={{ display: 'grid', gap: 12 }}>
       {FIELDS.map(field)}
       <CityField l={l} value={city} error={err('city')} errorId="sf-err-city"
         onChange={(c) => { setCity(c); if (errors.city) setErrors((x) => ({ ...x, city: undefined })) }} />

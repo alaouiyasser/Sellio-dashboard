@@ -32,8 +32,9 @@ export interface PublicProduct {
   /** Not selected by the public API today; « Nouveautés » shows only when it is. */
   created_at?: string | null
 }
-export interface StorePageData { store: PublicStore; categories: PublicCategory[]; products: PublicProduct[]; preview: boolean }
-export interface ProductPageData { store: PublicStore; product: PublicProduct; preview: boolean }
+/** metaPixelId: the merchant's Meta pixel, present only when it is ON (API: modules/meta-pixel). */
+export interface StorePageData { store: PublicStore; categories: PublicCategory[]; products: PublicProduct[]; preview: boolean; metaPixelId?: string }
+export interface ProductPageData { store: PublicStore; product: PublicProduct; preview: boolean; metaPixelId?: string }
 
 // ─── Look ────────────────────────────────────────────────────────────────────
 
