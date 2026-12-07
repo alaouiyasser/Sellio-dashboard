@@ -4,7 +4,7 @@ import { test, beforeEach } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import {
-  attributionIds, fbcFromFbclid, installFbq, orderAttribution, pixelActive, pixelToLoad, productEvent, readCookie, track,
+  attributionIds, fbcFromFbclid, installFbq, orderAttribution, pixelActive, pixelToLoad, productEvent, readCookie, track, trackPurchase,
 } from '../src/lib/meta-pixel.ts'
 
 // ─── Minimal browser ─────────────────────────────────────────────────────────────────────────
@@ -74,4 +74,16 @@ test('fbp / fbc: cookies first; no _fbc but ?fbclid= → fb.1.<ms>.<fbclid>; sen
   assert.match(globalThis.document.cookie, /^_fbc=fb\.1\.\d{13}\.IwAR0abc; path=\/; max-age=7776000; SameSite=Lax; Secure$/)   // kept for later pages
   globalThis.document.cookie = '_fbp=fb.1.1733499999000.42; _fbc=fb.1.1733500000000.IwAR0abc'
   assert.deepEqual(orderAttribution(), { fbp: 'fb.1.1733499999000.42', fbc: 'fb.1.1733500000000.IwAR0abc', eventSourceUrl: 'https://sara.sellioagency.store/products/riggs?fbclid=IwAR0abc' })
+})
+
+test('Purchase after the order: only with the API\'s metaEventId; an answer without one (blocked order, pixel off) fires nothing', () => {
+  installFbq('1234567890123456')
+  const before = globalThis.fbq.queue.length
+  assert.equal(trackPurchase({ ok: true, total: 448 }, ['P1'], 448, 1), false)                         // blocked order: no id
+  assert.equal(trackPurchase({ ok: true, duplicate: true }, ['P1'], 448, 1), false)                   // duplicate without id
+  assert.equal(trackPurchase({ ok: true, total: 448, metaEventId: 'not-an-id' }, ['P1'], 448, 1), false)
+  assert.equal(globalThis.fbq.queue.length, before)
+  const id = 'purchase_aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
+  assert.equal(trackPurchase({ ok: true, duplicate: true, metaEventId: id }, ['P1'], 448, 1), true)   // duplicate WITH id fires
+  assert.deepEqual(globalThis.fbq.queue.at(-1), ['track', 'Purchase', { content_ids: ['P1'], content_type: 'product', value: 448, currency: 'MAD', num_items: 1 }, { eventID: id }])
 })

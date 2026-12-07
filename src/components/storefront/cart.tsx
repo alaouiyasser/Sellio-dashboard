@@ -12,7 +12,7 @@ import {
 } from '@/lib/storefront'
 import { Img, btnStyle, ghostBtnStyle, type Look } from './kit'
 import { CityField, EMPTY_CITY, type CityValue } from './CityField'
-import { orderAttribution, productEvent, track } from '@/lib/meta-pixel'
+import { orderAttribution, productEvent, track, trackPurchase } from '@/lib/meta-pixel'
 
 export interface CartLine {
   /** productId: absent from carts saved before the Meta pixel (only used for its content_ids). */
@@ -257,9 +257,9 @@ export function OrderForm({ l, preview, lines, total, onDone, slug, contentIds =
       })
       const data = await res.json().catch(() => ({})) as { ok?: boolean; total?: number; shippingFee?: number; duplicate?: boolean; message?: string; field?: string; metaEventId?: string }
       if (res.ok && data.ok) {
-        // Purchase only after the API accepted the order (a duplicate answer too), with ITS event id: the API sends the
-        // same Purchase by CAPI with this id and Meta keeps one. No id back (pixel off, older answer) → no Purchase.
-        if (data.metaEventId) track('Purchase', productEvent(contentIds, typeof data.total === 'number' ? data.total : payable ?? total, items), data.metaEventId)
+        // Purchase only after the API accepted the order, with ITS event id (deduplicated with the API's CAPI Purchase).
+        // No id back (pixel off, blocked order) → nothing fires.
+        trackPurchase(data, contentIds, payable ?? total, items)
         clientOrderId.current = null
         setDone({ total: typeof data.total === 'number' ? data.total : null, shippingFee: typeof data.shippingFee === 'number' ? data.shippingFee : null })
         setV((x) => ({ ...x, address: '' }))

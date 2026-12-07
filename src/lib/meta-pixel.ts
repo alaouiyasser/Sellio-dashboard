@@ -87,6 +87,17 @@ export function track(event: 'PageView' | 'ViewContent' | 'AddToCart' | 'Initiat
   try { win()!.fbq!('track', event, params ?? {}, ...(eventId ? [{ eventID: eventId }] : [])) } catch { /* never breaks the page */ }
 }
 
+/**
+ * After POST /s/<slug>/orders answered ok (a duplicate answer too): Purchase with the API's event id, the same id the
+ * API sends by CAPI. No id in the answer (pixel off, blacklisted customer's order, older API) → nothing fires.
+ */
+export function trackPurchase(answer: { metaEventId?: unknown; total?: unknown }, contentIds: Array<string | null | undefined>, fallbackValue: number, numItems: number): boolean {
+  const id = typeof answer.metaEventId === 'string' && /^purchase_[0-9a-f-]{36}$/.test(answer.metaEventId) ? answer.metaEventId : null
+  if (!id || !pixelActive()) return false
+  track('Purchase', productEvent(contentIds, typeof answer.total === 'number' ? answer.total : fallbackValue, numItems), id)
+  return true
+}
+
 /** Extra fields of POST /s/<slug>/orders when the pixel is on: {} otherwise (the API ignores them without a pixel anyway). */
 export function orderAttribution(): { fbp?: string; fbc?: string; eventSourceUrl?: string } {
   if (!pixelActive()) return {}
