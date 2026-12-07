@@ -13,6 +13,7 @@ import {
 import { addedToast, OrderForm, Qty, useCart } from './cart'
 import { SizeGuideLink } from './SizeGuideModal'
 import { SIZE_GUIDE_SECTION_ID } from '@/lib/store-blocks'
+import { productEvent, track } from '@/lib/meta-pixel'
 import {
   Benefits, Block, Delivery, Faq, Footer, Gallery, HowItWorks, HowToUse, Img, Price, SizeGuide, Trust,
   btnStyle, ghostBtnStyle, lookOf, priceOf, type Look,
@@ -58,13 +59,19 @@ export default function ProductView({ store, product: p, base, preview }: { stor
       : !variant ? 'Cette combinaison n’est pas disponible.'
         : soldOut ? 'En rupture de stock' : null
 
+  // Meta pixel (no-op unless the merchant's pixel is loaded on this page): one ViewContent per product shown.
+  useEffect(() => {
+    track('ViewContent', { ...productEvent([p.id], priceOf(p).price), content_name: p.name })
+  }, [p])
+
   const addToCart = () => {
     if (!cart || !variant || !canBuy) return
     const ok = cart.add({
-      variantId: variant.id, productSlug: p.slug, name: p.name, variantLabel: variantLabelOf(variant.options, defs),
+      variantId: variant.id, productId: p.id, productSlug: p.slug, name: p.name, variantLabel: variantLabelOf(variant.options, defs),
       unitPrice: variant.price, image: variant.imageUrl ?? p.images?.[0] ?? null, quantity: qty, offers: p.bundle_offers ?? [],
     })
     addedToast(ok, p.name, () => cart.setOpen(true))
+    if (ok) track('AddToCart', { ...productEvent([p.id], lineTotal(variant.price, qty, p.bundle_offers), qty), content_name: p.name })
   }
 
   // ─── Pieces ────────────────────────────────────────────────────────────────
@@ -190,7 +197,7 @@ export default function ProductView({ store, product: p, base, preview }: { stor
             <div style={{ display: 'grid', gap: 18 }}>
               {chooser}
               {cartButton}
-              <OrderForm l={l} preview={preview} lines={canBuy ? [{ variantId: variant!.id, quantity: qty }] : []} total={total} />
+              <OrderForm l={l} preview={preview} lines={canBuy ? [{ variantId: variant!.id, quantity: qty }] : []} total={total} contentIds={[p.id]} />
             </div>
           </Block>
         )
