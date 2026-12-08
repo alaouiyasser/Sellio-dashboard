@@ -1375,5 +1375,13 @@
  "Le téléphone utilise son son de notification habituel. Quand le tableau de bord est ouvert, une commande livrée joue un son d’encaissement.": "يستخدم الهاتف صوت الإشعارات المعتاد. عندما تكون لوحة التحكم مفتوحة، يُشغَّل صوت صندوق النقود عند توصيل طلب.",
  "à l’instant": "الآن",
  "il y a {0} min": "منذ {0} د",
- "il y a {0} h": "منذ {0} س"
+ "il y a {0} h": "منذ {0} س",
+ "Pages vues": "مشاهدات الصفحات",
+ "Produits vus": "مشاهدات المنتجات",
+ "Commandes / visites": "الطلبات / الزيارات",
+ "Visites": "الزيارات",
+ "Visiteurs": "الزوار",
+ "Visites de votre boutique": "زيارات متجرك",
+ "Comptées de façon anonyme, sans cookie. Vos propres visites depuis « Voir ma boutique » ne sont pas comptées. Chiffres indicatifs.": "تُحتسب بشكل مجهول، بدون ملفات تعريف الارتباط. زياراتك أنت من « عرض متجري » لا تُحتسب. أرقام تقريبية.",
+ "30 derniers jours": "آخر 30 يوما"
 }

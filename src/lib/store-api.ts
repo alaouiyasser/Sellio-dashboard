@@ -6,6 +6,7 @@ import { tx } from './i18n'
 import { authFetch } from './api-fetch'
 import { API_BASE } from './auth-client'
 import { STORE_ROOT_DOMAIN } from './storefront-host'
+import { ownerUrl } from './store-visits'
 
 // ─── Types (API rows) ────────────────────────────────────────────────────────
 
@@ -97,6 +98,13 @@ export interface Activation {
   request: { id: string; status: 'pending' | 'approved' | 'rejected'; reason: string | null; created_at: string; decided_at: string | null } | null
 }
 
+export interface VisitTotals { visits: number; pageViews: number; productViews: number; orders: number; conversionPct: number }
+export interface StoreVisitStats {
+  store: { online: boolean } | null
+  today: VisitTotals; last7: VisitTotals; last30: VisitTotals
+  series: { day: string; visits: number; pageViews: number; productViews: number; orders: number }[]
+}
+
 // ─── Calls ───────────────────────────────────────────────────────────────────
 
 export class StoreApiError extends Error { constructor(public status: number, message: string) { super(message) } }
@@ -116,6 +124,8 @@ const json = (method: string, body: unknown): RequestInit => ({ method, body: JS
 
 export const storeApi = {
   get: () => call<{ store: Store | null }>('/store').then((d) => d.store),
+  /** Visits of the online store (indicative): today / 7 / 30 days + 30-day series. */
+  visits: () => call<{ visits: StoreVisitStats }>('/store/visits').then((d) => d.visits),
   create: (b: StoreInput) => call<{ store: Store }>('/store', json('POST', b)).then((d) => d.store),
   update: (b: StoreInput) => call<{ store: Store }>('/store', json('PATCH', b)).then((d) => d.store),
 
@@ -205,6 +215,8 @@ export function storeUrlFor(base: string, slug: string, root: string = STORE_ROO
   return base.includes('{slug}') ? base.replace('{slug}', slug) : `${base}/${slug}`
 }
 export const storeUrl = (slug: string) => storeUrlFor(STORE_BASE, slug)
+/** « Voir ma boutique » for the merchant: same address + ?sellio_owner=1 (his device is then never counted as a visit). */
+export const ownerStoreUrl = (slug: string) => ownerUrl(storeUrl(slug))
 /** The owner's preview on the dashboard host (works while the store is draft/pending: it uses his session). */
 export const storePreviewUrl = (slug: string) => `${origin()}/storefront/${slug}`
 /** One link per product, for WhatsApp quick replies and ads. */

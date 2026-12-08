@@ -6,7 +6,7 @@
 import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
 import { AtSign, CheckCircle2, Clock, ExternalLink, Loader2, MessageCircle, XCircle } from 'lucide-react'
-import { storeApi, storeUrl, type Activation, type StoreStatus } from '@/lib/store-api'
+import { ownerStoreUrl, storeApi, storeUrl, type Activation, type StoreStatus } from '@/lib/store-api'
 import { tx } from '@/lib/i18n'
 import { CopyButton, btn, card, h2, muted } from './ui'
 
@@ -43,7 +43,7 @@ export default function ActivateStep({ slug, activeProducts, onStatus }: {
         <div style={{ ...card, borderColor: 'var(--success)' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, color: 'var(--success)', fontWeight: 700 }}><CheckCircle2 size={18} /> {tx('Votre boutique est en ligne')}</div>
           <div style={{ display: 'flex', gap: 8, marginTop: 12, flexWrap: 'wrap' }}>
-            <a href={storeUrl(slug)} target="_blank" rel="noreferrer" style={{ ...btn('primary'), textDecoration: 'none' }}><ExternalLink size={14} /> {tx('Voir ma boutique')}</a>
+            <a href={ownerStoreUrl(slug)} target="_blank" rel="noreferrer" style={{ ...btn('primary'), textDecoration: 'none' }}><ExternalLink size={14} /> {tx('Voir ma boutique')}</a>
             <CopyButton text={storeUrl(slug)} label={tx('Copier le lien')} />
           </div>
         </div>
