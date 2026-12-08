@@ -19,7 +19,7 @@ const EVENTS: { key: Event; label: () => string; hint: () => string }[] = [
   { key: 'confirmed', label: () => tx('Commande confirmée'),    hint: () => tx('Le client a confirmé sur WhatsApp.') },
   { key: 'canceled',  label: () => tx('Commande annulée'),      hint: () => tx('Annulée par le client ou automatiquement.') },
   { key: 'shipped',   label: () => tx('Commande expédiée'),     hint: () => tx('Remise au transporteur.') },
-  { key: 'delivered', label: () => tx('Commande livrée'),       hint: () => tx('Avec le montant en DH.') },
+  { key: 'delivered', label: () => tx('Commande livrée'),       hint: () => tx('Avec le montant.') },
   { key: 'returned',  label: () => tx('Commande retournée'),    hint: () => tx('Le colis revient chez vous.') },
 ]
 

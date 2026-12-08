@@ -42,11 +42,11 @@ const payload = (obj) => ({ json: () => (typeof obj === 'string' ? JSON.parse(ob
 
 test('sw: merchant payload → notification with its title, body, tag and link', async () => {
   const sw = loadSw()
-  await sw.push(payload({ kind: 'merchant', title: 'Commande livrée : 349 DH', body: 'Commande #1042', link: '/orders/abc', tag: 'sellio-delivered-abc' }))
+  await sw.push(payload({ kind: 'merchant', title: 'Commande livrée : 349 DH', body: 'Commande #1042', link: '/orders/abc', tag: 'order-abc-delivered' }))
   assert.equal(sw.shown.length, 1)
   assert.equal(sw.shown[0].title, 'Commande livrée : 349 DH')
   assert.equal(sw.shown[0].options.body, 'Commande #1042')
-  assert.equal(sw.shown[0].options.tag, 'sellio-delivered-abc')
+  assert.equal(sw.shown[0].options.tag, 'order-abc-delivered')
   assert.deepEqual({ ...sw.shown[0].options.data }, { link: '/orders/abc' })
   assert.equal('vibrate' in sw.shown[0].options, false)
 })
@@ -94,6 +94,29 @@ test('sw: click opens only relative links', async () => {
   await sw.click('/orders/abc')
   await sw.click('https://evil.com')
   assert.deepEqual(sw.opened, ['/orders/abc', '/dashboard'])
+})
+
+test('sw: takes over at once (skipWaiting even if caching fails, clients.claim, old caches deleted)', async () => {
+  const listeners = {}
+  const calls = []
+  const deleted = []
+  const self = {
+    addEventListener: (t, fn) => { listeners[t] = fn },
+    skipWaiting: () => { calls.push('skipWaiting') },
+    clients: { claim: () => { calls.push('claim') } },
+    registration: {},
+  }
+  const caches = {
+    open: async () => ({ addAll: async () => { throw new Error('offline.html 404') } }),
+    keys: async () => ['sellio-shell-v1', 'sellio-shell-v2'],
+    delete: async (k) => { deleted.push(k) },
+  }
+  vm.runInNewContext(readFileSync(new URL('../public/sw.js', import.meta.url), 'utf8'), { self, caches, console })
+  let p
+  listeners.install({ waitUntil: (x) => { p = x } }); await p
+  listeners.activate({ waitUntil: (x) => { p = x } }); await p
+  assert.deepEqual(calls, ['skipWaiting', 'claim'])
+  assert.deepEqual(deleted, ['sellio-shell-v1'])
 })
 
 // ─── Cash sound ─────────────────────────────────────────────────────────────────────────────

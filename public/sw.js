@@ -1,12 +1,18 @@
 // Sellio service worker: makes the dashboard installable and shows a small
 // offline page when there is no connection. It never caches API calls or
 // private pages: orders and money must always come fresh from the server.
-const CACHE = 'sellio-shell-v1'
+// v2: merchant order notifications (push with payload). Bumping the name also drops the v1 cache.
+const CACHE = 'sellio-shell-v2'
 const OFFLINE_URL = '/offline.html'
 const SHELL = [OFFLINE_URL, '/icons/icon-192.png', '/icons/icon-512.png']
 
 self.addEventListener('install', (event) => {
-  event.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()))
+  // Take over at once, even if the offline shell could not be cached: an old worker left in place
+  // would show founder text for merchant pushes.
+  event.waitUntil(
+    caches.open(CACHE).then((c) => c.addAll(SHELL)).catch(() => { /* offline page cached next time */ })
+      .then(() => self.skipWaiting())
+  )
 })
 
 self.addEventListener('activate', (event) => {
