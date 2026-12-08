@@ -24,34 +24,65 @@ self.addEventListener('fetch', (event) => {
   event.respondWith(fetch(req).catch(() => caches.match(OFFLINE_URL)))
 })
 
-// ─── Founder notifications (agents' reports, leads, alerts) ──────────────────
-// Pushes carry no payload: ask the API what to show for this device.
+// ─── Notifications ───────────────────────────────────────────────────────────
+// A push WITH a payload is a merchant order notification (encrypted by the API).
+// A push WITHOUT payload is the founder feed: ask the API what to show (unchanged).
+// Every push ends with showNotification, even on error: iOS revokes subscriptions after silent pushes.
+
+/** Only a relative path of this site: never «//host», never a full URL. */
+function safeLink(link, fallback) {
+  return typeof link === 'string' && /^\/(?!\/)[\w\-./?=&%#]*$/.test(link) ? link : fallback
+}
+
+function merchantNotification(data) {
+  let p = null
+  try { p = data.json() } catch (e) { /* unreadable payload: generic notification below */ }
+  const title = p && typeof p.title === 'string' && p.title ? p.title : 'Sellio'
+  const options = {
+    body: p && typeof p.body === 'string' ? p.body : '',
+    icon: '/icons/icon-192.png',
+    badge: '/icons/icon-192.png',
+    data: { link: safeLink(p && p.link, '/orders') },
+  }
+  if (p && typeof p.tag === 'string' && p.tag) options.tag = p.tag
+  return self.registration.showNotification(title, options)
+}
+
+async function founderNotification() {
+  let item = null
+  try {
+    const sub = await self.registration.pushManager.getSubscription()
+    if (sub) {
+      const res = await fetch('/api/push/latest', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ endpoint: sub.endpoint }),
+      })
+      if (res.ok) item = await res.json()
+    }
+  } catch (e) { /* show the generic notification below */ }
+  await self.registration.showNotification(item?.title || 'Sellio', {
+    body: item?.body || 'Jdid f la console Sellio',
+    icon: '/icons/icon-192.png',
+    badge: '/icons/icon-192.png',
+    data: { link: item?.link || '/admin/ops' },
+  })
+}
+
 self.addEventListener('push', (event) => {
   event.waitUntil((async () => {
-    let item = null
     try {
-      const sub = await self.registration.pushManager.getSubscription()
-      if (sub) {
-        const res = await fetch('/api/push/latest', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ endpoint: sub.endpoint }),
-        })
-        if (res.ok) item = await res.json()
-      }
-    } catch (e) { /* show the generic notification below */ }
-    await self.registration.showNotification(item?.title || 'Sellio', {
-      body: item?.body || 'Jdid f la console Sellio',
-      icon: '/icons/icon-192.png',
-      badge: '/icons/icon-192.png',
-      data: { link: item?.link || '/admin/ops' },
-    })
+      if (event.data) await merchantNotification(event.data)
+      else await founderNotification()
+    } catch (e) {
+      await self.registration.showNotification('Sellio', { icon: '/icons/icon-192.png', data: { link: '/dashboard' } })
+    }
   })())
 })
 
 self.addEventListener('notificationclick', (event) => {
   event.notification.close()
-  const url = (event.notification.data && event.notification.data.link) || '/admin/ops'
+  const url = safeLink(event.notification.data && event.notification.data.link, '/dashboard')
   event.waitUntil((async () => {
     const wins = await self.clients.matchAll({ type: 'window', includeUncontrolled: true })
     for (const w of wins) {

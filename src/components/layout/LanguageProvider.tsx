@@ -2,6 +2,7 @@
 
 import { createContext, Fragment, useContext, useEffect, useState } from 'react'
 import { setTxLocale } from '@/lib/i18n'
+import { syncPushLang } from '@/lib/merchant-push'
 import fr from '../../../messages/fr.json'
 import en from '../../../messages/en.json'
 import ar from '../../../messages/ar.json'
@@ -35,6 +36,7 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
     document.documentElement.dir = locale === 'ar' ? 'rtl' : 'ltr'
     document.documentElement.lang = locale
     localStorage.setItem('sellio-lang', locale)
+    syncPushLang(locale)   // phone notifications follow the dashboard language (no-op when off)
   }, [locale])
 
   setTxLocale(locale)   // before children render, so tx() follows the switch
