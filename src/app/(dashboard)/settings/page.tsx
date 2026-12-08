@@ -9,9 +9,10 @@ import { useTheme } from '@/components/layout/ThemeProvider'
 import { toast } from 'sonner'
 import WizardOnboarding from '@/components/onboarding/WizardOnboarding'
 import DevicesTab from '@/components/settings/DevicesTab'
+import NotificationsTab from '@/components/settings/NotificationsTab'
 import {
   Building2, Plug, MessageCircle, RotateCcw, AlertTriangle,
-  Smartphone, Check, X, Plus, ShieldCheck, Sun, Moon,
+  Smartphone, Check, X, Plus, ShieldCheck, Sun, Moon, Bell,
 } from 'lucide-react'
 
 import { tx } from '@/lib/i18n'
@@ -29,6 +30,7 @@ const labelStyle: React.CSSProperties = {
 
 const TABS_KEYS = [
   { key: 'general',  Icon: Building2, tk: 'settings.general' },
+  { key: 'notifications', Icon: Bell, tk: 'Notifications' },
   { key: 'security', Icon: ShieldCheck, tk: 'Securite' },
 ]
 
@@ -324,7 +326,7 @@ export default function SettingsPage() {
   const TABS     = TABS_KEYS.map(tab => ({
     key: tab.key,
     Icon: tab.Icon,
-    label: tab.key === 'security' ? 'Sécurité' : t(tab.tk),
+    label: tab.key === 'security' ? 'Sécurité' : tab.key === 'notifications' ? tx('Notifications') : t(tab.tk),
   }))
 
   const [loading,   setLoading]   = useState(true)
@@ -425,7 +427,9 @@ export default function SettingsPage() {
 
           {activeTab === 'security' && tenantId && <DevicesTab />}
 
-          {activeTab !== 'security' && (
+          {activeTab === 'notifications' && <NotificationsTab />}
+
+          {activeTab === 'general' && (
             <button onClick={handleSave} disabled={saving} style={{
               marginTop: 24, padding: '11px 24px', borderRadius: 10,
               background: 'var(--brand)', color: '#fff', border: 'none',

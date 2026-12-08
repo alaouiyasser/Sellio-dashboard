@@ -6,9 +6,10 @@ import { Bell } from 'lucide-react'
 import { authFetch } from '@/lib/api-fetch'
 import { API_BASE } from '@/lib/auth-client'
 
-import { tx, intlLocale } from '@/lib/i18n'
+import { tx, txLocale } from '@/lib/i18n'
 import { fmtDate } from '@/lib/tz'
-interface Notification { id: number; kind: string; title: string; body: string | null; link: string | null; urgent: boolean; read_at: string | null; created_at: string }
+import { cashSound, shouldRing } from '@/lib/cash-sound'
+interface Notification { id: number; kind: string; title: string; body: string | null; link: string | null; urgent: boolean; read_at: string | null; created_at: string; event?: string }
 
 async function api(path: string, init?: RequestInit) {
   const res = await authFetch(`${API_BASE}/api${path}`, { credentials: 'include', headers: { 'Content-Type': 'application/json' }, ...init })
@@ -19,10 +20,10 @@ async function api(path: string, init?: RequestInit) {
 
 function ago(iso: string) {
   const m = Math.round((Date.now() - Date.parse(iso)) / 60000)
-  if (m < 1) return 'à l’instant'
-  if (m < 60) return `il y a ${m} min`
+  if (m < 1) return tx('à l’instant')
+  if (m < 60) return tx('il y a {0} min', [m])
   const h = Math.round(m / 60)
-  if (h < 24) return `il y a ${h} h`
+  if (h < 24) return tx('il y a {0} h', [h])
   return fmtDate(iso, { day: 'numeric', month: 'short' })
 }
 
@@ -34,12 +35,22 @@ export default function NotificationBell() {
   const [open, setOpen] = useState(false)
   const [available, setAvailable] = useState(true)
   const box = useRef<HTMLDivElement>(null)
+  // Highest id seen so far: null until the first load (the first load never rings).
+  const seen = useRef<number | null>(null)
 
   async function load() {
-    try { const r = await api('/notifications'); setItems(r.notifications); setUnread(r.unread); setAvailable(true) }
+    try {
+      const r = await api(`/notifications?lang=${txLocale()}`)
+      const list: Notification[] = r.notifications
+      const top = list.reduce((m, n) => Math.max(m, n.id), 0)
+      if (shouldRing(seen.current, list)) cashSound.play()
+      seen.current = Math.max(seen.current ?? 0, top)
+      setItems(list); setUnread(r.unread); setAvailable(true)
+    }
     catch { setAvailable(false) }
   }
   useEffect(() => {
+    cashSound.unlockOnFirstClick()
     load()
     const t = setInterval(() => { if (document.visibilityState === 'visible') load() }, 60_000)
     return () => clearInterval(t)

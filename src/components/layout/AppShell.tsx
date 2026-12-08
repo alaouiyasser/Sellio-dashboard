@@ -4,6 +4,7 @@
 // pill, bell, avatar) and a 232px left menu with a "Réglages" group. On a phone the menu is a drawer.
 
 import { Suspense, useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { removePushOnLogout } from '@/lib/merchant-push'
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
 import {
@@ -124,6 +125,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
 
   async function logout() {
     const supabase = createClient()
+    await removePushOnLogout()   // this phone stops receiving this merchant's notifications (needs the session: before signOut)
     try {
       const { data } = await supabase.auth.getSession()
       const token = data.session?.access_token
