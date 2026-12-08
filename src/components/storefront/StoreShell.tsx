@@ -6,6 +6,8 @@ import { CartButton, CartDrawer, CartProvider } from './cart'
 import { Header, PreviewBanner, StoreStyles, WhatsappFloat, lookOf } from './kit'
 import { pixelToLoad } from '@/lib/meta-pixel'
 import MetaPixel from './MetaPixel'
+import StoreVisitBeacon from './StoreVisitBeacon'
+import { shouldCountVisits, visitPrivacyText } from '@/lib/store-visits'
 
 /** Frame of every store page: header (cart button on boutique / both), drawer, floating WhatsApp. */
 export default function StoreShell({ store, base, preview, metaPixelId, children }: { store: PublicStore; base: string; preview: boolean; metaPixelId?: string | null; children: ReactNode }) {
@@ -13,15 +15,19 @@ export default function StoreShell({ store, base, preview, metaPixelId, children
   const cart = hasCart(store)
   // base "" = served on <slug>.sellioagency.store (storeBasePath). No id → no pixel component, no script.
   const pixel = pixelToLoad({ metaPixelId, preview, onStoreHost: base === '' })
+  // Anonymous visits: buyers' pages on the store's own address only (never the dashboard host, never a preview).
+  const countVisits = shouldCountVisits({ preview, onStoreHost: base === '' })
   return (
     <CartProvider slug={store.slug} enabled={cart}>
       <link rel="stylesheet" href={FONTS_HREF} />
       <StoreStyles l={l} />
       <div className="sf-root" dir="ltr" lang="fr">
         {pixel && <MetaPixel pixelId={pixel} />}
+        {countVisits && <StoreVisitBeacon slug={store.slug} />}
         {preview && <PreviewBanner />}
         <Header l={l} cart={cart ? <CartButton l={l} /> : undefined} />
         <main>{children}</main>
+        {countVisits && <p style={{ margin: 0, padding: '10px 16px 18px', fontSize: 11, opacity: 0.55, textAlign: 'center' }}>{visitPrivacyText('fr')}</p>}
         {cart && <CartDrawer l={l} preview={preview} />}
         {showWhatsappButton(store) && <WhatsappFloat l={l} />}
       </div>

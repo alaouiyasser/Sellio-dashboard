@@ -1371,5 +1371,13 @@
  "à l’instant": "just now",
  "il y a {0} min": "{0} min ago",
  "il y a {0} h": "{0} h ago",
- "Notifications": "Notifications"
+ "Notifications": "Notifications",
+ "Pages vues": "Page views",
+ "Produits vus": "Product views",
+ "Commandes / visites": "Orders / visits",
+ "Visites": "Visits",
+ "Visiteurs": "Visitors",
+ "Visites de votre boutique": "Visits to your store",
+ "Comptées de façon anonyme, sans cookie. Vos propres visites depuis « Voir ma boutique » ne sont pas comptées. Chiffres indicatifs.": "Counted anonymously, without cookies. Your own visits from “View my store” are not counted. Indicative figures.",
+ "30 derniers jours": "Last 30 days"
 }

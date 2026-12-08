@@ -1373,5 +1373,13 @@
  "Le téléphone utilise son son de notification habituel. Quand le tableau de bord est ouvert, une commande livrée joue un son d’encaissement.": "El teléfono usa su sonido de notificación habitual. Con el panel abierto, un pedido entregado suena como una caja registradora.",
  "à l’instant": "ahora mismo",
  "il y a {0} min": "hace {0} min",
- "il y a {0} h": "hace {0} h"
+ "il y a {0} h": "hace {0} h",
+ "Pages vues": "Páginas vistas",
+ "Produits vus": "Productos vistos",
+ "Commandes / visites": "Pedidos / visitas",
+ "Visites": "Visitas",
+ "Visiteurs": "Visitantes",
+ "Visites de votre boutique": "Visitas a tu tienda",
+ "Comptées de façon anonyme, sans cookie. Vos propres visites depuis « Voir ma boutique » ne sont pas comptées. Chiffres indicatifs.": "Contadas de forma anónima, sin cookies. Tus propias visitas desde «Ver mi tienda» no se cuentan. Cifras orientativas.",
+ "30 derniers jours": "Últimos 30 días"
 }
