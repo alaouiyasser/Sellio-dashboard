@@ -1316,11 +1316,9 @@
  "Mesurez vos publicités Facebook et Instagram sur votre boutique Sellio : le pixel dans le navigateur et l’API Conversions côté serveur, sans doublons.": "Mide tus anuncios de Facebook e Instagram en tu tienda Sellio: el píxel en el navegador y la API de conversiones en el servidor, sin duplicados.",
  "Impossible de charger le pixel Meta.": "No se pudo cargar el píxel de Meta.",
  "Identifiant du pixel": "ID del píxel",
- "Token d’accès (API Conversions)": "Token de acceso (API de conversiones)",
  "Token enregistré — laissez vide pour le garder": "Token guardado: déjalo vacío para conservarlo",
  "Code d’événement test (facultatif)": "Código de evento de prueba (opcional)",
  "Activer le pixel sur ma boutique": "Activar el píxel en mi tienda",
- "PageView, ViewContent, AddToCart, InitiateCheckout et Purchase. Purchase part aussi du serveur, avec le même identifiant d’événement.": "PageView, ViewContent, AddToCart, InitiateCheckout y Purchase. Purchase también se envía desde el servidor, con el mismo ID de evento.",
  "Envoyer l’événement « commande confirmée »": "Enviar el evento « pedido confirmado »",
  "Événement personnalisé ConfirmedOrder quand le client confirme sur WhatsApp (commandes de moins de 7 jours).": "Evento personalizado ConfirmedOrder cuando el cliente confirma por WhatsApp (pedidos de menos de 7 días).",
  "Envoyer un événement test": "Enviar un evento de prueba",
@@ -1338,5 +1336,12 @@
  "Enregistrez d’abord l’identifiant du pixel": "Guarda primero el ID del píxel",
  "Ajoutez un code d’événement test (Gestionnaire d’événements → Tester les événements)": "Añade un código de evento de prueba (Administrador de eventos → Probar eventos)",
  "Ajoutez le token d’accès de l’API Conversions": "Añade el token de acceso de la API de conversiones",
- "Trop de tests, réessayez dans une minute": "Demasiadas pruebas, inténtalo de nuevo en un minuto"
+ "Trop de tests, réessayez dans une minute": "Demasiadas pruebas, inténtalo de nuevo en un minuto",
+ "Token d’accès (API Conversions, facultatif)": "Token de acceso (API de conversiones, opcional)",
+ "PageView, ViewContent, AddToCart, InitiateCheckout et Purchase dans le navigateur. Avec le token, Purchase part aussi du serveur, avec le même identifiant d’événement.": "PageView, ViewContent, AddToCart, InitiateCheckout y Purchase en el navegador. Con el token, Purchase también se envía desde el servidor, con el mismo ID de evento.",
+ "Pixel actif dans le navigateur uniquement. Ajoutez le token d’accès pour envoyer aussi les événements depuis le serveur (API Conversions).": "Píxel activo solo en el navegador. Añade el token de acceso para enviar también los eventos desde el servidor (API de conversiones).",
+ "Nécessite le token d’accès : cet événement est envoyé depuis le serveur (API Conversions).": "Requiere el token de acceso: este evento se envía desde el servidor (API de conversiones).",
+ "L’événement test passe par l’API Conversions : enregistrez d’abord le token d’accès.": "El evento de prueba pasa por la API de conversiones: guarda primero el token de acceso.",
+ "À utiliser seulement pendant vos tests : tant qu’un code est enregistré, les événements envoyés par le serveur sont marqués comme tests (Meta demande de le retirer ensuite). Il est supprimé automatiquement 24 h après son enregistrement.": "Úsalo solo durante tus pruebas: mientras haya un código guardado, los eventos enviados desde el servidor se marcan como pruebas (Meta pide quitarlo después). Se elimina automáticamente 24 h después de guardarlo.",
+ "Code test actif jusqu’au {0}": "Código de prueba activo hasta el {0}"
 }

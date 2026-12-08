@@ -1,6 +1,7 @@
 'use client'
-// « Meta Pixel » — the merchant's pixel on his Sellio store (browser) + the Conversions API (server, same event ids).
-// Same frame as ShipModeCard. The token is never shown back: only « token enregistré ».
+// « Meta Pixel » — the merchant's pixel on their Sellio store (browser) + the Conversions API (server, same event ids).
+// Same frame as ShipModeCard. The token is never shown back: only « token enregistré ». The token is optional:
+// without it the pixel runs in the browser only, and the server-only features (ConfirmedOrder, test event) are off.
 import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
 import { Loader2, Send } from 'lucide-react'
@@ -24,24 +25,29 @@ export default function MetaPixelCard({ tenantId }: { tenantId: string }) {
   const [busy, setBusy] = useState(false)
   const [testing, setTesting] = useState(false)
   const [result, setResult] = useState<MetaTestResult | null>(null)
+  const [idTouched, setIdTouched] = useState(false)
 
   function load(s: MetaPixelSettings) {
-    setSaved(s); setPixelId(s.pixelId ?? ''); setTestCode(s.testEventCode ?? ''); setEnabled(s.enabled); setConfirmedEvent(s.sendConfirmedEvent); setToken('')
+    setSaved(s); setPixelId(s.pixelId ?? ''); setTestCode(s.testEventCode ?? ''); setEnabled(s.enabled); setConfirmedEvent(s.sendConfirmedEvent); setToken(''); setIdTouched(false)
   }
   useEffect(() => { fetchMetaPixel(tenantId).then(load).catch(() => setFailed(true)) }, [tenantId])
 
   const cleanId = pixelId.replace(/\s/g, '')
   const idOk = PIXEL_ID_RE.test(cleanId)
+  // A token saved, or one typed now: the server-side features (Conversions API) can be used.
+  const tokenReady = !!saved?.hasToken || token.trim() !== ''
+  // « Commande confirmée » is sent by the server only: never ON without a token.
+  const confirmedOn = tokenReady && confirmedEvent
   const dirty = !!saved && (cleanId !== (saved.pixelId ?? '') || token.trim() !== '' || testCode.trim() !== (saved.testEventCode ?? '')
-    || enabled !== saved.enabled || confirmedEvent !== saved.sendConfirmedEvent)
+    || enabled !== saved.enabled || confirmedOn !== saved.sendConfirmedEvent)
+  const idError = errors.pixelId ?? (idTouched && cleanId !== '' && !idOk ? tx("Identifiant du pixel invalide (chiffres uniquement)") : undefined)
 
   async function save() {
     if (busy || !dirty) return
-    if (!idOk) { setErrors({ pixelId: tx("Identifiant du pixel invalide (chiffres uniquement)") }); return }
-    if (enabled && !token.trim() && !saved?.hasToken) { setErrors({ accessToken: tx("Ajoutez le token d’accès de l’API Conversions pour activer le pixel") }); return }
+    if (!idOk) { setIdTouched(true); setErrors({ pixelId: tx("Identifiant du pixel invalide (chiffres uniquement)") }); return }
     setErrors({}); setBusy(true)
     try {
-      load(await saveMetaPixel(tenantId, { pixelId: cleanId, accessToken: token.trim() || undefined, testEventCode: testCode.trim(), enabled, sendConfirmedEvent: confirmedEvent }))
+      load(await saveMetaPixel(tenantId, { pixelId: cleanId, accessToken: token.trim() || undefined, testEventCode: testCode.trim(), enabled, sendConfirmedEvent: confirmedOn }))
       toast.success(tx("Pixel Meta enregistré"))
     } catch (e) {
       const msg = e instanceof Error && e.message ? tx(e.message) : tx("Échec de l'enregistrement")
@@ -60,9 +66,13 @@ export default function MetaPixelCard({ tenantId }: { tenantId: string }) {
 
   const input: React.CSSProperties = { height: 36, padding: '0 10px', borderRadius: 8, border: '1px solid var(--border)', background: 'var(--card)', color: 'var(--text)', fontSize: 13, width: '100%' }
   const label: React.CSSProperties = { fontSize: 12, color: 'var(--text-muted)', display: 'grid', gap: 4 }
+  const note: React.CSSProperties = { fontSize: 12, color: 'var(--text-muted)', lineHeight: 1.45 }
   const err = (f: Field) => errors[f] && <span id={`mp-err-${f}`} style={{ color: 'var(--destructive)', fontSize: 12 }}>{errors[f]}</span>
   const canTest = !!saved?.pixelId && saved.hasToken && !!saved.testEventCode && !dirty
-  const lastTest = saved?.lastTestAt ? new Date(saved.lastTestAt).toLocaleString(intlLocale(), { dateStyle: 'medium', timeStyle: 'short' }) : null
+  const fmt = (iso: string) => new Date(iso).toLocaleString(intlLocale(), { dateStyle: 'medium', timeStyle: 'short' })
+  const lastTest = saved?.lastTestAt ? fmt(saved.lastTestAt) : null
+  // The saved test code, still in the field: when Meta stops getting it (the API drops it 24 h after it was set).
+  const testExpiry = saved?.testEventCode && saved.testEventCodeExpiresAt && testCode.trim() === saved.testEventCode ? fmt(saved.testEventCodeExpiresAt) : null
 
   return (
     <section style={{ marginBottom: 24, background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 12, padding: 20 }}>
@@ -81,12 +91,13 @@ export default function MetaPixelCard({ tenantId }: { tenantId: string }) {
             <label style={label}>
               {tx("Identifiant du pixel")}
               <input value={pixelId} onChange={(e) => { setPixelId(e.target.value.replace(/[^\d\s]/g, '')); setErrors((x) => ({ ...x, pixelId: undefined })) }}
+                onBlur={() => setIdTouched(true)}
                 inputMode="numeric" autoComplete="off" dir="ltr" placeholder="123456789012345" maxLength={24} style={input}
-                aria-invalid={!!errors.pixelId || (cleanId !== '' && !idOk)} aria-describedby={errors.pixelId ? 'mp-err-pixelId' : undefined} />
-              {err('pixelId')}
+                aria-invalid={!!idError} aria-describedby={idError ? 'mp-err-pixelId' : undefined} />
+              {idError && <span id="mp-err-pixelId" style={{ color: 'var(--destructive)', fontSize: 12 }}>{idError}</span>}
             </label>
             <label style={label}>
-              {tx("Token d’accès (API Conversions)")}
+              {tx("Token d’accès (API Conversions, facultatif)")}
               <input type="password" value={token} onChange={(e) => { setToken(e.target.value); setErrors((x) => ({ ...x, accessToken: undefined })) }}
                 autoComplete="new-password" dir="ltr" spellCheck={false} style={input}
                 placeholder={saved.hasToken ? tx("Token enregistré — laissez vide pour le garder") : 'EAA…'}
@@ -97,25 +108,42 @@ export default function MetaPixelCard({ tenantId }: { tenantId: string }) {
               {tx("Code d’événement test (facultatif)")}
               <input value={testCode} onChange={(e) => { setTestCode(e.target.value.replace(/\s/g, '')); setErrors((x) => ({ ...x, testEventCode: undefined })) }}
                 autoComplete="off" dir="ltr" placeholder="TEST12345" maxLength={40} style={input}
-                aria-invalid={!!errors.testEventCode} aria-describedby={errors.testEventCode ? 'mp-err-testEventCode' : undefined} />
+                aria-invalid={!!errors.testEventCode} aria-describedby={[errors.testEventCode && 'mp-err-testEventCode', testCode.trim() && 'mp-test-note'].filter(Boolean).join(' ') || undefined} />
               {err('testEventCode')}
+              {testCode.trim() !== '' && (
+                <span id="mp-test-note" style={note}>
+                  {tx("À utiliser seulement pendant vos tests : tant qu’un code est enregistré, les événements envoyés par le serveur sont marqués comme tests (Meta demande de le retirer ensuite). Il est supprimé automatiquement 24 h après son enregistrement.")}
+                  {testExpiry && <><br />{tx("Code test actif jusqu’au {0}", [testExpiry])}</>}
+                </span>
+              )}
             </label>
           </div>
 
           <div style={{ display: 'grid', gap: 8, marginTop: 14 }}>
             <Toggle on={enabled} onChange={setEnabled} label={tx("Activer le pixel sur ma boutique")}
-              hint={tx("PageView, ViewContent, AddToCart, InitiateCheckout et Purchase. Purchase part aussi du serveur, avec le même identifiant d’événement.")} />
-            <Toggle on={confirmedEvent} onChange={setConfirmedEvent} label={tx("Envoyer l’événement « commande confirmée »")}
-              hint={tx("Événement personnalisé ConfirmedOrder quand le client confirme sur WhatsApp (commandes de moins de 7 jours).")} />
+              hint={tx("PageView, ViewContent, AddToCart, InitiateCheckout et Purchase dans le navigateur. Avec le token, Purchase part aussi du serveur, avec le même identifiant d’événement.")} />
+            {enabled && idOk && !tokenReady && (
+              <div role="status" style={{ ...note, padding: '10px 12px', borderRadius: 8, border: '1px solid var(--border)', background: 'var(--brand-tint-soft)', color: 'var(--text)' }}>
+                {tx("Pixel actif dans le navigateur uniquement. Ajoutez le token d’accès pour envoyer aussi les événements depuis le serveur (API Conversions).")}
+              </div>
+            )}
+            <Toggle on={confirmedOn} onChange={setConfirmedEvent} disabled={!tokenReady} label={tx("Envoyer l’événement « commande confirmée »")}
+              hint={tokenReady
+                ? tx("Événement personnalisé ConfirmedOrder quand le client confirme sur WhatsApp (commandes de moins de 7 jours).")
+                : tx("Nécessite le token d’accès : cet événement est envoyé depuis le serveur (API Conversions).")} />
           </div>
 
           <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginTop: 16 }}>
-            <button onClick={test} disabled={!canTest || testing} title={!canTest ? tx("Enregistrez l’identifiant, le token et un code d’événement test d’abord") : undefined} style={{
+            <div style={{ display: 'grid', gap: 4 }}>
+            <button onClick={test} disabled={!canTest || testing} aria-describedby={!saved.hasToken ? 'mp-test-needs-token' : undefined}
+              title={!canTest ? tx("Enregistrez l’identifiant, le token et un code d’événement test d’abord") : undefined} style={{
               height: 34, padding: '0 14px', borderRadius: 8, border: '1px solid var(--border)', background: 'var(--card)', color: 'var(--text)', fontSize: 13, fontWeight: 600,
               display: 'inline-flex', alignItems: 'center', gap: 6, cursor: !canTest ? 'not-allowed' : testing ? 'wait' : 'pointer', opacity: !canTest ? 0.5 : 1,
             }}>
               {testing ? <Loader2 size={15} className="animate-spin" /> : <Send size={14} />}{tx("Envoyer un événement test")}
             </button>
+            {!saved.hasToken && <span id="mp-test-needs-token" style={note}>{tx("L’événement test passe par l’API Conversions : enregistrez d’abord le token d’accès.")}</span>}
+            </div>
             <button onClick={save} disabled={busy || !dirty} style={{
               height: 34, padding: '0 16px', borderRadius: 8, border: 'none', background: 'var(--brand)', color: 'var(--brand-foreground)', fontSize: 13, fontWeight: 600,
               display: 'inline-flex', alignItems: 'center', gap: 6, cursor: busy ? 'wait' : 'pointer', opacity: busy || !dirty ? 0.5 : 1,
@@ -148,11 +176,12 @@ export default function MetaPixelCard({ tenantId }: { tenantId: string }) {
   )
 }
 
-function Toggle({ on, onChange, label, hint }: { on: boolean; onChange: (v: boolean) => void; label: string; hint: string }) {
+function Toggle({ on, onChange, label, hint, disabled = false }: { on: boolean; onChange: (v: boolean) => void; label: string; hint: string; disabled?: boolean }) {
   return (
-    <button type="button" role="switch" aria-checked={on} onClick={() => onChange(!on)} style={{
-      display: 'flex', alignItems: 'flex-start', gap: 12, textAlign: 'start', padding: '12px 14px', borderRadius: 10, cursor: 'pointer',
+    <button type="button" role="switch" aria-checked={on} disabled={disabled} onClick={() => { if (!disabled) onChange(!on) }} style={{
+      display: 'flex', alignItems: 'flex-start', gap: 12, textAlign: 'start', padding: '12px 14px', borderRadius: 10, cursor: disabled ? 'not-allowed' : 'pointer',
       border: `1px solid ${on ? 'var(--brand)' : 'var(--border)'}`, background: on ? 'var(--brand-tint-soft)' : 'var(--card)', transition: 'all 150ms ease',
+      opacity: disabled ? 0.6 : 1,
     }}>
       <span aria-hidden style={{ width: 34, height: 20, borderRadius: 999, flexShrink: 0, marginTop: 1, position: 'relative', background: on ? 'var(--brand)' : 'var(--border)', transition: 'background 150ms ease' }}>
         <span style={{ position: 'absolute', top: 2, insetInlineStart: on ? 16 : 2, width: 16, height: 16, borderRadius: '50%', background: '#fff', transition: 'inset-inline-start 150ms ease' }} />
