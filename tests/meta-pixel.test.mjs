@@ -4,7 +4,7 @@ import { test, beforeEach } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import {
-  attributionIds, fbcFromFbclid, installFbq, orderAttribution, pixelActive, pixelToLoad, productEvent, readCookie, track, trackPurchase,
+  attributionIds, currentFbc, fbcFromFbclid, installFbq, orderAttribution, pixelActive, pixelToLoad, productEvent, readCookie, track, trackPurchase,
 } from '../src/lib/meta-pixel.ts'
 
 // ─── Minimal browser ─────────────────────────────────────────────────────────────────────────
@@ -61,11 +61,15 @@ test('pixel ON: Meta\'s script once, init then queued events; Purchase carries t
   ])
 })
 
-test('fbp / fbc: cookies first; no _fbc but ?fbclid= → fb.1.<ms>.<fbclid>; sent in the order body only when the pixel is on', () => {
+test('fbp / fbc: ?fbclid= in the URL wins over an older _fbc; no fbclid → the _fbc cookie; sent in the order body only when the pixel is on', () => {
   assert.equal(fbcFromFbclid('IwAR0abc-_', 1733500000000), 'fb.1.1733500000000.IwAR0abc-_')
   assert.equal(fbcFromFbclid('bad value'), null)
   assert.equal(readCookie('a=1; _fbp=fb.1.1.2; b=3', '_fbp'), 'fb.1.1.2')
-  assert.deepEqual(attributionIds('_fbp=fb.1.1.2; _fbc=fb.1.5.CLICK', '?fbclid=OTHER', 9), { fbp: 'fb.1.1.2', fbc: 'fb.1.5.CLICK' })
+  assert.deepEqual(attributionIds('_fbp=fb.1.1.2; _fbc=fb.1.5.CLICK', '?fbclid=OTHER', 9), { fbp: 'fb.1.1.2', fbc: 'fb.1.9.OTHER' })   // new click wins
+  assert.deepEqual(attributionIds('_fbp=fb.1.1.2; _fbc=fb.1.5.CLICK', '', 9), { fbp: 'fb.1.1.2', fbc: 'fb.1.5.CLICK' })               // no click: cookie
+  assert.deepEqual(attributionIds('_fbc=fb.1.5.CLICK', '?fbclid=CLICK', 9).fbc, 'fb.1.5.CLICK')                                      // same click: first time kept
+  assert.equal(currentFbc('fb.1.5.CLICK', '?fbclid=bad%20value', 9), 'fb.1.5.CLICK')                                                // unusable fbclid: cookie
+  assert.equal(currentFbc(null, '?utm_source=x', 9), null)
   assert.deepEqual(attributionIds('_fbp=fb.1.1.2', '?fbclid=IwAR0abc', 1733500000000), { fbp: 'fb.1.1.2', fbc: 'fb.1.1733500000000.IwAR0abc' })
   assert.deepEqual(attributionIds('', '', 1), { fbp: null, fbc: null })
 
@@ -74,6 +78,25 @@ test('fbp / fbc: cookies first; no _fbc but ?fbclid= → fb.1.<ms>.<fbclid>; sen
   assert.match(globalThis.document.cookie, /^_fbc=fb\.1\.\d{13}\.IwAR0abc; path=\/; max-age=7776000; SameSite=Lax; Secure$/)   // kept for later pages
   globalThis.document.cookie = '_fbp=fb.1.1733499999000.42; _fbc=fb.1.1733500000000.IwAR0abc'
   assert.deepEqual(orderAttribution(), { fbp: 'fb.1.1733499999000.42', fbc: 'fb.1.1733500000000.IwAR0abc', eventSourceUrl: 'https://sara.sellioagency.store/products/riggs?fbclid=IwAR0abc' })
+})
+
+test('landing with ?fbclid= over an older _fbc (another ad / another store): the cookie is overwritten and the order sends the new click', () => {
+  fakeBrowser({ cookie: '_fbp=fb.1.1733499999000.42; _fbc=fb.1.1700000000000.OLDCLICK', search: '?fbclid=NEWCLICK', href: 'https://sara.sellioagency.store/?fbclid=NEWCLICK' })
+  installFbq('1234567890123456')
+  assert.match(globalThis.document.cookie, /^_fbc=fb\.1\.\d{13}\.NEWCLICK; path=\/; max-age=7776000; SameSite=Lax; Secure$/)
+  const written = decodeURIComponent(globalThis.document.cookie.split(';')[0].slice('_fbc='.length))
+  globalThis.document.cookie = `_fbp=fb.1.1733499999000.42; _fbc=${written}`
+  assert.equal(orderAttribution().fbc, written)                                                         // same click: its first timestamp kept
+  // orderAttribution alone (pixel cookie still old, e.g. written after install by another tab): the URL's click wins.
+  globalThis.document.cookie = '_fbp=fb.1.1733499999000.42; _fbc=fb.1.1700000000000.OLDCLICK'
+  assert.match(orderAttribution().fbc, /^fb\.1\.\d{13}\.NEWCLICK$/)
+})
+
+test('no fbclid in the URL: an existing _fbc is left untouched and used for the order', () => {
+  fakeBrowser({ cookie: '_fbp=fb.1.1733499999000.42; _fbc=fb.1.1700000000000.OLDCLICK', search: '' })
+  installFbq('1234567890123456')
+  assert.equal(globalThis.document.cookie, '_fbp=fb.1.1733499999000.42; _fbc=fb.1.1700000000000.OLDCLICK')   // nothing written
+  assert.equal(orderAttribution().fbc, 'fb.1.1700000000000.OLDCLICK')
 })
 
 test('Purchase after the order: only with the API\'s metaEventId; an answer without one (blocked order, pixel off) fires nothing', () => {
@@ -86,4 +109,14 @@ test('Purchase after the order: only with the API\'s metaEventId; an answer with
   const id = 'purchase_aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
   assert.equal(trackPurchase({ ok: true, duplicate: true, metaEventId: id }, ['P1'], 448, 1), true)   // duplicate WITH id fires
   assert.deepEqual(globalThis.fbq.queue.at(-1), ['track', 'Purchase', { content_ids: ['P1'], content_type: 'product', value: 448, currency: 'MAD', num_items: 1 }, { eventID: id }])
+})
+
+test('Meta pixel card: every French string it shows exists in the EN / AR / ES dictionaries (four languages in sync)', () => {
+  const card = readFileSync(new URL('../src/components/integrations/MetaPixelCard.tsx', import.meta.url), 'utf8')
+  const keys = [...card.matchAll(/tx\("((?:[^"\\]|\\.)*)"/g)].map((m) => m[1])
+  assert.ok(keys.length > 20)
+  for (const lang of ['en', 'ar', 'es']) {
+    const dict = JSON.parse(readFileSync(new URL(`../messages/ui/${lang}.json`, import.meta.url), 'utf8'))
+    for (const k of keys) assert.ok(typeof dict[k] === 'string' && dict[k].trim() !== '', `${lang}: ${k}`)
+  }
 })

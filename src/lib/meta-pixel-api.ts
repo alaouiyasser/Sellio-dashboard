@@ -1,10 +1,13 @@
 // Meta Pixel + Conversions API settings (API: /api/integrations/:tenantId/meta-pixel, modules/meta-pixel).
-// The access token is write-only: the API never sends it back, only `hasToken`.
+// The access token is write-only: the API never sends it back, only `hasToken`. It is optional: without it the
+// pixel runs in the browser only, and the server-side features (ConfirmedOrder, test event) are unavailable.
 import { authFetch } from './api-fetch'
 import { API_BASE } from './auth-client'
 
 export interface MetaPixelSettings {
   pixelId: string | null; hasToken: boolean; testEventCode: string | null; enabled: boolean; sendConfirmedEvent: boolean
+  /** When the saved test code stops being sent (24 h after it was set). Absent from an older API. */
+  testEventCodeExpiresAt?: string | null
   lastTestAt: string | null; lastTestOk: boolean | null; lastError: string | null
 }
 export interface MetaPixelInput { pixelId: string; accessToken?: string; testEventCode?: string; enabled: boolean; sendConfirmedEvent: boolean }

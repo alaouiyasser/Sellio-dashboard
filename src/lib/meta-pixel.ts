@@ -1,5 +1,6 @@
-// Merchant's Meta pixel on the public store (<slug>.sellioagency.store). Browser half of « pixel + Conversions
-// API »: every event the API also sends (Purchase) carries the SAME event id, so Meta keeps one.
+// Merchant's Meta pixel on the public store (<slug>.sellioagency.store). Works alone (merchant without a Conversions
+// API token: browser only) or as the browser half of « pixel + Conversions API »: every event the API also sends
+// (Purchase) carries the SAME event id, so Meta keeps one. Purchase always uses the API's event id, stored on the order.
 // The API decides (GET /s/<slug> → metaPixelId only when the merchant turned the pixel ON); without it no
 // script is loaded and every helper below is a no-op. No imports: tested with `node --test` (src/lib/meta-pixel.test.ts).
 
@@ -37,10 +38,21 @@ export function readCookie(cookies: string, name: string): string | null {
   return null
 }
 
-/** fbp / fbc for the order body: the pixel's cookies, else (no _fbc) one built from ?fbclid=. Never put in a URL. */
-export function attributionIds(cookies: string, search: string, now = Date.now()): { fbp: string | null; fbc: string | null } {
+/**
+ * The _fbc to use. A ?fbclid= in the URL is the latest ad click and always wins: a fresh fb.1.<ms>.<fbclid>, except
+ * when the _fbc cookie already carries that same fbclid (a reload or a later page: its first timestamp is kept).
+ * No fbclid in the URL → the existing _fbc cookie.
+ */
+export function currentFbc(cookieFbc: string | null, search: string, now = Date.now()): string | null {
   const fbclid = new URLSearchParams(search).get('fbclid')
-  return { fbp: readCookie(cookies, FBP_COOKIE), fbc: readCookie(cookies, FBC_COOKIE) ?? fbcFromFbclid(fbclid, now) }
+  const fresh = fbcFromFbclid(fbclid, now)
+  if (!fresh) return cookieFbc
+  return cookieFbc && cookieFbc.split('.').slice(3).join('.') === fbclid ? cookieFbc : fresh
+}
+
+/** fbp / fbc for the order body (fbc: see currentFbc). Never put in a URL. */
+export function attributionIds(cookies: string, search: string, now = Date.now()): { fbp: string | null; fbc: string | null } {
+  return { fbp: readCookie(cookies, FBP_COOKIE), fbc: currentFbc(readCookie(cookies, FBC_COOKIE), search, now) }
 }
 
 // ─── Browser ───────────────────────────────────────────────────────────────────────────────────
@@ -71,12 +83,11 @@ export function installFbq(pixelId: string): boolean {
   }
   w.__sellioPixelId = pixelId
   w.fbq!('init', pixelId)
-  // Ad click without the pixel's own _fbc yet (pixel blocked / not loaded): keep it for the order, 90 days like Meta.
+  // Landing from an ad (?fbclid=): this click replaces any older _fbc (another ad, another store), 90 days like Meta.
   try {
-    if (!readCookie(document.cookie, FBC_COOKIE)) {
-      const fbc = fbcFromFbclid(new URLSearchParams(location.search).get('fbclid'))
-      if (fbc) document.cookie = `${FBC_COOKIE}=${encodeURIComponent(fbc)}; path=/; max-age=${FBC_MAX_AGE_S}; SameSite=Lax; Secure`
-    }
+    const existing = readCookie(document.cookie, FBC_COOKIE)
+    const fbc = currentFbc(existing, location.search)
+    if (fbc && fbc !== existing) document.cookie = `${FBC_COOKIE}=${encodeURIComponent(fbc)}; path=/; max-age=${FBC_MAX_AGE_S}; SameSite=Lax; Secure`
   } catch { /* cookies disabled */ }
   return true
 }

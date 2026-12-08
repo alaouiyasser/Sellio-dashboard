@@ -1318,11 +1318,9 @@
  "Mesurez vos publicités Facebook et Instagram sur votre boutique Sellio : le pixel dans le navigateur et l’API Conversions côté serveur, sans doublons.": "قِس أداء إعلاناتك على فيسبوك وإنستغرام في متجرك على Sellio: البيكسل في المتصفح وواجهة Conversions API من الخادم، بدون تكرار.",
  "Impossible de charger le pixel Meta.": "تعذّر تحميل بيكسل ميتا.",
  "Identifiant du pixel": "معرّف البيكسل",
- "Token d’accès (API Conversions)": "رمز الوصول (Conversions API)",
  "Token enregistré — laissez vide pour le garder": "الرمز محفوظ — اتركه فارغًا للاحتفاظ به",
  "Code d’événement test (facultatif)": "رمز حدث الاختبار (اختياري)",
  "Activer le pixel sur ma boutique": "تفعيل البيكسل في متجري",
- "PageView, ViewContent, AddToCart, InitiateCheckout et Purchase. Purchase part aussi du serveur, avec le même identifiant d’événement.": "PageView وViewContent وAddToCart وInitiateCheckout وPurchase. يُرسَل Purchase أيضًا من الخادم بنفس معرّف الحدث.",
  "Envoyer l’événement « commande confirmée »": "إرسال حدث « طلب مؤكَّد »",
  "Événement personnalisé ConfirmedOrder quand le client confirme sur WhatsApp (commandes de moins de 7 jours).": "حدث مخصّص ConfirmedOrder عندما يؤكّد الزبون على واتساب (الطلبات التي عمرها أقل من 7 أيام).",
  "Envoyer un événement test": "إرسال حدث اختبار",
@@ -1340,5 +1338,12 @@
  "Enregistrez d’abord l’identifiant du pixel": "احفظ معرّف البيكسل أولًا",
  "Ajoutez un code d’événement test (Gestionnaire d’événements → Tester les événements)": "أضف رمز حدث اختبار (مدير الأحداث ← اختبار الأحداث)",
  "Ajoutez le token d’accès de l’API Conversions": "أضف رمز الوصول لـ Conversions API",
- "Trop de tests, réessayez dans une minute": "اختبارات كثيرة، أعد المحاولة بعد دقيقة"
+ "Trop de tests, réessayez dans une minute": "اختبارات كثيرة، أعد المحاولة بعد دقيقة",
+ "Token d’accès (API Conversions, facultatif)": "رمز الوصول (Conversions API، اختياري)",
+ "PageView, ViewContent, AddToCart, InitiateCheckout et Purchase dans le navigateur. Avec le token, Purchase part aussi du serveur, avec le même identifiant d’événement.": "PageView وViewContent وAddToCart وInitiateCheckout وPurchase في المتصفح. مع رمز الوصول، يُرسَل Purchase أيضًا من الخادم بنفس معرّف الحدث.",
+ "Pixel actif dans le navigateur uniquement. Ajoutez le token d’accès pour envoyer aussi les événements depuis le serveur (API Conversions).": "البيكسل مفعّل في المتصفح فقط. أضف رمز الوصول لإرسال الأحداث من الخادم أيضًا (Conversions API).",
+ "Nécessite le token d’accès : cet événement est envoyé depuis le serveur (API Conversions).": "يتطلب رمز الوصول: يُرسَل هذا الحدث من الخادم (Conversions API).",
+ "L’événement test passe par l’API Conversions : enregistrez d’abord le token d’accès.": "يمرّ حدث الاختبار عبر Conversions API: احفظ رمز الوصول أولًا.",
+ "À utiliser seulement pendant vos tests : tant qu’un code est enregistré, les événements envoyés par le serveur sont marqués comme tests (Meta demande de le retirer ensuite). Il est supprimé automatiquement 24 h après son enregistrement.": "استخدمه أثناء الاختبار فقط: ما دام الرمز محفوظًا، تُعلَّم الأحداث المرسلة من الخادم كأحداث اختبار (تطلب Meta إزالته بعد ذلك). يُحذف تلقائيًا بعد 24 ساعة من حفظه.",
+ "Code test actif jusqu’au {0}": "رمز الاختبار مفعّل حتى {0}"
 }
