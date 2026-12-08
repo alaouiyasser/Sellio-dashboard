@@ -1,4 +1,5 @@
 'use client'
+import { displayOrderRef } from '@/lib/order-ref'
 
 import { authFetch } from '@/lib/api-fetch'
 import { useEffect, useState } from 'react'
@@ -174,7 +175,7 @@ export default function OrderDetailPage() {
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
-      <PageHeader title={tx("Commande #{0}", [order.id?.slice(0, 8)])} />
+      <PageHeader title={tx("Commande #{0}", [displayOrderRef(order.external_id, order.id)])} />
       <div style={{ flex: 1, overflow: 'auto', padding: 24 }}>
 
         <button onClick={() => router.push('/orders')} style={{
@@ -196,7 +197,7 @@ export default function OrderDetailPage() {
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
                 <div>
                   <div style={{ fontSize: 11, color: 'var(--text-muted)', marginBottom: 4, textTransform: 'uppercase', letterSpacing: '0.06em' }}>{tx("Commande")}</div>
-                  <div style={{ fontSize: 22, fontWeight: 800, color: OLIVE }}>#{order.id?.slice(0, 8)}</div>
+                  <div style={{ fontSize: 22, fontWeight: 800, color: OLIVE }}>#{displayOrderRef(order.external_id, order.id)}</div>
                   <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 4 }}>{fmtDate(order.created_at)}</div>
                 </div>
                 <span style={{ padding: '6px 16px', borderRadius: 8, fontSize: 13, fontWeight: 700, background: s.bg, color: s.color }}>{tx(s.label)}</span>

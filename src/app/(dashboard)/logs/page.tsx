@@ -1,4 +1,5 @@
 'use client'
+import { displayOrderRef } from '@/lib/order-ref'
 
 // Inbox: the merchant's WhatsApp conversations with HIS customers only (the API filters by tenant).
 import { useEffect, useMemo, useRef, useState } from 'react'
@@ -111,7 +112,7 @@ export default function InboxPage() {
                   {c.waitingReply && <span style={{ width: 9, height: 9, borderRadius: '50%', background: 'var(--brand)', flexShrink: 0, marginTop: 4 }} aria-label={tx('Le client a écrit en dernier')} />}
                 </div>
                 {c.order && (
-                  <div style={{ marginTop: 4, fontSize: 11, color: statusLabel(c.order.status).color }}>#{c.order.ref} · {statusLabel(c.order.status).label}</div>
+                  <div style={{ marginTop: 4, fontSize: 11, color: statusLabel(c.order.status).color }}>#{displayOrderRef(c.order.ref)} · {statusLabel(c.order.status).label}</div>
                 )}
               </div>
             </button>
@@ -145,7 +146,7 @@ export default function InboxPage() {
             return (
               <div key={o.id} style={{ flexShrink: 0, display: 'flex', alignItems: 'center', gap: 8, padding: '6px 10px', borderRadius: 10, border: '1px solid var(--border)', fontSize: 12, color: 'var(--text)' }}>
                 <Package size={13} color="var(--text-muted)" />
-                <span style={{ fontWeight: 600 }}>#{o.external_id ?? o.id.slice(0, 8)}</span>
+                <span style={{ fontWeight: 600 }}>#{displayOrderRef(o.external_id, o.id)}</span>
                 <span style={{ color: 'var(--text-muted)', maxWidth: 160, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{productsLine(o)}</span>
                 {o.total_price != null && <span>{Math.round(o.total_price)} DH</span>}
                 <span style={{ padding: '2px 8px', borderRadius: 999, background: s.bg, color: s.color, fontWeight: 600 }}>{s.label}</span>
