@@ -15,6 +15,7 @@ import { orderCity, statusLabel, groupOf, customerName, productsLine, STATUS_GRO
 import { presetPeriod, ordersInPeriod, type Period } from '@/lib/period'
 import { tx, intlLocale } from '@/lib/i18n'
 import { fmtDate, fmtTime } from '@/lib/tz'
+import { displayOrderRef, orderRefMatches } from '@/lib/order-ref'
 
 const PER_PAGE = 20
 const GROUPS: { key: string; label: () => string }[] = [
@@ -100,7 +101,7 @@ export default function OrdersPage() {
         || (digits.length >= 3 && String(o.customer_phone ?? '').replace(/\D/g, '').includes(digits))
         || productsLine(o).toLowerCase().includes(q)
         || orderCity(o).toLowerCase().includes(q)
-        || String(o.external_id ?? o.id).toLowerCase().includes(q)
+        || orderRefMatches(o, q)
     })
   }, [orders, group, search, shipErrorOnly])
 
@@ -120,7 +121,7 @@ export default function OrdersPage() {
         {list.slice(0, 8).map((o) => (
           <div key={o.id} onClick={() => window.location.href = `/orders/${o.id}`} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, padding: '9px 12px', background: 'var(--card)', borderRadius: 10, cursor: 'pointer', border: '1px solid var(--border)' }}>
             <div style={{ minWidth: 0, fontSize: 12.5 }}>
-              <b style={{ color: 'var(--brand)' }}>#{o.external_id ?? o.id?.slice(0, 8)}</b>
+              <b style={{ color: 'var(--brand)' }}>#{displayOrderRef(o.external_id, o.id)}</b>
               <span style={{ color: 'var(--text)', marginInlineStart: 8 }}>{customerName(o) || o.customer_phone}</span>
               <span style={{ color: 'var(--text-muted)', marginInlineStart: 8 }}>{extra(o)}</span>
             </div>
@@ -200,7 +201,7 @@ export default function OrdersPage() {
                 const name = customerName(o)
                 return (
                   <tr key={o.id} style={{ borderTop: '1px solid var(--border)', cursor: 'pointer' }} onClick={() => window.location.href = `/orders/${o.id}`}>
-                    <td style={{ ...td, fontSize: 12, color: 'var(--brand)', fontWeight: 600, whiteSpace: 'nowrap' }}>#{o.external_id ?? o.id?.slice(0, 8)}</td>
+                    <td style={{ ...td, fontSize: 12, color: 'var(--brand)', fontWeight: 600, whiteSpace: 'nowrap' }}>#{displayOrderRef(o.external_id, o.id)}</td>
                     <td style={td}>
                       <div style={{ fontWeight: 600 }}>{name || o.customer_phone || '—'}</div>
                       {name && <div style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>{o.customer_phone}</div>}
