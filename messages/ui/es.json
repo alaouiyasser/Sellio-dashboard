@@ -1381,5 +1381,8 @@
  "Visiteurs": "Visitantes",
  "Visites de votre boutique": "Visitas a tu tienda",
  "Comptées de façon anonyme, sans cookie. Vos propres visites depuis « Voir ma boutique » ne sont pas comptées. Chiffres indicatifs.": "Contadas de forma anónima, sin cookies. Tus propias visitas desde «Ver mi tienda» no se cuentan. Cifras orientativas.",
- "30 derniers jours": "Últimos 30 días"
+ "30 derniers jours": "Últimos 30 días",
+ "Demande d’activation envoyée": "Solicitud de activación enviada",
+ "Notre équipe vérifie votre demande et active votre compte. Vous recevrez une notification dès que c’est fait.": "Nuestro equipo revisa tu solicitud y activará tu cuenta. Recibirás una notificación en cuanto esté hecho.",
+ "Pour être activé, il suffit de suivre @{0} sur Instagram et d’envoyer la capture sur WhatsApp.": "Para activarte, solo sigue a @{0} en Instagram y envía la captura por WhatsApp."
 }

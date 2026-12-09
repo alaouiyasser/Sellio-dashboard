@@ -1383,5 +1383,8 @@
  "Visiteurs": "الزوار",
  "Visites de votre boutique": "زيارات متجرك",
  "Comptées de façon anonyme, sans cookie. Vos propres visites depuis « Voir ma boutique » ne sont pas comptées. Chiffres indicatifs.": "تُحتسب بشكل مجهول، بدون ملفات تعريف الارتباط. زياراتك أنت من « عرض متجري » لا تُحتسب. أرقام تقريبية.",
- "30 derniers jours": "آخر 30 يوما"
+ "30 derniers jours": "آخر 30 يوما",
+ "Demande d’activation envoyée": "تم إرسال طلب التفعيل",
+ "Notre équipe vérifie votre demande et active votre compte. Vous recevrez une notification dès que c’est fait.": "فريقنا يتحقق من طلبك وسيفعّل حسابك. ستتوصل بإشعار فور الانتهاء.",
+ "Pour être activé, il suffit de suivre @{0} sur Instagram et d’envoyer la capture sur WhatsApp.": "للتفعيل، يكفي متابعة @{0} على إنستغرام وإرسال لقطة الشاشة على واتساب."
 }

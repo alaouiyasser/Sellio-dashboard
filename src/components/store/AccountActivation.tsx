@@ -10,6 +10,7 @@ import { AtSign, CheckCircle2, Loader2, MessageCircle, Store, XCircle } from 'lu
 import { storeApi, FREE_DELIVERIES_ON_ACTIVATION, PLAN_PRICE_DH, type Activation } from '@/lib/store-api'
 import { tx } from '@/lib/i18n'
 import { CopyButton, btn, card, h2, muted } from './ui'
+import RequestSent from './RequestSent'
 
 export default function AccountActivation() {
   const [a, setA] = useState<Activation | null>(null)
@@ -46,6 +47,8 @@ export default function AccountActivation() {
         <h2 style={h2}>{tx('Activez votre compte')}</h2>
         <p style={muted}>{tx('Tant que votre compte n’est pas activé, les commandes de votre site sont gardées en attente : aucun message WhatsApp n’est envoyé. Elles sont traitées dès l’activation.')}</p>
       </div>
+
+      {a.request?.status === 'pending' && a.configured && <RequestSent instagramHandle={a.instagramHandle} />}
 
       {rejected && (
         <div style={{ ...card, borderColor: 'var(--destructive)' }}>

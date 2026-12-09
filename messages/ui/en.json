@@ -1379,5 +1379,8 @@
  "Visiteurs": "Visitors",
  "Visites de votre boutique": "Visits to your store",
  "Comptées de façon anonyme, sans cookie. Vos propres visites depuis « Voir ma boutique » ne sont pas comptées. Chiffres indicatifs.": "Counted anonymously, without cookies. Your own visits from “View my store” are not counted. Indicative figures.",
- "30 derniers jours": "Last 30 days"
+ "30 derniers jours": "Last 30 days",
+ "Demande d’activation envoyée": "Activation request sent",
+ "Notre équipe vérifie votre demande et active votre compte. Vous recevrez une notification dès que c’est fait.": "Our team is checking your request and will activate your account. You will get a notification as soon as it is done.",
+ "Pour être activé, il suffit de suivre @{0} sur Instagram et d’envoyer la capture sur WhatsApp.": "To be activated, just follow @{0} on Instagram and send the screenshot on WhatsApp."
 }

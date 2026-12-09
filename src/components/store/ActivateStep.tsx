@@ -3,12 +3,13 @@
 // activates by hand. No payment. The Instagram account, the support WhatsApp and the links all come
 // from the API (GET /api/store/activation). When the founder has not configured them yet, nothing is
 // shown but "bientôt disponible": no account or number lives in this code.
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
-import { AtSign, CheckCircle2, Clock, ExternalLink, Loader2, MessageCircle, XCircle } from 'lucide-react'
+import { AtSign, CheckCircle2, ExternalLink, Loader2, MessageCircle, XCircle } from 'lucide-react'
 import { ownerStoreUrl, storeApi, storeUrl, type Activation, type StoreStatus } from '@/lib/store-api'
 import { tx } from '@/lib/i18n'
 import { CopyButton, btn, card, h2, muted } from './ui'
+import RequestSent from './RequestSent'
 
 export default function ActivateStep({ slug, activeProducts, onStatus }: {
   slug: string; activeProducts: number; onStatus: (s: StoreStatus) => void
@@ -16,13 +17,17 @@ export default function ActivateStep({ slug, activeProducts, onStatus }: {
   const [a, setA] = useState<Activation | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [sending, setSending] = useState(false)
+  const top = useRef<HTMLDivElement>(null)
 
   const load = () => storeApi.activation().then((x) => { setA(x); if (x.status) onStatus(x.status) }).catch((e) => setError((e as Error).message))
   useEffect(() => { load() }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
   async function request() {
     setSending(true)
-    try { const x = await storeApi.requestActivation(); setA(x); if (x.status) onStatus(x.status); toast.success(tx('Demande envoyée')) }
+    try {
+      const x = await storeApi.requestActivation(); setA(x); if (x.status) onStatus(x.status); toast.success(tx('Demande envoyée'))
+      top.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    }
     catch (e) { toast.error((e as Error).message) }
     finally { setSending(false) }
   }
@@ -33,7 +38,7 @@ export default function ActivateStep({ slug, activeProducts, onStatus }: {
   const rejected = a.status === 'draft' && a.request?.status === 'rejected'
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+    <div ref={top} style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
       <div>
         <h2 style={h2}>{tx('Mettre en ligne')}</h2>
         <p style={muted}>{tx('Votre boutique est visible par vous seul tant qu’elle n’est pas activée.')}</p>
@@ -55,12 +60,7 @@ export default function ActivateStep({ slug, activeProducts, onStatus }: {
         </div>
       )}
 
-      {a.status === 'pending' && (
-        <div style={{ ...card, borderColor: 'var(--warning)' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, color: 'var(--warning)', fontWeight: 700 }}><Clock size={18} /> {tx('Demande en attente de vérification')}</div>
-          <p style={{ ...muted, marginTop: 6 }}>{tx('Nous vérifions votre capture. Vous recevrez une notification dès que votre compte est activé.')}</p>
-        </div>
-      )}
+      {a.status === 'pending' && <RequestSent instagramHandle={a.configured ? a.instagramHandle : null} />}
 
       {rejected && (
         <div style={{ ...card, borderColor: 'var(--destructive)' }}>
