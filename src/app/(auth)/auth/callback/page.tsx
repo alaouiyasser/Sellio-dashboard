@@ -4,6 +4,7 @@ import { useEffect } from 'react'
 import { Loader2 } from 'lucide-react'
 import { createClient } from '@/lib/supabase'
 import { apiPost } from '@/lib/auth-client'
+import { sellioSignupMeta, sellioTrackSignup } from '@/lib/sellio-pixel'
 
 export const dynamic = 'force-dynamic'
 
@@ -18,7 +19,8 @@ export default function AuthCallback() {
       if (tenant) { window.location.href = '/orders'; return }
       const storeName = (email && email.split('@')[0]) || 'Ma boutique'
       // The API takes the account from the token (userId/email in the body are ignored).
-      await apiPost('/api/auth/signup', { userId, storeName, email }, accessToken)
+      const { data } = await apiPost('/api/auth/signup', { userId, storeName, email, meta: sellioSignupMeta() }, accessToken)
+      await sellioTrackSignup(data?.metaEventId)
       window.location.href = '/onboarding'
     }
     supabase.auth.getSession().then(({ data }) => {

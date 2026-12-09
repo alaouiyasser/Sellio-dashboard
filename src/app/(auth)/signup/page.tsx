@@ -9,6 +9,7 @@ import { AuthShell } from '@/components/auth/AuthShell'
 import { PasswordField } from '@/components/auth/PasswordField'
 
 import { tx } from '@/lib/i18n'
+import { sellioPageView, sellioSignupMeta, sellioTrackSignup } from '@/lib/sellio-pixel'
 import {
   CROISSANCE_WELCOME_CREDITS_DH, FREE_DELIVERIES_ON_ACTIVATION, PLAN_LABEL, PLAN_OPEN_AT_SIGNUP, PLAN_MIN_RECHARGE_DH, PLAN_PRICE_DH, parsePlan, signupRedirect, type Plan,
 } from '@/lib/store-api'
@@ -18,6 +19,8 @@ const choiceCls = 'flex items-start gap-3 rounded-xl border border-border bg-car
 
 export default function SignupPage() {
   const supabase = createClient()
+  // Sellio's own pixel (ads → signups): page view on the signup page. Inert without NEXT_PUBLIC_SELLIO_META_PIXEL_ID.
+  useEffect(() => { sellioPageView() }, [])
   const [formStep, setStep] = useState<'form' | 'otp'>('form')
   // ?plan=demarrage|croissance from the pricing page is kept and sent to the API. Without it we ask
   // whether the merchant already has a website: no → Démarrage (Sellio store); yes → he chooses
@@ -107,7 +110,7 @@ export default function SignupPage() {
       }
 
       const chosen: Plan = plan ?? 'demarrage'
-      const { res, data } = await apiPost(`/api/auth/phone/complete-signup?plan=${chosen}`, { phone, email, storeName: store, rememberDevice: true, plan: chosen })
+      const { res, data } = await apiPost(`/api/auth/phone/complete-signup?plan=${chosen}`, { phone, email, storeName: store, rememberDevice: true, plan: chosen, meta: sellioSignupMeta() })
       if (!(res.ok && data.status === 'authenticated')) {
         if (data.error === 'email_already_registered') toast.error(tx("Cet email a deja un compte"))
         else if (data.error === 'phone_already_registered') toast.error(tx("Ce numero a deja un compte"))
@@ -125,6 +128,7 @@ export default function SignupPage() {
       }
 
       toast.success(tx("Compte cree"))
+      await sellioTrackSignup(data.metaEventId)
       // Démarrage without a website → build the Sellio store; with a website (Démarrage or Croissance)
       // → onboarding, to connect Shopify / YouCan / WooCommerce.
       window.location.href = signupRedirect(chosen, hasSite)
