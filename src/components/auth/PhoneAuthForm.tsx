@@ -7,6 +7,7 @@ import { createClient } from '@/lib/supabase'
 import { apiPost, inputCls, primaryBtn } from '@/lib/auth-client'
 
 import { tx } from '@/lib/i18n'
+import { sellioSignupMeta, sellioTrackSignup } from '@/lib/sellio-pixel'
 type Step = 'phone' | 'otp' | 'signup'
 
 export function PhoneAuthForm({
@@ -91,10 +92,11 @@ export function PhoneAuthForm({
     setLoading(true)
     try {
       const { res, data } = await apiPost('/api/auth/phone/complete-signup', {
-        phone, email: suEmail, storeName: suStore, rememberDevice: remember,
+        phone, email: suEmail, storeName: suStore, rememberDevice: remember, meta: sellioSignupMeta(),
       })
       if (res.ok && data.status === 'authenticated') {
         toast.success(tx("Compte créé"))
+        await sellioTrackSignup(data.metaEventId)
         await finishAuth(data, signupDest)
         return
       }
