@@ -65,6 +65,18 @@ export interface MerchantDetail {
   recentOrders: { id: string; external_id: string | null; status: string; created_at: string; total_price: number | null; delivery_provider: string | null; delivery_tracking_code: string | null; delivery_status: string | null }[]
   integrations: { provider: string; category: string; status: string; last_error: string | null; last_test_at: string | null }[]
   creditTx: { type: string | null; reason: string | null; amount: number; balance_after: number | null; created_at: string; order_id: string | null }[]
+  /** Fields below come from a newer API: optional so an older API does not break the page. */
+  account?: { plan: string | null; activatedAt: string | null; freeDeliveriesLeft: number | null }
+  activation?: { id: string; status: 'pending' | 'approved' | 'rejected'; reason: string | null; created_at: string; decided_at: string | null } | null
+  /** The Sellio store as the merchant set it up; null = sells from his own site. */
+  store?: {
+    slug: string; name: string; profile: string | null; site_type: string | null; theme: string | null; city: string | null
+    whatsapp: string | null; logo_url: string | null; status: 'draft' | 'pending' | 'online' | 'suspended'
+    shipping_fee: number | null; free_shipping_threshold: number | null; activated_at: string | null; created_at: string; updated_at: string | null
+    activeProducts: number; draftProducts: number; categories: number; sizeGuides: number
+  } | null
+  /** Last 50 WhatsApp messages, newest first (buyer phone masked). */
+  waMessages?: { phone: string | null; direction: 'in' | 'out' | 'event'; type: string | null; text: string; created_at: string; order_id: string | null }[]
 }
 export type ExpenseCategory = 'ads' | 'infra' | 'tools' | 'other'
 export interface Expense { id: number; spent_on: string; category: ExpenseCategory; label: string; amount_mad: number; created_at?: string }
