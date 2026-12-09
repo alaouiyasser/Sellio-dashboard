@@ -1386,5 +1386,7 @@
  "30 derniers jours": "آخر 30 يوما",
  "Demande d’activation envoyée": "تم إرسال طلب التفعيل",
  "Notre équipe vérifie votre demande et active votre compte. Vous recevrez une notification dès que c’est fait.": "فريقنا يتحقق من طلبك وسيفعّل حسابك. ستتوصل بإشعار فور الانتهاء.",
- "Pour être activé, il suffit de suivre @{0} sur Instagram et d’envoyer la capture sur WhatsApp.": "للتفعيل، يكفي متابعة @{0} على إنستغرام وإرسال لقطة الشاشة على واتساب."
+ "Pour être activé, il suffit de suivre @{0} sur Instagram.": "للتفعيل، يكفي متابعة @{0} على إنستغرام.",
+ "Cliquez « Demander l’activation ».": "اضغط على « طلب التفعيل ».",
+ "Demander l’activation": "طلب التفعيل"
 }

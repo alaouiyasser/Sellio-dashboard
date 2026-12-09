@@ -1,11 +1,11 @@
 'use client'
-// "Activer" (plan Démarrage): follow Sellio on Instagram, send the screenshot on WhatsApp, the founder
-// activates by hand. No payment. The Instagram account, the support WhatsApp and the links all come
+// "Activer" (plan Démarrage): follow Sellio on Instagram, then ask for the activation; the founder
+// activates by hand. No payment. The Instagram account and its link come
 // from the API (GET /api/store/activation). When the founder has not configured them yet, nothing is
 // shown but "bientôt disponible": no account or number lives in this code.
 import { useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
-import { AtSign, CheckCircle2, ExternalLink, Loader2, MessageCircle, XCircle } from 'lucide-react'
+import { AtSign, CheckCircle2, ExternalLink, Loader2, XCircle } from 'lucide-react'
 import { ownerStoreUrl, storeApi, storeUrl, type Activation, type StoreStatus } from '@/lib/store-api'
 import { tx } from '@/lib/i18n'
 import { CopyButton, btn, card, h2, muted } from './ui'
@@ -82,13 +82,10 @@ export default function ActivateStep({ slug, activeProducts, onStatus }: {
             <p style={{ ...muted, marginTop: 4 }}>{tx('Aucun paiement : notre équipe active votre compte après vérification.')}</p>
             <div style={{ display: 'grid', gap: 10, marginTop: 14 }}>
               {a.instagramHandle && <Line k={tx('Compte Instagram')} v={`@${a.instagramHandle}`} />}
-              {a.supportWhatsapp && <Line k={tx('Support WhatsApp')} v={`+${a.supportWhatsapp}`} copy />}
             </div>
             <ol style={{ listStyle: 'decimal', margin: '14px 0 0', paddingInlineStart: 20,fontSize: 13, lineHeight: 1.7, color: 'var(--text)' }}>
               <li>{tx('Abonnez-vous à @{0} sur Instagram.', [a.instagramHandle])}</li>
-              <li>{tx('Faites une capture d’écran de votre abonnement.')}</li>
-              <li>{tx('Envoyez la capture au support Sellio sur WhatsApp.')}</li>
-              {a.status === 'draft' && <li>{tx('Cliquez « J’ai envoyé la capture » pour demander l’activation.')}</li>}
+              {a.status === 'draft' && <li>{tx('Cliquez « Demander l’activation ».')}</li>}
             </ol>
             <div style={{ display: 'flex', gap: 8, marginTop: 14, flexWrap: 'wrap' }}>
               {a.instagramUrl && (
@@ -96,14 +93,9 @@ export default function ActivateStep({ slug, activeProducts, onStatus }: {
                   <AtSign size={14} /> {tx('Suivre sur Instagram')}
                 </a>
               )}
-              {a.whatsappLink && (
-                <a href={a.whatsappLink} target="_blank" rel="noreferrer" style={{ ...btn('ghost'), textDecoration: 'none', color: '#128c7e', borderColor: '#25d366' }}>
-                  <MessageCircle size={14} /> {tx('Envoyer la capture sur WhatsApp')}
-                </a>
-              )}
               {a.status === 'draft' && (
                 <button type="button" onClick={request} disabled={sending || activeProducts < 1} style={btn('primary', sending || activeProducts < 1)}>
-                  {sending && <Loader2 size={14} className="animate-spin" />} {tx('J’ai envoyé la capture')}
+                  {sending && <Loader2 size={14} className="animate-spin" />} {tx('Demander l’activation')}
                 </button>
               )}
             </div>

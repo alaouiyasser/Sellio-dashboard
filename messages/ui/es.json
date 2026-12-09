@@ -1384,5 +1384,7 @@
  "30 derniers jours": "Últimos 30 días",
  "Demande d’activation envoyée": "Solicitud de activación enviada",
  "Notre équipe vérifie votre demande et active votre compte. Vous recevrez une notification dès que c’est fait.": "Nuestro equipo revisa tu solicitud y activará tu cuenta. Recibirás una notificación en cuanto esté hecho.",
- "Pour être activé, il suffit de suivre @{0} sur Instagram et d’envoyer la capture sur WhatsApp.": "Para activarte, solo sigue a @{0} en Instagram y envía la captura por WhatsApp."
+ "Pour être activé, il suffit de suivre @{0} sur Instagram.": "Para activarte, solo sigue a @{0} en Instagram.",
+ "Cliquez « Demander l’activation ».": "Haz clic en « Solicitar activación ».",
+ "Demander l’activation": "Solicitar activación"
 }
