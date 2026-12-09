@@ -38,7 +38,11 @@ export default function AdminOpsPage() {
   useEffect(() => {
     if (typeof window === 'undefined' || !('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) { setPush('unsupported'); return }
     if (Notification.permission === 'denied') { setPush('denied'); return }
-    navigator.serviceWorker.getRegistration().then((reg) => reg?.pushManager.getSubscription()).then((s) => setPush(s ? 'on' : 'off')).catch(() => {})
+    // A subscription this phone still has is sent again: the server may have lost it (or never saved it),
+    // and then the alerts stop silently while this page says « Activées ».
+    navigator.serviceWorker.getRegistration().then((reg) => reg?.pushManager.getSubscription())
+      .then((s) => { setPush(s ? 'on' : 'off'); if (s && Notification.permission === 'granted') adminApi.pushSubscribe(s.endpoint).catch(() => {}) })
+      .catch(() => {})
   }, [])
 
   async function enable() {

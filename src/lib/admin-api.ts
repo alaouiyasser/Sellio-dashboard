@@ -75,6 +75,15 @@ export interface MerchantDetail {
     shipping_fee: number | null; free_shipping_threshold: number | null; activated_at: string | null; created_at: string; updated_at: string | null
     activeProducts: number; draftProducts: number; categories: number; sizeGuides: number
   } | null
+  /** Everything known about the merchant himself (login, signup answers). */
+  profile?: {
+    email: string | null; signupMethods: string[]; emailConfirmedAt: string | null; phoneVerifiedAt: string | null; lastSignInAt: string | null
+    signupAt: string | null; hasSiteAnswer: boolean | null; siteChoice: 'sellio_store' | 'own_site' | null; stage: string
+    ownerName: string | null; ownerAge: number | string | null; city: string | null; niche: string | null; monthlyVolume: string | null
+    acquisitionSource: string | null; deliveryProvider: string | null; websiteUrl: string | null; domain: string | null; onboardingCompleted: boolean
+  }
+  /** Every step of the merchant, in product order, with its date when known. */
+  journey?: { key: string; label: string; done: boolean; at: string | null; detail?: string }[]
   /** Last 50 WhatsApp messages, newest first (buyer phone masked). */
   waMessages?: { phone: string | null; direction: 'in' | 'out' | 'event'; type: string | null; text: string; created_at: string; order_id: string | null }[]
 }

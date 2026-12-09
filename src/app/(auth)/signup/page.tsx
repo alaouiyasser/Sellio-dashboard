@@ -125,6 +125,9 @@ export default function SignupPage() {
       if (u.user) {
         // City, niche, source and volume are asked once, in onboarding step 1.
         await supabase.from('tenants').update({ owner_name: name.trim() }).eq('id', u.user.id)
+        // « Vous avez déjà un site ? » for the founder's merchant page. Best effort: column added by
+        // docs/sql/2026-12-09-signup-has-site.sql of the API; an error here never blocks the signup.
+        if (hasSite !== null) await supabase.from('tenants').update({ signup_has_site: hasSite }).eq('id', u.user.id).then(() => undefined, () => undefined)
       }
 
       toast.success(tx("Compte cree"))

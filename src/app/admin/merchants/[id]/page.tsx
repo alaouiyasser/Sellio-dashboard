@@ -3,7 +3,7 @@ import { useCallback, useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useParams } from 'next/navigation'
 import {
-  ArrowLeft, Wallet, Truck, MessageSquare, Coins, CheckCircle2, Circle, Plug, Receipt, Package, Gift, Phone, AlertTriangle, Filter, Store, ShieldCheck, ExternalLink,
+  ArrowLeft, Wallet, Truck, MessageSquare, Coins, CheckCircle2, Circle, Plug, Receipt, Package, Gift, Phone, AlertTriangle, Filter, Store, ShieldCheck, ExternalLink, User, ListChecks, Mail,
 } from 'lucide-react'
 import { adminApi, type MerchantDetail } from '@/lib/admin-api'
 import { ownerStoreUrl } from '@/lib/store-api'
@@ -90,6 +90,13 @@ export default function AdminMerchantPage() {
 
             <GrantCredits id={m.id} onDone={load} />
           </div>
+
+          {(d.profile || d.journey) && (
+            <div className="admin-grid-2">
+              <ProfileCard d={d} />
+              <JourneyCard d={d} />
+            </div>
+          )}
 
           <div className="admin-grid-2">
             <AccountCard d={d} />
@@ -206,6 +213,53 @@ function Row({ k, children }: { k: string; children: React.ReactNode }) {
     <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, fontSize: 12.5, padding: '7px 0', borderBottom: '1px solid var(--border)' }}>
       <span style={{ color: 'var(--text-muted)' }}>{k}</span><span style={{ fontWeight: 600, textAlign: 'right', minWidth: 0, overflowWrap: 'anywhere' }}>{children}</span>
     </div>
+  )
+}
+
+const METHOD: Record<string, string> = { google: 'Google', email: 'Email', phone: 'Téléphone' }
+
+function ProfileCard({ d }: { d: MerchantDetail }) {
+  const p = d.profile
+  if (!p) return <Card title="Profil" icon={User}><div style={{ fontSize: 13, color: 'var(--text-muted)' }}>Indisponible (API pas encore à jour).</div></Card>
+  const choice = p.siteChoice === 'sellio_store' ? 'Boutique Sellio' : p.siteChoice === 'own_site' ? 'Son propre site' : 'Pas encore choisi'
+  return (
+    <Card title="Profil" icon={User} right={<Badge tone="brand">{p.stage}</Badge>}>
+      <Row k="Nom">{p.ownerName || '—'}{p.ownerAge ? ` · ${p.ownerAge} ans` : ''}</Row>
+      <Row k="Email">{p.email ? <a href={`mailto:${p.email}`} style={{ color: 'var(--brand)', textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: 4 }}><Mail size={12} /> {p.email}</a> : '—'}
+        {p.email && <> {p.emailConfirmedAt ? <Badge tone="success">confirmé</Badge> : <Badge tone="warning">pas confirmé</Badge>}</>}</Row>
+      <Row k="Téléphone">{d.ownerPhone
+        ? <><a href={`https://wa.me/${d.ownerPhone.replace(/\D/g, '')}`} target="_blank" rel="noreferrer" style={{ color: 'var(--brand)', textDecoration: 'none' }}>{d.ownerPhone}</a> {p.phoneVerifiedAt ? <Badge tone="success">vérifié</Badge> : <Badge tone="warning">pas vérifié</Badge>}</>
+        : '—'}</Row>
+      <Row k="Inscription">{p.signupMethods.map((x) => METHOD[x] ?? x).join(', ') || '—'}{p.signupAt ? ` · ${dateFr(p.signupAt, true)}` : ''}</Row>
+      <Row k="Dernière connexion">{p.lastSignInAt ? `${dateFr(p.lastSignInAt, true)} (${ago(p.lastSignInAt)})` : '—'}</Row>
+      <Row k="Choix du site">{choice}{p.hasSiteAnswer === null && p.siteChoice ? <span style={{ fontWeight: 400, color: 'var(--text-muted)' }}> (déduit)</span> : ''}</Row>
+      {(p.websiteUrl || p.domain) && <Row k="Site · domaine">{[p.websiteUrl, p.domain].filter(Boolean).join(' · ')}</Row>}
+      <Row k="Ville · niche">{p.city || '—'} · {p.niche || '—'}</Row>
+      <Row k="Volume mensuel">{p.monthlyVolume || '—'}</Row>
+      <Row k="Comment il a connu Sellio">{p.acquisitionSource || '—'}</Row>
+      <Row k="Transporteur choisi">{p.deliveryProvider || '—'}</Row>
+    </Card>
+  )
+}
+
+function JourneyCard({ d }: { d: MerchantDetail }) {
+  const steps = d.journey
+  if (!steps) return <Card title="Parcours" icon={ListChecks}><div style={{ fontSize: 13, color: 'var(--text-muted)' }}>Indisponible (API pas encore à jour).</div></Card>
+  return (
+    <Card title="Parcours" icon={ListChecks} right={<Badge tone="muted">{steps.filter((s) => s.done).length} / {steps.length}</Badge>}>
+      <ol style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column' }}>
+        {steps.map((s) => (
+          <li key={s.key} style={{ display: 'flex', alignItems: 'flex-start', gap: 10, padding: '7px 0', borderBottom: '1px solid var(--border)' }}>
+            {s.done ? <CheckCircle2 size={17} color="var(--success)" style={{ flexShrink: 0, marginTop: 1 }} /> : <Circle size={17} color="var(--border)" style={{ flexShrink: 0, marginTop: 1 }} />}
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <div style={{ fontSize: 13, fontWeight: 600, color: s.done ? 'var(--text)' : 'var(--text-muted)' }}>{s.label}</div>
+              {s.detail && <div style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>{s.detail}</div>}
+            </div>
+            <span style={{ fontSize: 11.5, color: 'var(--text-muted)', whiteSpace: 'nowrap' }}>{s.at ? dateFr(s.at, true) : s.done ? '' : '—'}</span>
+          </li>
+        ))}
+      </ol>
+    </Card>
   )
 }
 
