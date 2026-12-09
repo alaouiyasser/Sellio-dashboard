@@ -1,10 +1,11 @@
 'use client'
 // Account activation WITHOUT a Sellio store (plan Démarrage merchant who already has a Shopify / YouCan /
 // WooCommerce site). Same step as the wizard's « Mettre en ligne »: follow Sellio on Instagram, the
-// founder activates by hand. The request already exists from the signup, so
-// there is no button to send: the founder sees it in the admin. Everything (Instagram account, support
+// founder activates by hand. Nothing is asked at signup: the merchant sends the request with
+// « Demander l’activation », and only then the founder sees it in the admin. Everything (Instagram account, support
 // number, links) comes from GET /api/store/activation; nothing is hard-coded here.
 import { useEffect, useState } from 'react'
+import { toast } from 'sonner'
 import Link from 'next/link'
 import { AtSign, CheckCircle2, Loader2, Store, XCircle } from 'lucide-react'
 import { storeApi, FREE_DELIVERIES_ON_ACTIVATION, PLAN_PRICE_DH, type Activation } from '@/lib/store-api'
@@ -15,6 +16,14 @@ import RequestSent from './RequestSent'
 export default function AccountActivation() {
   const [a, setA] = useState<Activation | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [sending, setSending] = useState(false)
+
+  async function request() {
+    setSending(true)
+    try { setA(await storeApi.requestActivation()); toast.success(tx('Demande envoyée')) }
+    catch (e) { toast.error((e as Error).message) }
+    finally { setSending(false) }
+  }
 
   useEffect(() => { storeApi.activation().then(setA).catch((e) => setError((e as Error).message)) }, [])
 
@@ -40,6 +49,7 @@ export default function AccountActivation() {
   }
 
   const rejected = a.request?.status === 'rejected'
+  const pending = a.request?.status === 'pending'
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
@@ -48,7 +58,7 @@ export default function AccountActivation() {
         <p style={muted}>{tx('Tant que votre compte n’est pas activé, les commandes de votre site sont gardées en attente : aucun message WhatsApp n’est envoyé. Elles sont traitées dès l’activation.')}</p>
       </div>
 
-      {a.request?.status === 'pending' && a.configured && <RequestSent instagramHandle={a.instagramHandle} />}
+      {pending && a.configured && <RequestSent instagramHandle={a.instagramHandle} />}
 
       {rejected && (
         <div style={{ ...card, borderColor: 'var(--destructive)' }}>
@@ -70,6 +80,7 @@ export default function AccountActivation() {
           </div>
           <ol style={{ listStyle: 'decimal', margin: '14px 0 0', paddingInlineStart: 20, fontSize: 13, lineHeight: 1.7, color: 'var(--text)' }}>
             <li>{tx('Abonnez-vous à @{0} sur Instagram.', [a.instagramHandle])}</li>
+            {!pending && <li>{tx('Cliquez « Demander l’activation ».')}</li>}
           </ol>
           <p style={{ ...muted, marginTop: 10 }}>{tx('À l’activation : {0} livraisons offertes, puis {1} DH par commande livrée.', [FREE_DELIVERIES_ON_ACTIVATION, PLAN_PRICE_DH])}</p>
           <div style={{ display: 'flex', gap: 8, marginTop: 14, flexWrap: 'wrap' }}>
@@ -77,6 +88,11 @@ export default function AccountActivation() {
               <a href={a.instagramUrl} target="_blank" rel="noreferrer" style={{ ...btn('ghost'), textDecoration: 'none' }}>
                 <AtSign size={14} /> {tx('Suivre sur Instagram')}
               </a>
+            )}
+            {!pending && (
+              <button type="button" onClick={request} disabled={sending} style={btn('primary', sending)}>
+                {sending && <Loader2 size={14} className="animate-spin" />} {tx('Demander l’activation')}
+              </button>
             )}
           </div>
         </div>
