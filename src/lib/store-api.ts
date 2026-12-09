@@ -112,7 +112,8 @@ export class StoreApiError extends Error { constructor(public status: number, me
 async function call<T = Record<string, unknown>>(path: string, init?: RequestInit): Promise<T> {
   const res = await authFetch(`${API_BASE}/api${path}`, {
     credentials: 'include', ...init,
-    headers: init?.body instanceof FormData ? init.headers : { 'Content-Type': 'application/json', ...init?.headers },
+    // Content-Type only with a JSON body: a bodiless POST/DELETE declared as JSON is answered 400 by the API.
+    headers: init?.body == null || init.body instanceof FormData ? init?.headers : { 'Content-Type': 'application/json', ...init.headers },
   })
   const data = await res.json().catch(() => ({})) as { success?: boolean; error?: string | { message?: string } }
   if (res.status === 429) throw new StoreApiError(429, tx('Trop de demandes : réessayez dans une minute'))

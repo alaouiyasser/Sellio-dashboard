@@ -1,15 +1,16 @@
 'use client'
 // Account activation WITHOUT a Sellio store (plan Démarrage merchant who already has a Shopify / YouCan /
-// WooCommerce site). Same steps as the wizard's « Mettre en ligne »: follow Sellio on Instagram, send the
-// screenshot on WhatsApp, the founder activates by hand. The request already exists from the signup, so
+// WooCommerce site). Same step as the wizard's « Mettre en ligne »: follow Sellio on Instagram, the
+// founder activates by hand. The request already exists from the signup, so
 // there is no button to send: the founder sees it in the admin. Everything (Instagram account, support
 // number, links) comes from GET /api/store/activation; nothing is hard-coded here.
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
-import { AtSign, CheckCircle2, Loader2, MessageCircle, Store, XCircle } from 'lucide-react'
+import { AtSign, CheckCircle2, Loader2, Store, XCircle } from 'lucide-react'
 import { storeApi, FREE_DELIVERIES_ON_ACTIVATION, PLAN_PRICE_DH, type Activation } from '@/lib/store-api'
 import { tx } from '@/lib/i18n'
 import { CopyButton, btn, card, h2, muted } from './ui'
+import RequestSent from './RequestSent'
 
 export default function AccountActivation() {
   const [a, setA] = useState<Activation | null>(null)
@@ -47,6 +48,8 @@ export default function AccountActivation() {
         <p style={muted}>{tx('Tant que votre compte n’est pas activé, les commandes de votre site sont gardées en attente : aucun message WhatsApp n’est envoyé. Elles sont traitées dès l’activation.')}</p>
       </div>
 
+      {a.request?.status === 'pending' && a.configured && <RequestSent instagramHandle={a.instagramHandle} />}
+
       {rejected && (
         <div style={{ ...card, borderColor: 'var(--destructive)' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, color: 'var(--destructive)', fontWeight: 700 }}><XCircle size={18} /> {tx('Activation refusée')}</div>
@@ -64,23 +67,15 @@ export default function AccountActivation() {
           <p style={muted}>{tx('Aucun paiement : notre équipe active votre compte après vérification.')}</p>
           <div style={{ display: 'grid', gap: 10, marginTop: 14 }}>
             {a.instagramHandle && <Line k={tx('Compte Instagram')} v={`@${a.instagramHandle}`} />}
-            {a.supportWhatsapp && <Line k={tx('Support WhatsApp')} v={`+${a.supportWhatsapp}`} copy />}
           </div>
           <ol style={{ listStyle: 'decimal', margin: '14px 0 0', paddingInlineStart: 20, fontSize: 13, lineHeight: 1.7, color: 'var(--text)' }}>
             <li>{tx('Abonnez-vous à @{0} sur Instagram.', [a.instagramHandle])}</li>
-            <li>{tx('Faites une capture d’écran de votre abonnement.')}</li>
-            <li>{tx('Envoyez la capture au support Sellio sur WhatsApp.')}</li>
           </ol>
           <p style={{ ...muted, marginTop: 10 }}>{tx('À l’activation : {0} livraisons offertes, puis {1} DH par commande livrée.', [FREE_DELIVERIES_ON_ACTIVATION, PLAN_PRICE_DH])}</p>
           <div style={{ display: 'flex', gap: 8, marginTop: 14, flexWrap: 'wrap' }}>
             {a.instagramUrl && (
               <a href={a.instagramUrl} target="_blank" rel="noreferrer" style={{ ...btn('ghost'), textDecoration: 'none' }}>
                 <AtSign size={14} /> {tx('Suivre sur Instagram')}
-              </a>
-            )}
-            {a.whatsappLink && (
-              <a href={a.whatsappLink} target="_blank" rel="noreferrer" style={{ ...btn('ghost'), textDecoration: 'none', color: '#128c7e', borderColor: '#25d366' }}>
-                <MessageCircle size={14} /> {tx('Envoyer la capture sur WhatsApp')}
               </a>
             )}
           </div>
