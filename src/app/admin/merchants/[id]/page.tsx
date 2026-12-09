@@ -3,9 +3,10 @@ import { useCallback, useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useParams } from 'next/navigation'
 import {
-  ArrowLeft, Wallet, Truck, MessageSquare, Coins, CheckCircle2, Circle, Plug, Receipt, Package, Gift, Phone, AlertTriangle, Filter,
+  ArrowLeft, Wallet, Truck, MessageSquare, Coins, CheckCircle2, Circle, Plug, Receipt, Package, Gift, Phone, AlertTriangle, Filter, Store, ShieldCheck, ExternalLink,
 } from 'lucide-react'
 import { adminApi, type MerchantDetail } from '@/lib/admin-api'
+import { ownerStoreUrl } from '@/lib/store-api'
 import {
   Card, Kpi, Bar, Badge, PeriodPicker, PageHead, Skeleton, ErrorBox, mad, int, pct, dateFr, ago, th, td, inputStyle, btn,
   FLAG_META, PURPOSE_LABEL, ORDER_STATUS,
@@ -88,6 +89,11 @@ export default function AdminMerchantPage() {
             </Card>
 
             <GrantCredits id={m.id} onDone={load} />
+          </div>
+
+          <div className="admin-grid-2">
+            <AccountCard d={d} />
+            <StoreCard d={d} />
           </div>
 
           <div className="admin-grid-3">
@@ -180,9 +186,98 @@ export default function AdminMerchantPage() {
               </div>
             </Card>
           </div>
+          <WaMessages d={d} />
         </>
       )}
     </div>
+  )
+}
+
+const STORE_STATUS: Record<string, { label: string; tone: 'success' | 'warning' | 'destructive' | 'muted' }> = {
+  online: { label: 'En ligne', tone: 'success' }, pending: { label: 'Activation demandée', tone: 'warning' },
+  draft: { label: 'Brouillon', tone: 'muted' }, suspended: { label: 'Suspendue', tone: 'destructive' },
+}
+const REQUEST_STATUS: Record<string, { label: string; tone: 'success' | 'warning' | 'destructive' }> = {
+  pending: { label: 'En attente', tone: 'warning' }, approved: { label: 'Approuvée', tone: 'success' }, rejected: { label: 'Refusée', tone: 'destructive' },
+}
+
+function Row({ k, children }: { k: string; children: React.ReactNode }) {
+  return (
+    <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, fontSize: 12.5, padding: '7px 0', borderBottom: '1px solid var(--border)' }}>
+      <span style={{ color: 'var(--text-muted)' }}>{k}</span><span style={{ fontWeight: 600, textAlign: 'right', minWidth: 0, overflowWrap: 'anywhere' }}>{children}</span>
+    </div>
+  )
+}
+
+function AccountCard({ d }: { d: MerchantDetail }) {
+  const a = d.account, r = d.activation
+  return (
+    <Card title="Compte et activation" icon={ShieldCheck}
+      right={r?.status === 'pending' ? <Link href="/admin/stores" style={{ ...btn('primary'), textDecoration: 'none', padding: '6px 10px', fontSize: 12 }}>Traiter la demande</Link> : undefined}>
+      {!a ? <div style={{ fontSize: 13, color: 'var(--text-muted)' }}>Indisponible (API pas encore à jour).</div> : <>
+        <Row k="Plan">{a.plan === 'demarrage' ? 'Démarrage' : a.plan === 'croissance' ? 'Croissance' : a.plan ?? '—'}</Row>
+        <Row k="Compte">{a.activatedAt ? <Badge tone="success">Activé le {dateFr(a.activatedAt)}</Badge> : <Badge tone="warning">Pas activé</Badge>}</Row>
+        <Row k="Livraisons offertes restantes">{a.freeDeliveriesLeft ?? '—'}</Row>
+        <Row k="Dernière demande d’activation">
+          {r ? <><Badge tone={REQUEST_STATUS[r.status]?.tone ?? 'warning'}>{REQUEST_STATUS[r.status]?.label ?? r.status}</Badge> <span style={{ fontWeight: 400, color: 'var(--text-muted)' }}>{dateFr(r.created_at, true)}</span></> : '—'}
+        </Row>
+        {r?.status === 'rejected' && r.reason && <Row k="Raison du refus">{r.reason}</Row>}
+      </>}
+    </Card>
+  )
+}
+
+function StoreCard({ d }: { d: MerchantDetail }) {
+  const s = d.store
+  if (s === undefined) return <Card title="Boutique Sellio" icon={Store}><div style={{ fontSize: 13, color: 'var(--text-muted)' }}>Indisponible (API pas encore à jour).</div></Card>
+  if (s === null) {
+    const site = d.integrations.filter((i) => i.category !== 'carrier').map((i) => i.provider)
+    return (
+      <Card title="Boutique Sellio" icon={Store}>
+        <div style={{ fontSize: 13, color: 'var(--text-muted)' }}>
+          Pas de boutique Sellio. {site.length ? <>Vend depuis son site : <b style={{ color: 'var(--text)', textTransform: 'capitalize' }}>{site.join(', ')}</b>.</> : 'Aucun site connecté non plus.'}
+        </div>
+      </Card>
+    )
+  }
+  const st = STORE_STATUS[s.status] ?? { label: s.status, tone: 'muted' as const }
+  return (
+    <Card title="Boutique Sellio" icon={Store} right={<Badge tone={st.tone}>{st.label}</Badge>}>
+      <Row k="Nom"><a href={ownerStoreUrl(s.slug)} target="_blank" rel="noreferrer" style={{ color: 'var(--brand)', textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: 4 }}>{s.name} <ExternalLink size={12} /></a></Row>
+      <Row k="Lien">/s/{s.slug}</Row>
+      <Row k="Niche · type · thème">{[s.profile, s.site_type, s.theme].map((x) => x ?? '—').join(' · ')}</Row>
+      <Row k="Produits">{int(s.activeProducts)} actifs · {int(s.draftProducts)} brouillons</Row>
+      <Row k="Catégories · guides des tailles">{int(s.categories)} · {int(s.sizeGuides)}</Row>
+      <Row k="Livraison">{s.shipping_fee === null ? '—' : `${int(Number(s.shipping_fee))} DH`}{s.free_shipping_threshold ? ` · offerte dès ${int(Number(s.free_shipping_threshold))} DH` : ''}</Row>
+      <Row k="Ville · WhatsApp">{s.city || '—'} · {s.whatsapp || '—'}</Row>
+      <Row k="Créée · modifiée">{dateFr(s.created_at)} · {ago(s.updated_at)}</Row>
+      {s.activated_at && <Row k="Mise en ligne">{dateFr(s.activated_at, true)}</Row>}
+    </Card>
+  )
+}
+
+function WaMessages({ d }: { d: MerchantDetail }) {
+  const list = d.waMessages
+  return (
+    <Card title="Derniers messages WhatsApp" icon={MessageSquare} hint="Les 50 derniers messages envoyés et reçus pour les clients de ce marchand (numéro masqué).">
+      {!list ? <div style={{ fontSize: 13, color: 'var(--text-muted)' }}>Indisponible (API pas encore à jour).</div>
+        : !list.length ? <div style={{ fontSize: 13, color: 'var(--text-muted)' }}>Aucun message.</div>
+        : (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 8, maxHeight: 520, overflowY: 'auto' }}>
+            {list.map((m, i) => m.direction === 'event' ? (
+              <div key={i} style={{ fontSize: 11.5, color: 'var(--text-muted)', textAlign: 'center' }}>{m.text || m.type} · {dateFr(m.created_at, true)}</div>
+            ) : (
+              <div key={i} style={{ alignSelf: m.direction === 'in' ? 'flex-start' : 'flex-end', maxWidth: '80%', padding: '8px 12px', borderRadius: 12,
+                background: m.direction === 'in' ? 'var(--bg)' : 'color-mix(in srgb, var(--brand) 12%, var(--card))', border: '1px solid var(--border)' }}>
+                <div style={{ fontSize: 11, color: 'var(--text-muted)', marginBottom: 3 }}>
+                  {m.direction === 'in' ? `Client ${m.phone ?? ''}` : `Sellio → ${m.phone ?? ''}`}{m.type && m.type !== 'text' ? ` · ${m.type}` : ''} · {dateFr(m.created_at, true)}
+                </div>
+                <div style={{ fontSize: 13, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{m.text || '—'}</div>
+              </div>
+            ))}
+          </div>
+        )}
+    </Card>
   )
 }
 

@@ -1,6 +1,6 @@
 'use client'
 // Founder console → "Activations" (/admin/stores, the link of the API's phone notification). Plan
-// Démarrage: the founder checks the Instagram screenshot received on WhatsApp, then activates by hand,
+// Démarrage: the founder checks the merchant follows @sellio on Instagram, then activates by hand,
 // or refuses with a reason the merchant will read.
 import { Fragment, useCallback, useEffect, useState } from 'react'
 import Link from 'next/link'
@@ -38,7 +38,7 @@ export default function AdminActivationsPage() {
   }
 
   function approve(r: ActivationRequest) {
-    if (!confirm(`Activer « ${nameOf(r)} » ? Vérifiez d’abord la capture du follow Instagram reçue sur WhatsApp.`)) return
+    if (!confirm(`Activer « ${nameOf(r)} » ? Vérifiez d’abord que le marchand suit @sellio sur Instagram.`)) return
     setRefusing(null)
     decide(r, () => adminApi.approveActivation(r.id), `« ${nameOf(r)} » est activé`)
   }
@@ -52,7 +52,7 @@ export default function AdminActivationsPage() {
 
   return (
     <div className="admin-page" style={{ padding: 28, display: 'flex', flexDirection: 'column', gap: 18, maxWidth: 1400 }}>
-      <PageHead title="Activations" subtitle="Plan Démarrage : comptes qui ont demandé l’activation après le follow Instagram et la capture envoyée sur WhatsApp."
+      <PageHead title="Activations" subtitle="Plan Démarrage : comptes qui attendent l’activation. Vérifiez le follow @sellio, ouvrez le marchand pour voir sa boutique, ses intégrations et ses messages."
         right={<button type="button" onClick={load} style={btn('ghost')}><RefreshCw size={14} /> Actualiser</button>} />
 
       {error && <ErrorBox message={error} onRetry={load} />}
@@ -106,7 +106,7 @@ export default function AdminActivationsPage() {
                               Refuser « {nameOf(r)} » ? Raison (le marchand la verra) :
                               <textarea autoFocus rows={2} maxLength={500} value={refusing.reason} disabled={busy !== null}
                                 onChange={(e) => setRefusing({ id: r.id, reason: e.target.value })}
-                                placeholder="Ex. : la capture ne montre pas l’abonnement" style={{ ...inputStyle, resize: 'vertical', fontFamily: 'inherit', fontWeight: 400 }} />
+                                placeholder="Ex. : vous ne suivez pas encore @sellio sur Instagram" style={{ ...inputStyle, resize: 'vertical', fontFamily: 'inherit', fontWeight: 400 }} />
                             </label>
                             <div style={{ display: 'flex', gap: 8 }}>
                               <button type="submit" disabled={busy !== null || refusing.reason.trim().length < 3}
