@@ -2,7 +2,7 @@
 // Home page of a store. Boutique / both: hero, catalogue sections, then the generic ones, in the
 // order of homeBlocks(). Landing: the first product's landing page (as in the wizard preview).
 import { useMemo, useState, type CSSProperties } from 'react'
-import { SlidersHorizontal, X } from 'lucide-react'
+import { Search, SlidersHorizontal, X } from 'lucide-react'
 import {
   applyFilters, byMerchantOrder, enabledFilters, facetsFor, featuredProducts, homeBlocks, newArrivals, siteTypeOf, topCategories,
   type FilterState, type PageBlock, type StorePageData,
@@ -82,7 +82,7 @@ function Catalog({ l, data, f, setF, facets, shown, tops }: {
   l: Look; data: StorePageData; f: FilterState; setF: SetF; facets: ReturnType<typeof facetsFor>; shown: StorePageData['products']; tops: StorePageData['categories']
 }) {
   const [open, setOpen] = useState(false)
-  const active = Object.entries(f).filter(([k, v]) => k !== 'categoryId' && v !== null && v !== undefined && v !== '').length
+  const active = Object.entries(f).filter(([k, v]) => k !== 'categoryId' && k !== 'query' && v !== null && v !== undefined && v !== '').length
   const hasFacets = Object.keys(facets).length > 0
   // Selected: the « Principale » fill when it stands out from the page, else the text colour; label black or white.
   // Unselected: the text colour of the surface the chip sits on (page, or the « Secondaire » filter panel).
@@ -110,6 +110,20 @@ function Catalog({ l, data, f, setF, facets, shown, tops }: {
 
   return (
     <Block l={l} id="catalogue" title="Nos produits">
+      {data.products.length > 1 && (
+        <div role="search" style={{ position: 'relative', marginBottom: 14 }}>
+          <Search size={18} aria-hidden style={{ position: 'absolute', left: 14, top: '50%', transform: 'translateY(-50%)', opacity: 0.55, pointerEvents: 'none' }} />
+          <input className="sf-input" type="search" inputMode="search" enterKeyHint="search" aria-label="Rechercher un produit" placeholder="Rechercher un produit"
+            value={f.query ?? ''} maxLength={60} onChange={(e) => setF((x) => ({ ...x, query: e.target.value }))}
+            style={{ paddingLeft: 42, paddingRight: f.query ? 42 : 14 }} />
+          {f.query && (
+            <button type="button" onClick={() => setF((x) => ({ ...x, query: null }))} aria-label="Effacer la recherche"
+              style={{ position: 'absolute', right: 6, top: '50%', transform: 'translateY(-50%)', background: 'none', border: 'none', color: 'inherit', cursor: 'pointer', padding: 8, display: 'grid', placeItems: 'center' }}>
+              <X size={16} />
+            </button>
+          )}
+        </div>
+      )}
       {(tops.length > 0 || hasFacets) && (
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 18, alignItems: 'center' }}>
           {tops.length > 0 && <button type="button" style={chip(!f.categoryId)} onClick={() => setF((x) => ({ ...x, categoryId: null }))}>Tout</button>}
@@ -137,14 +151,15 @@ function Catalog({ l, data, f, setF, facets, shown, tops }: {
           {chips('Famille olfactive', facets.family, 'family')}
           {chips('Marque', facets.brand, 'brand')}
           {facets.vehicle && <VehicleSelects l={l} facets={facets.vehicle} f={f} setF={setF} />}
-          {active > 0 && <button type="button" onClick={() => setF({})} style={ghostBtnStyle(l, { padding: '7px 14px', fontSize: 13, color: l.s.textOnSecondary, border: `1.5px solid ${l.s.textOnSecondary}` })}><X size={14} /> Effacer les filtres</button>}
+          {active > 0 && <button type="button" onClick={() => setF((x) => ({ query: x.query }))} style={ghostBtnStyle(l, { padding: '7px 14px', fontSize: 13, color: l.s.textOnSecondary, border: `1.5px solid ${l.s.textOnSecondary}` })}><X size={14} /> Effacer les filtres</button>}
         </div>
       )}
       {shown.length > 0 ? (
         <div className="sf-grid">{shown.map((p) => <ProductCard key={p.id} l={l} p={p} />)}</div>
       ) : (
         <div style={{ textAlign: 'center', padding: 40, opacity: 0.7, border: `1px dashed ${l.s.text}44`, borderRadius: l.t.radius }}>
-          {data.products.length ? 'Aucun produit ne correspond à ces filtres.' : 'Les produits arrivent bientôt.'}
+          {!data.products.length ? 'Les produits arrivent bientôt.'
+            : f.query?.trim() ? `Aucun produit ne correspond à « ${f.query.trim()} ».` : 'Aucun produit ne correspond à ces filtres.'}
         </div>
       )}
     </Block>

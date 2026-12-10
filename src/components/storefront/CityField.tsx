@@ -2,10 +2,29 @@
 // The buyer's city: picked in the closed list of cities (with search), or « Ma ville n'est pas listée »
 // (free text, the store's default delivery fee). The list comes from GET /shipping-cities; if it cannot be
 // loaded the field is plain text, so an order is never blocked by it.
-import { useEffect, useId, useMemo, useRef, useState } from 'react'
+// Merchant delivering to its zones only (CityRule, GET /s/<slug> → shipping): the list is those cities, there
+// is no free text, and a city outside them says delivery is not available (with the store's WhatsApp).
+// The API refuses the same orders (422, field city).
+import { createContext, useContext, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react'
 import { API_BASE } from '@/lib/auth-client'
-import { searchCities, type ShippingCity } from '@/lib/storefront'
+import { searchCities, waLink, type ShippingCity } from '@/lib/storefront'
+import type { CityRule } from '@/lib/store-extras'
 import type { Look } from './kit'
+
+const RuleCtx = createContext<CityRule | null>(null)
+/** The store's city policy for every COD form of the page (StoreShell). null = any city. */
+export function CityRuleProvider({ rule, children }: { rule: CityRule | null; children: ReactNode }) {
+  return <RuleCtx.Provider value={rule}>{children}</RuleCtx.Provider>
+}
+export const useCityRule = () => useContext(RuleCtx)
+
+export const CITY_NOT_DELIVERED = 'La livraison n’est pas disponible dans votre ville.'
+
+/** The zones as list entries: the full list's entry (Arabic name, spellings) when loaded, else the zone's name. */
+export function zoneCities(rule: CityRule, all: ShippingCity[] | null): ShippingCity[] {
+  const byKey = new Map((all ?? []).map((c) => [c.key, c]))
+  return rule.zones.map((z) => byKey.get(z.key) ?? { key: z.key, name: z.name })
+}
 
 /** Same origin as the other store calls: the dashboard's /storefront-api rewrite (next.config.ts), or the local API. */
 const citiesUrl = () => (API_BASE ? `${API_BASE}/shipping-cities` : '/storefront-api/_cities')
@@ -39,6 +58,7 @@ export function CityField({ l, value, onChange, error, errorId }: {
   const [active, setActive] = useState(0)
   const box = useRef<HTMLDivElement>(null)
   const listId = useId()
+  const rule = useCityRule()
 
   useEffect(() => { loadCities().then(setCities).catch(() => setFailed(true)) }, [])
   useEffect(() => {
@@ -48,8 +68,15 @@ export function CityField({ l, value, onChange, error, errorId }: {
     return () => document.removeEventListener('mousedown', away)
   }, [open])
 
-  const free = value.free || failed
-  const results = useMemo(() => (cities && !value.key ? searchCities(cities, value.text) : []), [cities, value.key, value.text])
+  // Zones only: the list is the zones (usable even when the full list failed), never free text.
+  const list = useMemo(() => (rule ? zoneCities(rule, cities) : cities), [rule, cities])
+  const free = !rule && (value.free || failed)
+  const results = useMemo(() => {
+    if (!list || value.key) return []
+    // Zones only and nothing typed yet: show them all (there are few), so the buyer sees where the store delivers.
+    if (rule && !value.text.trim()) return list.slice(0, 50)
+    return searchCities(list, value.text, rule ? 50 : 8)
+  }, [list, rule, value.key, value.text])
   // A city already picked is not searched again; typing over it starts a new search.
   const pick = (c: ShippingCity) => { onChange({ key: c.key, text: c.name, free: false }); setOpen(false) }
   const notListed = () => { onChange({ key: null, text: value.key ? '' : value.text, free: true }); setOpen(false) }
@@ -70,22 +97,25 @@ export function CityField({ l, value, onChange, error, errorId }: {
     )
   }
 
-  const showList = open && !!cities && !value.key
+  const showList = open && !!list && !value.key && (!rule || results.length > 0)
+  const notDelivered = !!rule && !value.key && value.text.trim().length >= 2 && results.length === 0
+  const wa = rule ? waLink(l.store.whatsapp, `Bonjour ${l.store.name}, livrez-vous à ${value.text.trim()} ?`) : null
   return (
     <div ref={box} style={{ display: 'grid', gap: 5, fontSize: 14, fontWeight: 600, position: 'relative' }}>
       <label htmlFor={`${listId}-in`}>Ville</label>
       <input id={`${listId}-in`} className="sf-input" name="city" type="text" role="combobox" aria-expanded={showList} aria-controls={listId} aria-autocomplete="list"
-        autoComplete="off" placeholder={cities ? 'Tapez le nom de votre ville' : 'Chargement des villes…'} maxLength={60} required
+        autoComplete="off" placeholder={list ? (rule ? 'Choisissez votre ville' : 'Tapez le nom de votre ville') : 'Chargement des villes…'} maxLength={60} required
         value={value.text}
         onChange={(e) => { onChange({ key: null, text: e.target.value, free: false }); setOpen(true); setActive(0) }}
         onFocus={() => setOpen(true)}
         onKeyDown={(e) => {
           if (!showList) return
-          const n = results.length + 1                                  // + « Ma ville n'est pas listée »
+          const n = results.length + (rule ? 0 : 1)                     // + « Ma ville n'est pas listée »
+          if (n === 0) return
           if (e.key === 'ArrowDown') { e.preventDefault(); setActive((a) => (a + 1) % n) }
           else if (e.key === 'ArrowUp') { e.preventDefault(); setActive((a) => (a + n - 1) % n) }
           else if (e.key === 'Escape') setOpen(false)
-          else if (e.key === 'Enter') { e.preventDefault(); if (active < results.length) pick(results[active]!); else notListed() }
+          else if (e.key === 'Enter') { e.preventDefault(); if (active < results.length) pick(results[active]!); else if (!rule) notListed() }
         }}
         aria-invalid={!!error} aria-describedby={error ? errorId : undefined} />
       {value.key && (
@@ -102,12 +132,18 @@ export function CityField({ l, value, onChange, error, errorId }: {
               {c.name}{c.ar && <span style={{ opacity: 0.6, marginInlineStart: 8 }} dir="rtl">{c.ar}</span>}
             </li>
           ))}
-          {value.text.trim() && results.length === 0 && <li role="presentation" style={{ padding: '10px 12px', opacity: 0.7, fontWeight: 400 }}>Aucune ville ne correspond.</li>}
-          <li role="option" aria-selected={active === results.length} onMouseDown={(e) => { e.preventDefault(); notListed() }} onMouseEnter={() => setActive(results.length)}
+          {value.text.trim() && results.length === 0 && !rule && <li role="presentation" style={{ padding: '10px 12px', opacity: 0.7, fontWeight: 400 }}>Aucune ville ne correspond.</li>}
+          {!rule && <li role="option" aria-selected={active === results.length} onMouseDown={(e) => { e.preventDefault(); notListed() }} onMouseEnter={() => setActive(results.length)}
             style={{ padding: '10px 12px', cursor: 'pointer', fontWeight: 600, borderTop: results.length ? `1px solid ${l.s.text}1a` : 'none', borderRadius: 6, background: active === results.length ? `${l.s.accentUi}22` : 'transparent' }}>
             Ma ville n’est pas listée
-          </li>
+          </li>}
         </ul>
+      )}
+      {notDelivered && (
+        <div role="alert" style={{ fontSize: 13.5, fontWeight: 500, lineHeight: 1.5, padding: '10px 12px', borderRadius: Math.max(l.t.radius, 6), border: `1px solid ${l.s.text}26` }}>
+          <strong>{CITY_NOT_DELIVERED}</strong>
+          {wa && <> <a href={wa} target="_blank" rel="noopener noreferrer" style={{ color: 'inherit', textDecoration: 'underline' }}>Écrivez-nous sur WhatsApp</a></>}
+        </div>
       )}
       {error && <span id={errorId} style={{ color: '#dc2626', fontWeight: 500, fontSize: 13 }}>{error}</span>}
     </div>

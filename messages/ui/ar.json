@@ -1418,5 +1418,17 @@
  "Quand le client choisit une couleur, il voit ses photos d’abord. Les photos sans couleur (détails, guide des tailles) restent visibles pour toutes.": "عندما يختار الزبون لونًا، يرى صوره أولًا. الصور بدون لون (التفاصيل، دليل المقاسات) تبقى ظاهرة لكل الألوان.",
  "{0} photo(s)": "{0} صورة",
  "Couleur automatique": "لون تلقائي",
- "Photo {0} pour « {1} »": "الصورة {0} لـ « {1} »"
+ "Photo {0} pour « {1} »": "الصورة {0} لـ « {1} »",
+ "Écrivez le texte de l’annonce": "اكتب نص الإعلان",
+ "Lien de l’annonce invalide : une adresse https:// ou une page de la boutique (/…)": "رابط الإعلان غير صالح: عنوان يبدأ بـ https:// أو صفحة من المتجر (/…)",
+ "Lien {0} invalide : collez l’adresse de votre page {0} ou votre @nom": "رابط {0} غير صالح: الصق عنوان صفحتك على {0} أو ‎@اسمك",
+ "Barre d’annonce en haut de la boutique": "شريط إعلان في أعلى المتجر",
+ "Un message court sur toutes les pages, par exemple une promotion ou un délai de livraison.": "رسالة قصيرة في جميع الصفحات، مثلاً عرض ترويجي أو مدة التوصيل.",
+ "Ex : Livraison gratuite dès 300 DH": "مثال: توصيل مجاني ابتداءً من 300 درهم",
+ "Texte de l’annonce": "نص الإعلان",
+ "Lien (facultatif)": "رابط (اختياري)",
+ "Réseaux sociaux (facultatif)": "الشبكات الاجتماعية (اختياري)",
+ "Collez le lien de votre page ou votre @nom. Les icônes s’affichent en bas de la boutique.": "الصق رابط صفحتك أو ‎@اسمك. تظهر الأيقونات أسفل المتجر.",
+ "Livrer uniquement aux villes de mes zones": "التوصيل فقط إلى مدن مناطقي",
+ "Les clients des autres villes ne pourront pas commander.": "لن يتمكن الزبناء في المدن الأخرى من الطلب."
 }

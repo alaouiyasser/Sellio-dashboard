@@ -10,6 +10,8 @@ import { THEME, readable } from '@/lib/store-theme'
 import { onColor, resolveColors } from '@/lib/store-contrast'
 import { priceView } from '@/lib/store-price'
 import { HERO_DEFAULT, heroImageOf, heroOverlay, type Hero } from '@/lib/store-hero'
+import type { Announcement } from '@/lib/store-extras'
+import { announcementBand } from '@/components/storefront/kit'
 
 export { readable }
 
@@ -20,6 +22,8 @@ export interface PreviewData {
   profile?: StoreProfile
   /** Boutique hero: background image + overlay (stores.hero). Absent = the default (dark, 35 %, first product photo). */
   hero?: Hero
+  /** Announcement bar above the header (stores.announcement), as on the public store (kit.tsx AnnouncementBar). */
+  announcement?: Announcement
 }
 
 /** Edit mode of the « Vos catégories » row (categories step): tiles are buttons, a + tile adds one,
@@ -47,6 +51,7 @@ export default function PhonePreview({ d, products, categories, edit }: { d: Pre
   const tops = categories.filter((x) => !x.parent_id).sort((a, b) => a.position - b.position)
   const niche = d.profile ?? 'autre'
   const hasWa = !!d.whatsapp.trim()
+  const annOn = !!d.announcement?.enabled && !!d.announcement.text.trim()
   // Same rules as the public store (lib/storefront.ts): featured = the merchant's first products,
   // shown once there are more than that; new arrivals = newest first, from the creation dates.
   const featured = featuredProducts(products)
@@ -116,10 +121,18 @@ export default function PhonePreview({ d, products, categories, edit }: { d: Pre
       boxShadow: '0 20px 50px rgba(0,0,0,.25)', margin: '0 auto', flexShrink: 0,
     }}>
       <div style={{ height: '100%', borderRadius: 31, overflow: 'hidden', background: c.background, color: s.text, fontFamily: font, position: 'relative', display: 'flex', flexDirection: 'column' }}>
+        {/* Announcement (same colours as the public store); it takes the status-bar room above the header. */}
+        {annOn && (
+          <div style={{
+            padding: '20px 12px 6px', fontSize: 10.5, fontWeight: 600, lineHeight: 1.35, textAlign: 'center', overflowWrap: 'anywhere',
+            background: announcementBand(c, s, d.theme).bg, color: announcementBand(c, s, d.theme).fg,
+            textDecoration: d.announcement?.link ? 'underline' : 'none',
+          }}>{d.announcement!.text.trim()}</div>
+        )}
         {/* Header */}
         <div style={{
           display: 'flex', alignItems: 'center', justifyContent: d.theme === 'elegance' ? 'center' : 'space-between', gap: 8,
-          padding: '22px 14px 10px', background: d.theme === 'impact' ? c.primary : c.background,
+          padding: annOn ? '10px 14px' : '22px 14px 10px', background: d.theme === 'impact' ? c.primary : c.background,
           color: d.theme === 'impact' ? s.onPrimary : s.text,
           borderBottom: d.theme === 'essentiel' ? `1px solid ${c.secondary}` : 'none', position: 'relative',
         }}>

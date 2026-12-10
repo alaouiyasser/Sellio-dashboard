@@ -8,10 +8,11 @@ import type { CSSProperties, ReactNode } from 'react'
 import { Banknote, CircleCheck, House, ImageIcon, MapPin, MessageCircle, PackageCheck, Ruler, Sparkles, Truck } from 'lucide-react'
 import { fontCss, type Colors, type ThemeId } from '@/lib/store-api'
 import { WEB_THEME, type ThemeTokens } from '@/lib/store-theme'
-import { onColor, resolveColors, type SafeColors } from '@/lib/store-contrast'
+import { contrastRatio, onColor, resolveColors, type SafeColors } from '@/lib/store-contrast'
 import { heroOverlay, heroOf, type Hero as HeroSetting } from '@/lib/store-hero'
 import { priceView, type PriceView } from '@/lib/store-price'
 import { colorOptionOf, swatchColors } from '@/lib/store-colors'
+import { announcementHref, announcementOf, socialLinks, socialOf, type SocialNetwork } from '@/lib/store-extras'
 import Swatch from './Swatch'
 import { BLOCK_TITLES, SIZE_GUIDE_SECTION_ID, benefitItems, howToUseTips, sizeGuideHelp, sizeGuideIntro } from '@/lib/store-blocks'
 import {
@@ -174,15 +175,40 @@ export function Header({ l, cart }: { l: Look; cart?: ReactNode }) {
 export function Footer({ l }: { l: Look }) {
   const { store } = l
   const wa = waLink(store.whatsapp)
+  const social = socialLinks(socialOf(store.social))
   return (
     <footer style={{ marginTop: 24, padding: '32px 0', background: l.c.secondary, color: l.s.textOnSecondary, fontSize: 14, textAlign: 'center', lineHeight: 1.7 }}>
       <div className="sf-wrap">
         <div style={{ fontWeight: 700, fontSize: 16 }}>{store.name}</div>
         {store.city && <div style={{ opacity: 0.75, display: 'inline-flex', alignItems: 'center', gap: 5 }}><MapPin size={14} strokeWidth={1.8} />{store.city}</div>}
         {wa && <div><a href={wa} target="_blank" rel="noopener noreferrer" style={{ color: 'inherit' }}>Nous écrire sur WhatsApp</a></div>}
+        {social.length > 0 && (
+          <div style={{ display: 'flex', justifyContent: 'center', flexWrap: 'wrap', gap: 10, marginTop: 12 }}>
+            {social.map((x) => (
+              <a key={x.network} href={x.url} target="_blank" rel="noopener noreferrer me" aria-label={`${store.name} sur ${x.label}`} title={x.label}
+                style={{ width: 40, height: 40, borderRadius: 999, display: 'grid', placeItems: 'center', color: 'inherit', border: `1.5px solid ${l.s.textOnSecondary}55` }}>
+                <SocialIcon network={x.network} />
+              </a>
+            ))}
+          </div>
+        )}
         <div style={{ opacity: 0.6, fontSize: 12, marginTop: 10 }}>Paiement à la livraison · © {new Date().getFullYear()} {store.name}</div>
       </div>
     </footer>
+  )
+}
+
+/** Brand marks (lucide has none): simple monochrome glyphs in the text colour. */
+function SocialIcon({ network }: { network: SocialNetwork }) {
+  const p = { width: 18, height: 18, viewBox: '0 0 24 24', 'aria-hidden': true } as const
+  if (network === 'instagram') return (
+    <svg {...p} fill="none" stroke="currentColor" strokeWidth={2}><rect x="3" y="3" width="18" height="18" rx="5" /><circle cx="12" cy="12" r="4" /><circle cx="17.5" cy="6.5" r="1" fill="currentColor" stroke="none" /></svg>
+  )
+  if (network === 'facebook') return (
+    <svg {...p} fill="currentColor"><path d="M13.5 21v-7.5h2.6l.4-3h-3V8.6c0-.9.3-1.5 1.5-1.5h1.6V4.4c-.3 0-1.2-.1-2.3-.1-2.3 0-3.8 1.4-3.8 3.9v2.3H7.9v3h2.6V21h3z" /></svg>
+  )
+  return (
+    <svg {...p} fill="currentColor"><path d="M16.6 3c.3 2.1 1.6 3.6 3.9 3.8v3c-1.4.1-2.7-.3-3.9-1.1v6.1c0 3.6-2.9 6.2-6.3 6.2S4 18.5 4 15.1c0-3.7 3.4-6.5 7.1-5.9v3.1c-1.7-.4-3.6.7-3.6 2.8 0 1.6 1.3 2.9 2.9 2.9 1.7 0 2.9-1.2 2.9-3.1V3h3.3z" /></svg>
   )
 }
 
@@ -190,7 +216,8 @@ export function WhatsappFloat({ l }: { l: Look }) {
   const href = waLink(l.store.whatsapp, `Bonjour ${l.store.name}, `)
   if (!href) return null
   return (
-    <a href={href} target="_blank" rel="noopener noreferrer" aria-label="Nous écrire sur WhatsApp" style={{
+    // .sf-wa: moved up above the mobile order bar while it shows (StoreStyles, StickyOrderBar).
+    <a className="sf-wa" href={href} target="_blank" rel="noopener noreferrer" aria-label="Nous écrire sur WhatsApp" style={{
       position: 'fixed', right: 18, bottom: 18, zIndex: 40, width: 56, height: 56, borderRadius: 999, background: '#25d366', color: '#fff',
       display: 'grid', placeItems: 'center', boxShadow: '0 6px 18px rgba(0,0,0,.25)',
     }}><MessageCircle size={28} /></a>
@@ -502,6 +529,34 @@ export function PreviewBanner() {
   )
 }
 
+/**
+ * Colours of the announcement band (public store and the wizard's phone preview): the « Principale » colour with its
+ * guarded text colour, unless it would not stand apart — on « impact » the header is already Principale, and a
+ * Principale close to the page background (white on white) would melt into the header: then the button colour.
+ */
+export function announcementBand(c: Colors, s: SafeColors, theme: ThemeId): { bg: string; fg: string } {
+  const primaryStandsOut = theme !== 'impact' && contrastRatio(c.primary, c.background) >= 1.5
+  return primaryStandsOut ? { bg: c.primary, fg: s.onPrimary } : { bg: c.button, fg: s.onButton }
+}
+
+/** The merchant's announcement (stores.announcement), above the header, on every page. Off, or no text → nothing. */
+export function AnnouncementBar({ l }: { l: Look }) {
+  const a = announcementOf(l.store.announcement)
+  if (!a.enabled) return null
+  const { bg, fg } = announcementBand(l.c, l.s, l.theme)
+  const link = announcementHref(a, l.base)
+  const box: CSSProperties = { display: 'block', padding: '9px 16px', fontSize: 13.5, fontWeight: 600, lineHeight: 1.4, textAlign: 'center', color: fg, overflowWrap: 'anywhere' }
+  return (
+    <div role="region" aria-label="Annonce" style={{ background: bg, color: fg }}>
+      {link
+        ? link.external
+          ? <a href={link.href} target="_blank" rel="noopener noreferrer" style={{ ...box, textDecoration: 'underline' }}>{a.text}</a>
+          : <Link href={link.href} style={{ ...box, textDecoration: 'underline' }}>{a.text}</Link>
+        : <div style={box}>{a.text}</div>}
+    </div>
+  )
+}
+
 /** Global styles of the store page (responsive grids: inline styles cannot hold media queries). */
 export function StoreStyles({ l }: { l: Look }) {
   return (
@@ -517,8 +572,17 @@ export function StoreStyles({ l }: { l: Look }) {
       @media (min-width: 720px) { .sf-banners { grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); } }
       .sf-gallery { display: grid; gap: 10px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
       @media (min-width: 720px) { .sf-gallery { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
-      .sf-product { display: grid; gap: 32px; grid-template-columns: 1fr; }
-      @media (min-width: 880px) { .sf-product { grid-template-columns: 1.1fr 1fr; align-items: start; } }
+      /* minmax(0, …): a column never grows to its content's min-content (the photo strip scrolls inside instead of widening the page). */
+      .sf-product { display: grid; gap: 32px; grid-template-columns: minmax(0, 1fr); }
+      @media (min-width: 880px) { .sf-product { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); align-items: start; } }
+      /* Mobile order bar (StickyOrderBar): room under the content, WhatsApp button above the bar while it shows. */
+      .sf-sticky { display: none; }
+      .sf-wa { transition: bottom .2s ease; }
+      @media (max-width: 879px) {
+        .sf-sticky { display: flex; }
+        .sf-root[data-sf-bar-page] { padding-bottom: calc(76px + env(safe-area-inset-bottom)); }
+        .sf-root[data-sf-bar="shown"] .sf-wa { bottom: calc(90px + env(safe-area-inset-bottom)) !important; }
+      }
       .sf-input { width: 100%; padding: 13px 14px; font: inherit; font-size: 16px; color: ${l.s.text}; background: ${l.c.background};
         border: 1.5px solid ${l.s.text}33; border-radius: ${Math.max(l.t.radius, 4)}px; outline: none; }
       .sf-input:focus { border-color: ${l.s.accentUi}; box-shadow: 0 0 0 3px ${l.s.accentUi}33; }
