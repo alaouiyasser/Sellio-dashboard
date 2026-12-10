@@ -31,6 +31,7 @@ import StoreVisitsCard from './StoreVisitsCard'
 import { CopyButton, btn, card, choice, h2, input, label, muted } from './ui'
 import { contrastIssues, fixColors } from '@/lib/store-contrast'
 import { HERO_MAX_OPACITY, heroImageOf, heroOf, type Hero } from '@/lib/store-hero'
+import { ANNOUNCEMENT_MAX, SOCIAL_LABELS, SOCIAL_NETWORKS, announcementLink, announcementOf, socialOf, socialUrlFromInput, type Announcement, type SocialNetwork } from '@/lib/store-extras'
 
 const STEPS = [
   'Que vendez-vous ?', 'Type de site', 'Thème', 'Couleurs', 'Marque et infos', 'Catégories', 'Produits', 'Sections', 'Messages automatiques',
@@ -47,7 +48,12 @@ const TABS = [
 type Tab = typeof TABS[number]['id']
 const SLUG_RE = /^[a-z0-9](?:[a-z0-9-]{1,38}[a-z0-9])$/
 
-interface Draft extends PreviewData { profile: StoreProfile; slug: string; hero: Hero }
+interface Draft extends PreviewData {
+  profile: StoreProfile; slug: string; hero: Hero
+  announcement: Announcement
+  /** what the merchant typed (a URL or @name), '' = none */
+  social: Record<SocialNetwork, string>
+}
 
 function fromStore(s: Store | null, fallbackName: string): Draft {
   const profile = s?.profile ?? 'autre'
@@ -60,7 +66,13 @@ function fromStore(s: Store | null, fallbackName: string): Draft {
     sections: s?.sections && Object.keys(s.sections).length ? s.sections : presetSections(profile),
     whatsapp: s?.whatsapp ?? '',
     hero: heroOf(s?.hero),
+    announcement: { ...announcementOf(s?.announcement), link: announcementOf(s?.announcement).link ?? '' } as Announcement,
+    social: socialDraft(s?.social),
   }
+}
+const socialDraft = (v: unknown): Record<SocialNetwork, string> => {
+  const x = socialOf(v)
+  return { instagram: x.instagram ?? '', tiktok: x.tiktok ?? '', facebook: x.facebook ?? '' }
 }
 
 export default function StoreWizard() {
@@ -148,11 +160,23 @@ export default function StoreWizard() {
     else if (at === 4) {
       if (d.name.trim().length < 2) { toast.error(tx('Donnez un nom à la boutique')); return null }
       if (d.slug !== s.slug && !SLUG_RE.test(d.slug)) { toast.error(tx('Adresse invalide : 3 à 40 caractères, lettres, chiffres et tirets')); return null }
+      const ann = d.announcement, annText = ann.text.replace(/\s+/g, ' ').trim(), annLink = (ann.link ?? '').trim()
+      if (ann.enabled && !annText) { toast.error(tx('Écrivez le texte de l’annonce')); return null }
+      if (annLink && !announcementLink(annLink)) { toast.error(tx('Lien de l’annonce invalide : une adresse https:// ou une page de la boutique (/…)')); return null }
+      const badSocial = SOCIAL_NETWORKS.find((n) => d.social[n].trim() && !socialUrlFromInput(n, d.social[n]))
+      if (badSocial) { toast.error(tx('Lien {0} invalide : collez l’adresse de votre page {0} ou votre @nom', [SOCIAL_LABELS[badSocial]])); return null }
       s = await storeApi.update({
         name: d.name.trim(), ...(d.slug !== s.slug && { slug: d.slug }), logoUrl: d.logoUrl, whatsapp: d.whatsapp.trim() || null,
         city: d.city.trim() || null, deliveryText: d.deliveryText.trim() || null, returnText: d.returnText.trim() || null,
+        announcement: { enabled: ann.enabled, text: annText, link: annLink || null },
+        social: { instagram: d.social.instagram.trim(), tiktok: d.social.tiktok.trim(), facebook: d.social.facebook.trim() },
       })
-      setD((x) => ({ ...x, whatsapp: s!.whatsapp ?? '', slug: s!.slug }))
+      setD((x) => ({
+        ...x, whatsapp: s!.whatsapp ?? '', slug: s!.slug,
+        // An older API (or the SQL not run yet) returns no announcement / social: keep what the merchant typed.
+        ...(s!.announcement !== undefined && { announcement: { ...announcementOf(s!.announcement), link: announcementOf(s!.announcement).link ?? '' } }),
+        ...(s!.social !== undefined && { social: socialDraft(s!.social) }),
+      }))
     } else if (at === SECTIONS_STEP) s = await storeApi.update({ sections: d.sections })
     setStore(s)
     return s
@@ -374,6 +398,39 @@ export default function StoreWizard() {
               <textarea rows={2} value={d.returnText} onChange={(e) => set({ returnText: e.target.value })} maxLength={1000}
                 placeholder={tx('Ex : Échange possible sous 7 jours si le produit n’a pas été utilisé.')} style={{ ...input, resize: 'vertical' }} />
             </div>
+            <div style={{ gridColumn: '1 / -1', borderTop: '1px solid var(--border)', paddingTop: 14 }}>
+              <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, fontWeight: 600, color: 'var(--text)', cursor: 'pointer' }}>
+                <input type="checkbox" checked={d.announcement.enabled} onChange={(e) => set({ announcement: { ...d.announcement, enabled: e.target.checked } })} />
+                {tx('Barre d’annonce en haut de la boutique')}
+              </label>
+              <p style={{ ...muted, fontSize: 12, margin: '4px 0 8px' }}>{tx('Un message court sur toutes les pages, par exemple une promotion ou un délai de livraison.')}</p>
+              {d.announcement.enabled && (
+                <div style={{ display: 'grid', gap: 8 }}>
+                  <div>
+                    <input value={d.announcement.text} maxLength={ANNOUNCEMENT_MAX} onChange={(e) => set({ announcement: { ...d.announcement, text: e.target.value } })}
+                      placeholder={tx('Ex : Livraison gratuite dès 300 DH')} style={input} aria-label={tx('Texte de l’annonce')} />
+                    <p style={{ ...muted, fontSize: 11, margin: '3px 0 0', textAlign: 'end' }}>{d.announcement.text.length}/{ANNOUNCEMENT_MAX}</p>
+                  </div>
+                  <div>
+                    <span style={label}>{tx('Lien (facultatif)')}</span>
+                    <input dir="ltr" value={d.announcement.link ?? ''} onChange={(e) => set({ announcement: { ...d.announcement, link: e.target.value } })}
+                      placeholder="/products/… ou https://…" style={input} />
+                  </div>
+                </div>
+              )}
+            </div>
+            <div style={{ gridColumn: '1 / -1', borderTop: '1px solid var(--border)', paddingTop: 14 }}>
+              <span style={label}>{tx('Réseaux sociaux (facultatif)')}</span>
+              <p style={{ ...muted, fontSize: 12, margin: '0 0 8px' }}>{tx('Collez le lien de votre page ou votre @nom. Les icônes s’affichent en bas de la boutique.')}</p>
+              <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : 'repeat(3, 1fr)', gap: 8 }}>
+                {SOCIAL_NETWORKS.map((n) => (
+                  <div key={n}>
+                    <span style={{ ...label, fontSize: 12 }}>{SOCIAL_LABELS[n]}</span>
+                    <input dir="ltr" value={d.social[n]} onChange={(e) => set({ social: { ...d.social, [n]: e.target.value } })} placeholder="@votreboutique" maxLength={200} style={input} />
+                  </div>
+                ))}
+              </div>
+            </div>
           </div>
         </Section>
       )
@@ -488,7 +545,7 @@ export default function StoreWizard() {
       case 'messages': return bodyOf(MESSAGES)
       case 'settings': return (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-          <div>{bodyOf(4)}{saveBar([4], ['name', 'slug', 'logoUrl', 'whatsapp', 'city', 'deliveryText', 'returnText'])}</div>
+          <div>{bodyOf(4)}{saveBar([4], ['name', 'slug', 'logoUrl', 'whatsapp', 'city', 'deliveryText', 'returnText', 'announcement', 'social'])}</div>
           <ShippingSettings />
           <div id="store-activation" style={{ scrollMarginTop: 16 }}>{activate}</div>
           <div style={card}>

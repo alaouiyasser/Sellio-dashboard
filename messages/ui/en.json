@@ -1414,5 +1414,17 @@
  "Quand le client choisit une couleur, il voit ses photos d’abord. Les photos sans couleur (détails, guide des tailles) restent visibles pour toutes.": "When the customer picks a colour, they see its photos first. Photos with no colour (details, size chart) stay visible for every colour.",
  "{0} photo(s)": "{0} photo(s)",
  "Couleur automatique": "Automatic colour",
- "Photo {0} pour « {1} »": "Photo {0} for “{1}”"
+ "Photo {0} pour « {1} »": "Photo {0} for “{1}”",
+ "Écrivez le texte de l’annonce": "Write the announcement text",
+ "Lien de l’annonce invalide : une adresse https:// ou une page de la boutique (/…)": "Invalid announcement link: an https:// address or a page of the store (/…)",
+ "Lien {0} invalide : collez l’adresse de votre page {0} ou votre @nom": "Invalid {0} link: paste the address of your {0} page or your @name",
+ "Barre d’annonce en haut de la boutique": "Announcement bar at the top of the store",
+ "Un message court sur toutes les pages, par exemple une promotion ou un délai de livraison.": "A short message on every page, for example a promotion or a delivery time.",
+ "Ex : Livraison gratuite dès 300 DH": "E.g. Free delivery from 300 DH",
+ "Texte de l’annonce": "Announcement text",
+ "Lien (facultatif)": "Link (optional)",
+ "Réseaux sociaux (facultatif)": "Social networks (optional)",
+ "Collez le lien de votre page ou votre @nom. Les icônes s’affichent en bas de la boutique.": "Paste the link of your page or your @name. The icons show at the bottom of the store.",
+ "Livrer uniquement aux villes de mes zones": "Deliver only to the cities of my zones",
+ "Les clients des autres villes ne pourront pas commander.": "Customers in other cities will not be able to order."
 }

@@ -5,6 +5,8 @@ import {
   FILTERS, PALETTES, SECTIONS, filtersFor, isColorOption, presetSections, profileOf, sectionsFor,
   type Colors, type OptionDef, type SiteType, type StoreProfile, type ThemeId,
 } from './store-api'
+import { matchesSearch, searchKey } from './store-extras'
+export { searchKey }
 
 // ─── API shapes (GET /s/:slug, GET /s/:slug/products/:productSlug) ───────────
 
@@ -14,6 +16,9 @@ export interface PublicStore {
   delivery_text: string | null; return_text: string | null; sections: Record<string, boolean> | null; status: string
   /** stores.hero ({ mode, opacity, image_url }); absent from an older API or before its SQL ran: heroOf() defaults. */
   hero?: unknown
+  /** stores.announcement / stores.social (Lot A): read through announcementOf / socialOf (lib/store-extras.ts). */
+  announcement?: unknown
+  social?: unknown
 }
 export interface PublicCategory { id: string; parent_id: string | null; name: string; image_url: string | null; position: number }
 export interface PublicVariant { id: string; options: Record<string, string>; price: number; imageUrl: string | null; inStock: boolean; position: number }
@@ -35,8 +40,9 @@ export interface PublicProduct {
   created_at?: string | null
 }
 /** metaPixelId: the merchant's Meta pixel, present only when it is ON (API: modules/meta-pixel). */
-export interface StorePageData { store: PublicStore; categories: PublicCategory[]; products: PublicProduct[]; preview: boolean; metaPixelId?: string }
-export interface ProductPageData { store: PublicStore; product: PublicProduct; preview: boolean; metaPixelId?: string }
+/** shipping: present only when the merchant delivers to the zones' cities only (cityRuleOf, lib/store-extras.ts). */
+export interface StorePageData { store: PublicStore; categories: PublicCategory[]; products: PublicProduct[]; preview: boolean; metaPixelId?: string; shipping?: unknown }
+export interface ProductPageData { store: PublicStore; product: PublicProduct; preview: boolean; metaPixelId?: string; shipping?: unknown }
 
 // ─── Look ────────────────────────────────────────────────────────────────────
 
@@ -186,6 +192,8 @@ export interface FilterState {
   priceMax?: number | null; size?: string | null; color?: string | null; gender?: string | null
   family?: string | null; brand?: string | null; make?: string | null; model?: string | null; year?: number | null
   categoryId?: string | null
+  /** what the buyer typed in the search box (searchKey: accents and Arabic letter forms ignored) */
+  query?: string | null
 }
 
 const uniq = (xs: string[]) => [...new Set(xs.map((x) => x.trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'fr'))
@@ -252,9 +260,17 @@ export function fitsVehicle(p: PublicProduct, make?: string | null, model?: stri
     (!year || ((x.year_from ?? -Infinity) <= year && year <= (x.year_to ?? Infinity))))
 }
 
+/** Words a search looks in: name, reference, category (and its parent), option values. */
+export function searchFields(p: PublicProduct, cs: PublicCategory[]): string[] {
+  const cat = cs.find((c) => c.id === p.category_id)
+  const parent = cat?.parent_id ? cs.find((c) => c.id === cat.parent_id) : undefined
+  return [p.name, p.reference ?? '', cat?.name ?? '', parent?.name ?? '', ...(p.option_defs ?? []).flatMap((d) => d.values)]
+}
+
 export function applyFilters(ps: PublicProduct[], cs: PublicCategory[], s: FilterState): PublicProduct[] {
   const cats = s.categoryId ? categoryIds(cs, s.categoryId) : null
   return ps.filter((p) =>
+    (!s.query || matchesSearch(searchFields(p, cs), s.query)) &&
     (!cats || (p.category_id !== null && cats.has(p.category_id))) &&
     (s.priceMax == null || minPrice(p) <= s.priceMax) &&
     (!s.size || optionValues(p, isSizeOption).some((v) => sameText(v, s.size!))) &&
@@ -360,13 +376,6 @@ export interface ShippingQuote {
   freeShipping: boolean
   freeThreshold: number | null
   city: { key: string; name: string } | null
-}
-
-/** Lower case, no accents, Arabic letters unified, punctuation → spaces: what a search compares. */
-export function searchKey(s: string): string {
-  return String(s ?? '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f\u064b-\u0652\u0640]/g, '')
-    .replace(/[أإآٱ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه')
-    .replace(/[^\p{L}\p{N}]+/gu, ' ').trim()
 }
 
 /**

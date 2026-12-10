@@ -13,6 +13,7 @@ import {
 import { addedToast, OrderForm, Qty, useCart } from './cart'
 import Swatch from './Swatch'
 import { SizeGuideLink } from './SizeGuideModal'
+import StickyOrderBar, { CTA_ATTR } from './StickyOrderBar'
 import { SIZE_GUIDE_SECTION_ID } from '@/lib/store-blocks'
 import { productEvent, track } from '@/lib/meta-pixel'
 import {
@@ -70,13 +71,14 @@ export default function ProductView({ store, product: p, base, preview }: { stor
     track('ViewContent', { ...productEvent([p.id], priceOf(p).price), content_name: p.name })
   }, [p])
 
-  const addToCart = () => {
+  const addToCart = (openCart = false) => {
     if (!cart || !variant || !canBuy) return
     const ok = cart.add({
       variantId: variant.id, productId: p.id, productSlug: p.slug, name: p.name, variantLabel: variantLabelOf(variant.options, defs),
       unitPrice: variant.price, image: variant.imageUrl ?? p.images?.[0] ?? null, quantity: qty, offers: p.bundle_offers ?? [],
     })
-    addedToast(ok, p.name, () => cart.setOpen(true))
+    if (ok && openCart) cart.setOpen(true)
+    else addedToast(ok, p.name, () => cart.setOpen(true))
     if (ok) track('AddToCart', { ...productEvent([p.id], lineTotal(variant.price, qty, p.bundle_offers), qty), content_name: p.name })
   }
 
@@ -166,7 +168,7 @@ export default function ProductView({ store, product: p, base, preview }: { stor
   )
 
   const cartButton = withCart && (
-    <button type="button" onClick={addToCart} disabled={!canBuy} style={landing ? ghostBtnStyle(l, { width: '100%' }) : btnStyle(l, { width: '100%' })}>
+    <button type="button" {...(!landing && { [CTA_ATTR]: '' })} onClick={() => addToCart()} disabled={!canBuy} style={landing ? ghostBtnStyle(l, { width: '100%' }) : btnStyle(l, { width: '100%' })}>
       <ShoppingBag size={18} /> Ajouter au panier
     </button>
   )
@@ -188,7 +190,7 @@ export default function ProductView({ store, product: p, base, preview }: { stor
                 <div>{title}</div>
                 {!landing && chooser}
                 {!landing && cartButton}
-                {landing && <a href="#commander" style={btnStyle(l, { width: '100%' })}>Commander — paiement à la livraison</a>}
+                {landing && <a href="#commander" {...{ [CTA_ATTR]: '' }} style={btnStyle(l, { width: '100%' })}>Commander — paiement à la livraison</a>}
                 {description}
                 {p.reference && <div style={{ fontSize: 13, opacity: 0.6 }}>Réf. {p.reference}</div>}
               </div>
@@ -204,7 +206,8 @@ export default function ProductView({ store, product: p, base, preview }: { stor
             <div style={{ display: 'grid', gap: 18 }}>
               {chooser}
               {cartButton}
-              <OrderForm l={l} preview={preview} lines={canBuy ? [{ variantId: variant!.id, quantity: qty }] : []} total={total} contentIds={[p.id]} />
+              <OrderForm l={l} preview={preview} lines={canBuy ? [{ variantId: variant!.id, quantity: qty }] : []} total={total} contentIds={[p.id]}
+                summary={canBuy ? [{ name: p.name, variant: variantLabelOf(variant!.options, defs), quantity: qty, total, image: variant!.imageUrl ?? p.images?.[0] ?? null }] : []} />
             </div>
           </Block>
         )
@@ -223,7 +226,21 @@ export default function ProductView({ store, product: p, base, preview }: { stor
       default: return null
     }
   }
-  return <>{blocks.map(render)}</>
+  // Mobile order bar. Landing / both: to the COD form. Boutique: straight into the cart (drawer opened) once the
+  // options are chosen; before that, back to the options.
+  const scrollTo = (id: string) => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  const orderFromBar = () => {
+    if (landing) return scrollTo('commander')
+    if (canBuy) return addToCart(true)
+    scrollTo('produit')
+  }
+  const barDisabled = !p.variants.length || soldOut || (!landing && !withCart)
+  return (
+    <>
+      {blocks.map(render)}
+      <StickyOrderBar l={l} price={priceView(p, variant?.price)} onOrder={orderFromBar} disabled={barDisabled} suspended={!!cart?.open} />
+    </>
+  )
 }
 
 /** Landing hero band (theme look of the wizard preview): name, price, photo, « Commander ». */
@@ -242,7 +259,7 @@ function LandingHero({ l, p, chosenPrice, image }: { l: Look; p: PublicProduct; 
           }}>{p.name}</h1>
           <div style={{ marginBottom: 12 }}><Price l={l} v={priceView(p, chosenPrice)} size={26} fg={fg} /></div>
           <div style={{ marginBottom: 20 }}><Countdown l={l} endsAt={p.countdown_ends_at} color={fg} /></div>
-          <a href="#commander" style={btnStyle(l)}>Commander — paiement à la livraison</a>
+          <a href="#commander" {...{ [CTA_ATTR]: '' }} style={btnStyle(l)}>Commander — paiement à la livraison</a>
         </div>
       </div>
     </section>

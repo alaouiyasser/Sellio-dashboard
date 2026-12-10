@@ -1416,5 +1416,17 @@
  "Quand le client choisit une couleur, il voit ses photos d’abord. Les photos sans couleur (détails, guide des tailles) restent visibles pour toutes.": "Cuando el cliente elige un color, ve primero sus fotos. Las fotos sin color (detalles, guía de tallas) siguen visibles para todos.",
  "{0} photo(s)": "{0} foto(s)",
  "Couleur automatique": "Color automático",
- "Photo {0} pour « {1} »": "Foto {0} para «{1}»"
+ "Photo {0} pour « {1} »": "Foto {0} para «{1}»",
+ "Écrivez le texte de l’annonce": "Escribe el texto del anuncio",
+ "Lien de l’annonce invalide : une adresse https:// ou une page de la boutique (/…)": "Enlace del anuncio no válido: una dirección https:// o una página de la tienda (/…)",
+ "Lien {0} invalide : collez l’adresse de votre page {0} ou votre @nom": "Enlace de {0} no válido: pega la dirección de tu página de {0} o tu @nombre",
+ "Barre d’annonce en haut de la boutique": "Barra de anuncio en la parte superior de la tienda",
+ "Un message court sur toutes les pages, par exemple une promotion ou un délai de livraison.": "Un mensaje corto en todas las páginas, por ejemplo una promoción o un plazo de entrega.",
+ "Ex : Livraison gratuite dès 300 DH": "Ej.: Envío gratis a partir de 300 DH",
+ "Texte de l’annonce": "Texto del anuncio",
+ "Lien (facultatif)": "Enlace (opcional)",
+ "Réseaux sociaux (facultatif)": "Redes sociales (opcional)",
+ "Collez le lien de votre page ou votre @nom. Les icônes s’affichent en bas de la boutique.": "Pega el enlace de tu página o tu @nombre. Los iconos aparecen al pie de la tienda.",
+ "Livrer uniquement aux villes de mes zones": "Entregar solo en las ciudades de mis zonas",
+ "Les clients des autres villes ne pourront pas commander.": "Los clientes de otras ciudades no podrán hacer pedidos."
 }

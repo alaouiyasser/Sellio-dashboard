@@ -27,8 +27,10 @@ export default function ShippingSettings() {
   const [cities, setCities] = useState<ShippingCity[]>([])
   const [query, setQuery] = useState('')
   const [saving, setSaving] = useState(false)
+  // « Livrer uniquement aux villes de mes zones » = acceptOtherCities false. Absent (older API) = off.
+  const [zonesOnly, setZonesOnly] = useState(false)
 
-  const apply = (s: Settings) => { setLoaded(s); setFee(text(s.shippingFee)); setThreshold(text(s.freeShippingThreshold)); setZones(toRows(s)) }
+  const apply = (s: Settings) => { setLoaded(s); setFee(text(s.shippingFee)); setThreshold(text(s.freeShippingThreshold)); setZones(toRows(s)); setZonesOnly(s.acceptOtherCities === false) }
   useEffect(() => {
     storeApi.shipping().then(apply).catch(() => setError(true))
     loadCities().then(setCities).catch(() => { /* zones cannot be added without the list; the rest works */ })
@@ -39,7 +41,8 @@ export default function ShippingSettings() {
   if (error) return <div style={card}><p style={muted}>{tx('Frais de livraison indisponibles pour le moment. Rechargez la page.')}</p></div>
   if (!loaded) return <div style={card}><Loader2 size={16} className="animate-spin" /></div>
 
-  const dirty = fee !== text(loaded.shippingFee) || threshold !== text(loaded.freeShippingThreshold) || JSON.stringify(zones) !== JSON.stringify(toRows(loaded))
+  const zonesOnlyChanged = zonesOnly !== (loaded.acceptOtherCities === false)
+  const dirty = fee !== text(loaded.shippingFee) || threshold !== text(loaded.freeShippingThreshold) || JSON.stringify(zones) !== JSON.stringify(toRows(loaded)) || zonesOnlyChanged
   const configured = num(fee) > 0 || threshold.trim() !== '' || zones.length > 0
 
   async function save() {
@@ -55,6 +58,8 @@ export default function ShippingSettings() {
         ...(fee.trim() !== '' && { shippingFee: num(fee) }),
         freeShippingThreshold: threshold.trim() === '' ? null : num(threshold),
         zones: zones.map((z) => ({ cityKey: z.cityKey, cityName: z.cityName, fee: num(z.fee) })),
+        // Only when changed: before its SQL runs the API cannot store it, and the fees must still save.
+        ...(zonesOnlyChanged && { acceptOtherCities: !zonesOnly }),
       })
       apply(saved)
       toast.success(tx('Frais de livraison enregistrés'))
@@ -95,6 +100,15 @@ export default function ShippingSettings() {
             <button type="button" aria-label={tx('Retirer {0}', [z.cityName])} onClick={() => setZones((zs) => zs.filter((_, j) => j !== i))} style={btn('ghost')}><Trash2 size={14} /></button>
           </div>
         ))}
+        {zones.length > 0 && (
+          <label style={{ display: 'flex', alignItems: 'flex-start', gap: 8, margin: '4px 0 12px', fontSize: 13.5, color: 'var(--text)', cursor: 'pointer' }}>
+            <input type="checkbox" checked={zonesOnly} onChange={(e) => setZonesOnly(e.target.checked)} style={{ marginTop: 3 }} />
+            <span>
+              <strong>{tx('Livrer uniquement aux villes de mes zones')}</strong>
+              <span style={{ ...muted, display: 'block', fontSize: 12 }}>{tx('Les clients des autres villes ne pourront pas commander.')}</span>
+            </span>
+          </label>
+        )}
         <div style={{ position: 'relative', maxWidth: 360 }}>
           <input value={query} onChange={(e) => setQuery(e.target.value)} style={input} placeholder={cities.length ? tx('Ajouter une ville…') : tx('Chargement des villes…')} disabled={!cities.length} />
           {query.trim() !== '' && (

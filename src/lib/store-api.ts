@@ -27,6 +27,9 @@ export interface Store {
   status: StoreStatus; activated_at: string | null
   /** Boutique hero (stores.hero). Read through heroOf() (lib/store-hero.ts): absent on an older API. */
   hero?: unknown
+  /** stores.announcement / stores.social (Lot A): read through announcementOf() / socialOf() (lib/store-extras.ts). */
+  announcement?: unknown
+  social?: unknown
 }
 /** Body of POST/PATCH /store (camelCase, as the API reads it). */
 export interface StoreInput {
@@ -35,6 +38,10 @@ export interface StoreInput {
   deliveryText?: string | null; returnText?: string | null; sections?: Record<string, boolean>
   /** { mode, opacity 0-70, image_url (one of the merchant's uploads, or null = default) }: the API keeps the previous value of an invalid field. */
   hero?: { mode?: 'dark' | 'light'; opacity?: number; image_url?: string | null }
+  /** text ≤ 120; link: https://… or a store page « /… »; null = removed */
+  announcement?: { enabled: boolean; text: string; link: string | null } | null
+  /** each: a profile URL or @name (the API turns it into the URL); '' = removed */
+  social?: Partial<Record<'instagram' | 'tiktok' | 'facebook', string>>
 }
 
 export interface Category { id: string; parent_id: string | null; name: string; image_url: string | null; position: number }
@@ -92,7 +99,11 @@ export const SIZE_GUIDE_PRESETS: SizeGuidePreset[] = [
 
 /** GET/PUT /store/shipping: delivery fees of the store (default fee, free-delivery threshold, fee per city). */
 export interface ShippingZone { cityKey: string; cityName: string; fee: number }
-export interface ShippingSettings { shippingFee: number; freeShippingThreshold: number | null; zones: ShippingZone[] }
+export interface ShippingSettings {
+  shippingFee: number; freeShippingThreshold: number | null; zones: ShippingZone[]
+  /** false = only the zones' cities may order. Absent (older API) = true. */
+  acceptOtherCities?: boolean
+}
 
 /** GET/POST /store/activation (activationInfo() of the API): Instagram follow + screenshot on WhatsApp, no payment. */
 export interface Activation {
@@ -191,7 +202,7 @@ export const storeApi = {
 
   shipping: () => call<{ shipping: ShippingSettings }>('/store/shipping').then((d) => d.shipping),
   /** `zones` is the complete list; with zones, `shippingFee` must be sent too (0 accepted). */
-  updateShipping: (b: { shippingFee?: number; freeShippingThreshold?: number | null; zones?: ShippingZone[] }) =>
+  updateShipping: (b: { shippingFee?: number; freeShippingThreshold?: number | null; zones?: ShippingZone[]; acceptOtherCities?: boolean }) =>
     call<{ shipping: ShippingSettings }>('/store/shipping', json('PUT', b)).then((d) => d.shipping),
 
   activation: () => call<{ activation: Activation }>('/store/activation').then((d) => d.activation),

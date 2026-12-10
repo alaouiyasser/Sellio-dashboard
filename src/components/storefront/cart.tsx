@@ -3,15 +3,17 @@
 // The cart lives in localStorage, one per store. Prices here are only shown to the buyer: the API
 // prices the order again from the merchant's variants (priceStoreOrder) and answers the real total.
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
-import { CircleCheck, Loader2, Minus, Plus, ShoppingBag, Trash2, X } from 'lucide-react'
+import { useRouter } from 'next/navigation'
+import { Loader2, Minus, Plus, ShoppingBag, Trash2, Truck, X } from 'lucide-react'
 import { toast } from 'sonner'
 import { API_BASE } from '@/lib/auth-client'
 import {
   ORDER_LIMITS, checkOrder, deliveryRow, fmtDh, lineTotal, payableTotal,
   type BundleOffer, type OrderForm as OrderFormValues, type OrderLine, type ShippingQuote,
 } from '@/lib/storefront'
-import { Img, btnStyle, ghostBtnStyle, type Look } from './kit'
-import { CityField, EMPTY_CITY, type CityValue } from './CityField'
+import { Img, btnStyle, type Look } from './kit'
+import { CITY_NOT_DELIVERED, CityField, EMPTY_CITY, useCityRule, type CityValue } from './CityField'
+import { freeShippingProgress, summaryKey, type OrderSummary } from '@/lib/store-extras'
 import { orderAttribution, productEvent, track, trackPurchase } from '@/lib/meta-pixel'
 
 export interface CartLine {
@@ -138,7 +140,8 @@ export function CartDrawer({ l, preview }: { l: Look; preview: boolean }) {
               <span>Sous-total</span><span>{fmtDh(cart.total)}</span>
             </div>
             <OrderForm l={l} preview={preview} lines={cart.lines.map((x) => ({ variantId: x.variantId, quantity: x.quantity }))}
-              total={cart.total} onDone={() => cart.clear()} contentIds={cart.lines.map((x) => x.productId ?? '')} />
+              total={cart.total} onDone={() => { cart.clear(); cart.setOpen(false) }} contentIds={cart.lines.map((x) => x.productId ?? '')}
+              summary={cart.lines.map((x) => ({ name: x.name, variant: x.variantLabel, quantity: x.quantity, total: lineTotal(x.unitPrice, x.quantity, x.offers), image: x.image }))} />
           </>
         )}
       </div>
@@ -174,19 +177,49 @@ const ADDRESS_FIELD = { key: 'address', label: 'Adresse', type: 'text', autoComp
 
 const newId = () => (typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : null)
 
-export function OrderForm({ l, preview, lines, total, onDone, slug, contentIds = [] }: {
+/** Lines of the order as the thank-you page shows them (/merci). */
+export type SummaryLine = OrderSummary['lines'][number]
+
+/** Saved for this tab only, read once by /merci. Private mode / full storage: /merci shows a plain thank-you. */
+function saveSummary(slug: string, summary: Omit<OrderSummary, 'storeSlug' | 'at'>) {
+  try { sessionStorage.setItem(summaryKey(slug), JSON.stringify({ ...summary, storeSlug: slug, at: Date.now() })) } catch { /* no summary */ }
+}
+
+/** « Plus que X DH pour la livraison gratuite » / « Livraison gratuite »: only when the merchant set a threshold. */
+function FreeShippingBar({ l, threshold, subtotal }: { l: Look; threshold: number | null; subtotal: number }) {
+  const p = freeShippingProgress(threshold, subtotal)
+  if (!p) return null
+  const reached = p.state === 'reached'
+  return (
+    <div aria-live="polite" style={{ display: 'grid', gap: 7, padding: '11px 13px', borderRadius: Math.max(l.t.radius, 6), background: l.c.secondary, color: l.s.textOnSecondary, fontSize: 13.5 }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontWeight: 600 }}>
+        <Truck size={17} style={{ color: l.s.accentOnSecondary, flexShrink: 0 }} />
+        <span>{reached ? 'Livraison gratuite' : <>Plus que <strong>{fmtDh(p.left)}</strong> pour la livraison gratuite</>}</span>
+      </div>
+      <div role="progressbar" aria-label="Livraison gratuite" aria-valuemin={0} aria-valuemax={100} aria-valuenow={reached ? 100 : p.pct}
+        style={{ height: 6, borderRadius: 999, background: `${l.s.textOnSecondary}22`, overflow: 'hidden' }}>
+        <div style={{ width: `${reached ? 100 : p.pct}%`, height: '100%', borderRadius: 999, background: l.s.accentOnSecondary, transition: 'width .3s ease' }} />
+      </div>
+    </div>
+  )
+}
+
+export function OrderForm({ l, preview, lines, total, onDone, slug, contentIds = [], summary = [] }: {
   l: Look; preview: boolean; lines: OrderLine[]; total: number; onDone?: () => void; slug?: string
   /** Product ids of the lines, for the Meta pixel's content_ids (same ids as the API's CAPI events). */
   contentIds?: string[]
+  /** What /merci shows of this order (names, quantities, line totals), saved for this tab only. */
+  summary?: SummaryLine[]
 }) {
   const storeSlug = slug ?? l.store.slug
+  const router = useRouter()
+  const cityRule = useCityRule()
   // No city is prefilled (not even the store's own): a buyer elsewhere would pay the wrong delivery fee.
   const [v, setV] = useState<Pick<OrderFormValues, 'name' | 'phone' | 'address'>>({ name: '', phone: '', address: '' })
   const [city, setCity] = useState<CityValue>(EMPTY_CITY)
   const [hp, setHp] = useState('')
   const [errors, setErrors] = useState<Partial<Record<FieldKey | 'items' | 'form', string>>>({})
   const [busy, setBusy] = useState(false)
-  const [done, setDone] = useState<{ total: number | null; shippingFee: number | null } | null>(null)
   // One id per filled form: a retry or a double click is the same order (API: clientOrderId).
   const clientOrderId = useRef<string | null>(null)
   // Meta pixel: InitiateCheckout once, at the first interaction with this form (no-op without the merchant's pixel).
@@ -225,25 +258,17 @@ export function OrderForm({ l, preview, lines, total, onDone, slug, contentIds =
   const row = deliveryRow(quote, cityKnown)
   const payable = payableTotal(quote, cityKnown, total)
 
-  if (done) {
-    return (
-      <div role="status" style={{ padding: 22, borderRadius: l.t.radius, background: l.c.secondary, color: l.s.textOnSecondary, textAlign: 'center', lineHeight: 1.6 }}>
-        <CircleCheck size={36} style={{ color: l.s.accentOnSecondary, margin: '0 auto 8px', display: 'block' }} />
-        <div style={{ fontWeight: 800, fontSize: 18 }}>Commande reçue, merci !</div>
-        {done.total !== null && <div>Total à payer à la livraison : <strong>{fmtDh(done.total)}</strong></div>}
-        {done.total !== null && !!done.shippingFee && <div style={{ fontSize: 14, opacity: 0.8 }}>dont livraison : {fmtDh(done.shippingFee)}</div>}
-        <div style={{ opacity: 0.8, marginTop: 6 }}>Nous vous écrivons sur WhatsApp pour confirmer votre commande.</div>
-        <button type="button" onClick={() => setDone(null)} style={ghostBtnStyle(l, { marginTop: 16, color: l.s.textOnSecondary, border: `1.5px solid ${l.s.textOnSecondary}` })}>Nouvelle commande</button>
-      </div>
-    )
-  }
-
   async function submit(e: React.FormEvent) {
     e.preventDefault()
     if (busy || preview) return
     const check = checkOrder({ ...v, city: city.text, cityKey: city.key }, lines)
     if (!check.ok) {
       setErrors({ [check.field === 'quantity' ? 'items' : check.field]: check.message })
+      return
+    }
+    // Zones only: a city of the list, or nothing (the API refuses the same, 422 city).
+    if (cityRule && !city.key) {
+      setErrors({ city: city.text.trim().length >= 2 ? CITY_NOT_DELIVERED : 'Choisissez votre ville dans la liste' })
       return
     }
     setErrors({})
@@ -255,15 +280,23 @@ export function OrderForm({ l, preview, lines, total, onDone, slug, contentIds =
         // fbp / fbc / page URL only when the merchant's pixel is on (body only, never the URL).
         body: JSON.stringify({ ...check.body, clientOrderId: clientOrderId.current, sellio_hp: hp, ...orderAttribution() }),
       })
-      const data = await res.json().catch(() => ({})) as { ok?: boolean; total?: number; shippingFee?: number; duplicate?: boolean; message?: string; field?: string; metaEventId?: string }
+      const data = await res.json().catch(() => ({})) as { ok?: boolean; total?: number; subtotal?: number; shippingFee?: number; duplicate?: boolean; message?: string; field?: string; metaEventId?: string }
       if (res.ok && data.ok) {
         // Purchase only after the API accepted the order, with ITS event id (deduplicated with the API's CAPI Purchase).
         // No id back (pixel off, blocked order) → nothing fires.
         trackPurchase(data, contentIds, payable ?? total, items)
         clientOrderId.current = null
-        setDone({ total: typeof data.total === 'number' ? data.total : null, shippingFee: typeof data.shippingFee === 'number' ? data.shippingFee : null })
+        // Thank-you page: the summary goes through sessionStorage (nothing about the order is in the URL), and
+        // /merci fires no pixel event: a refresh or a later visit never counts a second Purchase.
+        saveSummary(storeSlug, {
+          lines: summary, city: city.text.trim(),
+          subtotal: typeof data.subtotal === 'number' ? data.subtotal : null,
+          shippingFee: typeof data.shippingFee === 'number' ? data.shippingFee : null,
+          total: typeof data.total === 'number' ? data.total : null,
+        })
         setV((x) => ({ ...x, address: '' }))
         onDone?.()
+        router.push(`${l.base}/merci`)
         return
       }
       const field = data.field === 'quantity' ? 'items' : data.field
@@ -287,6 +320,7 @@ export function OrderForm({ l, preview, lines, total, onDone, slug, contentIds =
   )
   return (
     <form onSubmit={submit} onFocus={startCheckout} onInput={startCheckout} noValidate style={{ display: 'grid', gap: 12 }}>
+      {quote && <FreeShippingBar l={l} threshold={quote.freeThreshold} subtotal={quote.subtotal} />}
       {FIELDS.map(field)}
       <CityField l={l} value={city} error={err('city')} errorId="sf-err-city"
         onChange={(c) => { setCity(c); if (errors.city) setErrors((x) => ({ ...x, city: undefined })) }} />
