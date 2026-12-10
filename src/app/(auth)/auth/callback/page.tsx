@@ -21,7 +21,7 @@ export default function AuthCallback() {
       // The API takes the account from the token (userId/email in the body are ignored).
       const { data } = await apiPost('/api/auth/signup', { userId, storeName, email, meta: sellioSignupMeta() }, accessToken)
       await sellioTrackSignup(data?.metaEventId)
-      window.location.href = '/onboarding'
+      window.location.href = '/bienvenue'   // presentation (orders a day, store name, own site) before the guide
     }
     supabase.auth.getSession().then(({ data }) => {
       if (data.session) route(data.session.user.id, data.session.user.email ?? undefined, data.session.access_token)

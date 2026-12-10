@@ -10,6 +10,7 @@ import { ownerStoreUrl, storeApi, storeUrl, type Activation, type StoreStatus } 
 import { tx } from '@/lib/i18n'
 import { CopyButton, btn, card, h2, muted } from './ui'
 import RequestSent from './RequestSent'
+import CarrierRequired from './CarrierRequired'
 
 export default function ActivateStep({ slug, activeProducts, onStatus }: {
   slug: string; activeProducts: number; onStatus: (s: StoreStatus) => void
@@ -70,6 +71,8 @@ export default function ActivateStep({ slug, activeProducts, onStatus }: {
         </div>
       )}
 
+      {a.status === 'draft' && <CarrierRequired connected={a.carrierConnected} supportWhatsapp={a.supportWhatsapp} />}
+
       {(a.status === 'draft' || a.status === 'pending') && (
         !a.configured ? (
           <div style={card}>
@@ -84,6 +87,7 @@ export default function ActivateStep({ slug, activeProducts, onStatus }: {
               {a.instagramHandle && <Line k={tx('Compte Instagram')} v={`@${a.instagramHandle}`} />}
             </div>
             <ol style={{ listStyle: 'decimal', margin: '14px 0 0', paddingInlineStart: 20,fontSize: 13, lineHeight: 1.7, color: 'var(--text)' }}>
+              {a.carrierConnected !== undefined && <li>{tx('Connectez votre société de livraison.')}</li>}
               <li>{tx('Abonnez-vous à @{0} sur Instagram.', [a.instagramHandle])}</li>
               {a.status === 'draft' && <li>{tx('Cliquez « Demander l’activation ».')}</li>}
             </ol>
@@ -94,7 +98,7 @@ export default function ActivateStep({ slug, activeProducts, onStatus }: {
                 </a>
               )}
               {a.status === 'draft' && (
-                <button type="button" onClick={request} disabled={sending || activeProducts < 1} style={btn('primary', sending || activeProducts < 1)}>
+                <button type="button" onClick={request} disabled={sending || activeProducts < 1 || a.carrierConnected === false} style={btn('primary', sending || activeProducts < 1 || a.carrierConnected === false)}>
                   {sending && <Loader2 size={14} className="animate-spin" />} {tx('Demander l’activation')}
                 </button>
               )}
