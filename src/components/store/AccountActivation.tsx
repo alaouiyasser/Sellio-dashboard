@@ -12,6 +12,7 @@ import { storeApi, FREE_DELIVERIES_ON_ACTIVATION, PLAN_PRICE_DH, type Activation
 import { tx } from '@/lib/i18n'
 import { CopyButton, btn, card, h2, muted } from './ui'
 import RequestSent from './RequestSent'
+import CarrierRequired from './CarrierRequired'
 
 export default function AccountActivation() {
   const [a, setA] = useState<Activation | null>(null)
@@ -68,6 +69,8 @@ export default function AccountActivation() {
         </div>
       )}
 
+      {!pending && <CarrierRequired connected={a.carrierConnected} supportWhatsapp={a.supportWhatsapp} />}
+
       {!a.configured ? (
         <div style={card}>
           <strong style={{ fontSize: 14, color: 'var(--text)' }}>{tx('Activation bientôt disponible')}</strong>
@@ -79,6 +82,7 @@ export default function AccountActivation() {
             {a.instagramHandle && <Line k={tx('Compte Instagram')} v={`@${a.instagramHandle}`} />}
           </div>
           <ol style={{ listStyle: 'decimal', margin: '14px 0 0', paddingInlineStart: 20, fontSize: 13, lineHeight: 1.7, color: 'var(--text)' }}>
+            {a.carrierConnected !== undefined && <li>{tx('Connectez votre société de livraison.')}</li>}
             <li>{tx('Abonnez-vous à @{0} sur Instagram.', [a.instagramHandle])}</li>
             {!pending && <li>{tx('Cliquez « Demander l’activation ».')}</li>}
           </ol>
@@ -90,7 +94,7 @@ export default function AccountActivation() {
               </a>
             )}
             {!pending && (
-              <button type="button" onClick={request} disabled={sending} style={btn('primary', sending)}>
+              <button type="button" onClick={request} disabled={sending || a.carrierConnected === false} style={btn('primary', sending || a.carrierConnected === false)}>
                 {sending && <Loader2 size={14} className="animate-spin" />} {tx('Demander l’activation')}
               </button>
             )}

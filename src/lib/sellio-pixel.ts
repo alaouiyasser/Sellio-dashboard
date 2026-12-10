@@ -33,3 +33,15 @@ export async function sellioTrackSignup(metaEventId: unknown): Promise<void> {
   try { (window as unknown as { fbq: (...a: unknown[]) => void }).fbq('track', 'CompleteRegistration', {}, { eventID: metaEventId }) } catch { return }
   await new Promise((r) => setTimeout(r, 600))
 }
+
+/**
+ * QualifiedLead (custom event): the merchant already has orders (1-5 a day and up). Same id as the API's
+ * Conversions API event. « 0 » gets no event: the API returns no id.
+ */
+export async function sellioTrackQualified(metaEventId: unknown, ordersPerDay: string): Promise<void> {
+  if (!enabled() || typeof metaEventId !== 'string' || !/^sellio_qualified_[0-9a-f-]{36}$/.test(metaEventId)) return
+  sellioPageView()
+  if (!pixelActive()) return
+  try { (window as unknown as { fbq: (...a: unknown[]) => void }).fbq('trackCustom', 'QualifiedLead', { orders_per_day: ordersPerDay }, { eventID: metaEventId }) } catch { return }
+  await new Promise((r) => setTimeout(r, 600))
+}
