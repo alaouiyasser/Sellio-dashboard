@@ -1409,5 +1409,14 @@
  "Choisir cette photo": "اختيار هذه الصورة",
  "Voile": "الطبقة",
  "Opacité du voile : {0} %": "شفافية الطبقة: {0}٪",
- "À partir de": "ابتداءً من"
+ "À partir de": "ابتداءً من",
+ "Changer la couleur": "تغيير اللون",
+ "Choisissez la couleur": "اختر اللون",
+ "Couleur de « {0} »": "لون « {0} »",
+ "Touchez le point « ? » à côté de la valeur.": "اضغط على النقطة « ? » بجانب القيمة.",
+ "Photos par couleur (facultatif)": "صور حسب اللون (اختياري)",
+ "Quand le client choisit une couleur, il voit ses photos d’abord. Les photos sans couleur (détails, guide des tailles) restent visibles pour toutes.": "عندما يختار الزبون لونًا، يرى صوره أولًا. الصور بدون لون (التفاصيل، دليل المقاسات) تبقى ظاهرة لكل الألوان.",
+ "{0} photo(s)": "{0} صورة",
+ "Couleur automatique": "لون تلقائي",
+ "Photo {0} pour « {1} »": "الصورة {0} لـ « {1} »"
 }

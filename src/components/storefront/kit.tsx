@@ -11,6 +11,8 @@ import { WEB_THEME, type ThemeTokens } from '@/lib/store-theme'
 import { onColor, resolveColors, type SafeColors } from '@/lib/store-contrast'
 import { heroOverlay, heroOf, type Hero as HeroSetting } from '@/lib/store-hero'
 import { priceView, type PriceView } from '@/lib/store-price'
+import { colorOptionOf, swatchColors } from '@/lib/store-colors'
+import Swatch from './Swatch'
 import { BLOCK_TITLES, SIZE_GUIDE_SECTION_ID, benefitItems, howToUseTips, sizeGuideHelp, sizeGuideIntro } from '@/lib/store-blocks'
 import {
   colorsOf, fmtDh, profileIdOf, sizeGuideRowIndex, themeOf, waLink,
@@ -115,7 +117,24 @@ export function ProductCard({ l, p }: { l: Look; p: PublicProduct }) {
       {soldOut && <span style={{ position: 'absolute', top: 12, left: 12, fontSize: 11, fontWeight: 700, padding: '4px 8px', borderRadius: 999, background: l.s.text, color: l.s.onText }}>Épuisé</span>}
       <div style={{ fontSize: 14, fontWeight: l.theme === 'elegance' ? 400 : 600, marginTop: 10, lineHeight: 1.3, overflow: 'hidden', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical' }}>{p.name}</div>
       <div style={{ marginTop: 4 }}><Price l={l} v={view} size={15} /></div>
+      <CardSwatches l={l} p={p} />
     </Link>
+  )
+}
+
+/** Colours of a product on its card: display only (a tap opens the product, like the rest of the card). 5 max + « +N ». */
+function CardSwatches({ l, p }: { l: Look; p: PublicProduct }) {
+  const def = colorOptionOf(p.option_defs)
+  if (!def || def.values.length < 2) return null
+  const bg = l.c.background
+  const shown = def.values.slice(0, 5), more = def.values.length - shown.length
+  return (
+    <div aria-label={`${def.values.length} couleurs : ${def.values.join(', ')}`} title={def.values.join(', ')} style={{
+      display: 'flex', alignItems: 'center', gap: 5, marginTop: 6, justifyContent: l.theme === 'elegance' ? 'center' : 'flex-start',
+    }}>
+      {shown.map((v) => <Swatch key={v} colors={swatchColors(def, v)} size={14} bg={bg} />)}
+      {more > 0 && <span style={{ fontSize: 12, opacity: 0.75, fontWeight: 600 }}>+{more}</span>}
+    </div>
   )
 }
 

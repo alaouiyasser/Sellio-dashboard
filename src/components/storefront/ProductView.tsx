@@ -4,13 +4,14 @@
 // Blocks and their order: productBlocks() in lib/storefront.ts.
 import { useEffect, useMemo, useState } from 'react'
 import { Clock, ShoppingBag } from 'lucide-react'
-import { isColorOption, swatchOf } from '@/lib/store-api'
+import { colorOptionOf, galleryFor, isColorOption, swatchColors } from '@/lib/store-colors'
 import { priceView } from '@/lib/store-price'
 import {
   countdownLeft, enabledSections, fmtDh, hasCart, hasDirectOrder, lineTotal, productBlocks, sizeGuideOf, sizeOptions, soldOutSizes, valueAvailable, variantFor, variantLabelOf,
   ORDER_LIMITS, type PageBlock, type PublicProduct, type PublicStore,
 } from '@/lib/storefront'
 import { addedToast, OrderForm, Qty, useCart } from './cart'
+import Swatch from './Swatch'
 import { SizeGuideLink } from './SizeGuideModal'
 import { SIZE_GUIDE_SECTION_ID } from '@/lib/store-blocks'
 import { productEvent, track } from '@/lib/meta-pixel'
@@ -39,11 +40,16 @@ export default function ProductView({ store, product: p, base, preview }: { stor
   const missing = defs.filter((d) => !chosen[d.name]).map((d) => d.name)
   const soldOut = !!variant && !variant.inStock
   const canBuy = !!variant && variant.inStock
-  const images = [...(p.images ?? [])]
-  if (variant?.imageUrl && !images.includes(variant.imageUrl)) images.unshift(variant.imageUrl)
-  // The photo the buyer clicked, else the chosen variant's photo, else the first one.
+  // Photos: once the buyer picks a colour that has its own photos (option_defs[].images), that
+  // colour's photos then the shared ones (not linked to any colour); else the variant's photo first,
+  // then every photo (lib/store-colors.ts galleryFor). The pre-selected colour does not filter.
+  const colorDef = useMemo(() => colorOptionOf(defs), [defs])
+  const [colorPicked, setColorPicked] = useState(false)
+  const chosenColor = colorDef && colorPicked ? chosen[colorDef.name] ?? null : null
+  const images = galleryFor(p.images, colorDef, chosenColor, variant?.imageUrl)
+  // The photo the buyer clicked, else the first one of the list.
   const [picked, setPicked] = useState<string | null>(null)
-  const mainImage = (picked && images.includes(picked) ? picked : null) ?? variant?.imageUrl ?? images[0] ?? null
+  const mainImage = (picked && images.includes(picked) ? picked : null) ?? images[0] ?? null
 
   const blocks = productBlocks(store)
   const on = enabledSections(store)
@@ -113,16 +119,16 @@ export default function ProductView({ store, product: p, base, preview }: { stor
               {d.values.map((v) => {
                 const sel = chosen[d.name] === v
                 const avail = valueAvailable(p, chosen, d.name, v)
-                const sw = color ? swatchOf(v) : null
+                const sw = color ? swatchColors(d, v) : null
                 return (
-                  <button key={v} type="button" aria-pressed={sel} onClick={() => { setChosen((x) => ({ ...x, [d.name]: v })); setPicked(null) }}
+                  <button key={v} type="button" aria-pressed={sel} onClick={() => { setChosen((x) => ({ ...x, [d.name]: v })); setPicked(null); if (color) setColorPicked(true) }}
                     title={avail ? v : `${v} (épuisé)`}
                     style={{
-                      font: 'inherit', fontSize: 14, cursor: 'pointer', padding: sw ? '6px 12px 6px 6px' : '8px 14px', display: 'inline-flex', alignItems: 'center', gap: 8,
+                      font: 'inherit', fontSize: 14, cursor: 'pointer', padding: color ? '6px 12px 6px 6px' : '8px 14px', display: 'inline-flex', alignItems: 'center', gap: 8,
                       borderRadius: l.theme === 'elegance' ? 0 : Math.max(l.t.radius, 6), background: sel ? l.s.fill : 'transparent', color: sel ? l.s.onFill : 'inherit',
                       border: `1.5px solid ${sel ? l.s.fill : `${l.s.text}33`}`, opacity: avail ? 1 : 0.45, textDecoration: avail ? 'none' : 'line-through',
                     }}>
-                    {sw && <span aria-hidden style={{ width: 22, height: 22, borderRadius: 999, background: sw, border: '1px solid #0002' }} />}{v}
+                    {color && <Swatch colors={sw} size={22} bg={sel ? l.s.fill : l.c.background} />}{v}
                   </button>
                 )
               })}
@@ -189,7 +195,8 @@ export default function ProductView({ store, product: p, base, preview }: { stor
             </div>
           </Block>
         )
-      case 'gallery': return <Gallery key={b} l={l} images={p.images ?? []} />
+      // Same photo rule as the product photos, without the variant photo (as before).
+      case 'gallery': return <Gallery key={b} l={l} images={galleryFor(p.images, colorDef, chosenColor)} />
       case 'order':
         return (
           <Block key={b} l={l} id="commander" tinted narrow title="Commander">

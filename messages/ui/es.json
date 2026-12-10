@@ -1407,5 +1407,14 @@
  "Choisir cette photo": "Elegir esta foto",
  "Voile": "Velo",
  "Opacité du voile : {0} %": "Opacidad del velo: {0} %",
- "À partir de": "Desde"
+ "À partir de": "Desde",
+ "Changer la couleur": "Cambiar el color",
+ "Choisissez la couleur": "Elige el color",
+ "Couleur de « {0} »": "Color de «{0}»",
+ "Touchez le point « ? » à côté de la valeur.": "Toca el punto «?» junto al valor.",
+ "Photos par couleur (facultatif)": "Fotos por color (opcional)",
+ "Quand le client choisit une couleur, il voit ses photos d’abord. Les photos sans couleur (détails, guide des tailles) restent visibles pour toutes.": "Cuando el cliente elige un color, ve primero sus fotos. Las fotos sin color (detalles, guía de tallas) siguen visibles para todos.",
+ "{0} photo(s)": "{0} foto(s)",
+ "Couleur automatique": "Color automático",
+ "Photo {0} pour « {1} »": "Foto {0} para «{1}»"
 }
