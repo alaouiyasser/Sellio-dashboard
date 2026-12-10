@@ -18,6 +18,11 @@ export interface CreditsBalance {
   minRecharge?: number
   /** Plan Démarrage only: capacity not already promised to orders in progress (can be negative). */
   availableCapacity?: number
+  /**
+   * Every plan: false = no delivery company with an API connected → new orders are held (invisible)
+   * and no WhatsApp message goes out until one is connected. Missing (older API) = treat as connected.
+   */
+  carrierConnected?: boolean
 }
 
 export const creditsApi = {
@@ -41,3 +46,4 @@ export function capacityBanner(b: CreditsBalance | null | undefined): { state: C
   if (typeof n !== 'number' && (b.state === 'ok' || b.state === 'low')) return null
   return { state: b.state, available: Math.max(0, n ?? 0) }
 }
+

@@ -1388,5 +1388,8 @@
  "Notre équipe vérifie votre demande et active votre compte. Vous recevrez une notification dès que c’est fait.": "فريقنا يتحقق من طلبك وسيفعّل حسابك. ستتوصل بإشعار فور الانتهاء.",
  "Pour être activé, il suffit de suivre @{0} sur Instagram.": "للتفعيل، يكفي متابعة @{0} على إنستغرام.",
  "Cliquez « Demander l’activation ».": "اضغط على « طلب التفعيل ».",
- "Demander l’activation": "طلب التفعيل"
+ "Demander l’activation": "طلب التفعيل",
+ "Aucune société de livraison connectée : {0} commande(s) en attente, aucun message envoyé.": "لا توجد شركة توصيل مربوطة: {0} طلبية في الانتظار، ولم تُرسل أي رسالة.",
+ "Aucune société de livraison connectée : vos commandes seront mises en attente et aucun message ne sera envoyé.": "لا توجد شركة توصيل مربوطة: ستبقى طلبياتك في الانتظار ولن تُرسل أي رسالة.",
+ "Connecter une société de livraison": "ربط شركة التوصيل"
 }

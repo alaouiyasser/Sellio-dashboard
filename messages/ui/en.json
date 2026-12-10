@@ -1384,5 +1384,8 @@
  "Notre équipe vérifie votre demande et active votre compte. Vous recevrez une notification dès que c’est fait.": "Our team is checking your request and will activate your account. You will get a notification as soon as it is done.",
  "Pour être activé, il suffit de suivre @{0} sur Instagram.": "To be activated, just follow @{0} on Instagram.",
  "Cliquez « Demander l’activation ».": "Click « Request activation ».",
- "Demander l’activation": "Request activation"
+ "Demander l’activation": "Request activation",
+ "Aucune société de livraison connectée : {0} commande(s) en attente, aucun message envoyé.": "No delivery company connected: {0} order(s) on hold, no message sent.",
+ "Aucune société de livraison connectée : vos commandes seront mises en attente et aucun message ne sera envoyé.": "No delivery company connected: your orders will be put on hold and no message will be sent.",
+ "Connecter une société de livraison": "Connect a delivery company"
 }
