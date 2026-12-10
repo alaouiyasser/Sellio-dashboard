@@ -1386,5 +1386,8 @@
  "Notre équipe vérifie votre demande et active votre compte. Vous recevrez une notification dès que c’est fait.": "Nuestro equipo revisa tu solicitud y activará tu cuenta. Recibirás una notificación en cuanto esté hecho.",
  "Pour être activé, il suffit de suivre @{0} sur Instagram.": "Para activarte, solo sigue a @{0} en Instagram.",
  "Cliquez « Demander l’activation ».": "Haz clic en « Solicitar activación ».",
- "Demander l’activation": "Solicitar activación"
+ "Demander l’activation": "Solicitar activación",
+ "Aucune société de livraison connectée : {0} commande(s) en attente, aucun message envoyé.": "Ninguna empresa de entrega conectada: {0} pedido(s) en espera, ningún mensaje enviado.",
+ "Aucune société de livraison connectée : vos commandes seront mises en attente et aucun message ne sera envoyé.": "Ninguna empresa de entrega conectada: tus pedidos quedarán en espera y no se enviará ningún mensaje.",
+ "Connecter une société de livraison": "Conectar una empresa de entrega"
 }
