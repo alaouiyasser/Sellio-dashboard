@@ -6,12 +6,14 @@
 // parts only the compatible vehicles.
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner'
-import { ImagePlus, Loader2, Pencil, Star, Plus, Sparkles, Trash2, X } from 'lucide-react'
+import { Check, ImagePlus, Loader2, Pencil, Star, Plus, Sparkles, Trash2, X } from 'lucide-react'
 import {
-  combinations, comboKey, isColorOption, profileOf, storeApi, swatchOf, type Category, type OptionDef, type Product, type SizeGuide, type StoreProfile,
+  combinations, comboKey, isColorOption, profileOf, storeApi, type Category, type OptionDef, type Product, type SizeGuide, type StoreProfile,
 } from '@/lib/store-api'
 import { isSizeOption } from '@/lib/storefront'
 import SizeGuideEditor from './SizeGuideEditor'
+import Swatch from '@/components/storefront/Swatch'
+import { colorsOf, merchantSwatch, pruneOptionExtras, swatchColors } from '@/lib/store-colors'
 import { tx, txLocale } from '@/lib/i18n'
 import { btn, card, chip, input, label, muted } from './ui'
 
@@ -121,6 +123,25 @@ export default function ProductEditor({ productId, initialCategoryId = '', requi
     setNewOption('')
   }
 
+  // Colour option extras (option_defs[].swatches / .images): the merchant's exact colour of a value
+  // and the photos showing it. Optional; cleaned on save (pruneOptionExtras) and by the API.
+  function setSwatch(optName: string, value: string, hex: string | null) {
+    setOptions((cur) => cur.map((o) => {
+      if (o.name !== optName) return o
+      const swatches = { ...(o.swatches ?? {}) }
+      if (hex) swatches[value] = hex.toLowerCase(); else delete swatches[value]
+      return { ...o, swatches }
+    }))
+  }
+  function toggleColorImage(optName: string, value: string, url: string) {
+    setOptions((cur) => cur.map((o) => {
+      if (o.name !== optName) return o
+      const list = o.images?.[value] ?? []
+      const next = list.includes(url) ? list.filter((u) => u !== url) : [...list, url]
+      return { ...o, images: { ...(o.images ?? {}), [value]: next } }
+    }))
+  }
+
   function applyBulk() {
     if (!bulkPrice.trim() && !bulkStock.trim()) return
     if (bulkPrice.trim() && !(num(bulkPrice) >= 0)) { toast.error(tx('Prix invalide')); return }
@@ -185,7 +206,7 @@ export default function ProductEditor({ productId, initialCategoryId = '', requi
     setSaving(true)
     try {
       const body = {
-        name: name.trim(), description: description.trim() || null, images, options, price: num(price),
+        name: name.trim(), description: description.trim() || null, images, options: pruneOptionExtras(options, images), price: num(price),
         compareAtPrice: compareAt.trim() ? num(compareAt) : null, shippingFee: surcharge.trim() ? num(surcharge) : null, categoryId: categoryId || null, status: 'active' as const,
         // Without a size option the buyer never sees the guide: it is detached. Not sent when the guides could not be loaded.
         ...(guides !== null && { sizeGuideId: sizeOption && sizeGuideId ? sizeGuideId : null }),
@@ -300,11 +321,25 @@ export default function ProductEditor({ productId, initialCategoryId = '', requi
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
                   {b.values.map((v) => {
                     const on = !!sel?.values.includes(v)
-                    const sw = preset.fields.colorSwatches && isColorOption(b.name) ? swatchOf(v) : null
-                    return (
+                    if (!isColorOption(b.name)) {
+                      return <button key={v} type="button" aria-pressed={on} onClick={() => toggleValue(b.name, v)} style={chip(on)}>{v}</button>
+                    }
+                    const colors = swatchColors(sel, v)
+                    // A ticked colour: its dot opens the colour picker (the merchant's choice wins over the name).
+                    return on && sel ? (
+                      <span key={v} style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                        <label title={colors ? tx('Changer la couleur') : tx('Choisissez la couleur')}
+                          style={{ position: 'relative', display: 'inline-grid', placeItems: 'center', width: 28, height: 28, cursor: 'pointer', borderRadius: 999 }}>
+                          <Swatch colors={colors} size={20} unknownMark bg="#ffffff" />
+                          <input type="color" aria-label={tx('Couleur de « {0} »', [v])} value={colors?.[0] ?? '#9ca3af'}
+                            onChange={(e) => setSwatch(b.name, v, e.target.value)}
+                            style={{ position: 'absolute', inset: 0, opacity: 0, width: '100%', height: '100%', cursor: 'pointer', border: 'none', padding: 0 }} />
+                        </label>
+                        <button type="button" aria-pressed onClick={() => toggleValue(b.name, v)} style={chip(true)}>{v}</button>
+                      </span>
+                    ) : (
                       <button key={v} type="button" aria-pressed={on} onClick={() => toggleValue(b.name, v)} style={chip(on)}>
-                        {sw && <span aria-hidden style={{ width: 12, height: 12, borderRadius: 999, background: sw, border: '1px solid rgba(0,0,0,.2)', flexShrink: 0 }} />}
-                        {v}
+                        <Swatch colors={colors} size={12} bg="#ffffff" />{v}
                       </button>
                     )
                   })}
@@ -315,6 +350,7 @@ export default function ProductEditor({ productId, initialCategoryId = '', requi
                     <button type="button" onClick={() => addCustomValue(b.name)} style={{ ...chip(false), padding: '5px 8px' }} aria-label={tx('Ajouter')}><Plus size={13} /></button>
                   </span>
                 </div>
+                {sel && isColorOption(b.name) && <ColorExtras def={sel} images={images} onSwatch={setSwatch} onImage={toggleColorImage} />}
               </div>
             )
           })}
@@ -447,3 +483,63 @@ export default function ProductEditor({ productId, initialCategoryId = '', requi
 const th: React.CSSProperties = { padding: '8px 10px', fontWeight: 600, fontSize: 12, color: 'var(--text-muted)', textAlign: 'start', whiteSpace: 'nowrap' }
 const td: React.CSSProperties = { padding: '6px 10px', whiteSpace: 'nowrap' }
 const cell: React.CSSProperties = { ...input, padding: '6px 8px', fontSize: 13, width: 80 }
+
+/**
+ * Under a colour option: which ticked colours have no known colour (« ? » dots), and the photos of
+ * each colour (optional: the buyer then sees that colour's photos first, the shared ones after).
+ */
+function ColorExtras({ def, images, onSwatch, onImage }: {
+  def: OptionDef; images: string[]
+  onSwatch: (opt: string, value: string, hex: string | null) => void; onImage: (opt: string, value: string, url: string) => void
+}) {
+  const unknown = def.values.filter((v) => !swatchColors(def, v))
+  return (
+    <div style={{ marginTop: 10, display: 'grid', gap: 8 }}>
+      {unknown.length > 0 && (
+        <p style={{ ...muted, fontSize: 12, margin: 0 }}>
+          {tx('Choisissez la couleur')} : {unknown.join(', ')}. {tx('Touchez le point « ? » à côté de la valeur.')}
+        </p>
+      )}
+      {images.length > 0 && (
+        <details>
+          <summary style={{ cursor: 'pointer', fontSize: 12.5, fontWeight: 600, color: 'var(--text)' }}>{tx('Photos par couleur (facultatif)')}</summary>
+          <p style={{ ...muted, fontSize: 12, margin: '6px 0 8px' }}>{tx('Quand le client choisit une couleur, il voit ses photos d’abord. Les photos sans couleur (détails, guide des tailles) restent visibles pour toutes.')}</p>
+          <div style={{ display: 'grid', gap: 10 }}>
+            {def.values.map((v) => {
+              const linked = def.images?.[v] ?? []
+              const own = merchantSwatch(def, v)
+              return (
+                <div key={v} style={{ display: 'grid', gap: 6 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, color: 'var(--text)' }}>
+                    <Swatch colors={swatchColors(def, v)} size={14} unknownMark bg="#ffffff" />
+                    <strong style={{ fontWeight: 600 }}>{v}</strong>
+                    <span style={{ ...muted, fontSize: 12 }}>{tx('{0} photo(s)', [linked.filter((u) => images.includes(u)).length])}</span>
+                    {own && colorsOf(v) && (
+                      <button type="button" onClick={() => onSwatch(def.name, v, null)}
+                        style={{ marginInlineStart: 'auto', background: 'none', border: 'none', color: 'var(--text-muted)', fontSize: 12, cursor: 'pointer', textDecoration: 'underline' }}>
+                        {tx('Couleur automatique')}
+                      </button>
+                    )}
+                  </div>
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                    {images.map((u, i) => {
+                      const on = linked.includes(u)
+                      return (
+                        <button key={u} type="button" aria-pressed={on} aria-label={tx('Photo {0} pour « {1} »', [i + 1, v])} onClick={() => onImage(def.name, v, u)}
+                          style={{ position: 'relative', width: 48, height: 48, padding: 0, borderRadius: 8, overflow: 'hidden', cursor: 'pointer', background: 'var(--bg)',
+                            border: on ? '2px solid var(--brand)' : '1px solid var(--border)', opacity: on ? 1 : 0.6 }}>
+                          <img src={u} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
+                          {on && <span aria-hidden style={{ position: 'absolute', top: 2, insetInlineEnd: 2, width: 14, height: 14, borderRadius: 999, background: 'var(--brand)', color: '#fff', display: 'grid', placeItems: 'center' }}><Check size={10} strokeWidth={3} /></span>}
+                        </button>
+                      )
+                    })}
+                  </div>
+                </div>
+              )
+            })}
+          </div>
+        </details>
+      )}
+    </div>
+  )
+}

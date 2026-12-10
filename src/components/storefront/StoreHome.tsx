@@ -7,7 +7,8 @@ import {
   applyFilters, byMerchantOrder, enabledFilters, facetsFor, featuredProducts, homeBlocks, newArrivals, siteTypeOf, topCategories,
   type FilterState, type PageBlock, type StorePageData,
 } from '@/lib/storefront'
-import { swatchOf } from '@/lib/store-api'
+import { colorOptionOf, swatchColors } from '@/lib/store-colors'
+import Swatch from './Swatch'
 import { heroImageOf } from '@/lib/store-hero'
 import {
   Banners, Benefits, Block, CategoryTiles, Delivery, Faq, Footer, Hero, HowItWorks, HowToUse, ProductCard, ProductRow,
@@ -95,10 +96,11 @@ function Catalog({ l, data, f, setF, facets, shown, tops }: {
       <legend style={{ fontWeight: 700, fontSize: 14, marginBottom: 8 }}>{label}</legend>
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
         {values.map((v) => {
-          const sw = key === 'color' ? swatchOf(v) : null
+          // The merchant's colour for this value on any product, else the dictionary, else neutral.
+          const sw = key === 'color' ? swatchColors(data.products.map((p) => colorOptionOf(p.option_defs)).find((d) => d?.swatches?.[v]) ?? null, v) : null
           return (
             <button key={v} type="button" aria-pressed={f[key] === v} style={chip(f[key] === v, true)} onClick={() => setF((x) => ({ ...x, [key]: x[key] === v ? null : v }))}>
-              {sw && <span aria-hidden style={{ width: 14, height: 14, borderRadius: 999, background: sw, border: '1px solid #0002' }} />}{v}
+              {key === 'color' && <Swatch colors={sw} size={14} bg={f[key] === v ? l.s.fill : l.c.secondary} />}{v}
             </button>
           )
         })}

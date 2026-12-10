@@ -38,7 +38,11 @@ export interface StoreInput {
 }
 
 export interface Category { id: string; parent_id: string | null; name: string; image_url: string | null; position: number }
-export interface OptionDef { name: string; values: string[] }
+/**
+ * One option of a product. swatches / images: optional per-value extras (merchant's exact colour,
+ * product photos of that colour), kept by the API only for values of the option and photos of the product.
+ */
+export interface OptionDef { name: string; values: string[]; swatches?: Record<string, string>; images?: Record<string, string[]> }
 export interface Variant { id?: string; options: Record<string, string>; price: number; stock: number; sku: string | null; image_url?: string | null }
 export interface Fitment { id?: string; make: string; model: string; year_from: number | null; year_to: number | null }
 export interface Product {
@@ -447,14 +451,8 @@ export function presetSections(profile: StoreProfile): Record<string, boolean> {
   return Object.fromEntries([...SECTIONS.map((s) => s.id), ...FILTERS.map((f) => f.id)].map((k) => [k, on.has(k)]))
 }
 
-/** Swatch colour of a colour option value ("Noir" → #111). Unknown names: no swatch. */
-export const SWATCHES: Record<string, string> = {
-  noir: '#111111', blanc: '#ffffff', gris: '#9ca3af', beige: '#e8d9bd', marron: '#7c4a2d', bleu: '#2563eb', rouge: '#dc2626',
-  vert: '#16a34a', rose: '#f472b6', jaune: '#facc15', orange: '#f97316', violet: '#7c3aed', bois: '#a47148', 'doré': '#d4a017',
-  'argenté': '#c0c0c0', bordeaux: '#7f1d1d', kaki: '#6b7041', marine: '#1e3a8a', camel: '#c19a6b', ecru: '#f3efe0', 'écru': '#f3efe0',
-}
-export const isColorOption = (name: string) => /^(couleur|coloris|color|colour|اللون|لون)$/i.test(name.trim())
-export const swatchOf = (value: string) => SWATCHES[value.trim().toLowerCase()] ?? null
+// Colour names → swatches (FR / EN / Darija / AR, clair / foncé, 2-3 colours): lib/store-colors.ts.
+export { isColorOption, swatchOf } from './store-colors'
 
 /** Every combination of the chosen option values (same order as the API's combinations()). */
 export function combinations(defs: OptionDef[]): Array<Record<string, string>> {

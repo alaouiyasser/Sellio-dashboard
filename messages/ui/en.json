@@ -1405,5 +1405,14 @@
  "Choisir cette photo": "Use this photo",
  "Voile": "Overlay",
  "Opacité du voile : {0} %": "Overlay opacity: {0}%",
- "À partir de": "From"
+ "À partir de": "From",
+ "Changer la couleur": "Change the colour",
+ "Choisissez la couleur": "Choose the colour",
+ "Couleur de « {0} »": "Colour of “{0}”",
+ "Touchez le point « ? » à côté de la valeur.": "Tap the “?” dot next to the value.",
+ "Photos par couleur (facultatif)": "Photos per colour (optional)",
+ "Quand le client choisit une couleur, il voit ses photos d’abord. Les photos sans couleur (détails, guide des tailles) restent visibles pour toutes.": "When the customer picks a colour, they see its photos first. Photos with no colour (details, size chart) stay visible for every colour.",
+ "{0} photo(s)": "{0} photo(s)",
+ "Couleur automatique": "Automatic colour",
+ "Photo {0} pour « {1} »": "Photo {0} for “{1}”"
 }
