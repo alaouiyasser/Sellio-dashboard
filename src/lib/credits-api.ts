@@ -23,6 +23,8 @@ export interface CreditsBalance {
    * and no WhatsApp message goes out until one is connected. Missing (older API) = treat as connected.
    */
   carrierConnected?: boolean
+  /** Sellio's own pixel: SetupCompleted id, sent by the API during the 48 h after the setup was completed. */
+  sellioSetupEventId?: string
 }
 
 export const creditsApi = {

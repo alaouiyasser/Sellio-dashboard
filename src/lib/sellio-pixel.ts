@@ -34,6 +34,27 @@ export async function sellioTrackSignup(metaEventId: unknown): Promise<void> {
   await new Promise((r) => setTimeout(r, 600))
 }
 
+/** Pure: a SetupCompleted id from the API (`sellio_setup_<tenant uuid>`), else null. */
+export function setupEventIdOf(v: unknown): string | null {
+  return typeof v === 'string' && /^sellio_setup_[0-9a-f-]{36}$/.test(v) ? v : null
+}
+
+/**
+ * SetupCompleted (custom event): the merchant has a store or a connected site AND a carrier with an API.
+ * Same id as the API's Conversions API event. Fired once per browser (localStorage), the API sends the id
+ * only during the 48 h Meta deduplicates in.
+ */
+export function sellioTrackSetup(metaEventId: unknown): void {
+  const id = setupEventIdOf(metaEventId)
+  if (!enabled() || !id || typeof window === 'undefined') return
+  const key = `sellio_px_${id}`
+  try { if (window.localStorage.getItem(key)) return } catch { /* private mode: fire anyway, Meta dedups by id */ }
+  sellioPageView()
+  if (!pixelActive()) return
+  try { (window as unknown as { fbq: (...a: unknown[]) => void }).fbq('trackCustom', 'SetupCompleted', {}, { eventID: id }) } catch { return }
+  try { window.localStorage.setItem(key, '1') } catch { /* ignore */ }
+}
+
 /**
  * QualifiedLead (custom event): the merchant already has orders (1-5 a day and up). Same id as the API's
  * Conversions API event. « 0 » gets no event: the API returns no id.
