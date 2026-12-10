@@ -81,7 +81,7 @@ export default function SignupPage() {
     if (!/^\d{6}$/.test(code)) { toast.error(tx("Entrez le code a 6 chiffres")); return }
     setLoading(true)
     try {
-      const v = await apiPost('/api/auth/phone/verify-otp', { phone, code })
+      const v = await apiPost('/api/auth/phone/verify-otp', { phone, code, intent: 'signup' })
       if (v.res.ok && v.data.status === 'authenticated') { toast.error(tx("Ce numero a deja un compte")); return }
       if (!(v.res.ok && v.data.status === 'needs_signup')) {
         if (v.data.error === 'invalid') toast.error(tx("Code incorrect ({0} essais restants)", [v.data.remainingAttempts ?? 0]))
