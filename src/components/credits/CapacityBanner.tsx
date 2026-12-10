@@ -9,6 +9,7 @@ import { capacityBanner, creditsApi, type CapacityStateName, type CreditsBalance
 import { storeApi } from '@/lib/store-api'
 import { carrierBanner } from '@/lib/carrier-banner'
 import { tx } from '@/lib/i18n'
+import { sellioTrackSetup } from '@/lib/sellio-pixel'
 
 const LOOK: Record<CapacityStateName, { icon: typeof Clock; color: string; href: string }> = {
   // With a Sellio store: its « Mettre en ligne » step; without one (own website): /activation.
@@ -27,7 +28,12 @@ export default function CapacityBanner() {
   // Refreshed on each page, like the credits pill of the top bar.
   useEffect(() => {
     let alive = true
-    creditsApi.balance().then((d) => { if (alive) setData(d) }).catch(() => { if (alive) setData(null) })
+    creditsApi.balance().then((d) => {
+      if (!alive) return
+      setData(d)
+      // Sellio's own ads: store/site + carrier done → SetupCompleted from the browser (same id as the API).
+      if (d.sellioSetupEventId) sellioTrackSetup(d.sellioSetupEventId)
+    }).catch(() => { if (alive) setData(null) })
     return () => { alive = false }
   }, [pathname])
 
