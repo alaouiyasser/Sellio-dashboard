@@ -5,7 +5,7 @@
 import { useEffect, useRef } from 'react'
 import { fontCss, type Colors } from '@/lib/store-api'
 import { tx } from '@/lib/i18n'
-import { readable } from './PhonePreview'
+import { DARK, LIGHT, contrastRatio, resolveColors } from '@/lib/store-contrast'
 
 const DURATION_MS = 2200
 
@@ -24,12 +24,15 @@ export default function Celebration({ name, logoUrl, colors, font, onDone }: {
     return () => { clearTimeout(t); window.removeEventListener('keydown', key) }
   }, []) // eslint-disable-line react-hooks/exhaustive-deps -- once, on mount
 
-  const fg = readable(colors.primary)
+  // The background is a gradient from « Boutons » to « Principale »: the label must read on both ends.
+  const worst = (fg: string) => Math.min(contrastRatio(fg, colors.button), contrastRatio(fg, colors.primary))
+  const fg = worst(DARK) >= worst(LIGHT) ? DARK : LIGHT
+  const shadow = fg === LIGHT ? '0 1px 3px rgba(0,0,0,.45)' : '0 1px 2px rgba(255,255,255,.6)'
   return (
     <div role="dialog" aria-modal="true" aria-label={tx('Félicitations, votre boutique est prête')} onClick={end}
       style={{
         position: 'fixed', inset: 0, zIndex: 1000, cursor: 'pointer', display: 'grid', placeItems: 'center', padding: 24,
-        background: `radial-gradient(circle at 50% 40%, ${colors.button}, ${colors.primary} 70%)`, color: fg, fontFamily: fontCss(font),
+        background: `radial-gradient(circle at 50% 40%, ${colors.button}, ${colors.primary} 70%)`, color: fg, textShadow: shadow, fontFamily: fontCss(font),
       }}>
       <style>{`
         @keyframes sellio-pop { 0% { opacity: 0; transform: scale(.4) } 60% { opacity: 1; transform: scale(1.08) } 100% { transform: scale(1) } }
@@ -48,7 +51,7 @@ export default function Celebration({ name, logoUrl, colors, font, onDone }: {
         <div style={{ position: 'relative', width: 112, height: 112, margin: '0 auto 22px' }}>
           <div className="sellio-cel-ring" aria-hidden style={{ position: 'absolute', inset: 0, borderRadius: 999, border: `3px solid ${fg}` }} />
           <div className="sellio-cel-logo" style={{
-            position: 'absolute', inset: 0, borderRadius: 28, overflow: 'hidden', background: colors.background, color: colors.primary,
+            position: 'absolute', inset: 0, borderRadius: 28, overflow: 'hidden', background: colors.background, color: resolveColors(colors).accent, textShadow: 'none',
             display: 'grid', placeItems: 'center', fontSize: 48, fontWeight: 800, boxShadow: '0 18px 40px rgba(0,0,0,.25)',
           }}>
             {logoUrl ? <img src={logoUrl} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : (name.trim().charAt(0).toUpperCase() || 'S')}

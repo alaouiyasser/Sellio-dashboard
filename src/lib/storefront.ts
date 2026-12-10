@@ -12,6 +12,8 @@ export interface PublicStore {
   id: string; slug: string; name: string; profile: StoreProfile | null; site_type: SiteType | null; theme: ThemeId | null
   colors: Partial<Colors> | null; font: string | null; logo_url: string | null; whatsapp: string | null; city: string | null
   delivery_text: string | null; return_text: string | null; sections: Record<string, boolean> | null; status: string
+  /** stores.hero ({ mode, opacity, image_url }); absent from an older API or before its SQL ran: heroOf() defaults. */
+  hero?: unknown
 }
 export interface PublicCategory { id: string; parent_id: string | null; name: string; image_url: string | null; position: number }
 export interface PublicVariant { id: string; options: Record<string, string>; price: number; imageUrl: string | null; inStock: boolean; position: number }

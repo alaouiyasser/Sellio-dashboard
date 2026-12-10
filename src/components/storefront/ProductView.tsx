@@ -5,7 +5,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Clock, ShoppingBag } from 'lucide-react'
 import { isColorOption, swatchOf } from '@/lib/store-api'
-import { readable } from '@/lib/store-theme'
+import { priceView } from '@/lib/store-price'
 import {
   countdownLeft, enabledSections, fmtDh, hasCart, hasDirectOrder, lineTotal, productBlocks, sizeGuideOf, sizeOptions, soldOutSizes, valueAvailable, variantFor, variantLabelOf,
   ORDER_LIMITS, type PageBlock, type PublicProduct, type PublicStore,
@@ -82,7 +82,7 @@ export default function ProductView({ store, product: p, base, preview }: { stor
         <div style={{ display: 'flex', gap: 8, marginTop: 10, overflowX: 'auto' }}>
           {images.map((u, i) => (
             <button key={u} type="button" onClick={() => setPicked(u)} aria-label={`Photo ${i + 1}`} aria-pressed={u === mainImage}
-              style={{ width: 68, flexShrink: 0, padding: 0, border: 'none', background: 'none', cursor: 'pointer', borderRadius: l.t.imgRadius, outline: u === mainImage ? `2px solid ${l.c.primary}` : 'none', outlineOffset: 2 }}>
+              style={{ width: 68, flexShrink: 0, padding: 0, border: 'none', background: 'none', cursor: 'pointer', borderRadius: l.t.imgRadius, outline: u === mainImage ? `2px solid ${l.s.accentUi}` : 'none', outlineOffset: 2 }}>
               <Img l={l} src={u} ratio="1 / 1" />
             </button>
           ))}
@@ -94,7 +94,7 @@ export default function ProductView({ store, product: p, base, preview }: { stor
   const title = (
     <>
       <h1 style={{ fontSize: l.theme === 'impact' ? 30 : 26, fontWeight: l.theme === 'elegance' ? 400 : 800, lineHeight: 1.2, margin: '0 0 10px', textTransform: l.theme === 'impact' ? 'uppercase' : 'none', fontStyle: l.theme === 'elegance' ? 'italic' : 'normal' }}>{p.name}</h1>
-      <div style={{ marginBottom: 14 }}><Price l={l} price={unit} compareAt={p.compare_at_price} from={!variant && priceOf(p).from} size={22} /></div>
+      <div style={{ marginBottom: 14 }}><Price l={l} v={priceView(p, variant?.price)} size={22} /></div>
       <Countdown l={l} endsAt={p.countdown_ends_at} />
     </>
   )
@@ -119,8 +119,8 @@ export default function ProductView({ store, product: p, base, preview }: { stor
                     title={avail ? v : `${v} (épuisé)`}
                     style={{
                       font: 'inherit', fontSize: 14, cursor: 'pointer', padding: sw ? '6px 12px 6px 6px' : '8px 14px', display: 'inline-flex', alignItems: 'center', gap: 8,
-                      borderRadius: l.theme === 'elegance' ? 0 : Math.max(l.t.radius, 6), background: sel ? l.c.primary : 'transparent', color: sel ? readable(l.c.primary) : l.c.text,
-                      border: `1.5px solid ${sel ? l.c.primary : `${l.c.text}33`}`, opacity: avail ? 1 : 0.45, textDecoration: avail ? 'none' : 'line-through',
+                      borderRadius: l.theme === 'elegance' ? 0 : Math.max(l.t.radius, 6), background: sel ? l.s.fill : 'transparent', color: sel ? l.s.onFill : 'inherit',
+                      border: `1.5px solid ${sel ? l.s.fill : `${l.s.text}33`}`, opacity: avail ? 1 : 0.45, textDecoration: avail ? 'none' : 'line-through',
                     }}>
                     {sw && <span aria-hidden style={{ width: 22, height: 22, borderRadius: 999, background: sw, border: '1px solid #0002' }} />}{v}
                   </button>
@@ -140,9 +140,9 @@ export default function ProductView({ store, product: p, base, preview }: { stor
               return (
                 <button key={o.qty} type="button" aria-pressed={sel} onClick={() => setQty(o.qty)} style={{
                   font: 'inherit', cursor: 'pointer', textAlign: 'left', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, padding: '12px 14px',
-                  borderRadius: Math.max(l.t.radius, 6), border: `2px solid ${sel ? l.c.primary : `${l.c.text}22`}`, background: sel ? l.c.secondary : 'transparent', color: l.c.text,
+                  borderRadius: Math.max(l.t.radius, 6), border: `2px solid ${sel ? l.s.accentUi : `${l.s.text}22`}`, background: sel ? l.c.secondary : 'transparent', color: sel ? l.s.textOnSecondary : 'inherit',
                 }}>
-                  <span><strong>{o.qty === 1 ? '1 pièce' : `${o.qty} pièces`}</strong>{o.qty > 1 && save > 0 && <span style={{ marginInlineStart: 8, fontSize: 13, color: l.c.primary, fontWeight: 700 }}>−{fmtDh(save)}</span>}</span>
+                  <span><strong>{o.qty === 1 ? '1 pièce' : `${o.qty} pièces`}</strong>{o.qty > 1 && save > 0 && <span style={{ marginInlineStart: 8, fontSize: 13, color: sel ? l.s.accentOnSecondary : 'inherit', fontWeight: 700 }}>−{fmtDh(save)}</span>}</span>
                   <strong>{fmtDh(o.price)}</strong>
                 </button>
               )
@@ -155,7 +155,7 @@ export default function ProductView({ store, product: p, base, preview }: { stor
         <Qty l={l} value={qty} onChange={(q) => setQty(Math.max(1, Math.min(ORDER_LIMITS.quantity, q)))} />
         <span style={{ marginInlineStart: 'auto', fontWeight: 800, fontSize: 18 }}>{fmtDh(total)}</span>
       </div>
-      {status && <div role="status" style={{ fontSize: 14, fontWeight: 600, color: soldOut || !p.variants.length ? '#dc2626' : l.c.text, opacity: soldOut ? 1 : 0.8 }}>{status}</div>}
+      {status && <div role="status" style={{ fontSize: 14, fontWeight: 600, color: soldOut || !p.variants.length ? '#dc2626' : 'inherit', opacity: soldOut ? 1 : 0.8 }}>{status}</div>}
     </div>
   )
 
@@ -173,7 +173,7 @@ export default function ProductView({ store, product: p, base, preview }: { stor
   const render = (b: PageBlock) => {
     switch (b) {
       case 'product':
-        if (landing && on.has('hero')) return <LandingHero key={b} l={l} p={p} unit={unit} image={mainImage} />
+        if (landing && on.has('hero')) return <LandingHero key={b} l={l} p={p} chosenPrice={variant?.price} image={mainImage} />
         return (
           <Block key={b} l={l} id="produit">
             <div className="sf-product">
@@ -220,10 +220,10 @@ export default function ProductView({ store, product: p, base, preview }: { stor
 }
 
 /** Landing hero band (theme look of the wizard preview): name, price, photo, « Commander ». */
-function LandingHero({ l, p, unit, image }: { l: Look; p: PublicProduct; unit: number; image: string | null }) {
-  const { c, t, theme } = l
+function LandingHero({ l, p, chosenPrice, image }: { l: Look; p: PublicProduct; chosenPrice?: number; image: string | null }) {
+  const { c, s, t, theme } = l
   const bg = theme === 'impact' ? c.primary : theme === 'essentiel' ? c.secondary : c.background
-  const fg = theme === 'impact' ? readable(c.primary) : c.text
+  const fg = theme === 'impact' ? s.onPrimary : theme === 'essentiel' ? s.textOnSecondary : s.text
   return (
     <section id="produit" style={{ background: bg, color: fg }}>
       <div className="sf-wrap sf-product" style={{ padding: t.heroPad, alignItems: 'center' }}>
@@ -233,10 +233,7 @@ function LandingHero({ l, p, unit, image }: { l: Look; p: PublicProduct; unit: n
             fontSize: `clamp(${Math.round(t.h1 * 0.7)}px, 5vw, ${t.h1}px)`, fontWeight: theme === 'elegance' ? 400 : 900, lineHeight: 1.1, margin: '0 0 14px',
             fontStyle: theme === 'elegance' ? 'italic' : 'normal', textTransform: theme === 'impact' ? 'uppercase' : 'none',
           }}>{p.name}</h1>
-          <div style={{ fontSize: 26, fontWeight: 800, marginBottom: 12 }}>
-            {fmtDh(unit)}
-            {p.compare_at_price && p.compare_at_price > unit ? <s style={{ opacity: 0.6, fontWeight: 400, marginInlineStart: 10, fontSize: 18 }}>{fmtDh(p.compare_at_price)}</s> : null}
-          </div>
+          <div style={{ marginBottom: 12 }}><Price l={l} v={priceView(p, chosenPrice)} size={26} fg={fg} /></div>
           <div style={{ marginBottom: 20 }}><Countdown l={l} endsAt={p.countdown_ends_at} color={fg} /></div>
           <a href="#commander" style={btnStyle(l)}>Commander — paiement à la livraison</a>
         </div>
@@ -262,7 +259,7 @@ function Countdown({ l, endsAt, color }: { l: Look; endsAt: string | null; color
   const d = Math.floor(s / 86400), h = Math.floor((s % 86400) / 3600), m = Math.floor((s % 3600) / 60), sec = s % 60
   const pad = (n: number) => String(n).padStart(2, '0')
   return (
-    <div style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontWeight: 700, fontSize: 15, color: color ?? l.c.primary }}>
+    <div style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontWeight: 700, fontSize: 15, color: color ?? l.s.accent }}>
       <Clock size={17} /> Offre valable encore {d > 0 ? `${d} j ` : ''}{pad(h)}:{pad(m)}:{pad(sec)}
     </div>
   )

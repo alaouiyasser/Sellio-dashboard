@@ -8,6 +8,7 @@ import {
   type FilterState, type PageBlock, type StorePageData,
 } from '@/lib/storefront'
 import { swatchOf } from '@/lib/store-api'
+import { heroImageOf } from '@/lib/store-hero'
 import {
   Banners, Benefits, Block, CategoryTiles, Delivery, Faq, Footer, Hero, HowItWorks, HowToUse, ProductCard, ProductRow,
   SizeGuide, Trust, ghostBtnStyle, lookOf, type Look,
@@ -27,7 +28,7 @@ export default function StoreHome({ data, base }: { data: StorePageData; base: s
 }
 
 function Empty({ l, text }: { l: Look; text: string }) {
-  return <Block l={l}><div style={{ textAlign: 'center', padding: 40, opacity: 0.7, border: `1px dashed ${l.c.text}44`, borderRadius: l.t.radius }}>{text}</div></Block>
+  return <Block l={l}><div style={{ textAlign: 'center', padding: 40, opacity: 0.7, border: `1px dashed ${l.s.text}44`, borderRadius: l.t.radius }}>{text}</div></Block>
 }
 
 function BoutiqueHome({ data, l }: { data: StorePageData; l: Look }) {
@@ -42,7 +43,7 @@ function BoutiqueHome({ data, l }: { data: StorePageData; l: Look }) {
   const shown = useMemo(() => applyFilters(ordered, categories, f), [ordered, categories, f])
   const featured = useMemo(() => featuredProducts(ordered), [ordered])
   const fresh = useMemo(() => newArrivals(products), [products])
-  const heroImage = ordered.find((p) => p.images?.[0])?.images[0] ?? store.logo_url
+  const heroImage = heroImageOf(l.hero, ordered, store.logo_url)
 
   const pickCategory = (id: string | null) => {
     setF((x) => ({ ...x, categoryId: id }))
@@ -82,10 +83,12 @@ function Catalog({ l, data, f, setF, facets, shown, tops }: {
   const [open, setOpen] = useState(false)
   const active = Object.entries(f).filter(([k, v]) => k !== 'categoryId' && v !== null && v !== undefined && v !== '').length
   const hasFacets = Object.keys(facets).length > 0
-  const chip = (selected: boolean): CSSProperties => ({
+  // Selected: the « Principale » fill when it stands out from the page, else the text colour; label black or white.
+  // Unselected: the text colour of the surface the chip sits on (page, or the « Secondaire » filter panel).
+  const chip = (selected: boolean, onSecondary = false): CSSProperties => ({
     fontSize: 13, padding: '7px 12px', borderRadius: l.theme === 'elegance' ? 0 : 999, cursor: 'pointer', font: 'inherit',
-    border: `1.5px solid ${selected ? l.c.primary : `${l.c.text}33`}`, background: selected ? l.c.primary : 'transparent',
-    color: selected ? l.c.background : l.c.text, display: 'inline-flex', alignItems: 'center', gap: 6,
+    border: `1.5px solid ${selected ? l.s.fill : `${onSecondary ? l.s.textOnSecondary : l.s.text}33`}`, background: selected ? l.s.fill : 'transparent',
+    color: selected ? l.s.onFill : onSecondary ? l.s.textOnSecondary : l.s.text, display: 'inline-flex', alignItems: 'center', gap: 6,
   })
   const chips = (label: string, values: string[] | undefined, key: 'size' | 'color' | 'gender' | 'family' | 'brand') => values && (
     <fieldset style={{ border: 'none', padding: 0, margin: '0 0 14px' }}>
@@ -94,7 +97,7 @@ function Catalog({ l, data, f, setF, facets, shown, tops }: {
         {values.map((v) => {
           const sw = key === 'color' ? swatchOf(v) : null
           return (
-            <button key={v} type="button" aria-pressed={f[key] === v} style={chip(f[key] === v)} onClick={() => setF((x) => ({ ...x, [key]: x[key] === v ? null : v }))}>
+            <button key={v} type="button" aria-pressed={f[key] === v} style={chip(f[key] === v, true)} onClick={() => setF((x) => ({ ...x, [key]: x[key] === v ? null : v }))}>
               {sw && <span aria-hidden style={{ width: 14, height: 14, borderRadius: 999, background: sw, border: '1px solid #0002' }} />}{v}
             </button>
           )
@@ -117,13 +120,13 @@ function Catalog({ l, data, f, setF, facets, shown, tops }: {
         </div>
       )}
       {open && hasFacets && (
-        <div style={{ padding: 18, borderRadius: l.t.radius, background: l.c.secondary, marginBottom: 20 }}>
+        <div style={{ padding: 18, borderRadius: l.t.radius, background: l.c.secondary, color: l.s.textOnSecondary, marginBottom: 20 }}>
           {facets.price && (
             <label style={{ display: 'grid', gap: 6, fontWeight: 700, fontSize: 14, marginBottom: 14 }}>
               Prix maximum : {Math.round(f.priceMax ?? facets.price.max)} DH
               <input type="range" min={facets.price.min} max={facets.price.max} step={1} value={f.priceMax ?? facets.price.max}
                 onChange={(e) => setF((x) => ({ ...x, priceMax: Number(e.target.value) >= facets.price!.max ? null : Number(e.target.value) }))}
-                style={{ accentColor: l.c.primary }} />
+                style={{ accentColor: l.s.accentUi }} />
             </label>
           )}
           {chips('Taille / pointure', facets.size, 'size')}
@@ -132,13 +135,13 @@ function Catalog({ l, data, f, setF, facets, shown, tops }: {
           {chips('Famille olfactive', facets.family, 'family')}
           {chips('Marque', facets.brand, 'brand')}
           {facets.vehicle && <VehicleSelects l={l} facets={facets.vehicle} f={f} setF={setF} />}
-          {active > 0 && <button type="button" onClick={() => setF({})} style={ghostBtnStyle(l, { padding: '7px 14px', fontSize: 13 })}><X size={14} /> Effacer les filtres</button>}
+          {active > 0 && <button type="button" onClick={() => setF({})} style={ghostBtnStyle(l, { padding: '7px 14px', fontSize: 13, color: l.s.textOnSecondary, border: `1.5px solid ${l.s.textOnSecondary}` })}><X size={14} /> Effacer les filtres</button>}
         </div>
       )}
       {shown.length > 0 ? (
         <div className="sf-grid">{shown.map((p) => <ProductCard key={p.id} l={l} p={p} />)}</div>
       ) : (
-        <div style={{ textAlign: 'center', padding: 40, opacity: 0.7, border: `1px dashed ${l.c.text}44`, borderRadius: l.t.radius }}>
+        <div style={{ textAlign: 'center', padding: 40, opacity: 0.7, border: `1px dashed ${l.s.text}44`, borderRadius: l.t.radius }}>
           {data.products.length ? 'Aucun produit ne correspond à ces filtres.' : 'Les produits arrivent bientôt.'}
         </div>
       )}
@@ -152,7 +155,7 @@ type VehicleFacets = NonNullable<ReturnType<typeof facetsFor>['vehicle']>
 
 function VehicleSelects({ l, facets, f, setF }: { l: Look; facets: VehicleFacets; f: FilterState; setF: SetF }) {
   const models = f.make ? facets.models[f.make] ?? [] : []
-  const sel: CSSProperties = { padding: '12px 10px', font: 'inherit', fontSize: 15, borderRadius: Math.max(l.t.radius, 4), border: `1.5px solid ${l.c.text}33`, background: l.c.background, color: l.c.text, width: '100%' }
+  const sel: CSSProperties = { padding: '12px 10px', font: 'inherit', fontSize: 15, borderRadius: Math.max(l.t.radius, 4), border: `1.5px solid ${l.s.text}33`, background: l.c.background, color: l.s.text, width: '100%' }
   return (
     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: 8 }}>
       <select aria-label="Marque" style={sel} value={f.make ?? ''} onChange={(e) => setF((x) => ({ ...x, make: e.target.value || null, model: null }))}>
@@ -171,11 +174,11 @@ function VehicleSelects({ l, facets, f, setF }: { l: Look; facets: VehicleFacets
 function VehicleSearch({ l, facets, f, setF }: { l: Look; facets: VehicleFacets; f: FilterState; setF: SetF }) {
   return (
     <Block l={l} id="vehicule">
-      <div style={{ padding: 20, borderRadius: l.t.radius, background: l.c.secondary }}>
+      <div style={{ padding: 20, borderRadius: l.t.radius, background: l.c.secondary, color: l.s.textOnSecondary }}>
         <div style={{ fontWeight: 800, fontSize: 17, marginBottom: 12 }}>Trouvez la pièce de votre voiture</div>
         <VehicleSelects l={l} facets={facets} f={f} setF={setF} />
         {(f.make || f.model || f.year) && (
-          <a href="#catalogue" style={{ display: 'inline-block', marginTop: 12, color: l.c.primary, fontWeight: 700 }}>Voir les pièces compatibles</a>
+          <a href="#catalogue" style={{ display: 'inline-block', marginTop: 12, color: l.s.accentOnSecondary, fontWeight: 700 }}>Voir les pièces compatibles</a>
         )}
       </div>
     </Block>
