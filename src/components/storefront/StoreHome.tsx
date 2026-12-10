@@ -113,7 +113,7 @@ function Catalog({ l, data, f, setF, facets, shown, tops }: {
       {data.products.length > 1 && (
         <div role="search" style={{ position: 'relative', marginBottom: 14 }}>
           <Search size={18} aria-hidden style={{ position: 'absolute', left: 14, top: '50%', transform: 'translateY(-50%)', opacity: 0.55, pointerEvents: 'none' }} />
-          <input className="sf-input" type="search" inputMode="search" enterKeyHint="search" aria-label="Rechercher un produit" placeholder="Rechercher un produit"
+          <input className="sf-input" type="text" inputMode="search" enterKeyHint="search" aria-label="Rechercher un produit" placeholder="Rechercher un produit"
             value={f.query ?? ''} maxLength={60} onChange={(e) => setF((x) => ({ ...x, query: e.target.value }))}
             style={{ paddingLeft: 42, paddingRight: f.query ? 42 : 14 }} />
           {f.query && (
