@@ -14,7 +14,7 @@ export function SizeGuideLink({ l, data, scrollTo }: {
   const [open, setOpen] = useState(false)
   const trigger = useRef<HTMLButtonElement>(null)
   const look: CSSProperties = {
-    font: 'inherit', fontSize: 13, fontWeight: 600, color: l.c.text, background: 'none', border: 'none', padding: '4px 0', cursor: 'pointer',
+    font: 'inherit', fontSize: 13, fontWeight: 600, color: 'inherit', background: 'none', border: 'none', padding: '4px 0', cursor: 'pointer',
     display: 'inline-flex', alignItems: 'center', gap: 6, textDecoration: 'underline', textUnderlineOffset: 3, whiteSpace: 'nowrap',
   }
   const label = <><Ruler size={15} aria-hidden /> Guide des tailles</>
@@ -68,7 +68,7 @@ function SizeGuideModal({ l, data, onClose }: { l: Look; data: SizeGuideTableDat
     return () => { window.removeEventListener('keydown', onKey); document.body.style.overflow = prev }
   }, [])
 
-  const line = `1px solid ${c.text}1f`
+  const line = `1px solid ${l.s.text}1f`
   return (
     <div role="dialog" aria-modal="true" aria-labelledby={titleId} className="sf-sg" style={{ position: 'fixed', inset: 0, zIndex: 60 }}>
       <style>{`
@@ -81,7 +81,7 @@ function SizeGuideModal({ l, data, onClose }: { l: Look; data: SizeGuideTableDat
       `}</style>
       <div onClick={onClose} style={{ position: 'absolute', inset: 0, background: 'rgba(0,0,0,.45)' }} />
       <div ref={box} className="sf-sg-box" style={{
-        position: 'relative', display: 'flex', flexDirection: 'column', background: c.background, color: c.text,
+        position: 'relative', display: 'flex', flexDirection: 'column', background: c.background, color: l.s.text,
         boxShadow: '0 -10px 30px rgba(0,0,0,.2)', fontFamily: l.font, overflow: 'hidden',
       }}>
         <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12, padding: '18px 20px 12px', borderBottom: line }}>

@@ -7,17 +7,25 @@ import Link from 'next/link'
 import type { CSSProperties, ReactNode } from 'react'
 import { Banknote, CircleCheck, House, ImageIcon, MapPin, MessageCircle, PackageCheck, Ruler, Sparkles, Truck } from 'lucide-react'
 import { fontCss, type Colors, type ThemeId } from '@/lib/store-api'
-import { WEB_THEME, readable, type ThemeTokens } from '@/lib/store-theme'
+import { WEB_THEME, type ThemeTokens } from '@/lib/store-theme'
+import { onColor, resolveColors, type SafeColors } from '@/lib/store-contrast'
+import { heroOverlay, heroOf, type Hero as HeroSetting } from '@/lib/store-hero'
+import { priceView, type PriceView } from '@/lib/store-price'
 import { BLOCK_TITLES, SIZE_GUIDE_SECTION_ID, benefitItems, howToUseTips, sizeGuideHelp, sizeGuideIntro } from '@/lib/store-blocks'
 import {
   colorsOf, fmtDh, profileIdOf, sizeGuideRowIndex, themeOf, waLink,
   type PublicCategory, type PublicProduct, type PublicSizeGuide, type PublicStore,
 } from '@/lib/storefront'
 
-export interface Look { store: PublicStore; c: Colors; t: ThemeTokens; theme: ThemeId; font: string; base: string }
+/**
+ * `c`: the merchant's raw colours (fills, borders). `s`: the colours to WRITE with (text, prices, labels, icons),
+ * guarded for contrast against their real background (lib/store-contrast.ts). Text never uses `c` directly.
+ */
+export interface Look { store: PublicStore; c: Colors; s: SafeColors; t: ThemeTokens; theme: ThemeId; font: string; base: string; hero: HeroSetting }
 export const lookOf = (store: PublicStore, base: string): Look => {
   const theme = themeOf(store)
-  return { store, c: colorsOf(store), t: WEB_THEME[theme], theme, font: fontCss(store.font), base }
+  const c = colorsOf(store)
+  return { store, c, s: resolveColors(c), t: WEB_THEME[theme], theme, font: fontCss(store.font), base, hero: heroOf(store.hero) }
 }
 export const homeHref = (l: Look) => l.base || '/'
 export const productHref = (l: Look, p: { slug: string }) => `${l.base}/products/${p.slug}`
@@ -25,17 +33,17 @@ export const productHref = (l: Look, p: { slug: string }) => `${l.base}/products
 // ─── Primitives ──────────────────────────────────────────────────────────────
 
 export function btnStyle(l: Look, extra?: CSSProperties): CSSProperties {
-  const { c, t, theme } = l
+  const { c, s, t, theme } = l
   return {
     display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 8, cursor: 'pointer',
-    background: c.button, color: readable(c.button), fontWeight: t.btnWeight, fontSize: t.btnSize, fontFamily: 'inherit',
+    background: c.button, color: s.onButton, fontWeight: t.btnWeight, fontSize: t.btnSize, fontFamily: 'inherit',
     padding: t.btnPad, borderRadius: t.radius, textTransform: t.upper ? 'uppercase' : 'none', letterSpacing: t.upper ? 0.6 : 0,
     boxShadow: theme === 'impact' ? `0 8px 22px ${c.button}55` : 'none',
-    border: theme === 'elegance' ? `1px solid ${c.text}` : 'none', textDecoration: 'none', lineHeight: 1.2, maxWidth: '100%', textAlign: 'center', ...extra,
+    border: theme === 'elegance' ? `1px solid ${s.text}` : s.buttonEdge ? `1.5px solid ${s.buttonEdge}` : 'none', textDecoration: 'none', lineHeight: 1.2, maxWidth: '100%', textAlign: 'center', ...extra,
   }
 }
 export function ghostBtnStyle(l: Look, extra?: CSSProperties): CSSProperties {
-  return { ...btnStyle(l), background: 'transparent', color: l.c.text, border: `1.5px solid ${l.c.text}`, boxShadow: 'none', ...extra }
+  return { ...btnStyle(l), background: 'transparent', color: l.s.text, border: `1.5px solid ${l.s.text}`, boxShadow: 'none', ...extra }
 }
 
 export function Img({ l, src, h, alt = '', ratio }: { l: Look; src: string | null | undefined; h?: number; alt?: string; ratio?: string }) {
@@ -43,12 +51,12 @@ export function Img({ l, src, h, alt = '', ratio }: { l: Look; src: string | nul
   return src
     // eslint-disable-next-line @next/next/no-img-element
     ? <img src={src} alt={alt} loading="lazy" style={{ ...box, objectFit: 'cover', background: l.c.secondary }} />
-    : <div aria-hidden style={{ ...box, background: l.c.secondary, display: 'grid', placeItems: 'center', color: l.c.text, opacity: 0.5 }}><ImageIcon size={28} /></div>
+    : <div aria-hidden style={{ ...box, background: l.c.secondary, display: 'grid', placeItems: 'center', color: l.s.textOnSecondary, opacity: 0.5 }}><ImageIcon size={28} /></div>
 }
 
 export function Block({ l, id, title, children, tinted, narrow, style }: { l: Look; id?: string; title?: ReactNode; children: ReactNode; tinted?: boolean; narrow?: boolean; style?: CSSProperties }) {
   return (
-    <section id={id} style={{ background: tinted ? l.c.secondary : 'transparent', padding: '36px 0', ...style }}>
+    <section id={id} style={{ background: tinted ? l.c.secondary : 'transparent', color: tinted ? l.s.textOnSecondary : undefined, padding: '36px 0', ...style }}>
       <div className="sf-wrap" style={{ maxWidth: narrow ? 760 : undefined }}>
         {title && <h2 style={h2Style(l)}>{title}</h2>}
         {children}
@@ -62,26 +70,39 @@ export const h2Style = (l: Look): CSSProperties => ({
   fontStyle: l.theme === 'elegance' ? 'italic' : 'normal', textAlign: l.theme === 'elegance' ? 'center' : 'left',
 })
 
-export function Price({ l, price, compareAt, from, size = 16 }: { l: Look; price: number; compareAt?: number | null; from?: boolean; size?: number }) {
+/**
+ * A price as lib/store-price.ts decides it (one price / « À partir de », struck price only when higher, « -X% »).
+ * Colours: the price in « Principale » only when readable on its background (else the text colour); `on` gives
+ * the background it sits on ('secondary': tinted block) and `fg` forces a colour (hero band).
+ */
+export function Price({ l, v, size = 16, on = 'background', fg }: { l: Look; v: PriceView; size?: number; on?: 'background' | 'secondary'; fg?: string }) {
+  const text = fg ?? (on === 'secondary' ? l.s.textOnSecondary : l.s.text)
+  const accent = fg ?? (on === 'secondary' ? l.s.accentOnSecondary : l.s.accent)
+  const badge = fg ?? l.s.badge
   return (
-    <span style={{ fontWeight: 800, fontSize: size, color: l.c.primary }}>
-      {from && <span style={{ fontWeight: 400, fontSize: size * 0.75, opacity: 0.8, color: l.c.text }}>À partir de </span>}
-      {fmtDh(price)}
-      {compareAt && compareAt > price ? <s style={{ opacity: 0.55, fontWeight: 400, marginInlineStart: 8, fontSize: size * 0.8, color: l.c.text }}>{fmtDh(compareAt)}</s> : null}
+    <span style={{ display: 'inline-flex', alignItems: 'baseline', flexWrap: 'wrap', gap: '2px 8px', fontWeight: 800, fontSize: size, color: accent }}>
+      <span>
+        {v.from && <span style={{ fontWeight: 400, fontSize: size * 0.75, color: text }}>À partir de </span>}
+        {fmtDh(v.price)}
+      </span>
+      {v.compareAt !== null && <s style={{ opacity: 0.7, fontWeight: 400, fontSize: size * 0.8, color: text }}>{fmtDh(v.compareAt)}</s>}
+      {v.percentOff !== null && (
+        <span style={{ alignSelf: 'center', fontSize: Math.max(11, size * 0.7), fontWeight: 800, lineHeight: 1, padding: '4px 7px', borderRadius: l.theme === 'elegance' ? 0 : 999, background: badge, color: fg ? onColor(fg) : l.s.onBadge }}>
+          -{v.percentOff}%
+        </span>
+      )}
     </span>
   )
 }
 
 /** Lowest variant price ("À partir de") when the variants' prices differ. */
 export function priceOf(p: PublicProduct): { price: number; from: boolean } {
-  const prices = p.variants.map((v) => v.price)
-  if (!prices.length) return { price: p.price, from: false }
-  const min = Math.min(...prices)
-  return { price: min, from: Math.max(...prices) > min }
+  const { price, from } = priceView(p)
+  return { price, from }
 }
 
 export function ProductCard({ l, p }: { l: Look; p: PublicProduct }) {
-  const { price, from } = priceOf(p)
+  const view = priceView(p)
   const soldOut = p.variants.length > 0 && p.variants.every((v) => !v.inStock)
   return (
     <Link href={productHref(l, p)} style={{
@@ -91,9 +112,9 @@ export function ProductCard({ l, p }: { l: Look; p: PublicProduct }) {
       textAlign: l.theme === 'elegance' ? 'center' : 'left', position: 'relative',
     }}>
       <Img l={l} src={p.images?.[0]} ratio={l.theme === 'elegance' ? '4 / 5' : '1 / 1'} alt={p.name} />
-      {soldOut && <span style={{ position: 'absolute', top: 12, left: 12, fontSize: 11, fontWeight: 700, padding: '4px 8px', borderRadius: 999, background: l.c.text, color: l.c.background }}>Épuisé</span>}
+      {soldOut && <span style={{ position: 'absolute', top: 12, left: 12, fontSize: 11, fontWeight: 700, padding: '4px 8px', borderRadius: 999, background: l.s.text, color: l.s.onText }}>Épuisé</span>}
       <div style={{ fontSize: 14, fontWeight: l.theme === 'elegance' ? 400 : 600, marginTop: 10, lineHeight: 1.3, overflow: 'hidden', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical' }}>{p.name}</div>
-      <div style={{ marginTop: 4 }}><Price l={l} price={price} compareAt={from ? null : p.compare_at_price} from={from} size={15} /></div>
+      <div style={{ marginTop: 4 }}><Price l={l} v={view} size={15} /></div>
     </Link>
   )
 }
@@ -110,11 +131,11 @@ export function ProductRow({ l, id, title, products }: { l: Look; id: string; ti
 // ─── Header / footer / floating WhatsApp ─────────────────────────────────────
 
 export function Header({ l, cart }: { l: Look; cart?: ReactNode }) {
-  const { c, theme, store } = l
+  const { c, s, theme, store } = l
   const bg = theme === 'impact' ? c.primary : c.background
-  const fg = theme === 'impact' ? readable(c.primary) : c.text
+  const fg = theme === 'impact' ? s.onPrimary : s.text
   return (
-    <header style={{ position: 'sticky', top: 0, zIndex: 30, background: bg, color: fg, borderBottom: theme === 'essentiel' ? `1px solid ${c.secondary}` : theme === 'elegance' ? `1px solid ${c.text}22` : 'none' }}>
+    <header style={{ position: 'sticky', top: 0, zIndex: 30, background: bg, color: fg, borderBottom: theme === 'essentiel' ? `1px solid ${c.secondary}` : theme === 'elegance' ? `1px solid ${s.text}22` : 'none' }}>
       <div className="sf-wrap" style={{ display: 'flex', alignItems: 'center', justifyContent: theme === 'elegance' ? 'center' : 'space-between', gap: 12, minHeight: 64, position: 'relative' }}>
         <Link href={homeHref(l)} style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0, color: 'inherit', textDecoration: 'none' }}>
           {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -135,7 +156,7 @@ export function Footer({ l }: { l: Look }) {
   const { store } = l
   const wa = waLink(store.whatsapp)
   return (
-    <footer style={{ marginTop: 24, padding: '32px 0', background: l.c.secondary, fontSize: 14, textAlign: 'center', lineHeight: 1.7 }}>
+    <footer style={{ marginTop: 24, padding: '32px 0', background: l.c.secondary, color: l.s.textOnSecondary, fontSize: 14, textAlign: 'center', lineHeight: 1.7 }}>
       <div className="sf-wrap">
         <div style={{ fontWeight: 700, fontSize: 16 }}>{store.name}</div>
         {store.city && <div style={{ opacity: 0.75, display: 'inline-flex', alignItems: 'center', gap: 5 }}><MapPin size={14} strokeWidth={1.8} />{store.city}</div>}
@@ -159,19 +180,33 @@ export function WhatsappFloat({ l }: { l: Look }) {
 
 // ─── Hero (boutique home) ────────────────────────────────────────────────────
 
+/**
+ * Boutique hero. With an image (the merchant's hero image, else the first product photo, else the logo:
+ * heroImageOf), it is the background, under the merchant's dark / light layer (stores.hero, 0-70 %); the title
+ * is white on a dark layer, near-black on a light one. Without any image: the theme's solid band, as before.
+ */
 export function Hero({ l, image }: { l: Look; image: string | null }) {
-  const { c, t, theme, store } = l
+  const { c, s, t, theme, store } = l
   const bg = theme === 'impact' ? c.primary : theme === 'essentiel' ? c.secondary : c.background
+  const solidFg = theme === 'impact' ? s.onPrimary : theme === 'essentiel' ? s.textOnSecondary : s.text
+  const o = image ? heroOverlay(l.hero) : null
   return (
-    <section style={{ background: bg, color: theme === 'impact' ? readable(c.primary) : c.text }}>
-      <div className="sf-wrap" style={{ padding: t.heroPad, textAlign: theme === 'essentiel' ? 'left' : 'center', maxWidth: theme === 'elegance' ? 900 : undefined }}>
-        {theme === 'elegance' && image && <div style={{ marginBottom: 24 }}><Img l={l} src={image} ratio="16 / 7" /></div>}
+    <section data-hero={image ? `${l.hero.mode}-${l.hero.opacity}` : 'solid'} style={o ? {
+      position: 'relative', color: o.text, backgroundColor: c.secondary, backgroundImage: `url(${JSON.stringify(image)})`,
+      backgroundSize: 'cover', backgroundPosition: 'center', minHeight: 'clamp(320px, 52vh, 560px)', display: 'flex', alignItems: 'center',
+    } : { background: bg, color: solidFg }}>
+      {o && <div aria-hidden style={{ position: 'absolute', inset: 0, background: o.layer }} />}
+      {o?.scrim && <div aria-hidden style={{ position: 'absolute', inset: 0, background: o.scrim }} />}
+      <div className="sf-wrap" style={{
+        position: 'relative', width: '100%', padding: t.heroPad, textAlign: theme === 'essentiel' ? 'left' : 'center', maxWidth: theme === 'elegance' ? 900 : undefined,
+        textShadow: o?.shadow,
+      }}>
         <h1 style={{
           fontSize: `clamp(${Math.round(t.h1 * 0.7)}px, 6vw, ${t.h1}px)`, fontWeight: theme === 'elegance' ? 400 : 900, lineHeight: 1.1, margin: '0 0 14px',
           fontStyle: theme === 'elegance' ? 'italic' : 'normal', textTransform: theme === 'impact' ? 'uppercase' : 'none',
         }}>{store.name}</h1>
         {store.city && <p style={{ margin: '0 0 22px', opacity: 0.85 }}>{store.city} · Paiement à la livraison</p>}
-        <a href="#catalogue" style={btnStyle(l)}>Commander — paiement à la livraison</a>
+        <a href="#catalogue" style={btnStyle(l, { textShadow: 'none' })}>Commander — paiement à la livraison</a>
       </div>
     </section>
   )
@@ -190,9 +225,9 @@ export function CategoryTiles({ l, categories, selected, onSelect }: { l: Look; 
             style={{ flexShrink: 0, background: 'none', border: 'none', padding: 0, color: 'inherit', font: 'inherit', cursor: 'pointer', width: 96 }}>
             <div style={{
               width: 88, height: 88, borderRadius: theme === 'essentiel' ? 999 : t.imgRadius, overflow: 'hidden', margin: '0 auto',
-              background: theme === 'impact' ? c.primary : c.secondary, color: theme === 'impact' ? readable(c.primary) : c.text,
+              background: theme === 'impact' ? c.primary : c.secondary, color: theme === 'impact' ? l.s.onPrimary : l.s.textOnSecondary,
               display: 'grid', placeItems: 'center', fontWeight: 800, fontSize: 28,
-              boxShadow: selected === cat.id ? `0 0 0 3px ${c.background}, 0 0 0 5px ${c.button}` : 'none',
+              boxShadow: selected === cat.id ? `0 0 0 3px ${c.background}, 0 0 0 5px ${l.s.buttonEdge ?? c.button}` : 'none',
             }}>
               {/* eslint-disable-next-line @next/next/no-img-element */}
               {cat.image_url ? <img src={cat.image_url} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : cat.name.trim().charAt(0).toUpperCase()}
@@ -229,8 +264,8 @@ function Cards({ l, items }: { l: Look; items: Array<{ icon: ReactNode; title: s
   return (
     <div className="sf-cards">
       {items.map((it) => (
-        <div key={it.title} style={{ padding: 18, borderRadius: l.t.radius, background: l.c.background, border: `1px solid ${l.c.text}14` }}>
-          <div style={{ color: l.c.primary, marginBottom: 8 }}>{it.icon}</div>
+        <div key={it.title} style={{ padding: 18, borderRadius: l.t.radius, background: l.c.background, color: l.s.text, border: `1px solid ${l.s.text}14` }}>
+          <div style={{ color: l.s.accentUi, marginBottom: 8 }}>{it.icon}</div>
           <div style={{ fontWeight: 700, marginBottom: 4 }}>{it.title}</div>
           <div style={{ fontSize: 14, opacity: 0.8, lineHeight: 1.5 }}>{it.text}</div>
         </div>
@@ -257,7 +292,7 @@ export function HowItWorks({ l }: { l: Look }) {
       <div className="sf-cards">
         {steps.map((s) => (
           <div key={s.n} style={{ display: 'flex', gap: 14, alignItems: 'flex-start' }}>
-            <span style={{ flexShrink: 0, width: 36, height: 36, borderRadius: 999, background: l.c.primary, color: readable(l.c.primary), display: 'grid', placeItems: 'center', fontWeight: 800 }}>{s.n}</span>
+            <span style={{ flexShrink: 0, width: 36, height: 36, borderRadius: 999, background: l.s.fill, color: l.s.onFill, display: 'grid', placeItems: 'center', fontWeight: 800 }}>{s.n}</span>
             <div><div style={{ fontWeight: 700 }}>{s.title}</div><div style={{ fontSize: 14, opacity: 0.8, marginTop: 2 }}>{s.text}</div></div>
           </div>
         ))}
@@ -275,10 +310,10 @@ export interface SizeGuideTableData { guide: PublicSizeGuide; sizeLabel: string;
  * marked « épuisé », then « Comment mesurer » (text, image).
  */
 export function SizeGuideTable({ l, data }: { l: Look; data: SizeGuideTableData }) {
-  const { c } = l
+  const { c, s } = l
   const { guide, sizeLabel, chosen, soldOut } = data
   const current = sizeGuideRowIndex(guide, chosen)
-  const line = `1px solid ${c.text}1f`
+  const line = `1px solid ${s.text}1f`
   const cell: CSSProperties = { padding: '10px 12px', borderBottom: line, textAlign: 'center', whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }
   const sticky: CSSProperties = { position: 'sticky', left: 0, zIndex: 1, textAlign: 'left', fontWeight: 700 }
   return (
@@ -288,16 +323,16 @@ export function SizeGuideTable({ l, data }: { l: Look; data: SizeGuideTableData 
         <table style={{ borderCollapse: 'separate', borderSpacing: 0, width: '100%', fontSize: 14 }}>
           <thead>
             <tr>
-              <th scope="col" style={{ ...cell, ...sticky, background: c.secondary }}>{sizeLabel}</th>
-              {guide.columns.map((col) => <th key={col.key} scope="col" style={{ ...cell, background: c.secondary, fontWeight: 700 }}>{col.label}</th>)}
+              <th scope="col" style={{ ...cell, ...sticky, background: c.secondary, color: s.textOnSecondary }}>{sizeLabel}</th>
+              {guide.columns.map((col) => <th key={col.key} scope="col" style={{ ...cell, background: c.secondary, color: s.textOnSecondary, fontWeight: 700 }}>{col.label}</th>)}
             </tr>
           </thead>
           <tbody>
             {guide.rows.map((r, i) => {
               const on = i === current
               const out = soldOut.has(r.size.trim().toLowerCase())
-              const bg = on ? c.primary : c.background
-              const fg = on ? readable(c.primary) : c.text
+              const bg = on ? s.fill : c.background
+              const fg = on ? s.onFill : s.text
               return (
                 <tr key={r.size} aria-current={on ? 'true' : undefined} style={{ background: bg, color: fg, fontWeight: on ? 700 : 400 }}>
                   <th scope="row" style={{ ...cell, ...sticky, background: bg, color: fg }}>
@@ -342,7 +377,7 @@ export function SizeGuide({ l, sizes, table }: {
         <p style={{ margin: '0 0 14px', lineHeight: 1.6 }}>
           Toutes les mesures sont en cm.{' '}
           {wa
-            ? <>Un doute entre deux tailles ? <a href={wa} target="_blank" rel="noopener noreferrer" style={{ color: l.c.primary, fontWeight: 700 }}>Écrivez-nous sur WhatsApp.</a></>
+            ? <>Un doute entre deux tailles ? <a href={wa} target="_blank" rel="noopener noreferrer" style={{ color: l.s.accent, fontWeight: 700 }}>Écrivez-nous sur WhatsApp.</a></>
             : 'Un doute ? Indiquez-le lors de la confirmation de votre commande.'}
         </p>
         <SizeGuideTable l={l} data={table} />
@@ -353,14 +388,14 @@ export function SizeGuide({ l, sizes, table }: {
     <Block l={l} id={SIZE_GUIDE_SECTION_ID} title={<span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}><Ruler size={20} />{BLOCK_TITLES.size_guide}</span>} narrow>
       <p style={{ margin: '0 0 12px', lineHeight: 1.6 }}>
         {sizeGuideIntro(profileIdOf(l.store))}{' '}
-        {wa ? <a href={wa} target="_blank" rel="noopener noreferrer" style={{ color: l.c.primary, fontWeight: 700 }}>{sizeGuideHelp(true)}</a> : sizeGuideHelp(false)}
+        {wa ? <a href={wa} target="_blank" rel="noopener noreferrer" style={{ color: l.s.accent, fontWeight: 700 }}>{sizeGuideHelp(true)}</a> : sizeGuideHelp(false)}
       </p>
       {sizes?.map((o) => (
         <div key={o.name} style={{ marginTop: 10 }}>
           <div style={{ fontWeight: 700, fontSize: 14, marginBottom: 6 }}>{o.name} : choix disponibles</div>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
             {o.values.map((v) => (
-              <span key={v.value} style={{ fontSize: 13, padding: '5px 10px', borderRadius: l.t.radius, border: `1px solid ${l.c.text}33`, opacity: v.available ? 1 : 0.4, textDecoration: v.available ? 'none' : 'line-through' }}>{v.value}</span>
+              <span key={v.value} style={{ fontSize: 13, padding: '5px 10px', borderRadius: l.t.radius, border: `1px solid ${l.s.text}33`, opacity: v.available ? 1 : 0.4, textDecoration: v.available ? 'none' : 'line-through' }}>{v.value}</span>
             ))}
           </div>
         </div>
@@ -386,7 +421,7 @@ export function Trust({ l }: { l: Look }) {
     { icon: <PackageCheck size={18} strokeWidth={1.8} />, text: 'Rien à payer en ligne' },
   ]
   return (
-    <section style={{ padding: '22px 0', borderTop: `1px solid ${l.c.text}14`, borderBottom: `1px solid ${l.c.text}14` }}>
+    <section style={{ padding: '22px 0', borderTop: `1px solid ${l.s.text}14`, borderBottom: `1px solid ${l.s.text}14` }}>
       <div className="sf-wrap" style={{ display: 'flex', justifyContent: 'center', gap: 28, flexWrap: 'wrap', fontSize: 14, fontWeight: 600 }}>
         {items.map((it) => <span key={it.text} style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>{it.icon}{it.text}</span>)}
       </div>
@@ -407,7 +442,7 @@ export function Faq({ l }: { l: Look }) {
   return (
     <Block l={l} id="faq" title="Questions fréquentes" narrow>
       {qa.map((x) => (
-        <details key={x.q} style={{ borderBottom: `1px solid ${l.c.text}1f`, padding: '14px 0' }}>
+        <details key={x.q} style={{ borderBottom: `1px solid ${l.s.text}1f`, padding: '14px 0' }}>
           <summary style={{ cursor: 'pointer', fontWeight: 600, listStyle: 'revert' }}>{x.q}</summary>
           <p style={{ margin: '10px 0 0', opacity: 0.85, lineHeight: 1.6, whiteSpace: 'pre-line' }}>{x.a}</p>
         </details>
@@ -421,7 +456,7 @@ export function Delivery({ l }: { l: Look }) {
   if (!store.delivery_text?.trim() && !store.return_text?.trim() && !store.city?.trim()) return null
   return (
     <Block l={l} id="livraison" narrow>
-      <div style={{ padding: 20, borderRadius: l.t.radius, background: l.c.secondary, lineHeight: 1.6 }}>
+      <div style={{ padding: 20, borderRadius: l.t.radius, background: l.c.secondary, color: l.s.textOnSecondary, lineHeight: 1.6 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontWeight: 700, marginBottom: 8 }}><Truck size={18} /> Livraison et retours</div>
         {store.delivery_text && <p style={{ margin: '0 0 8px', whiteSpace: 'pre-line' }}>{store.delivery_text}</p>}
         {store.return_text && <p style={{ margin: '0 0 8px', opacity: 0.85, whiteSpace: 'pre-line' }}>{store.return_text}</p>}
@@ -452,7 +487,7 @@ export function PreviewBanner() {
 export function StoreStyles({ l }: { l: Look }) {
   return (
     <style>{`
-      .sf-root { min-height: 100vh; background: ${l.c.background}; color: ${l.c.text}; font-family: ${l.font}; }
+      .sf-root { min-height: 100vh; background: ${l.c.background}; color: ${l.s.text}; font-family: ${l.font}; }
       .sf-root *, .sf-root *::before, .sf-root *::after { box-sizing: border-box; }
       .sf-wrap { max-width: 1180px; margin: 0 auto; padding: 0 20px; }
       .sf-grid { display: grid; gap: ${l.theme === 'elegance' ? 28 : 18}px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -465,11 +500,11 @@ export function StoreStyles({ l }: { l: Look }) {
       @media (min-width: 720px) { .sf-gallery { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
       .sf-product { display: grid; gap: 32px; grid-template-columns: 1fr; }
       @media (min-width: 880px) { .sf-product { grid-template-columns: 1.1fr 1fr; align-items: start; } }
-      .sf-input { width: 100%; padding: 13px 14px; font: inherit; font-size: 16px; color: ${l.c.text}; background: ${l.c.background};
-        border: 1.5px solid ${l.c.text}33; border-radius: ${Math.max(l.t.radius, 4)}px; outline: none; }
-      .sf-input:focus { border-color: ${l.c.primary}; box-shadow: 0 0 0 3px ${l.c.primary}33; }
+      .sf-input { width: 100%; padding: 13px 14px; font: inherit; font-size: 16px; color: ${l.s.text}; background: ${l.c.background};
+        border: 1.5px solid ${l.s.text}33; border-radius: ${Math.max(l.t.radius, 4)}px; outline: none; }
+      .sf-input:focus { border-color: ${l.s.accentUi}; box-shadow: 0 0 0 3px ${l.s.accentUi}33; }
       .sf-input[aria-invalid="true"] { border-color: #dc2626; }
-      .sf-root a:focus-visible, .sf-root button:focus-visible, .sf-root summary:focus-visible { outline: 2px solid ${l.c.primary}; outline-offset: 2px; }
+      .sf-root a:focus-visible, .sf-root button:focus-visible, .sf-root summary:focus-visible { outline: 2px solid ${l.s.accentUi}; outline-offset: 2px; }
       .sf-root button:disabled { opacity: .55; cursor: not-allowed; }
     `}</style>
   )

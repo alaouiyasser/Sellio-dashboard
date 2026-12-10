@@ -89,7 +89,7 @@ export function CartButton({ l }: { l: Look }) {
       style={{ position: 'relative', background: 'none', border: 'none', color: 'inherit', cursor: 'pointer', padding: 8, display: 'grid', placeItems: 'center' }}>
       <ShoppingBag size={24} />
       {cart.count > 0 && (
-        <span style={{ position: 'absolute', top: 0, right: 0, minWidth: 18, height: 18, borderRadius: 999, background: l.c.button, color: l.c.background, fontSize: 11, fontWeight: 800, display: 'grid', placeItems: 'center', padding: '0 4px', border: `2px solid ${l.c.background}` }}>{cart.count}</span>
+        <span style={{ position: 'absolute', top: 0, right: 0, minWidth: 18, height: 18, borderRadius: 999, background: l.c.button, color: l.s.onButton, fontSize: 11, fontWeight: 800, display: 'grid', placeItems: 'center', padding: '0 4px', border: `2px solid ${l.c.background}` }}>{cart.count}</span>
       )}
     </button>
   )
@@ -107,11 +107,11 @@ export function CartDrawer({ l, preview }: { l: Look; preview: boolean }) {
     return () => { window.removeEventListener('keydown', onKey); document.body.style.overflow = prev }
   }, [cart, cart?.open])
   if (!cart || !cart.open) return null
-  const { c } = l
+  const { c, s } = l
   return (
     <div role="dialog" aria-modal="true" aria-label="Votre panier" style={{ position: 'fixed', inset: 0, zIndex: 50, display: 'flex', justifyContent: 'flex-end' }}>
       <div onClick={() => cart.setOpen(false)} style={{ position: 'absolute', inset: 0, background: 'rgba(0,0,0,.45)' }} />
-      <div style={{ position: 'relative', width: 'min(440px, 100%)', height: '100%', overflowY: 'auto', background: c.background, color: c.text, padding: 20, boxShadow: '-10px 0 30px rgba(0,0,0,.2)' }}>
+      <div style={{ position: 'relative', width: 'min(440px, 100%)', height: '100%', overflowY: 'auto', background: c.background, color: s.text, padding: 20, boxShadow: '-10px 0 30px rgba(0,0,0,.2)' }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16 }}>
           <strong style={{ fontSize: 20 }}>Votre panier</strong>
           <button type="button" onClick={() => cart.setOpen(false)} aria-label="Fermer" style={{ background: 'none', border: 'none', color: 'inherit', cursor: 'pointer', padding: 6 }}><X size={22} /></button>
@@ -121,7 +121,7 @@ export function CartDrawer({ l, preview }: { l: Look; preview: boolean }) {
         ) : (
           <>
             {cart.lines.map((line) => (
-              <div key={line.variantId} style={{ display: 'flex', gap: 12, padding: '12px 0', borderBottom: `1px solid ${c.text}1a` }}>
+              <div key={line.variantId} style={{ display: 'flex', gap: 12, padding: '12px 0', borderBottom: `1px solid ${s.text}1a` }}>
                 <div style={{ width: 72, flexShrink: 0 }}><Img l={l} src={line.image} ratio="1 / 1" /></div>
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <div style={{ fontWeight: 600, lineHeight: 1.3 }}>{line.name}</div>
@@ -149,7 +149,7 @@ export function CartDrawer({ l, preview }: { l: Look; preview: boolean }) {
 export function Qty({ l, value, onChange, max = ORDER_LIMITS.quantity }: { l: Look; value: number; onChange: (q: number) => void; max?: number }) {
   const b = { background: 'none', border: 'none', color: 'inherit', cursor: 'pointer', padding: '6px 10px', display: 'grid', placeItems: 'center' } as const
   return (
-    <div style={{ display: 'inline-flex', alignItems: 'center', border: `1.5px solid ${l.c.text}33`, borderRadius: Math.max(l.t.radius, 4) }}>
+    <div style={{ display: 'inline-flex', alignItems: 'center', border: `1.5px solid ${l.s.text}33`, borderRadius: Math.max(l.t.radius, 4) }}>
       <button type="button" style={b} onClick={() => onChange(value - 1)} disabled={value <= 1} aria-label="Moins"><Minus size={15} /></button>
       <span aria-live="polite" style={{ minWidth: 24, textAlign: 'center', fontWeight: 700 }}>{value}</span>
       <button type="button" style={b} onClick={() => onChange(value + 1)} disabled={value >= max} aria-label="Plus"><Plus size={15} /></button>
@@ -227,13 +227,13 @@ export function OrderForm({ l, preview, lines, total, onDone, slug, contentIds =
 
   if (done) {
     return (
-      <div role="status" style={{ padding: 22, borderRadius: l.t.radius, background: l.c.secondary, textAlign: 'center', lineHeight: 1.6 }}>
-        <CircleCheck size={36} style={{ color: l.c.primary, margin: '0 auto 8px', display: 'block' }} />
+      <div role="status" style={{ padding: 22, borderRadius: l.t.radius, background: l.c.secondary, color: l.s.textOnSecondary, textAlign: 'center', lineHeight: 1.6 }}>
+        <CircleCheck size={36} style={{ color: l.s.accentOnSecondary, margin: '0 auto 8px', display: 'block' }} />
         <div style={{ fontWeight: 800, fontSize: 18 }}>Commande reçue, merci !</div>
         {done.total !== null && <div>Total à payer à la livraison : <strong>{fmtDh(done.total)}</strong></div>}
         {done.total !== null && !!done.shippingFee && <div style={{ fontSize: 14, opacity: 0.8 }}>dont livraison : {fmtDh(done.shippingFee)}</div>}
         <div style={{ opacity: 0.8, marginTop: 6 }}>Nous vous écrivons sur WhatsApp pour confirmer votre commande.</div>
-        <button type="button" onClick={() => setDone(null)} style={ghostBtnStyle(l, { marginTop: 16 })}>Nouvelle commande</button>
+        <button type="button" onClick={() => setDone(null)} style={ghostBtnStyle(l, { marginTop: 16, color: l.s.textOnSecondary, border: `1.5px solid ${l.s.textOnSecondary}` })}>Nouvelle commande</button>
       </div>
     )
   }

@@ -94,17 +94,17 @@ export function CityField({ l, value, onChange, error, errorId }: {
       {showList && (
         <ul id={listId} role="listbox" style={{
           listStyle: 'none', margin: 0, padding: 4, position: 'absolute', top: '100%', left: 0, right: 0, zIndex: 5, maxHeight: 280, overflowY: 'auto',
-          background: l.c.background, color: l.c.text, border: `1px solid ${l.c.text}33`, borderRadius: Math.max(l.t.radius, 6), boxShadow: '0 10px 28px rgba(0,0,0,.18)',
+          background: l.c.background, color: l.s.text, border: `1px solid ${l.s.text}33`, borderRadius: Math.max(l.t.radius, 6), boxShadow: '0 10px 28px rgba(0,0,0,.18)',
         }}>
           {results.map((c, i) => (
             <li key={c.key} role="option" aria-selected={i === active} onMouseDown={(e) => { e.preventDefault(); pick(c) }} onMouseEnter={() => setActive(i)}
-              style={{ padding: '10px 12px', cursor: 'pointer', fontWeight: 500, borderRadius: 6, background: i === active ? `${l.c.primary}22` : 'transparent' }}>
+              style={{ padding: '10px 12px', cursor: 'pointer', fontWeight: 500, borderRadius: 6, background: i === active ? `${l.s.accentUi}22` : 'transparent' }}>
               {c.name}{c.ar && <span style={{ opacity: 0.6, marginInlineStart: 8 }} dir="rtl">{c.ar}</span>}
             </li>
           ))}
           {value.text.trim() && results.length === 0 && <li role="presentation" style={{ padding: '10px 12px', opacity: 0.7, fontWeight: 400 }}>Aucune ville ne correspond.</li>}
           <li role="option" aria-selected={active === results.length} onMouseDown={(e) => { e.preventDefault(); notListed() }} onMouseEnter={() => setActive(results.length)}
-            style={{ padding: '10px 12px', cursor: 'pointer', fontWeight: 600, borderTop: results.length ? `1px solid ${l.c.text}1a` : 'none', borderRadius: 6, background: active === results.length ? `${l.c.primary}22` : 'transparent' }}>
+            style={{ padding: '10px 12px', cursor: 'pointer', fontWeight: 600, borderTop: results.length ? `1px solid ${l.s.text}1a` : 'none', borderRadius: 6, background: active === results.length ? `${l.s.accentUi}22` : 'transparent' }}>
             Ma ville n’est pas listée
           </li>
         </ul>

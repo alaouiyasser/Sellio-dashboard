@@ -25,12 +25,16 @@ export interface Store {
   colors: Partial<Colors> | null; font: string | null; logo_url: string | null; whatsapp: string | null; city: string | null
   delivery_text: string | null; return_text: string | null; sections: Record<string, boolean> | null
   status: StoreStatus; activated_at: string | null
+  /** Boutique hero (stores.hero). Read through heroOf() (lib/store-hero.ts): absent on an older API. */
+  hero?: unknown
 }
 /** Body of POST/PATCH /store (camelCase, as the API reads it). */
 export interface StoreInput {
   name?: string; slug?: string; profile?: StoreProfile; siteType?: SiteType; theme?: ThemeId; colors?: Partial<Colors>
   font?: string | null; logoUrl?: string | null; whatsapp?: string | null; city?: string | null
   deliveryText?: string | null; returnText?: string | null; sections?: Record<string, boolean>
+  /** { mode, opacity 0-70, image_url (one of the merchant's uploads, or null = default) }: the API keeps the previous value of an invalid field. */
+  hero?: { mode?: 'dark' | 'light'; opacity?: number; image_url?: string | null }
 }
 
 export interface Category { id: string; parent_id: string | null; name: string; image_url: string | null; position: number }

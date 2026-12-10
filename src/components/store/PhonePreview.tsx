@@ -7,6 +7,9 @@ import { BLOCK_TITLES, benefitItems, howToUseTips, sizeGuideHelp, sizeGuideIntro
 import { featuredProducts, isSizeOption, newArrivals } from '@/lib/storefront'
 import { tx } from '@/lib/i18n'
 import { THEME, readable } from '@/lib/store-theme'
+import { onColor, resolveColors } from '@/lib/store-contrast'
+import { priceView } from '@/lib/store-price'
+import { HERO_DEFAULT, heroImageOf, heroOverlay, type Hero } from '@/lib/store-hero'
 
 export { readable }
 
@@ -15,6 +18,8 @@ export interface PreviewData {
   city: string; deliveryText: string; returnText: string; sections: Record<string, boolean>; whatsapp: string
   /** Niche: picks the wording of the generic blocks (size guide, how to use), as on the public store. */
   profile?: StoreProfile
+  /** Boutique hero: background image + overlay (stores.hero). Absent = the default (dark, 35 %, first product photo). */
+  hero?: Hero
 }
 
 /** Edit mode of the « Vos catégories » row (categories step): tiles are buttons, a + tile adds one,
@@ -31,6 +36,9 @@ const BENEFIT_ICON: Record<BenefitKey, typeof Banknote> = { cod: Banknote, whats
 
 export default function PhonePreview({ d, products, categories, edit }: { d: PreviewData; products: Product[]; categories: Category[]; edit?: CategoryEdit }) {
   const c = d.colors
+  // The colours to write with, guarded for contrast exactly as on the public store (components/storefront/kit.tsx).
+  const s = resolveColors(c)
+  const hero = d.hero ?? HERO_DEFAULT
   const on = (k: string) => !!d.sections[k]
   const font = fontCss(d.font)
   const t = THEME[d.theme]
@@ -47,12 +55,27 @@ export default function PhonePreview({ d, products, categories, edit }: { d: Pre
 
   const btnEl = (children: React.ReactNode) => (
     <div style={{
-      background: c.button, color: readable(c.button), textAlign: 'center', fontWeight: t.btnWeight, fontSize: t.btnSize,
+      background: c.button, color: s.onButton, textAlign: 'center', fontWeight: t.btnWeight, fontSize: t.btnSize,
       padding: t.btnPad, borderRadius: t.radius, textTransform: t.upper ? 'uppercase' : 'none', letterSpacing: t.upper ? 0.5 : 0,
       boxShadow: d.theme === 'impact' ? `0 6px 16px ${c.button}55` : 'none',
-      border: d.theme === 'elegance' ? `1px solid ${c.text}` : 'none',
+      border: d.theme === 'elegance' ? `1px solid ${s.text}` : s.buttonEdge ? `1.5px solid ${s.buttonEdge}` : 'none',
     }}>{children}</div>
   )
+
+  /** Same price rules as the public store (lib/store-price.ts); `fg` forces the colour (hero band). */
+  const priceEl = (p: Product, size: number, fg?: string) => {
+    const v = priceView({ price: p.price, compare_at_price: p.compare_at_price, variants: p.variants ?? p.store_variants })
+    const text = fg ?? s.text
+    return (
+      <div style={{ display: 'inline-flex', flexWrap: 'wrap', alignItems: 'baseline', gap: '0 5px', fontSize: size, fontWeight: 800, color: fg ?? s.accent }}>
+        <span>{v.from && <span style={{ fontWeight: 400, fontSize: size * 0.8, color: text }}>{tx('À partir de')} </span>}{fmt(v.price)}</span>
+        {v.compareAt !== null && <s style={{ opacity: 0.7, fontWeight: 400, fontSize: size * 0.85, color: text }}>{fmt(v.compareAt)}</s>}
+        {v.percentOff !== null && (
+          <span style={{ alignSelf: 'center', fontSize: Math.max(8, size * 0.72), lineHeight: 1, padding: '2px 4px', borderRadius: d.theme === 'elegance' ? 0 : 999, background: fg ?? s.badge, color: fg ? onColor(fg) : s.onBadge }}>-{v.percentOff}%</span>
+        )}
+      </div>
+    )
+  }
 
   const title = (text: string, Icon?: typeof Banknote) => (
     <div style={{
@@ -64,7 +87,7 @@ export default function PhonePreview({ d, products, categories, edit }: { d: Pre
   )
   // Where a section has nothing to show yet: what will appear there, never invented content.
   const placeholder = (text: string) => (
-    <div style={{ fontSize: 10.5, opacity: 0.6, textAlign: 'center', padding: 14, border: `1px dashed ${c.text}44`, borderRadius: t.radius }}>{text}</div>
+    <div style={{ fontSize: 10.5, opacity: 0.6, textAlign: 'center', padding: 14, border: `1px dashed ${s.text}44`, borderRadius: t.radius }}>{text}</div>
   )
   const productRow = (id: 'featured' | 'new_arrivals', list: Product[], empty: string) => (
     <div style={{ padding: '12px 12px 4px' }}>
@@ -75,7 +98,7 @@ export default function PhonePreview({ d, products, categories, edit }: { d: Pre
             <div key={p.id} style={{ flexShrink: 0, width: 96, textAlign: d.theme === 'elegance' ? 'center' : 'left' }}>
               {img(p.images?.[0], 84)}
               <div style={{ fontSize: 10, fontWeight: d.theme === 'elegance' ? 400 : 600, marginTop: 4, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{p.name}</div>
-              <div style={{ fontSize: 11, fontWeight: 800, color: c.primary }}>{fmt(p.price)}</div>
+              {priceEl(p, 11)}
             </div>
           ))}
         </div>
@@ -85,19 +108,19 @@ export default function PhonePreview({ d, products, categories, edit }: { d: Pre
 
   const img = (src: string | null | undefined, h: number, key?: string) => src
     ? <img key={key} src={src} alt="" style={{ width: '100%', height: h, objectFit: 'cover', borderRadius: t.imgRadius, display: 'block' }} />
-      : <div key={key} style={{ height: h, borderRadius: t.imgRadius, background: c.secondary, display: 'grid', placeItems: 'center', color: c.text, opacity: 0.5 }}><ImageIcon size={22} /></div>
+      : <div key={key} style={{ height: h, borderRadius: t.imgRadius, background: c.secondary, display: 'grid', placeItems: 'center', color: s.textOnSecondary, opacity: 0.5 }}><ImageIcon size={22} /></div>
 
   return (
     <div aria-label={tx('Aperçu sur téléphone')} style={{
       width: 300, maxWidth: '100%', height: 600, borderRadius: 40, padding: 10, background: '#0b0d12',
       boxShadow: '0 20px 50px rgba(0,0,0,.25)', margin: '0 auto', flexShrink: 0,
     }}>
-      <div style={{ height: '100%', borderRadius: 31, overflow: 'hidden', background: c.background, color: c.text, fontFamily: font, position: 'relative', display: 'flex', flexDirection: 'column' }}>
+      <div style={{ height: '100%', borderRadius: 31, overflow: 'hidden', background: c.background, color: s.text, fontFamily: font, position: 'relative', display: 'flex', flexDirection: 'column' }}>
         {/* Header */}
         <div style={{
           display: 'flex', alignItems: 'center', justifyContent: d.theme === 'elegance' ? 'center' : 'space-between', gap: 8,
           padding: '22px 14px 10px', background: d.theme === 'impact' ? c.primary : c.background,
-          color: d.theme === 'impact' ? readable(c.primary) : c.text,
+          color: d.theme === 'impact' ? s.onPrimary : s.text,
           borderBottom: d.theme === 'essentiel' ? `1px solid ${c.secondary}` : 'none', position: 'relative',
         }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 7, minWidth: 0 }}>
@@ -113,40 +136,50 @@ export default function PhonePreview({ d, products, categories, edit }: { d: Pre
         </div>
 
         <div style={{ flex: 1, overflowY: 'auto', overflowX: 'hidden' }}>
-          {/* Hero */}
-          {on('hero') && (
-            <div style={{ padding: t.heroPad, background: d.theme === 'impact' ? c.primary : d.theme === 'essentiel' ? c.secondary : c.background, color: d.theme === 'impact' ? readable(c.primary) : c.text, textAlign: d.theme === 'essentiel' ? 'left' : 'center' }}>
-              {d.theme === 'elegance' && img(first?.images?.[0] ?? d.logoUrl, 150)}
-              <div style={{
-                fontSize: t.h1, fontWeight: d.theme === 'elegance' ? 400 : 900, lineHeight: 1.15, margin: d.theme === 'elegance' ? '14px 0 6px' : '0 0 8px',
-                fontStyle: d.theme === 'elegance' ? 'italic' : 'normal', textTransform: d.theme === 'impact' ? 'uppercase' : 'none',
-              }}>
-                {landing && first ? first.name : d.name || tx('Votre boutique')}
-              </div>
-              {landing && first && (
-                <div style={{ fontSize: 15, fontWeight: 700, marginBottom: 10 }}>
-                  {fmt(first.price)}
-                  {first.compare_at_price ? <s style={{ opacity: 0.6, fontWeight: 400, marginInlineStart: 6, fontSize: 12 }}>{fmt(first.compare_at_price)}</s> : null}
+          {/* Hero. Boutique: the hero image as background under the merchant's layer (stores.hero), as on the
+              public store (kit.tsx Hero). Landing: the product's band, unchanged (no overlay). */}
+          {on('hero') && (() => {
+            const heroImg = landing ? null : heroImageOf(hero, products, d.logoUrl)
+            const o = heroImg ? heroOverlay(hero) : null
+            const solidBg = d.theme === 'impact' ? c.primary : d.theme === 'essentiel' ? c.secondary : c.background
+            const fg = o ? o.text : d.theme === 'impact' ? s.onPrimary : d.theme === 'essentiel' ? s.textOnSecondary : s.text
+            const align = d.theme === 'essentiel' ? 'left' : 'center'
+            return (
+              <div data-hero={o ? `${hero.mode}-${hero.opacity}` : 'solid'} style={o ? {
+                position: 'relative', padding: t.heroPad, color: fg, textAlign: align, minHeight: 200, display: 'flex', flexDirection: 'column', justifyContent: 'center',
+                backgroundColor: c.secondary, backgroundImage: `url(${JSON.stringify(heroImg)})`, backgroundSize: 'cover', backgroundPosition: 'center',
+              } : { padding: t.heroPad, background: solidBg, color: fg, textAlign: align }}>
+                {o && <div aria-hidden style={{ position: 'absolute', inset: 0, background: o.layer }} />}
+                {o?.scrim && <div aria-hidden style={{ position: 'absolute', inset: 0, background: o.scrim }} />}
+                <div style={{ position: 'relative', textShadow: o?.shadow }}>
+                  {landing && d.theme === 'elegance' && img(first?.images?.[0] ?? d.logoUrl, 150)}
+                  <div style={{
+                    fontSize: t.h1, fontWeight: d.theme === 'elegance' ? 400 : 900, lineHeight: 1.15, margin: landing && d.theme === 'elegance' ? '14px 0 6px' : '0 0 8px',
+                    fontStyle: d.theme === 'elegance' ? 'italic' : 'normal', textTransform: d.theme === 'impact' ? 'uppercase' : 'none',
+                  }}>
+                    {landing && first ? first.name : d.name || tx('Votre boutique')}
+                  </div>
+                  {landing && first && <div style={{ marginBottom: 10 }}>{priceEl(first, 15, fg)}</div>}
+                  {d.theme === 'impact' && landing && <div style={{ marginBottom: 12 }}>{img(first?.images?.[0], 150)}</div>}
+                  <div style={{ textShadow: 'none' }}>{btnEl(tx('Commander — paiement à la livraison'))}</div>
                 </div>
-              )}
-              {d.theme === 'impact' && landing && <div style={{ marginBottom: 12 }}>{img(first?.images?.[0], 150)}</div>}
-              {btnEl(tx('Commander — paiement à la livraison'))}
-            </div>
-          )}
+              </div>
+            )
+          })()}
 
           {on('vehicle_search') && !landing && (
-            <div style={{ margin: 12, padding: 10, borderRadius: t.radius, background: c.secondary }}>
+            <div style={{ margin: 12, padding: 10, borderRadius: t.radius, background: c.secondary, color: s.textOnSecondary }}>
               <div style={{ fontSize: 11, fontWeight: 700, marginBottom: 6 }}>{tx('Trouvez la pièce de votre voiture')}</div>
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 4 }}>
                 {[tx('Marque'), tx('Modèle'), tx('Année')].map((l) => (
-                  <div key={l} style={{ fontSize: 10, padding: '6px 6px', borderRadius: 6, background: c.background, opacity: 0.85, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 2 }}>{l} <ChevronDown size={10} strokeWidth={1.8} /></div>
+                  <div key={l} style={{ fontSize: 10, padding: '6px 6px', borderRadius: 6, background: c.background, color: s.text, opacity: 0.85, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 2 }}>{l} <ChevronDown size={10} strokeWidth={1.8} /></div>
                 ))}
               </div>
             </div>
           )}
 
           {!landing && (edit || (on('categories') && tops.length > 0)) && (
-            <div style={{ padding: '12px 0 4px', outline: edit ? `2px dashed ${c.primary}` : 'none', outlineOffset: -4, borderRadius: 12 }}>
+            <div style={{ padding: '12px 0 4px', outline: edit ? `2px dashed ${s.accentUi}` : 'none', outlineOffset: -4, borderRadius: 12 }}>
               <div style={{ fontSize: 12, fontWeight: 800, padding: '0 12px 8px' }}>{edit ? tx('Vos catégories') : tx('Catégories')}</div>
               <div style={{ display: 'flex', gap: 10, overflowX: 'auto', padding: '0 12px 6px' }}>
                 {tops.map((cat) => {
@@ -154,9 +187,9 @@ export default function PhonePreview({ d, products, categories, edit }: { d: Pre
                     <>
                       <div style={{
                         width: 58, height: 58, borderRadius: d.theme === 'essentiel' ? 999 : t.imgRadius, overflow: 'hidden', margin: '0 auto',
-                        background: d.theme === 'impact' ? c.primary : c.secondary, color: d.theme === 'impact' ? readable(c.primary) : c.text,
+                        background: d.theme === 'impact' ? c.primary : c.secondary, color: d.theme === 'impact' ? s.onPrimary : s.textOnSecondary,
                         display: 'grid', placeItems: 'center', fontWeight: 800, fontSize: 18,
-                        boxShadow: edit?.selectedId === cat.id ? `0 0 0 2px ${c.background}, 0 0 0 4px ${c.button}` : 'none',
+                        boxShadow: edit?.selectedId === cat.id ? `0 0 0 2px ${c.background}, 0 0 0 4px ${s.buttonEdge ?? c.button}` : 'none',
                       }}>
                         {cat.image_url ? <img src={cat.image_url} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : cat.name.trim().charAt(0).toUpperCase()}
                       </div>
@@ -170,7 +203,7 @@ export default function PhonePreview({ d, products, categories, edit }: { d: Pre
                 })}
                 {edit && tops.length === 0 && edit.examples.map((name) => (
                   <div key={name} aria-hidden style={{ flexShrink: 0, opacity: 0.45 }}>
-                    <div style={{ width: 58, height: 58, borderRadius: d.theme === 'essentiel' ? 999 : t.imgRadius, margin: '0 auto', border: `1.5px dashed ${c.text}`, display: 'grid', placeItems: 'center', fontWeight: 800, fontSize: 18 }}>
+                    <div style={{ width: 58, height: 58, borderRadius: d.theme === 'essentiel' ? 999 : t.imgRadius, margin: '0 auto', border: `1.5px dashed ${s.text}`, display: 'grid', placeItems: 'center', fontWeight: 800, fontSize: 18 }}>
                       {name.charAt(0).toUpperCase()}
                     </div>
                     <div style={{ fontSize: 10.5, fontWeight: 600, marginTop: 5, textAlign: 'center', width: 66, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{name}</div>
@@ -180,8 +213,8 @@ export default function PhonePreview({ d, products, categories, edit }: { d: Pre
                   <button type="button" onClick={edit.onAdd} disabled={edit.busy} aria-label={tx('Ajouter une catégorie')} aria-pressed={edit.adding}
                     style={{ flexShrink: 0, background: 'none', border: 'none', padding: 0, color: 'inherit', font: 'inherit', cursor: 'pointer' }}>
                     <div style={{
-                      width: 58, height: 58, borderRadius: d.theme === 'essentiel' ? 999 : t.imgRadius, margin: '0 auto', border: `1.5px dashed ${c.primary}`, color: c.primary,
-                      display: 'grid', placeItems: 'center', boxShadow: edit.adding ? `0 0 0 2px ${c.background}, 0 0 0 4px ${c.button}` : 'none',
+                      width: 58, height: 58, borderRadius: d.theme === 'essentiel' ? 999 : t.imgRadius, margin: '0 auto', border: `1.5px dashed ${s.accentUi}`, color: s.accentUi,
+                      display: 'grid', placeItems: 'center', boxShadow: edit.adding ? `0 0 0 2px ${c.background}, 0 0 0 4px ${s.buttonEdge ?? c.button}` : 'none',
                     }}><Plus size={22} /></div>
                     <div style={{ fontSize: 10.5, fontWeight: 600, marginTop: 5, textAlign: 'center', width: 66 }}>{tx('Ajouter')}</div>
                   </button>
@@ -218,11 +251,11 @@ export default function PhonePreview({ d, products, categories, edit }: { d: Pre
                 }}>
                   {img(p.images?.[0], d.theme === 'elegance' ? 160 : 90)}
                   <div style={{ fontSize: 11, fontWeight: d.theme === 'elegance' ? 400 : 600, marginTop: 6, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{p.name}</div>
-                  <div style={{ fontSize: 12, fontWeight: 800, color: c.primary }}>{fmt(p.price)}</div>
+                  {priceEl(p, 12)}
                 </div>
               ))}
               {products.length === 0 && (
-                <div style={{ gridColumn: '1 / -1', fontSize: 11, opacity: 0.6, textAlign: 'center', padding: 20, border: `1px dashed ${c.text}44`, borderRadius: t.radius }}>
+                <div style={{ gridColumn: '1 / -1', fontSize: 11, opacity: 0.6, textAlign: 'center', padding: 20, border: `1px dashed ${s.text}44`, borderRadius: t.radius }}>
                   {tx('Vos produits apparaîtront ici')}
                 </div>
               )}
@@ -235,25 +268,25 @@ export default function PhonePreview({ d, products, categories, edit }: { d: Pre
             </div>
           )}
           {landing && !first && (
-            <div style={{ margin: 12, fontSize: 11, opacity: 0.6, textAlign: 'center', padding: 20, border: `1px dashed ${c.text}44`, borderRadius: t.radius }}>
+            <div style={{ margin: 12, fontSize: 11, opacity: 0.6, textAlign: 'center', padding: 20, border: `1px dashed ${s.text}44`, borderRadius: t.radius }}>
               {tx('Ajoutez votre produit pour le voir ici')}
             </div>
           )}
 
           {on('benefits') && (
-            <div style={{ margin: '8px 0', padding: 12, background: c.secondary }}>
+            <div style={{ margin: '8px 0', padding: 12, background: c.secondary, color: s.textOnSecondary }}>
               {title(tx(BLOCK_TITLES.benefits))}
               <div style={{ display: 'grid', gap: 6 }}>
                 {benefitItems(d.deliveryText).map((b) => {
                   const Icon = BENEFIT_ICON[b.key]
                   return (
                     <div key={b.key} style={{
-                      display: 'flex', gap: 8, alignItems: 'flex-start', padding: 8, borderRadius: t.radius, background: c.background,
-                      border: d.theme === 'elegance' ? `1px solid ${c.text}22` : 'none',
+                      display: 'flex', gap: 8, alignItems: 'flex-start', padding: 8, borderRadius: t.radius, background: c.background, color: s.text,
+                      border: d.theme === 'elegance' ? `1px solid ${s.text}22` : 'none',
                     }}>
                       <span style={{
                         flexShrink: 0, width: 24, height: 24, borderRadius: d.theme === 'elegance' ? 0 : 999, display: 'grid', placeItems: 'center',
-                        background: d.theme === 'impact' ? c.primary : 'transparent', color: d.theme === 'impact' ? readable(c.primary) : c.primary,
+                        background: d.theme === 'impact' ? c.primary : 'transparent', color: d.theme === 'impact' ? s.onPrimary : s.accentUi,
                       }}><Icon size={13} strokeWidth={1.8} /></span>
                       <div style={{ minWidth: 0 }}>
                         <div style={{ fontSize: 10.5, fontWeight: d.theme === 'elegance' ? 600 : 700 }}>{tx(b.title)}</div>
@@ -282,7 +315,7 @@ export default function PhonePreview({ d, products, categories, edit }: { d: Pre
               {sizeValues.length > 0 && (
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4, marginTop: 8 }}>
                   {sizeValues.map((v) => (
-                    <span key={v} style={{ fontSize: 9.5, padding: '3px 7px', borderRadius: t.radius, border: `1px solid ${c.text}33` }}>{v}</span>
+                    <span key={v} style={{ fontSize: 9.5, padding: '3px 7px', borderRadius: t.radius, border: `1px solid ${s.text}33` }}>{v}</span>
                   ))}
                 </div>
               )}
@@ -299,7 +332,7 @@ export default function PhonePreview({ d, products, categories, edit }: { d: Pre
           )}
 
           {on('delivery') && (d.deliveryText || d.returnText || d.city) && (
-            <div style={{ margin: 12, padding: 10, borderRadius: t.radius, background: c.secondary, fontSize: 10.5, lineHeight: 1.45 }}>
+            <div style={{ margin: 12, padding: 10, borderRadius: t.radius, background: c.secondary, color: s.textOnSecondary, fontSize: 10.5, lineHeight: 1.45 }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 5, fontWeight: 700, marginBottom: 4 }}><Truck size={12} /> {tx('Livraison')}</div>
               {d.deliveryText && <div style={{ marginBottom: 4 }}>{d.deliveryText}</div>}
               {d.returnText && <div style={{ opacity: 0.8 }}>{d.returnText}</div>}
@@ -325,7 +358,7 @@ export default function PhonePreview({ d, products, categories, edit }: { d: Pre
           )}
 
           {on('footer') && (
-            <div style={{ marginTop: 12, padding: '14px 12px', background: c.secondary, fontSize: 10, textAlign: 'center', lineHeight: 1.5 }}>
+            <div style={{ marginTop: 12, padding: '14px 12px', background: c.secondary, color: s.textOnSecondary, fontSize: 10, textAlign: 'center', lineHeight: 1.5 }}>
               <div style={{ fontWeight: 700 }}>{d.name || tx('Votre boutique')}</div>
               {d.city && <div style={{ opacity: 0.75 }}>{d.city}</div>}
             </div>

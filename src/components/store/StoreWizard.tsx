@@ -29,6 +29,8 @@ import PagesPanel from './PagesPanel'
 import ShippingSettings from './ShippingSettings'
 import StoreVisitsCard from './StoreVisitsCard'
 import { CopyButton, btn, card, choice, h2, input, label, muted } from './ui'
+import { contrastIssues, fixColors } from '@/lib/store-contrast'
+import { HERO_MAX_OPACITY, heroImageOf, heroOf, type Hero } from '@/lib/store-hero'
 
 const STEPS = [
   'Que vendez-vous ?', 'Type de site', 'Thème', 'Couleurs', 'Marque et infos', 'Catégories', 'Produits', 'Sections', 'Messages automatiques',
@@ -45,7 +47,7 @@ const TABS = [
 type Tab = typeof TABS[number]['id']
 const SLUG_RE = /^[a-z0-9](?:[a-z0-9-]{1,38}[a-z0-9])$/
 
-interface Draft extends PreviewData { profile: StoreProfile; slug: string }
+interface Draft extends PreviewData { profile: StoreProfile; slug: string; hero: Hero }
 
 function fromStore(s: Store | null, fallbackName: string): Draft {
   const profile = s?.profile ?? 'autre'
@@ -57,6 +59,7 @@ function fromStore(s: Store | null, fallbackName: string): Draft {
     city: s?.city ?? '', deliveryText: s?.delivery_text ?? '', returnText: s?.return_text ?? '',
     sections: s?.sections && Object.keys(s.sections).length ? s.sections : presetSections(profile),
     whatsapp: s?.whatsapp ?? '',
+    hero: heroOf(s?.hero),
   }
 }
 
@@ -74,6 +77,8 @@ export default function StoreWizard() {
   const [editing, setEditing] = useState<{ id: string | null; categoryId: string } | null>(null)
   const [uploadingLogo, setUploadingLogo] = useState(false)
   const logoRef = useRef<HTMLInputElement>(null)
+  const [uploadingHero, setUploadingHero] = useState(false)
+  const heroRef = useRef<HTMLInputElement>(null)
   /** 'wizard' the first time; 'manage' once the wizard was finished (sections.setup_done). */
   const [mode, setMode] = useState<'wizard' | 'manage'>('wizard')
   const [tab, setTab] = useState<Tab>('products')
@@ -136,7 +141,10 @@ export default function StoreWizard() {
       toast.error(tx('Choisissez d’abord ce que vous vendez')); setStep(0); return null
     } else if (at === 1) s = await storeApi.update({ siteType: d.siteType })
     else if (at === 2) s = await storeApi.update({ theme: d.theme })
-    else if (at === 3) s = await storeApi.update({ colors: d.colors, font: d.font })
+    else if (at === 3) {
+      s = await storeApi.update({ colors: d.colors, font: d.font, hero: d.hero })
+      setD((x) => ({ ...x, hero: heroOf(s!.hero) }))
+    }
     else if (at === 4) {
       if (d.name.trim().length < 2) { toast.error(tx('Donnez un nom à la boutique')); return null }
       if (d.slug !== s.slug && !SLUG_RE.test(d.slug)) { toast.error(tx('Adresse invalide : 3 à 40 caractères, lettres, chiffres et tirets')); return null }
@@ -209,6 +217,16 @@ export default function StoreWizard() {
     catch (e) { toast.error((e as Error).message) }
     finally { setUploadingLogo(false); if (logoRef.current) logoRef.current.value = '' }
   }
+
+  /** Hero image: same upload as the logo and the product photos (the merchant's store-images folder). */
+  async function uploadHero(f: File | undefined) {
+    if (!f) return
+    setUploadingHero(true)
+    try { const url = await storeApi.uploadImage(f); setD((x) => ({ ...x, hero: { ...x.hero, image_url: url } })) }
+    catch (e) { toast.error((e as Error).message) }
+    finally { setUploadingHero(false); if (heroRef.current) heroRef.current.value = '' }
+  }
+  const setHero = (patch: Partial<Hero>) => setD((x) => ({ ...x, hero: { ...x.hero, ...patch } }))
 
   const preview = useMemo(() => <PhonePreview d={d} products={products.filter((p) => p.status === 'active')} categories={categories} />, [d, products, categories])
 
@@ -291,6 +309,13 @@ export default function StoreWizard() {
               </label>
             ))}
           </div>
+          <ContrastWarnings colors={d.colors} onFix={() => set({ colors: fixColors(d.colors) })} />
+          {d.siteType !== 'landing' && (
+            <HeroSettings hero={d.hero} effectiveImage={heroImageOf(d.hero, products.filter((p) => p.status === 'active'), d.logoUrl)}
+              photos={[...new Set(products.filter((p) => p.status === 'active').flatMap((p) => p.images ?? []))].slice(0, 12)}
+              uploading={uploadingHero} onUpload={() => heroRef.current?.click()} onChange={setHero} />
+          )}
+          <input ref={heroRef} type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={(e) => uploadHero(e.target.files?.[0])} />
           <span style={{ ...label, marginTop: 16 }}>{tx('Police')}</span>
           <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : 'repeat(3, 1fr)', gap: 10 }}>
             {FONTS.map((f) => (
@@ -457,7 +482,7 @@ export default function StoreWizard() {
       case 'appearance': return (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
           {bodyOf(2)}{bodyOf(3)}{bodyOf(SECTIONS_STEP)}
-          {saveBar([2, 3, SECTIONS_STEP], ['theme', 'colors', 'font', 'sections'])}
+          {saveBar([2, 3, SECTIONS_STEP], ['theme', 'colors', 'font', 'hero', 'sections'])}
         </div>
       )
       case 'messages': return bodyOf(MESSAGES)
@@ -655,5 +680,82 @@ function Toggle({ on, title, hint, onChange }: { on: boolean; title: string; hin
         {hint && <span style={{ display: 'block', fontSize: 11.5, color: 'var(--text-muted)' }}>{hint}</span>}
       </span>
     </button>
+  )
+}
+
+/**
+ * Colour pairs the merchant picked that would be hard to read (lib/store-contrast.ts). Saving is never blocked:
+ * the store already shows a readable colour in their place; « Corriger automatiquement » picks the closest
+ * readable colours so the merchant sees (and keeps) what the buyers see.
+ */
+function ContrastWarnings({ colors, onFix }: { colors: Colors; onFix: () => void }) {
+  const issues = contrastIssues(colors)
+  if (!issues.length) return null
+  return (
+    <div role="status" style={{ marginTop: 12, padding: 12, borderRadius: 10, border: '1px solid var(--warning)', background: 'color-mix(in srgb, var(--warning) 10%, transparent)' }}>
+      <ul style={{ margin: 0, paddingInlineStart: 18, display: 'grid', gap: 4 }}>
+        {issues.map((i) => (
+          <li key={i.id} style={{ fontSize: 13, color: 'var(--text)' }}>
+            <strong>{tx(i.message)}</strong>{' '}
+            <span style={{ color: 'var(--text-muted)', fontSize: 12 }}>{tx('Contraste : {0}:1 (minimum {1}:1)', [i.ratio, i.id === 'button' ? 3 : 4.5])}</span>
+          </li>
+        ))}
+      </ul>
+      <p style={{ ...muted, fontSize: 12, margin: '8px 0 10px' }}>{tx('Votre boutique reste lisible : une couleur plus contrastée est utilisée à l’affichage. Corrigez pour la choisir vous-même.')}</p>
+      <button type="button" onClick={onFix} style={btn('ghost')}><Check size={14} /> {tx('Corriger automatiquement')}</button>
+    </div>
+  )
+}
+
+/** Boutique hero: its background image (upload, one of the product photos, or the default) and the layer over it. */
+function HeroSettings({ hero, effectiveImage, photos, uploading, onUpload, onChange }: {
+  hero: Hero; effectiveImage: string | null; photos: string[]; uploading: boolean; onUpload: () => void; onChange: (patch: Partial<Hero>) => void
+}) {
+  const thumb = (src: string, selected: boolean) => (
+    // eslint-disable-next-line @next/next/no-img-element -- merchant's Supabase images, same as the rest of the wizard
+    <img src={src} alt="" style={{ width: '100%', aspectRatio: '1 / 1', objectFit: 'cover', borderRadius: 8, display: 'block', outline: selected ? '2px solid var(--primary)' : '1px solid var(--border)', outlineOffset: selected ? 2 : 0 }} />
+  )
+  return (
+    <div style={{ marginTop: 20 }}>
+      <span style={label}>{tx('Bannière d’accueil')}</span>
+      <p style={{ ...muted, fontSize: 12, margin: '0 0 10px' }}>{tx('L’image de fond de votre page d’accueil, avec un voile pour garder le titre lisible.')}</p>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+        {effectiveImage
+          // eslint-disable-next-line @next/next/no-img-element
+          ? <img src={effectiveImage} alt={tx('Image de la bannière')} style={{ width: 96, height: 54, objectFit: 'cover', borderRadius: 8, border: '1px solid var(--border)' }} />
+          : <div style={{ width: 96, height: 54, borderRadius: 8, border: '1px dashed var(--border)' }} />}
+        <button type="button" onClick={onUpload} disabled={uploading} style={btn('ghost', uploading)}>
+          {uploading ? <Loader2 size={14} className="animate-spin" /> : <ImagePlus size={14} />} {tx('Importer une image')}
+        </button>
+        {hero.image_url && <button type="button" onClick={() => onChange({ image_url: null })} style={btn('ghost')}><RotateCcw size={14} /> {tx('Image par défaut')}</button>}
+      </div>
+      <p style={{ ...muted, fontSize: 11.5, margin: '6px 0 0' }}>
+        {effectiveImage ? tx('Par défaut : la première photo de vos produits, sinon votre logo.') : tx('Aucune image : la bannière garde la couleur de votre thème.')}
+      </p>
+      {photos.length > 0 && (
+        <>
+          <span style={{ ...label, marginTop: 12, fontSize: 12 }}>{tx('Ou choisissez une photo de vos produits')}</span>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(56px, 1fr))', gap: 8 }}>
+            {photos.map((u) => (
+              <button key={u} type="button" onClick={() => onChange({ image_url: u })} aria-pressed={hero.image_url === u} aria-label={tx('Choisir cette photo')}
+                style={{ padding: 0, border: 'none', background: 'none', cursor: 'pointer' }}>{thumb(u, hero.image_url === u)}</button>
+            ))}
+          </div>
+        </>
+      )}
+      <span style={{ ...label, marginTop: 14 }}>{tx('Voile')}</span>
+      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+        {(['dark', 'light'] as const).map((m) => (
+          <button key={m} type="button" onClick={() => onChange({ mode: m })} aria-pressed={hero.mode === m} style={{ ...choice(hero.mode === m), padding: '8px 14px', display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+            <span aria-hidden style={{ width: 16, height: 16, borderRadius: 4, border: '1px solid var(--border)', background: m === 'dark' ? '#111111' : '#ffffff' }} />
+            {m === 'dark' ? tx('Sombre') : tx('Clair')}
+          </button>
+        ))}
+      </div>
+      <label style={{ display: 'grid', gap: 6, marginTop: 12, fontSize: 13, color: 'var(--text)' }}>
+        {tx('Opacité du voile : {0} %', [hero.opacity])}
+        <input type="range" min={0} max={HERO_MAX_OPACITY} step={5} value={hero.opacity} onChange={(e) => onChange({ opacity: Number(e.target.value) })} />
+      </label>
+    </div>
   )
 }

@@ -1,6 +1,7 @@
 // Visual tokens of the three store themes. Shared by the wizard's phone preview
 // (components/store/PhonePreview.tsx) and the public store (app/storefront), so both look the same.
 import type { ThemeId } from './store-api'
+import { onColor } from './store-contrast'
 
 export interface ThemeTokens {
   radius: number; imgRadius: number; btnWeight: number; btnSize: number; btnPad: string; upper: boolean; heroPad: string; h1: number
@@ -20,11 +21,5 @@ export const WEB_THEME: Record<ThemeId, ThemeTokens> = {
   elegance: { radius: 0, imgRadius: 0, btnWeight: 400, btnSize: 13, btnPad: '15px 26px', upper: true, heroPad: '40px 20px 56px', h1: 40 },
 }
 
-/** Black or white text on a colour, whichever reads better. */
-export function readable(hex: string): string {
-  const m = /^#?([0-9a-f]{6})$/i.exec(hex || '')
-  if (!m) return '#fff'
-  const n = parseInt(m[1], 16)
-  const [r, g, b] = [(n >> 16) & 255, (n >> 8) & 255, n & 255]
-  return (0.299 * r + 0.587 * g + 0.114 * b) > 160 ? '#111' : '#fff'
-}
+/** Black or white text on a colour, whichever contrasts more (WCAG contrast ratio, lib/store-contrast.ts). */
+export const readable = onColor
