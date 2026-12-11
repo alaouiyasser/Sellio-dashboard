@@ -3,11 +3,11 @@
 // landing (hero band, photos, then the COD form; « both » can also add to the cart).
 // Blocks and their order: productBlocks() in lib/storefront.ts.
 import { useEffect, useMemo, useState } from 'react'
-import { Clock, ShoppingBag } from 'lucide-react'
+import { Clock, ShoppingBag, Truck } from 'lucide-react'
 import { colorOptionOf, galleryFor, isColorOption, swatchColors } from '@/lib/store-colors'
 import { priceView } from '@/lib/store-price'
 import {
-  countdownLeft, enabledSections, fmtDh, hasCart, hasDirectOrder, lineTotal, productBlocks, sizeGuideOf, sizeOptions, soldOutSizes, valueAvailable, variantFor, variantLabelOf,
+  countdownLeft, deliveryBadge, enabledSections, fmtDh, hasCart, hasDirectOrder, lineTotal, productBlocks, sizeGuideOf, sizeOptions, soldOutSizes, valueAvailable, variantFor, variantLabelOf,
   ORDER_LIMITS, type PageBlock, type PublicProduct, type PublicStore,
 } from '@/lib/storefront'
 import { addedToast, OrderForm, Qty, useCart } from './cart'
@@ -107,6 +107,7 @@ export default function ProductView({ store, product: p, base, preview, reviews 
       <h1 style={{ fontSize: l.theme === 'impact' ? 30 : 26, fontWeight: l.theme === 'elegance' ? 400 : 800, lineHeight: 1.2, margin: '0 0 10px', textTransform: l.theme === 'impact' ? 'uppercase' : 'none', fontStyle: l.theme === 'elegance' ? 'italic' : 'normal' }}>{p.name}</h1>
       {(reviews?.length ?? 0) > 0 && <div style={{ margin: '-2px 0 10px' }}><RatingLine rating={p.rating} href="#avis" /></div>}
       <div style={{ marginBottom: 14 }}><Price l={l} v={priceView(p, variant?.price)} size={22} /></div>
+      <DeliveryBadge l={l} p={p} />
       <Countdown l={l} endsAt={p.countdown_ends_at} />
     </>
   )
@@ -264,6 +265,7 @@ function LandingHero({ l, p, chosenPrice, image, hasReviews }: { l: Look; p: Pub
           }}>{p.name}</h1>
           {hasReviews && <div style={{ margin: '-4px 0 12px' }}><RatingLine rating={p.rating} size={15} href="#avis" /></div>}
           <div style={{ marginBottom: 12 }}><Price l={l} v={priceView(p, chosenPrice)} size={26} fg={fg} /></div>
+          <DeliveryBadge l={l} p={p} color={fg} />
           <div style={{ marginBottom: 20 }}><Countdown l={l} endsAt={p.countdown_ends_at} color={fg} /></div>
           <a href="#commander" {...{ [CTA_ATTR]: '' }} style={btnStyle(l)}>Commander — paiement à la livraison</a>
         </div>
@@ -273,6 +275,17 @@ function LandingHero({ l, p, chosenPrice, image, hasReviews }: { l: Look; p: Pub
 }
 
 /** Real end date set by the merchant, still in the future; nothing otherwise. Ticks after hydration only. */
+/** « Livraison gratuite » / « Livraison incluse » under the price, when the product has it (never a fee: it depends on the city). */
+function DeliveryBadge({ l, p, color }: { l: Look; p: PublicProduct; color?: string }) {
+  const text = deliveryBadge(p)
+  if (!text) return null
+  return (
+    <div style={{ margin: '-6px 0 12px' }}>
+      <span style={{ display: 'inline-flex', alignItems: 'center', gap: 7, fontWeight: 600, fontSize: 14, color: color ?? l.s.accent }}><Truck size={16} /> {text}</span>
+    </div>
+  )
+}
+
 function Countdown({ l, endsAt, color }: { l: Look; endsAt: string | null; color?: string }) {
   const [now, setNow] = useState<number | null>(null)
   useEffect(() => {

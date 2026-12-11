@@ -58,8 +58,10 @@ export interface Product {
   id: string; category_id: string | null; name: string; slug: string; description: string | null; images: string[]
   option_defs: OptionDef[]; price: number; compare_at_price: number | null; reference: string | null
   status: 'draft' | 'active' | 'archived'; position: number; created_at?: string
-  /** Delivery surcharge of a heavy / bulky product, added to the delivery fee (null = none). */
+  /** Own fee (custom) or surcharge (surcharge) of the product; null for the other modes. */
   shipping_fee?: number | null
+  /** How the product counts in the order's ONE delivery fee. Absent (API before the SQL): a fee = surcharge. */
+  shipping_mode?: ShippingMode
   /** The store's size guide shown on this product (null = none). */
   size_guide_id?: string | null
   /** Rich description (Lot C); null/absent = the plain description. */
@@ -69,8 +71,10 @@ export interface Product {
 export interface ProductInput {
   name?: string; description?: string | null; images?: string[]; options?: OptionDef[]; price?: number
   compareAtPrice?: number | null; reference?: string | null; status?: 'draft' | 'active'; categoryId?: string | null
-  /** Surcharge; null clears it. */
+  /** The product's own fee (custom) or surcharge (surcharge); ignored for the other modes. */
   shippingFee?: number | null
+  /** Delivery mode of the product (sent with shippingFee). */
+  shippingMode?: ShippingMode
   /** Size guide of the store; null detaches it. */
   sizeGuideId?: string | null
   /** Rich description: the API also stores its plain text in description. null = plain text only. */
@@ -103,13 +107,34 @@ export const SIZE_GUIDE_PRESETS: SizeGuidePreset[] = [
   { id: 'shoes', label: 'Chaussures (pointure EU)', name: 'Chaussures', columns: ['Longueur du pied'], sizes: ['38', '39', '40', '41', '42', '43', '44', '45'] },
 ]
 
-/** GET/PUT /store/shipping: delivery fees of the store (default fee, free-delivery threshold, fee per city). */
+/**
+ * Delivery mode of a product (store_products.shipping_mode). The order pays ONE fee: the highest of what its products
+ * still pay. store = the store's fee (or its city's); custom = its own fee; surcharge = store's fee + its fee (the rule
+ * before 12 Dec 2026); free = « Livraison gratuite »; included = « Livraison incluse » (its price covers it).
+ */
+export type ShippingMode = 'store' | 'custom' | 'surcharge' | 'free' | 'included'
+/** The mode a product is in, also for a product saved before the modes (a fee = surcharge). */
+export function productShippingMode(p: Pick<Product, 'shipping_mode' | 'shipping_fee'> | null | undefined): ShippingMode {
+  const hasFee = p?.shipping_fee !== null && p?.shipping_fee !== undefined
+  const m = p?.shipping_mode
+  if (m === 'free' || m === 'included' || m === 'store') return m
+  if (m === 'custom' || m === 'surcharge') return hasFee ? m : 'store'
+  return hasFee ? 'surcharge' : 'store'
+}
+
+/** GET/PUT /store/shipping: delivery fees of the store (default fee, free-delivery threshold, fee per city, free rules). */
 export interface ShippingZone { cityKey: string; cityName: string; fee: number }
 export interface ShippingSettings {
   shippingFee: number; freeShippingThreshold: number | null; zones: ShippingZone[]
   /** false = only the zones' cities may order. Absent (older API) = true. */
   acceptOtherCities?: boolean
+  /** Free delivery from this many products (units) in the order; null = off. Absent = older API. */
+  freeMinItems?: number | null
+  /** A product priced at this or more ships free; null = off. Absent = older API. */
+  freeMinProductPrice?: number | null
 }
+/** freeMinItems of the API: 2 to 100. */
+export const FREE_MIN_ITEMS_MAX = 100
 
 /** GET/POST /store/activation (activationInfo() of the API): Instagram follow + screenshot on WhatsApp, no payment. */
 export interface Activation {
@@ -201,7 +226,8 @@ export const storeApi = {
 
   shipping: () => call<{ shipping: ShippingSettings }>('/store/shipping').then((d) => d.shipping),
   /** `zones` is the complete list; with zones, `shippingFee` must be sent too (0 accepted). */
-  updateShipping: (b: { shippingFee?: number; freeShippingThreshold?: number | null; zones?: ShippingZone[]; acceptOtherCities?: boolean }) =>
+  updateShipping: (b: { shippingFee?: number; freeShippingThreshold?: number | null; zones?: ShippingZone[]; acceptOtherCities?: boolean
+    freeMinItems?: number | null; freeMinProductPrice?: number | null }) =>
     call<{ shipping: ShippingSettings }>('/store/shipping', json('PUT', b)).then((d) => d.shipping),
 
   activation: () => call<{ activation: Activation }>('/store/activation').then((d) => d.activation),

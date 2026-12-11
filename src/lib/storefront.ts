@@ -43,6 +43,13 @@ export interface PublicProduct {
   description_doc?: unknown
   /** Published reviews of the product (Lot C), read through ratingOf(); null/absent = no review. */
   rating?: unknown
+  /** What the product page may say about delivery (its mode, or the store's « produit ≥ X DH » rule). null/absent = nothing. */
+  delivery?: 'free' | 'included' | null
+}
+
+/** « Livraison gratuite » / « Livraison incluse » under the price, or null (the fee depends on the city and the cart). */
+export function deliveryBadge(p: Pick<PublicProduct, 'delivery'>): string | null {
+  return p.delivery === 'free' ? 'Livraison gratuite' : p.delivery === 'included' ? 'Livraison incluse' : null
 }
 /** metaPixelId: the merchant's Meta pixel, present only when it is ON (API: modules/meta-pixel). */
 /** shipping: present only when the merchant delivers to the zones' cities only (cityRuleOf, lib/store-extras.ts). */
@@ -381,7 +388,12 @@ export interface ShippingQuote {
   subtotal: number; shippingFee: number; total: number
   /** The merchant configured delivery and it costs 0: only then may the page say « Livraison gratuite ». */
   freeShipping: boolean
+  /** 0 because every product's price already covers delivery: say « Incluse », not « Gratuite ». Absent = older API. */
+  includedShipping?: boolean
   freeThreshold: number | null
+  /** Free delivery from this many units (null = off) and the units of this cart. Absent = older API. */
+  freeMinItems?: number | null
+  items?: number | null
   city: { key: string; name: string } | null
 }
 
@@ -414,6 +426,7 @@ export function searchCities(cities: ShippingCity[], query: string, limit = 8): 
  */
 export function deliveryRow(q: ShippingQuote | null, cityKnown: boolean): { label: string; value: string } | null {
   if (!q) return null
+  if (q.includedShipping) return { label: 'Livraison', value: 'Incluse' }
   if (q.freeShipping) return { label: 'Livraison', value: 'Gratuite' }
   if (q.shippingFee > 0) return { label: 'Livraison', value: cityKnown ? fmtDh(q.shippingFee) : 'selon votre ville' }
   return null

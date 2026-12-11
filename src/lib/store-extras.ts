@@ -109,6 +109,16 @@ export function freeShippingProgress(threshold: number | null | undefined, subto
   return { state: 'left', left: (t - s) / 100, pct: Math.max(0, Math.min(100, Math.round((s / t) * 100))) }
 }
 
+/**
+ * « Ajoutez encore N produits pour la livraison gratuite »: only when the merchant set « gratuite à partir de N
+ * produits », the cart has fewer units and delivery is not already free. null = nothing to say.
+ */
+export function freeItemsLeft(q: { freeMinItems?: number | null; items?: number | null; freeShipping?: boolean } | null | undefined): number | null {
+  const min = Number(q?.freeMinItems), have = Number(q?.items)
+  if (!q || q.freeShipping || !Number.isInteger(min) || min < 2 || !Number.isInteger(have) || have < 1 || have >= min) return null
+  return min - have
+}
+
 // ─── City policy of the checkout (GET /s/<slug> → shipping) ──────────────────
 
 /** null = any city may order (today's behaviour). Otherwise only these cities (the merchant's zones). */
