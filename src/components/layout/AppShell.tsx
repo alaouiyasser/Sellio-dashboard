@@ -14,7 +14,7 @@ import {
 } from 'lucide-react'
 import { API_BASE } from '@/lib/auth-client'
 import { adminApi } from '@/lib/admin-api'
-import { storeApi } from '@/lib/store-api'
+import { gateApi, GATE_OK_KEY } from '@/lib/onboarding-gate-api'
 import { createClient } from '@/lib/supabase'
 import { tx, intlLocale } from '@/lib/i18n'
 import { useLang } from './LanguageProvider'
@@ -89,17 +89,20 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
       })
   }, [])
 
-  // Presentation page (orders a day) required before anything else for accounts that have done nothing
-  // yet. Asked once per tab; « not needed » is remembered, an error never blocks the merchant.
+  // Blocking steps before the dashboard (API /onboarding/gate): missing WhatsApp / real email → « Complétez
+  // votre profil »; quiz account without a delivery company or setup request → /configuration/livraison
+  // (Intégrations stays reachable to connect one). « Nothing to do » is remembered for the tab; an API
+  // error never blocks the merchant.
   useEffect(() => {
-    try { if (sessionStorage.getItem('sellio_qualified') === '1') return } catch {}
-    storeApi.qualification()
-      .then((q) => {
-        if (q.needed) { window.location.replace('/bienvenue'); return }
-        try { sessionStorage.setItem('sellio_qualified', '1') } catch {}
+    try { if (sessionStorage.getItem(GATE_OK_KEY) === '1') return } catch {}
+    gateApi.gate()
+      .then((g) => {
+        if (g.needsPhone || g.needsEmail) { window.location.replace('/completer-profil'); return }
+        if (g.needsCarrier) { if (!pathname.startsWith('/integrations')) window.location.replace('/configuration/livraison'); return }
+        try { sessionStorage.setItem(GATE_OK_KEY, '1') } catch {}
       })
       .catch(() => {})
-  }, [])
+  }, [pathname])
 
   // Account, credits (balance and ≈ days left) and the "à confirmer" count, refreshed on each page.
   useEffect(() => {
@@ -153,7 +156,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
         credentials: 'include',
       })
     } catch { /* best-effort: the local logout still happens if the API fails */ }
-    try { sessionStorage.removeItem('sellio_founder'); sessionStorage.removeItem('sellio_qualified') } catch {}
+    try { sessionStorage.removeItem('sellio_founder'); sessionStorage.removeItem(GATE_OK_KEY) } catch {}
     await supabase.auth.signOut()
     router.push('/login')
   }

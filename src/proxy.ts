@@ -2,7 +2,7 @@ import { createServerClient } from '@supabase/ssr'
 import { NextResponse, type NextRequest } from 'next/server'
 import { STORE_HOST_HEADER, storeSlugFromHost } from '@/lib/storefront-host'
 
-const PUBLIC_PREFIXES = ['/login', '/signup', '/auth', '/storefront']
+const PUBLIC_PREFIXES = ['/login', '/demarrer', '/auth', '/storefront']
 
 // The merchant must only ever see app.sellioagency.com. The old production address redirects there
 // (same path and query). Only that exact host: preview deployments (…-git-….vercel.app) stay reachable.
@@ -26,6 +26,13 @@ export async function proxy(request: NextRequest) {
     const headers = new Headers(request.headers)
     headers.set(STORE_HOST_HEADER, '1')
     return NextResponse.rewrite(url, { request: { headers } })
+  }
+
+  // The open signup is closed: every new account starts with the quiz /demarrer (query kept: utm_*, fbclid).
+  if (request.nextUrl.pathname === '/signup' || request.nextUrl.pathname.startsWith('/signup/')) {
+    const url = request.nextUrl.clone()
+    url.pathname = '/demarrer'
+    return NextResponse.redirect(url, 308)
   }
 
   let supabaseResponse = NextResponse.next({ request })
@@ -57,7 +64,7 @@ export async function proxy(request: NextRequest) {
     return NextResponse.redirect(new URL('/login', request.url))
   }
 
-  if (user && (path === '/login' || path === '/signup')) {
+  if (user && path === '/login') {
     return NextResponse.redirect(new URL('/orders', request.url))
   }
 

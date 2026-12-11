@@ -1,29 +1,29 @@
 'use client'
-
+// Password reset by EMAIL only (Supabase email code; template must contain {{ .Token }}), then a new password.
+// WhatsApp codes are off. Accounts created with Google have no password: they sign in with Google.
+// Older phone-only accounts have no email to receive the code: they write to support on WhatsApp.
 import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
-import { Loader2, ArrowLeft, MessageCircle, Mail } from 'lucide-react'
+import { Loader2, ArrowLeft, MessageCircle } from 'lucide-react'
 import { createClient } from '@/lib/supabase'
-import { apiPost, inputCls, primaryBtn } from '@/lib/auth-client'
+import { inputCls, primaryBtn } from '@/lib/auth-client'
 import { AuthShell } from '@/components/auth/AuthShell'
 import { PasswordField } from '@/components/auth/PasswordField'
-
+import { supportWhatsapp } from '@/lib/support-whatsapp'
 import { tx } from '@/lib/i18n'
-type Channel = 'whatsapp' | 'email'
 
 export default function ForgotPage() {
   const supabase = createClient()
-  const [channel, setChannel] = useState<Channel>('whatsapp')
   const [step, setStep] = useState<'request' | 'reset'>('request')
   const [loading, setLoading] = useState(false)
   const [cooldown, setCooldown] = useState(0)
-
-  const [phone, setPhone] = useState('')
   const [email, setEmail] = useState('')
   const [code, setCode] = useState('')
   const [password, setPassword] = useState('')
   const [password2, setPassword2] = useState('')
+  const [support, setSupport] = useState<string | null>(null)
 
+  useEffect(() => { supportWhatsapp().then(setSupport).catch(() => {}) }, [])
   useEffect(() => {
     if (cooldown <= 0) return
     const t = setInterval(() => setCooldown((c) => (c <= 1 ? 0 : c - 1)), 1000)
@@ -31,110 +31,71 @@ export default function ForgotPage() {
   }, [cooldown])
 
   async function sendCode() {
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) { toast.error(tx('Email invalide')); return }
     setLoading(true)
     try {
-      if (channel === 'whatsapp') {
-        if (!phone.trim()) { toast.error(tx("Entrez votre numero")); return }
-        const { res, data } = await apiPost('/api/auth/phone/request-otp', { phone })
-        if (!res.ok || !data.ok) {
-          if (data.error === 'invalid_phone') toast.error(tx("Numero invalide"))
-          else if (data.error === 'rate_limited' || data.error === 'cooldown') {
-            toast.error(tx("Reessayez dans {0}s", [data.retryAfterSeconds ?? 60])); setCooldown(data.retryAfterSeconds ?? 60)
-          } else toast.error(tx("Echec d'envoi du code"))
-          return
-        }
-        setCooldown(data.cooldownSeconds ?? 60)
-        toast.success(tx("Code envoye sur WhatsApp"))
-      } else {
-        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { toast.error(tx("Email invalide")); return }
-        const { error } = await supabase.auth.signInWithOtp({ email, options: { shouldCreateUser: false } })
-        if (error) { toast.error(tx("Aucun compte avec cet email")); return }
-        setCooldown(60)
-        toast.success(tx("Code envoye par email"))
-      }
-      setStep('reset')
+      const { error } = await supabase.auth.signInWithOtp({ email: email.trim(), options: { shouldCreateUser: false } })
+      if (error) { toast.error(tx('Aucun compte avec cet email')); return }
+      setCooldown(60); setStep('reset')
+      toast.success(tx('Code envoyé par email'))
     } finally { setLoading(false) }
   }
 
   async function resetPassword() {
-    if (!/^\d{6}$/.test(code)) { toast.error(tx("Entrez le code a 6 chiffres")); return }
-    if (password.length < 6) { toast.error(tx("Mot de passe min. 6 caracteres")); return }
-    if (password !== password2) { toast.error(tx("Les mots de passe ne correspondent pas")); return }
+    if (!/^\d{6}$/.test(code)) { toast.error(tx('Entrez le code à 6 chiffres')); return }
+    if (password.length < 8) { toast.error(tx('Mot de passe : 8 caractères minimum')); return }
+    if (password !== password2) { toast.error(tx('Les mots de passe ne correspondent pas')); return }
     setLoading(true)
     try {
-      if (channel === 'whatsapp') {
-        const { res, data } = await apiPost('/api/auth/phone/verify-otp', { phone, code })
-        if (res.ok && data.status === 'needs_signup') { toast.error(tx("Aucun compte avec ce numero")); return }
-        if (!(res.ok && data.status === 'authenticated')) {
-          if (data.error === 'invalid') toast.error(tx("Code incorrect ({0} essais restants)", [data.remainingAttempts ?? 0]))
-          else if (data.error === 'expired') toast.error(tx("Code expire, redemandez-en un"))
-          else if (data.error === 'locked') toast.error(tx("Trop de tentatives, redemandez un code"))
-          else toast.error(tx("Verification echouee"))
-          return
-        }
-        await supabase.auth.setSession({ access_token: data.access_token, refresh_token: data.refresh_token })
-      } else {
-        const { error } = await supabase.auth.verifyOtp({ email, token: code, type: 'email' })
-        if (error) { toast.error(tx("Code incorrect ou expire")); return }
-      }
+      const { error } = await supabase.auth.verifyOtp({ email: email.trim(), token: code, type: 'email' })
+      if (error) { toast.error(tx('Code incorrect ou expiré')); return }
       const { error: upErr } = await supabase.auth.updateUser({ password })
-      if (upErr) { toast.error(tx("Erreur, reessayez")); return }
-      toast.success(tx("Mot de passe mis a jour"))
+      if (upErr) { toast.error(tx('Erreur, réessayez')); return }
+      toast.success(tx('Mot de passe mis à jour'))
       window.location.href = '/orders'
     } finally { setLoading(false) }
   }
 
-  const seg = (active: boolean) =>
-    `flex flex-1 items-center justify-center gap-1.5 rounded-md py-2 text-sm font-medium transition ${active ? 'bg-brand text-brand-foreground shadow-sm' : 'text-muted-foreground'}`
-
   return (
     <AuthShell
-      subtitle={tx("Reinitialiser votre mot de passe")}
-      footer={<button type="button" onClick={() => { window.location.href = '/login' }} className="inline-flex items-center gap-1 font-medium text-brand hover:underline"><ArrowLeft className="h-3.5 w-3.5" /> {tx("Retour a la connexion")}</button>}
+      subtitle={tx('Réinitialiser votre mot de passe')}
+      footer={<button type="button" onClick={() => { window.location.href = '/login' }} className="inline-flex items-center gap-1 font-medium text-brand hover:underline"><ArrowLeft className="h-3.5 w-3.5 rtl:rotate-180" /> {tx('Retour à la connexion')}</button>}
     >
       {step === 'request' ? (
         <div className="flex flex-col gap-3">
-          <p className="text-xs text-muted-foreground">{tx("Recevoir le code de reinitialisation par :")}</p>
-          <div className="flex rounded-lg border border-border bg-muted/40 p-1">
-            <button type="button" onClick={() => setChannel('whatsapp')} className={seg(channel === 'whatsapp')}>
-              <MessageCircle className="h-4 w-4" /> {tx("WhatsApp")}
-            </button>
-            <button type="button" onClick={() => setChannel('email')} className={seg(channel === 'email')}>
-              <Mail className="h-4 w-4" /> {tx("Email")}
-            </button>
-          </div>
-          {channel === 'whatsapp' ? (
-            <input type="tel" placeholder={tx("Telephone du compte (06 ...)")} value={phone}
-              onChange={(e) => setPhone(e.target.value)}
-              onKeyDown={(e) => e.key === 'Enter' && sendCode()} className={inputCls} />
-          ) : (
-            <input type="email" placeholder={tx("Email du compte")} value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              onKeyDown={(e) => e.key === 'Enter' && sendCode()} className={inputCls} />
-          )}
+          <p className="rounded-lg border border-border bg-muted/40 px-3 py-2 text-xs text-muted-foreground">
+            {tx('Compte créé avec Google ? Pas de mot de passe : connectez-vous avec Google.')}
+          </p>
+          <input type="email" dir="ltr" placeholder={tx('Email du compte')} value={email} onChange={(e) => setEmail(e.target.value)}
+            onKeyDown={(e) => e.key === 'Enter' && sendCode()} className={`${inputCls} rtl:text-right`} />
           <button onClick={sendCode} disabled={loading} className={primaryBtn}>
-            {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : tx("Envoyer le code")}
+            {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : tx('Recevoir le code par email')}
           </button>
+          <p className="text-xs text-muted-foreground">
+            {tx('Ancien compte créé avec un numéro de téléphone, sans email ?')}{' '}
+            {support ? (
+              <a href={`https://wa.me/${support}`} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 font-medium text-brand hover:underline">
+                <MessageCircle className="h-3.5 w-3.5" /> {tx('Écrivez au support sur WhatsApp')}
+              </a>
+            ) : tx('Écrivez au support Sellio sur WhatsApp.')}
+          </p>
         </div>
       ) : (
         <div className="flex flex-col gap-3">
           <button onClick={() => { setStep('request'); setCode('') }} className="flex items-center gap-1 self-start text-xs text-muted-foreground hover:text-foreground">
-            <ArrowLeft className="h-3.5 w-3.5" /> {tx("Changer de methode")}
+            <ArrowLeft className="h-3.5 w-3.5 rtl:rotate-180" /> {tx('Changer d’email')}
           </button>
-          <p className="text-sm text-muted-foreground">
-            {channel === 'whatsapp' ? tx("Code envoye sur WhatsApp au {0}", [phone]) : tx("Code envoye par email a {0}", [email])}
-          </p>
-          <input inputMode="numeric" maxLength={6} placeholder={tx("Code a 6 chiffres")} value={code}
+          <p className="text-sm text-muted-foreground">{tx('Code envoyé par email à {0}', [email.trim()])}</p>
+          <input inputMode="numeric" maxLength={6} placeholder={tx('Code à 6 chiffres')} value={code}
             onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
             className={`${inputCls} text-center text-lg tracking-[0.3em]`} />
-          <PasswordField value={password} onChange={setPassword} placeholder={tx("Nouveau mot de passe (min. 6)")} />
-          <PasswordField value={password2} onChange={setPassword2} placeholder={tx("Confirmer le mot de passe")} onEnter={resetPassword} />
+          <PasswordField value={password} onChange={setPassword} placeholder={tx('Nouveau mot de passe (8 caractères min.)')} autoComplete="new-password" />
+          <PasswordField value={password2} onChange={setPassword2} placeholder={tx('Confirmer le mot de passe')} onEnter={resetPassword} autoComplete="new-password" />
           <button onClick={resetPassword} disabled={loading} className={primaryBtn}>
-            {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : tx("Reinitialiser le mot de passe")}
+            {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : tx('Réinitialiser le mot de passe')}
           </button>
-          <button onClick={sendCode} disabled={cooldown > 0 || loading}
-            className="text-center text-xs text-brand transition disabled:text-muted-foreground">
-            {cooldown > 0 ? tx("Renvoyer dans {0}s", [cooldown]) : tx("Renvoyer le code")}
+          <button onClick={sendCode} disabled={cooldown > 0 || loading} className="text-center text-xs text-brand transition disabled:text-muted-foreground">
+            {cooldown > 0 ? tx('Renvoyer dans {0}s', [cooldown]) : tx('Renvoyer le code')}
           </button>
         </div>
       )}

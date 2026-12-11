@@ -11,6 +11,8 @@ import {
 import IntegrationFields from './IntegrationFields'
 import StoreOneClick from './StoreOneClick'
 import { toast } from 'sonner'
+import { sellioTrackLead } from '@/lib/sellio-pixel'
+import { GATE_OK_KEY } from '@/lib/onboarding-gate-api'
 import { fetchWaMode, type WaMode } from '@/lib/whatsapp-mode'
 import OfficialNumberCard from '@/components/OfficialNumberCard'
 import { Plus, Check, X, Settings2, Power, Loader2, MessageCircle, AlertTriangle, Store, Truck, type LucideIcon } from 'lucide-react'
@@ -37,6 +39,14 @@ const addBtn: React.CSSProperties = {
 }
 
 /** 'stores' = Boutiques (/integrations: YouCan, Shopify, WooCommerce + WhatsApp); 'carriers' = Livraison (/livraison). */
+/** First API carrier connected by a quiz merchant → he becomes a lead: Lead on Sellio's pixel (same id as the API). */
+async function leadEvent(r: unknown) {
+  const x = (r ?? {}) as { leadEventId?: unknown; pains?: unknown }
+  if (typeof x.leadEventId !== 'string') return
+  try { sessionStorage.removeItem(GATE_OK_KEY) } catch {}
+  await sellioTrackLead(x.leadEventId, typeof x.pains === 'string' ? x.pains : undefined)
+}
+
 export default function IntegrationsManager({ scope = 'stores' }: { scope?: 'stores' | 'carriers' }) {
   const [tid, setTid] = useState<string | null>(null)
   const [items, setItems] = useState<IntegrationItem[]>([])
@@ -59,6 +69,13 @@ export default function IntegrationsManager({ scope = 'stores' }: { scope?: 'sto
     try {
       const list = await fetchIntegrations(tenantId)
       setItems(list)
+      // /integrations?connect=<slug> (delivery step after signup): open that carrier's form once.
+      const want = new URLSearchParams(window.location.search).get('connect')
+      if (want) {
+        window.history.replaceState(null, '', window.location.pathname)
+        const it = list.find((i) => i.slug === want && i.category === 'carrier' && !i.connection && i.status !== 'coming_soon')
+        if (it) { setModal(it); setForm(initialFormValues(it)) }
+      }
       if ((await fetchWaMode()).provider !== 'cloud') try {
         const API = typeof window !== 'undefined' && window.location.hostname !== 'localhost' ? '' : 'http://localhost:3001'
         // Sync real Evolution state first (webhook-independent), then load
@@ -117,8 +134,9 @@ export default function IntegrationsManager({ scope = 'stores' }: { scope?: 'sto
     if (missing.length) { toast.error(tx("Champs requis : {0}", [missing.map((f) => f.label).join(', ')])); return }
     setBusy(modal.slug)
     try {
-      await connectIntegration(tid, modal.slug, form)
+      const r = await connectIntegration(tid, modal.slug, form)
       toast.success(tx("{0} connecté", [modal.name]))
+      await leadEvent(r)
       setModal(null); await load(tid)
     } catch (e: any) { toast.error(e?.message ? tx(e.message) : tx("Erreur")) }
     finally { setBusy(null) }
@@ -128,8 +146,9 @@ export default function IntegrationsManager({ scope = 'stores' }: { scope?: 'sto
     setBusy(item.slug)
     try {
       const isDisabled = item.connection?.status === 'disabled'
-      await updateIntegration(tid, item.slug, { enabled: isDisabled })
+      const r = await updateIntegration(tid, item.slug, { enabled: isDisabled })
       toast.success(isDisabled ? 'Activé' : 'Désactivé')
+      await leadEvent(r)
       await load(tid)
     } catch (e: any) { toast.error(e?.message || 'Erreur') }
     finally { setBusy(null) }

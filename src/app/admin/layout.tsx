@@ -3,16 +3,19 @@
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { LayoutDashboard, Store, Receipt, ArrowLeft, ShieldCheck, Lock, Menu, X, Sun, Moon, Calculator, Bot, UserCheck, BrainCircuit } from 'lucide-react'
+import { LayoutDashboard, Store, Receipt, ArrowLeft, ShieldCheck, Lock, Menu, X, Sun, Moon, Calculator, Bot, UserCheck, BrainCircuit, Target, Filter } from 'lucide-react'
 import { adminApi, AdminError } from '@/lib/admin-api'
 import { useTheme } from '@/components/layout/ThemeProvider'
 import { useIsMobile } from '@/hooks/useIsMobile'
 import { btn } from '@/components/admin/ui'
+import AdminBell from '@/components/admin/AdminBell'
 
 const NAV = [
   { href: '/admin', label: "Vue d'ensemble", icon: LayoutDashboard },
   { href: '/admin/adam', label: 'Adam', icon: BrainCircuit },
   { href: '/admin/ops', label: 'Agents', icon: Bot },
+  { href: '/admin/leads', label: 'Leads', icon: Target },
+  { href: '/admin/funnel', label: 'Funnel /demarrer', icon: Filter },
   { href: '/admin/merchants', label: 'Marchands', icon: Store },
   { href: '/admin/stores', label: 'Activations', icon: UserCheck },
   { href: '/admin/economics', label: 'Rentabilité', icon: Calculator },
@@ -68,7 +71,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
         <div style={{ position: 'sticky', top: 0, zIndex: 50, height: 56, display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0 16px', background: 'var(--card)', borderBottom: '1px solid var(--border)' }}>
           <button aria-label="Menu" onClick={() => setOpen(true)} style={{ background: 'none', border: 'none', color: 'var(--text)', cursor: 'pointer', display: 'grid' }}><Menu size={20} /></button>
           <span style={{ fontWeight: 750, fontSize: 14, color: 'var(--text)' }}>Sellio <span style={{ color: 'var(--brand)' }}>Console</span></span>
-          <span style={{ width: 20 }} />
+          <AdminBell />
         </div>
       )}
 
@@ -86,6 +89,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
                 <div style={{ fontSize: 10.5, color: 'var(--text-muted)', fontWeight: 600, letterSpacing: '.06em', textTransform: 'uppercase' }}>Console fondateur</div>
               </div>
             </div>
+            {!isMobile && <AdminBell />}
             {isMobile && <button aria-label="Fermer" onClick={() => setOpen(false)} style={{ background: 'none', border: 'none', color: 'var(--text-muted)', cursor: 'pointer', display: 'grid' }}><X size={18} /></button>}
           </div>
 
