@@ -12,6 +12,8 @@ import {
 } from '@/lib/store-api'
 import { isSizeOption } from '@/lib/storefront'
 import SizeGuideEditor from './SizeGuideEditor'
+import RichDescriptionEditor from './RichDescriptionEditor'
+import { docIsRich, docToPlain, docToTextarea, normalizeDoc, plainToDoc, type DescriptionDoc } from '@/lib/rich-description'
 import Swatch from '@/components/storefront/Swatch'
 import { colorsOf, merchantSwatch, pruneOptionExtras, swatchColors } from '@/lib/store-colors'
 import { tx, txLocale } from '@/lib/i18n'
@@ -37,6 +39,10 @@ export default function ProductEditor({ productId, initialCategoryId = '', requi
 
   const [name, setName] = useState('')
   const [description, setDescription] = useState('')
+  // Rich description (Lot C). Untouched → saved exactly as loaded (an old plain description stays plain text).
+  const [doc, setDoc] = useState<DescriptionDoc | null>(null)
+  const [docKey, setDocKey] = useState(0)
+  const [docDirty, setDocDirty] = useState(false)
   const [price, setPrice] = useState('')
   const [compareAt, setCompareAt] = useState('')
   const [surcharge, setSurcharge] = useState('')
@@ -60,6 +66,7 @@ export default function ProductEditor({ productId, initialCategoryId = '', requi
     if (!productId) return
     storeApi.product(productId).then((p) => {
       setName(p.name); setDescription(p.description ?? ''); setPrice(String(p.price ?? ''))
+      setDoc(normalizeDoc(p.description_doc) ?? plainToDoc(p.description)); setDocKey((k) => k + 1); setDocDirty(false)
       setCompareAt(p.compare_at_price ? String(p.compare_at_price) : ''); setSurcharge(p.shipping_fee != null ? String(p.shipping_fee) : ''); setImages(p.images ?? []); setCategoryId(p.category_id ?? initialCategoryId)
       const defs = p.option_defs ?? []
       setOptions(defs)
@@ -176,13 +183,21 @@ export default function ProductEditor({ productId, initialCategoryId = '', requi
   async function generateDescription() {
     if (!images[0]) { toast.error(tx('Ajoutez d’abord une photo du produit')); return }
     if (name.trim().length < 2) { toast.error(tx('Donnez d’abord un nom au produit')); return }
-    if (description.trim() && !confirm(tx('Remplacer la description actuelle ?'))) return
+    if (docToPlain(doc).trim() && !confirm(tx('Remplacer la description actuelle ?'))) return
     setDescribing(true)
     try {
-      setDescription(await storeApi.describeProduct({ imageUrl: images[0], name: name.trim(), niche: profile, options, lang: txLocale() }))
+      const text = await storeApi.describeProduct({ imageUrl: images[0], name: name.trim(), niche: profile, options, lang: txLocale() })
+      setDoc(plainToDoc(text)); setDocKey((k) => k + 1); setDocDirty(true)
       toast.success(tx('Description prête : relisez-la et modifiez-la avant d’enregistrer'))
     } catch (e) { toast.error((e as Error).message) }
     finally { setDescribing(false) }
+  }
+
+  /** Rich → descriptionDoc (+ its plain text); plain → text only, as before; untouched → as loaded. */
+  function descriptionFields(): { description: string | null; descriptionDoc?: DescriptionDoc | null } {
+    if (!docDirty) return { description: description.trim() || null }
+    if (docIsRich(doc)) return { description: docToPlain(doc) || null, descriptionDoc: doc }
+    return { description: docToTextarea(doc).trim() || null, descriptionDoc: null }
   }
 
   async function save() {
@@ -206,7 +221,7 @@ export default function ProductEditor({ productId, initialCategoryId = '', requi
     setSaving(true)
     try {
       const body = {
-        name: name.trim(), description: description.trim() || null, images, options: pruneOptionExtras(options, images), price: num(price),
+        name: name.trim(), ...descriptionFields(), images, options: pruneOptionExtras(options, images), price: num(price),
         compareAtPrice: compareAt.trim() ? num(compareAt) : null, shippingFee: surcharge.trim() ? num(surcharge) : null, categoryId: categoryId || null, status: 'active' as const,
         // Without a size option the buyer never sees the guide: it is detached. Not sent when the guides could not be loaded.
         ...(guides !== null && { sizeGuideId: sizeOption && sizeGuideId ? sizeGuideId : null }),
@@ -299,7 +314,7 @@ export default function ProductEditor({ productId, initialCategoryId = '', requi
             </button>
           </div>
           <p style={{ ...muted, fontSize: 11.5, marginBottom: 6 }}>{tx('Écrite depuis la 1re photo, le nom et les options. Rien n’est inventé (matière, origine, garantie) : relisez et complétez avant d’enregistrer.')}</p>
-          <textarea value={description} onChange={(e) => setDescription(e.target.value)} rows={4} maxLength={5000} style={{ ...input, resize: 'vertical' }} />
+          <RichDescriptionEditor doc={doc} resetKey={docKey} disabled={describing} onChange={(d) => { setDoc(d); setDocDirty(true) }} />
         </div>
       </div>
 

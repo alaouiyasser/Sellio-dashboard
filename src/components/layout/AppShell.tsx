@@ -8,7 +8,7 @@ import { removePushOnLogout } from '@/lib/merchant-push'
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
 import {
-  LayoutGrid, Package, Boxes, Undo2, MessageSquare, BarChart3, Coins, Tag, Store, Bot,
+  LayoutGrid, Package, Boxes, Undo2, MessageSquare, BarChart3, Coins, Tag, Store, Star, Bot,
   Truck, UserX, ShoppingBag, Wallet, Settings, Search, Menu, X, LogOut, ShieldCheck, ChevronDown,
   type LucideIcon,
 } from 'lucide-react'
@@ -24,7 +24,7 @@ import LangSwitcher from './LangSwitcher'
 import InstallAppButton from '@/components/pwa/InstallAppButton'
 import CapacityBanner from '@/components/credits/CapacityBanner'
 
-type NavItem = { href: string; icon: LucideIcon; label: string; soon?: boolean; badge?: 'orders' }
+type NavItem = { href: string; icon: LucideIcon; label: string; soon?: boolean; badge?: 'orders' | 'reviews' }
 
 const ICON = { size: 17, strokeWidth: 1.8 } as const
 
@@ -40,6 +40,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   const [shownPath, setShownPath] = useState(pathname)
   if (shownPath !== pathname) { setShownPath(pathname); setOpen(false) }
   const [toConfirm, setToConfirm] = useState<number | null>(null)
+  const [pendingReviews, setPendingReviews] = useState<number | null>(null)
   const [balance, setBalance] = useState<number | null>(null)
   const [days, setDays] = useState<number | null>(null)
   const [company, setCompany] = useState('')
@@ -56,6 +57,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
     { href: '/profit', icon: Coins, label: t('nav.profit') },
     { href: '/offers', icon: Tag, label: t('nav.offers') },
     { href: '/store', icon: Store, label: t('nav.store') },
+    { href: '/avis', icon: Star, label: tx('Avis clients'), badge: 'reviews' },
     { href: '/ai-coach', icon: Bot, label: t('nav.aicoach') },
   ]
   const settings: NavItem[] = [
@@ -107,6 +109,9 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
       const { data: { user } } = await supabase.auth.getUser()
       if (!user || !alive) return
       const since = new Date(Date.now() - 14 * 86_400_000).toISOString()
+      // Customer reviews waiting for the merchant (Lot C; RLS « select own »). No table yet → no badge.
+      void supabase.from('store_reviews').select('id', { count: 'exact', head: true }).eq('tenant_id', user.id).eq('status', 'pending')
+        .then(({ count: n, error }) => { if (alive) setPendingReviews(!error && typeof n === 'number' ? n : null) })
       const [{ data: cr }, { data: tn }, { data: spent }, { count }] = await Promise.all([
         supabase.from('credits').select('balance').eq('tenant_id', user.id).maybeSingle(),
         supabase.from('tenants').select('company_name, name').eq('id', user.id).maybeSingle(),
@@ -161,7 +166,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
       borderRadius: 'var(--radius-control)', fontSize: 13, textDecoration: 'none',
       fontWeight: active ? 600 : 500, color: active ? 'var(--brand)' : 'var(--text)',
     }
-    const badge = item.badge === 'orders' && toConfirm ? toConfirm : null
+    const badge = item.badge === 'orders' && toConfirm ? toConfirm : item.badge === 'reviews' && pendingReviews ? pendingReviews : null
     if (item.soon) return (
       <div key={item.href} aria-disabled style={{ ...base, color: 'var(--text-tertiary)', cursor: 'default' }}>
         <Icon {...ICON} style={{ flexShrink: 0 }} />

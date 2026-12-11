@@ -7,6 +7,8 @@ import { authFetch } from './api-fetch'
 import { API_BASE } from './auth-client'
 import { STORE_ROOT_DOMAIN } from './storefront-host'
 import { ownerUrl } from './store-visits'
+import type { DescriptionDoc } from './rich-description'
+import type { MerchantReview, MerchantReviewInput } from './store-reviews'
 
 // ─── Types (API rows) ────────────────────────────────────────────────────────
 
@@ -60,6 +62,8 @@ export interface Product {
   shipping_fee?: number | null
   /** The store's size guide shown on this product (null = none). */
   size_guide_id?: string | null
+  /** Rich description (Lot C); null/absent = the plain description. */
+  description_doc?: unknown
   store_variants?: Variant[]; variants?: Variant[]; fitments?: Fitment[]
 }
 export interface ProductInput {
@@ -69,6 +73,8 @@ export interface ProductInput {
   shippingFee?: number | null
   /** Size guide of the store; null detaches it. */
   sizeGuideId?: string | null
+  /** Rich description: the API also stores its plain text in description. null = plain text only. */
+  descriptionDoc?: DescriptionDoc | null
 }
 
 /**
@@ -209,6 +215,17 @@ export const storeApi = {
   qualification: () => call<{ qualification: Qualification }>('/store/qualification').then((d) => d.qualification),
   qualify: (a: QualificationAnswer) => call<{ qualification: QualificationSaved }>('/store/qualification', json('POST', a)).then((d) => d.qualification),
   requestActivation: () => call<{ activation: Activation }>('/store/activation', { method: 'POST' }).then((d) => d.activation),
+
+  // Reviews (Lot C). available=false: the SQL of Lot C has not run yet.
+  reviews: (q: { status?: string; productId?: string } = {}) => {
+    const qs = new URLSearchParams(Object.entries(q).filter(([, v]) => v) as Array<[string, string]>).toString()
+    return call<{ reviews: MerchantReview[]; available: boolean }>(`/store/reviews${qs ? `?${qs}` : ''}`)
+  },
+  pendingReviews: () => call<{ count: number }>('/store/reviews/pending-count').then((d) => d.count),
+  createReview: (b: MerchantReviewInput) => call<{ review: MerchantReview }>('/store/reviews', json('POST', b)).then((d) => d.review),
+  updateReview: (id: string, b: MerchantReviewInput) => call<{ review: MerchantReview }>(`/store/reviews/${id}`, json('PATCH', b)).then((d) => d.review),
+  deleteReview: (id: string) => call(`/store/reviews/${id}`, { method: 'DELETE' }),
+  reorderReviews: (productId: string, order: string[]) => call<{ reviews: MerchantReview[] }>('/store/reviews/order', json('PUT', { productId, order })),
 }
 
 // ─── Images: compressed in the browser (the API refuses more than 1 MB) ──────
@@ -427,6 +444,7 @@ export const SECTIONS: Array<{ id: string; label: string; hint: string }> = [
   { id: 'size_guide', label: 'Guide des tailles', hint: 'Aide le client à choisir sa taille' },
   { id: 'how_to_use', label: 'Conseils d’utilisation', hint: 'Comment utiliser le produit' },
   { id: 'banners', label: 'Bannières', hint: 'Images promo entre les sections' },
+  { id: 'reviews', label: 'Avis clients', hint: 'Les derniers avis publiés, avec photos' },
   { id: 'trust', label: 'Confiance', hint: 'Paiement à la livraison, confirmation WhatsApp' },
   { id: 'faq', label: 'Questions fréquentes', hint: 'Livraison, paiement, retours' },
   { id: 'delivery', label: 'Livraison et retours', hint: 'Vos textes de livraison et de retour' },
@@ -444,8 +462,9 @@ export const FILTERS: Array<{ id: string; label: string }> = [
 ]
 /** Sections the Sections step shows for this niche (landing pages have no catalogue sections). */
 export function sectionsFor(profile: StoreProfile, siteType: SiteType) {
-  const allowed = new Set(profileOf(profile).sections)
-  const catalogue = ['categories', 'featured', 'new_arrivals', 'vehicle_search', 'banners']
+  // « Avis clients » (Lot C) is offered to every niche, off until the merchant turns it on.
+  const allowed = new Set([...profileOf(profile).sections, 'reviews'])
+  const catalogue = ['categories', 'featured', 'new_arrivals', 'vehicle_search', 'banners', 'reviews']
   return SECTIONS.filter((s) => allowed.has(s.id) && (siteType !== 'landing' || !catalogue.includes(s.id)))
 }
 export const filtersFor = (profile: StoreProfile) => FILTERS.filter((f) => profileOf(profile).filters.includes(f.id))

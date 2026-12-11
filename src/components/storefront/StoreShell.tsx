@@ -1,5 +1,6 @@
 'use client'
 import type { ReactNode } from 'react'
+import { usePathname } from 'next/navigation'
 import { hasCart, showWhatsappButton, type PublicStore } from '@/lib/storefront'
 import { FONTS_HREF } from '@/lib/store-api'
 import { CartButton, CartDrawer, CartProvider } from './cart'
@@ -21,9 +22,12 @@ export default function StoreShell({ store, base, preview, metaPixelId, shipping
   const l = lookOf(store, base)
   const cart = hasCart(store)
   // base "" = served on <slug>.sellioagency.store (storeBasePath). No id → no pixel component, no script.
-  const pixel = pixelToLoad({ metaPixelId, preview, onStoreHost: base === '' })
+  // The review page (/avis/<token>, Lot C) carries a private token in its URL: no Meta pixel there (its PageView
+  // would send the URL to Meta), and no visit counted.
+  const reviewPage = /\/avis\//.test(usePathname() ?? '')
+  const pixel = !reviewPage && pixelToLoad({ metaPixelId, preview, onStoreHost: base === '' })
   // Anonymous visits: buyers' pages on the store's own address only (never the dashboard host, never a preview).
-  const countVisits = shouldCountVisits({ preview, onStoreHost: base === '' })
+  const countVisits = !reviewPage && shouldCountVisits({ preview, onStoreHost: base === '' })
   return (
     <CityRuleProvider rule={cityRuleOf(shipping)}>
     <CartProvider slug={store.slug} enabled={cart}>
