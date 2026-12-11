@@ -14,6 +14,8 @@ import { priceView, type PriceView } from '@/lib/store-price'
 import { colorOptionOf, swatchColors } from '@/lib/store-colors'
 import { announcementHref, announcementOf, socialLinks, socialOf, type SocialNetwork } from '@/lib/store-extras'
 import Swatch from './Swatch'
+import Stars from './Stars'
+import { fmtRating, ratingOf, reviewsCountLabel } from '@/lib/store-reviews'
 import { BLOCK_TITLES, SIZE_GUIDE_SECTION_ID, benefitItems, howToUseTips, sizeGuideHelp, sizeGuideIntro } from '@/lib/store-blocks'
 import {
   colorsOf, fmtDh, profileIdOf, sizeGuideRowIndex, themeOf, waLink,
@@ -117,9 +119,22 @@ export function ProductCard({ l, p }: { l: Look; p: PublicProduct }) {
       <Img l={l} src={p.images?.[0]} ratio={l.theme === 'elegance' ? '4 / 5' : '1 / 1'} alt={p.name} />
       {soldOut && <span style={{ position: 'absolute', top: 12, left: 12, fontSize: 11, fontWeight: 700, padding: '4px 8px', borderRadius: 999, background: l.s.text, color: l.s.onText }}>Épuisé</span>}
       <div style={{ fontSize: 14, fontWeight: l.theme === 'elegance' ? 400 : 600, marginTop: 10, lineHeight: 1.3, overflow: 'hidden', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical' }}>{p.name}</div>
+      <CardRating p={p} center={l.theme === 'elegance'} />
       <div style={{ marginTop: 4 }}><Price l={l} v={view} size={15} /></div>
       <CardSwatches l={l} p={p} />
     </Link>
+  )
+}
+
+/** Stars + count of the published reviews on a card (Lot C). Nothing without a review. */
+function CardRating({ p, center }: { p: PublicProduct; center: boolean }) {
+  const r = ratingOf(p.rating)
+  if (!r) return null
+  return (
+    <div aria-label={`Note ${fmtRating(r.avg)} sur 5, ${reviewsCountLabel(r.count)}`} style={{ display: 'flex', alignItems: 'center', gap: 5, marginTop: 4, fontSize: 12, justifyContent: center ? 'center' : 'flex-start' }}>
+      <Stars value={r.avg} size={13} label="" />
+      <span style={{ opacity: 0.7 }}>({r.count})</span>
+    </div>
   )
 }
 
@@ -575,6 +590,11 @@ export function StoreStyles({ l }: { l: Look }) {
       /* minmax(0, …): a column never grows to its content's min-content (the photo strip scrolls inside instead of widening the page). */
       .sf-product { display: grid; gap: 32px; grid-template-columns: minmax(0, 1fr); }
       @media (min-width: 880px) { .sf-product { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); align-items: start; } }
+      /* Reviews (Lot C): summary beside the list on desktop, stacked on mobile. */
+      .sf-reviews { display: grid; gap: 24px; grid-template-columns: minmax(0, 1fr); }
+      @media (min-width: 880px) { .sf-reviews { grid-template-columns: 240px minmax(0, 1fr); gap: 40px; } }
+      .sf-review-grid { display: grid; gap: 14px; grid-template-columns: minmax(0, 1fr); }
+      @media (min-width: 720px) { .sf-review-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
       /* Mobile order bar (StickyOrderBar): room under the content, WhatsApp button above the bar while it shows. */
       .sf-sticky { display: none; }
       .sf-wa { transition: bottom .2s ease; }

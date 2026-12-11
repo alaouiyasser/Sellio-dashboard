@@ -43,7 +43,9 @@ test('pixel OFF: no fbq, no script, every event is a no-op and the order body ge
 
 test('StoreShell renders the pixel only through pixelToLoad (no id → no component, no script)', () => {
   const shell = readFileSync(new URL('../src/components/storefront/StoreShell.tsx', import.meta.url), 'utf8')
-  assert.match(shell, /const pixel = pixelToLoad\(\{ metaPixelId, preview, onStoreHost: base === '' \}\)/)
+  // never on the review page (/avis/<token>): its URL holds a private token (Lot C)
+  assert.match(shell, /const pixel = !reviewPage && pixelToLoad\(\{ metaPixelId, preview, onStoreHost: base === '' \}\)/)
+  assert.match(shell, /const reviewPage = \/\\\/avis\\\/\/\.test\(usePathname\(\) \?\? ''\)/)
   assert.match(shell, /\{pixel && <MetaPixel pixelId=\{pixel\} \/>\}/)
   assert.equal((shell.match(/<MetaPixel\b/g) ?? []).length, 1)
 })

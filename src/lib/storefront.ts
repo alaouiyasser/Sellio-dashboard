@@ -6,6 +6,7 @@ import {
   type Colors, type OptionDef, type SiteType, type StoreProfile, type ThemeId,
 } from './store-api'
 import { matchesSearch, searchKey } from './store-extras'
+import type { HomeReview, PublicReview } from './store-reviews'
 export { searchKey }
 
 // ─── API shapes (GET /s/:slug, GET /s/:slug/products/:productSlug) ───────────
@@ -38,11 +39,16 @@ export interface PublicProduct {
   size_guide?: PublicSizeGuide | null
   /** Not selected by the public API today; « Nouveautés » shows only when it is. */
   created_at?: string | null
+  /** Rich description (Lot C), read through normalizeDoc(); null/absent = the plain description, as before. */
+  description_doc?: unknown
+  /** Published reviews of the product (Lot C), read through ratingOf(); null/absent = no review. */
+  rating?: unknown
 }
 /** metaPixelId: the merchant's Meta pixel, present only when it is ON (API: modules/meta-pixel). */
 /** shipping: present only when the merchant delivers to the zones' cities only (cityRuleOf, lib/store-extras.ts). */
-export interface StorePageData { store: PublicStore; categories: PublicCategory[]; products: PublicProduct[]; preview: boolean; metaPixelId?: string; shipping?: unknown }
-export interface ProductPageData { store: PublicStore; product: PublicProduct; preview: boolean; metaPixelId?: string; shipping?: unknown }
+/** reviews: « Avis clients » home section (Lot C), only when the section is on; absent from an older API. */
+export interface StorePageData { store: PublicStore; categories: PublicCategory[]; products: PublicProduct[]; preview: boolean; metaPixelId?: string; shipping?: unknown; reviews?: HomeReview[]; firstProductReviews?: PublicReview[] }
+export interface ProductPageData { store: PublicStore; product: PublicProduct; preview: boolean; metaPixelId?: string; shipping?: unknown; reviews?: PublicReview[] }
 
 // ─── Look ────────────────────────────────────────────────────────────────────
 
@@ -90,13 +96,14 @@ export function enabledFilters(store: PublicStore): string[] {
  * whatsapp_button is a floating button, not a block: it is not in this list (see enabledSections).
  */
 const HOME_ORDER = [
-  'hero', 'vehicle_search', 'categories', 'featured', 'new_arrivals', 'catalog', 'banners',
+  'hero', 'vehicle_search', 'categories', 'featured', 'new_arrivals', 'catalog', 'banners', 'reviews',
   'benefits', 'how_it_works', 'size_guide', 'how_to_use', 'delivery', 'trust', 'faq', 'footer',
 ] as const
+// product_reviews: the product's published reviews (Lot C). Not a merchant section: shown whenever there are some.
 const LANDING_ORDER = [
-  'product', 'gallery', 'benefits', 'size_guide', 'how_to_use', 'order', 'how_it_works', 'delivery', 'trust', 'faq', 'footer',
+  'product', 'gallery', 'product_reviews', 'benefits', 'size_guide', 'how_to_use', 'order', 'how_it_works', 'delivery', 'trust', 'faq', 'footer',
 ] as const
-const PRODUCT_ORDER = ['product', 'size_guide', 'how_to_use', 'benefits', 'how_it_works', 'delivery', 'trust', 'faq', 'footer'] as const
+const PRODUCT_ORDER = ['product', 'product_reviews', 'size_guide', 'how_to_use', 'benefits', 'how_it_works', 'delivery', 'trust', 'faq', 'footer'] as const
 
 export type PageBlock = (typeof HOME_ORDER)[number] | (typeof LANDING_ORDER)[number] | (typeof PRODUCT_ORDER)[number]
 
@@ -107,7 +114,7 @@ export type PageBlock = (typeof HOME_ORDER)[number] | (typeof LANDING_ORDER)[num
  */
 function landingBlocks(store: PublicStore): PageBlock[] {
   const on = enabledSections(store)
-  return LANDING_ORDER.filter((b) => b === 'product' || b === 'order' || on.has(b))
+  return LANDING_ORDER.filter((b) => b === 'product' || b === 'order' || b === 'product_reviews' || on.has(b))
 }
 
 /** Ordered blocks of the store's home page (boutique / both: catalogue; landing: first product's landing). */
@@ -121,7 +128,7 @@ export function homeBlocks(store: PublicStore): PageBlock[] {
 export function productBlocks(store: PublicStore): PageBlock[] {
   if (hasDirectOrder(store)) return landingBlocks(store)
   const on = enabledSections(store)
-  return PRODUCT_ORDER.filter((b) => b === 'product' || on.has(b))
+  return PRODUCT_ORDER.filter((b) => b === 'product' || b === 'product_reviews' || on.has(b))
 }
 
 export const showWhatsappButton = (store: PublicStore) => enabledSections(store).has('whatsapp_button') && !!waNumber(store.whatsapp)

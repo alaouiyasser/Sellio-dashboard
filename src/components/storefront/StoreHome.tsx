@@ -15,6 +15,7 @@ import {
   SizeGuide, Trust, ghostBtnStyle, lookOf, type Look,
 } from './kit'
 import ProductView from './ProductView'
+import { HomeReviews } from './Reviews'
 import { BLOCK_TITLES } from '@/lib/store-blocks'
 
 export default function StoreHome({ data, base }: { data: StorePageData; base: string }) {
@@ -23,7 +24,7 @@ export default function StoreHome({ data, base }: { data: StorePageData; base: s
   if (siteTypeOf(store) === 'landing') {
     const first = byMerchantOrder(products)[0]
     if (!first) return <Empty l={l} text="Le produit de cette page arrive bientôt." />
-    return <ProductView store={store} product={first} base={base} preview={preview} />
+    return <ProductView store={store} product={first} base={base} preview={preview} reviews={data.firstProductReviews} />
   }
   return <BoutiqueHome data={data} l={l} />
 }
@@ -60,6 +61,7 @@ function BoutiqueHome({ data, l }: { data: StorePageData; l: Look }) {
       case 'new_arrivals': return <ProductRow key={b} l={l} id="nouveautes" title={BLOCK_TITLES.new_arrivals} products={fresh} />
       case 'catalog': return <Catalog key={b} l={l} data={data} f={f} setF={setF} facets={facets} shown={shown} tops={tops} />
       case 'banners': return <Banners key={b} l={l} categories={tops} onSelect={pickCategory} />
+      case 'reviews': return <HomeReviews key={b} l={l} reviews={data.reviews} />
       case 'benefits': return <Benefits key={b} l={l} />
       case 'how_it_works': return <HowItWorks key={b} l={l} />
       case 'size_guide': return <SizeGuide key={b} l={l} />

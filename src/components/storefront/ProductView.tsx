@@ -16,12 +16,15 @@ import { SizeGuideLink } from './SizeGuideModal'
 import StickyOrderBar, { CTA_ATTR } from './StickyOrderBar'
 import { SIZE_GUIDE_SECTION_ID } from '@/lib/store-blocks'
 import { productEvent, track } from '@/lib/meta-pixel'
+import RichDescription from './RichDescription'
+import { ProductReviews, RatingLine } from './Reviews'
+import type { PublicReview } from '@/lib/store-reviews'
 import {
   Benefits, Block, Delivery, Faq, Footer, Gallery, HowItWorks, HowToUse, Img, Price, SizeGuide, Trust,
   btnStyle, ghostBtnStyle, lookOf, priceOf, type Look,
 } from './kit'
 
-export default function ProductView({ store, product: p, base, preview }: { store: PublicStore; product: PublicProduct; base: string; preview: boolean }) {
+export default function ProductView({ store, product: p, base, preview, reviews }: { store: PublicStore; product: PublicProduct; base: string; preview: boolean; reviews?: PublicReview[] }) {
   const l = lookOf(store, base)
   const cart = useCart()
   const defs = useMemo(() => (p.option_defs ?? []).filter((d) => d.values.length > 0), [p])
@@ -102,6 +105,7 @@ export default function ProductView({ store, product: p, base, preview }: { stor
   const title = (
     <>
       <h1 style={{ fontSize: l.theme === 'impact' ? 30 : 26, fontWeight: l.theme === 'elegance' ? 400 : 800, lineHeight: 1.2, margin: '0 0 10px', textTransform: l.theme === 'impact' ? 'uppercase' : 'none', fontStyle: l.theme === 'elegance' ? 'italic' : 'normal' }}>{p.name}</h1>
+      {(reviews?.length ?? 0) > 0 && <div style={{ margin: '-2px 0 10px' }}><RatingLine rating={p.rating} href="#avis" /></div>}
       <div style={{ marginBottom: 14 }}><Price l={l} v={priceView(p, variant?.price)} size={22} /></div>
       <Countdown l={l} endsAt={p.countdown_ends_at} />
     </>
@@ -173,15 +177,15 @@ export default function ProductView({ store, product: p, base, preview }: { stor
     </button>
   )
 
-  const description = p.description?.trim() && (
-    <div style={{ lineHeight: 1.7, whiteSpace: 'pre-line', opacity: 0.92 }}>{p.description}</div>
-  )
+  // Rich description (Lot C) when the merchant wrote one; otherwise the plain text exactly as before.
+  const hasDescription = !!p.description?.trim() || !!p.description_doc
+  const description = hasDescription && <RichDescription doc={p.description_doc} text={p.description} />
 
   // ─── Blocks ────────────────────────────────────────────────────────────────
   const render = (b: PageBlock) => {
     switch (b) {
       case 'product':
-        if (landing && on.has('hero')) return <LandingHero key={b} l={l} p={p} chosenPrice={variant?.price} image={mainImage} />
+        if (landing && on.has('hero')) return <LandingHero key={b} l={l} p={p} chosenPrice={variant?.price} image={mainImage} hasReviews={(reviews?.length ?? 0) > 0} />
         return (
           <Block key={b} l={l} id="produit">
             <div className="sf-product">
@@ -217,6 +221,7 @@ export default function ProductView({ store, product: p, base, preview }: { stor
         return <SizeGuide key={b} l={l} sizes={sizes} />
       }
       case 'how_to_use': return <HowToUse key={b} l={l} />
+      case 'product_reviews': return <ProductReviews key={b} l={l} rating={p.rating} reviews={reviews} />
       case 'benefits': return <Benefits key={b} l={l} />
       case 'how_it_works': return <HowItWorks key={b} l={l} />
       case 'delivery': return <Delivery key={b} l={l} />
@@ -244,7 +249,7 @@ export default function ProductView({ store, product: p, base, preview }: { stor
 }
 
 /** Landing hero band (theme look of the wizard preview): name, price, photo, « Commander ». */
-function LandingHero({ l, p, chosenPrice, image }: { l: Look; p: PublicProduct; chosenPrice?: number; image: string | null }) {
+function LandingHero({ l, p, chosenPrice, image, hasReviews }: { l: Look; p: PublicProduct; chosenPrice?: number; image: string | null; hasReviews: boolean }) {
   const { c, s, t, theme } = l
   const bg = theme === 'impact' ? c.primary : theme === 'essentiel' ? c.secondary : c.background
   const fg = theme === 'impact' ? s.onPrimary : theme === 'essentiel' ? s.textOnSecondary : s.text
@@ -257,6 +262,7 @@ function LandingHero({ l, p, chosenPrice, image }: { l: Look; p: PublicProduct; 
             fontSize: `clamp(${Math.round(t.h1 * 0.7)}px, 5vw, ${t.h1}px)`, fontWeight: theme === 'elegance' ? 400 : 900, lineHeight: 1.1, margin: '0 0 14px',
             fontStyle: theme === 'elegance' ? 'italic' : 'normal', textTransform: theme === 'impact' ? 'uppercase' : 'none',
           }}>{p.name}</h1>
+          {hasReviews && <div style={{ margin: '-4px 0 12px' }}><RatingLine rating={p.rating} size={15} href="#avis" /></div>}
           <div style={{ marginBottom: 12 }}><Price l={l} v={priceView(p, chosenPrice)} size={26} fg={fg} /></div>
           <div style={{ marginBottom: 20 }}><Countdown l={l} endsAt={p.countdown_ends_at} color={fg} /></div>
           <a href="#commander" {...{ [CTA_ATTR]: '' }} style={btnStyle(l)}>Commander — paiement à la livraison</a>
