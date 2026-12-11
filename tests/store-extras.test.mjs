@@ -3,7 +3,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
-  announcementHref, announcementOf, cityRuleOf, freeShippingProgress, matchesSearch, parseSummary, searchKey,
+  announcementHref, announcementOf, cityRuleOf, freeItemsLeft, freeShippingProgress, matchesSearch, parseSummary, searchKey,
   socialLinks, socialOf, socialUrlFromInput, summaryKey, SUMMARY_MAX_AGE_MS,
 } from '../src/lib/store-extras.ts'
 
@@ -67,4 +67,14 @@ test('thank-you summary: this store only, recent, well-formed; anything else →
   assert.equal(parseSummary('{not json', 'azn', now), null)
   assert.equal(parseSummary(null, 'azn', now), null)
   assert.equal(parseSummary(JSON.stringify({ ...ok, lines: [{ name: 'x', quantity: 'a', total: 1 }, { ...ok.lines[0], image: 'javascript:x' }] }), 'azn', now)?.lines.map((l) => l.image).join(), '')
+})
+
+test('free delivery from N products: how many units are left, only when the rule is on and delivery not already free', () => {
+  assert.equal(freeItemsLeft({ freeMinItems: 3, items: 1, freeShipping: false }), 2)
+  assert.equal(freeItemsLeft({ freeMinItems: 2, items: 1, freeShipping: false }), 1)
+  assert.equal(freeItemsLeft({ freeMinItems: 2, items: 2, freeShipping: true }), null)
+  assert.equal(freeItemsLeft({ freeMinItems: 3, items: 1, freeShipping: true }), null)     // already free (product, city…)
+  assert.equal(freeItemsLeft({ freeMinItems: null, items: 1, freeShipping: false }), null)
+  assert.equal(freeItemsLeft({ items: 1, freeShipping: false }), null)                       // older API
+  assert.equal(freeItemsLeft(null), null)
 })

@@ -8,7 +8,8 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { Check, ImagePlus, Loader2, Pencil, Star, Plus, Sparkles, Trash2, X } from 'lucide-react'
 import {
-  combinations, comboKey, isColorOption, profileOf, storeApi, type Category, type OptionDef, type Product, type SizeGuide, type StoreProfile,
+  combinations, comboKey, isColorOption, productShippingMode, profileOf, storeApi,
+  type Category, type OptionDef, type Product, type ShippingMode, type SizeGuide, type StoreProfile,
 } from '@/lib/store-api'
 import { isSizeOption } from '@/lib/storefront'
 import SizeGuideEditor from './SizeGuideEditor'
@@ -25,6 +26,15 @@ interface Row { sold: boolean; price: string; stock: string; sku: string }
 interface FitRow { make: string; model: string; yearFrom: string; yearTo: string }
 
 const num = (s: string) => Number(String(s).replace(',', '.').trim())
+
+/** What each delivery mode means for the buyer (French source; translated by tx). */
+const SHIP_HELP: Record<ShippingMode, string> = {
+  store: 'Le frais de la ville du client, sinon votre frais par défaut (Ma boutique → Livraison).',
+  custom: 'Ce produit a son propre frais de livraison, quelle que soit la ville.',
+  surcharge: 'Pour un produit lourd ou volumineux : le frais de la boutique plus ce supplément.',
+  free: 'Le client ne paie pas de livraison pour ce produit. La page produit affiche « Livraison gratuite ».',
+  included: 'Votre prix couvre déjà la livraison : le client ne paie rien en plus. La page produit affiche « Livraison incluse ».',
+}
 
 export default function ProductEditor({ productId, initialCategoryId = '', requireCategory = true, profile, categories, onSaved, onClose }: {
   productId: string | null; initialCategoryId?: string; requireCategory?: boolean; profile: StoreProfile; categories: Category[]
@@ -45,7 +55,9 @@ export default function ProductEditor({ productId, initialCategoryId = '', requi
   const [docDirty, setDocDirty] = useState(false)
   const [price, setPrice] = useState('')
   const [compareAt, setCompareAt] = useState('')
-  const [surcharge, setSurcharge] = useState('')
+  // Delivery of this product inside the order's ONE fee (see ShippingMode); shipFee for custom / surcharge only.
+  const [shipMode, setShipMode] = useState<ShippingMode>('store')
+  const [shipFee, setShipFee] = useState('')
   const [images, setImages] = useState<string[]>([])
   const [categoryId, setCategoryId] = useState<string>(initialCategoryId)
   const [options, setOptions] = useState<OptionDef[]>([])
@@ -67,7 +79,7 @@ export default function ProductEditor({ productId, initialCategoryId = '', requi
     storeApi.product(productId).then((p) => {
       setName(p.name); setDescription(p.description ?? ''); setPrice(String(p.price ?? ''))
       setDoc(normalizeDoc(p.description_doc) ?? plainToDoc(p.description)); setDocKey((k) => k + 1); setDocDirty(false)
-      setCompareAt(p.compare_at_price ? String(p.compare_at_price) : ''); setSurcharge(p.shipping_fee != null ? String(p.shipping_fee) : ''); setImages(p.images ?? []); setCategoryId(p.category_id ?? initialCategoryId)
+      setCompareAt(p.compare_at_price ? String(p.compare_at_price) : ''); setShipMode(productShippingMode(p)); setShipFee(p.shipping_fee != null ? String(p.shipping_fee) : ''); setImages(p.images ?? []); setCategoryId(p.category_id ?? initialCategoryId)
       const defs = p.option_defs ?? []
       setOptions(defs)
       const r: Record<string, Row> = {}
@@ -205,7 +217,10 @@ export default function ProductEditor({ productId, initialCategoryId = '', requi
     if (requireCategory && !categories.some((c) => c.id === categoryId)) { toast.error(tx('Choisissez la catégorie du produit')); return }
     if (!(num(price) > 0)) { toast.error(tx('Indiquez le prix')); return }
     if (compareAt.trim() && !(num(compareAt) > num(price))) { toast.error(tx('L’ancien prix doit être plus élevé que le prix')); return }
-    if (surcharge.trim() && !(num(surcharge) >= 0)) { toast.error(tx('Supplément de livraison invalide')); return }
+    const withFee = shipMode === 'custom' || shipMode === 'surcharge'
+    if (withFee && !(shipFee.trim() !== '' && num(shipFee) >= 0)) {
+      toast.error(tx(shipMode === 'custom' ? 'Indiquez les frais de livraison du produit' : 'Supplément de livraison invalide')); return
+    }
     const empty = options.find((o) => !o.values.length)
     if (empty) { toast.error(tx('Option « {0} » : choisissez au moins une valeur', [empty.name])); return }
     if (tooMany) { toast.error(tx('{0} combinaisons au maximum : retirez des valeurs', [MAX_VARIANTS])); return }
@@ -222,7 +237,7 @@ export default function ProductEditor({ productId, initialCategoryId = '', requi
     try {
       const body = {
         name: name.trim(), ...descriptionFields(), images, options: pruneOptionExtras(options, images), price: num(price),
-        compareAtPrice: compareAt.trim() ? num(compareAt) : null, shippingFee: surcharge.trim() ? num(surcharge) : null, categoryId: categoryId || null, status: 'active' as const,
+        compareAtPrice: compareAt.trim() ? num(compareAt) : null, shippingMode: shipMode, shippingFee: withFee ? num(shipFee) : null, categoryId: categoryId || null, status: 'active' as const,
         // Without a size option the buyer never sees the guide: it is detached. Not sent when the guides could not be loaded.
         ...(guides !== null && { sizeGuideId: sizeOption && sizeGuideId ? sizeGuideId : null }),
       }
@@ -287,9 +302,22 @@ export default function ProductEditor({ productId, initialCategoryId = '', requi
           <input inputMode="decimal" value={compareAt} onChange={(e) => setCompareAt(e.target.value)} style={input} />
         </div>
         <div style={{ gridColumn: '1 / -1' }}>
-          <span style={label}>{tx('Supplément de livraison (DH, facultatif)')}</span>
-          <input inputMode="decimal" value={surcharge} onChange={(e) => setSurcharge(e.target.value)} style={input} placeholder="0" />
-          <p style={{ ...muted, marginTop: 4, fontSize: 12 }}>{tx('Pour un produit lourd ou volumineux : ajouté aux frais de livraison de la commande (si plusieurs produits ont un supplément, seul le plus élevé compte).')}</p>
+          <span style={label}>{tx('Livraison de ce produit')}</span>
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+            <select value={shipMode} onChange={(e) => setShipMode(e.target.value as ShippingMode)} aria-label={tx('Livraison de ce produit')} style={{ ...input, flex: '1 1 240px', width: 'auto' }}>
+              <option value="store">{tx('Frais de la boutique')}</option>
+              <option value="custom">{tx('Frais propres à ce produit')}</option>
+              <option value="surcharge">{tx('Frais de la boutique + supplément')}</option>
+              <option value="free">{tx('Livraison gratuite')}</option>
+              <option value="included">{tx('Livraison incluse dans le prix')}</option>
+            </select>
+            {(shipMode === 'custom' || shipMode === 'surcharge') && (
+              <input inputMode="decimal" value={shipFee} onChange={(e) => setShipFee(e.target.value)} placeholder="DH"
+                aria-label={tx(shipMode === 'custom' ? 'Frais de livraison du produit (DH)' : 'Supplément de livraison (DH)')} style={{ ...input, flex: '0 1 130px', width: 'auto' }} />
+            )}
+          </div>
+          <p style={{ ...muted, marginTop: 4, fontSize: 12 }}>{tx(SHIP_HELP[shipMode])}</p>
+          <p style={{ ...muted, marginTop: 2, fontSize: 12 }}>{tx('Une commande paie une seule livraison : la plus élevée de ses produits. Les règles de livraison gratuite de la boutique s’appliquent aussi.')}</p>
         </div>
         {(requireCategory || tops.length > 0) && (
           <div>

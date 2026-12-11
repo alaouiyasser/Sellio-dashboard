@@ -1,13 +1,13 @@
 'use client'
-// Delivery fees of the store: default fee, free-delivery threshold, fee per city (zones).
-// Saved on its own (PUT /store/shipping), not with the wizard's draft. Cities come from the closed list
-// of the API (the same one the buyer picks from): no free text. The surcharge of a heavy product is set
-// in the product editor.
+// Delivery fees of the store: default fee, fee per city (zones, « Gratuite » = 0), and the free-delivery rules
+// (order amount, number of products, product price). Saved on its own (PUT /store/shipping), not with the wizard's
+// draft. Cities come from the closed list of the API (the same one the buyer picks from): no free text. Each
+// product's delivery mode (store fee, own fee, supplement, free, included) is set in the product editor.
 import { useEffect, useMemo, useState } from 'react'
 import { Loader2, Plus, Save, Trash2 } from 'lucide-react'
 import { toast } from 'sonner'
 import { tx } from '@/lib/i18n'
-import { storeApi, type ShippingSettings as Settings } from '@/lib/store-api'
+import { FREE_MIN_ITEMS_MAX, storeApi, type ShippingSettings as Settings } from '@/lib/store-api'
 import { searchCities, type ShippingCity } from '@/lib/storefront'
 import { loadCities } from '@/components/storefront/CityField'
 import { btn, card, h2, input, label, muted } from './ui'
@@ -29,8 +29,14 @@ export default function ShippingSettings() {
   const [saving, setSaving] = useState(false)
   // « Livrer uniquement aux villes de mes zones » = acceptOtherCities false. Absent (older API) = off.
   const [zonesOnly, setZonesOnly] = useState(false)
+  // Free delivery from N products / for a product priced ≥ X DH. Hidden while the API does not know them (undefined).
+  const [minItems, setMinItems] = useState('')
+  const [minPrice, setMinPrice] = useState('')
 
-  const apply = (s: Settings) => { setLoaded(s); setFee(text(s.shippingFee)); setThreshold(text(s.freeShippingThreshold)); setZones(toRows(s)); setZonesOnly(s.acceptOtherCities === false) }
+  const apply = (s: Settings) => {
+    setLoaded(s); setFee(text(s.shippingFee)); setThreshold(text(s.freeShippingThreshold)); setZones(toRows(s)); setZonesOnly(s.acceptOtherCities === false)
+    setMinItems(text(s.freeMinItems)); setMinPrice(text(s.freeMinProductPrice))
+  }
   useEffect(() => {
     storeApi.shipping().then(apply).catch(() => setError(true))
     loadCities().then(setCities).catch(() => { /* zones cannot be added without the list; the rest works */ })
@@ -42,8 +48,12 @@ export default function ShippingSettings() {
   if (!loaded) return <div style={card}><Loader2 size={16} className="animate-spin" /></div>
 
   const zonesOnlyChanged = zonesOnly !== (loaded.acceptOtherCities === false)
-  const dirty = fee !== text(loaded.shippingFee) || threshold !== text(loaded.freeShippingThreshold) || JSON.stringify(zones) !== JSON.stringify(toRows(loaded)) || zonesOnlyChanged
-  const configured = num(fee) > 0 || threshold.trim() !== '' || zones.length > 0
+  const rulesKnown = loaded.freeMinItems !== undefined
+  const minItemsChanged = rulesKnown && minItems !== text(loaded.freeMinItems)
+  const minPriceChanged = rulesKnown && minPrice !== text(loaded.freeMinProductPrice)
+  const dirty = fee !== text(loaded.shippingFee) || threshold !== text(loaded.freeShippingThreshold) || JSON.stringify(zones) !== JSON.stringify(toRows(loaded))
+    || zonesOnlyChanged || minItemsChanged || minPriceChanged
+  const configured = num(fee) > 0 || threshold.trim() !== '' || zones.length > 0 || minItems.trim() !== '' || minPrice.trim() !== ''
 
   async function save() {
     if (fee.trim() !== '' && !validFee(fee)) { toast.error(tx('Frais par défaut invalides')); return }
@@ -51,6 +61,11 @@ export default function ShippingSettings() {
     if (zones.length && !validFee(fee)) { toast.error(tx('Indiquez le frais par défaut (0 si la livraison est gratuite dans les autres villes)')); return }
     const bad = zones.find((z) => !validFee(z.fee))
     if (bad) { toast.error(tx('Indiquez le frais pour {0}', [bad.cityName])); return }
+    const n = num(minItems)
+    if (minItems.trim() !== '' && !(Number.isInteger(n) && n >= 2 && n <= FREE_MIN_ITEMS_MAX)) {
+      toast.error(tx('Livraison gratuite à partir de : un nombre de produits entre 2 et {0}', [FREE_MIN_ITEMS_MAX])); return
+    }
+    if (minPrice.trim() !== '' && !(num(minPrice) > 0)) { toast.error(tx('Prix du produit pour la livraison gratuite : plus de 0 DH')); return }
     setSaving(true)
     try {
       const saved = await storeApi.updateShipping({
@@ -60,6 +75,8 @@ export default function ShippingSettings() {
         zones: zones.map((z) => ({ cityKey: z.cityKey, cityName: z.cityName, fee: num(z.fee) })),
         // Only when changed: before its SQL runs the API cannot store it, and the fees must still save.
         ...(zonesOnlyChanged && { acceptOtherCities: !zonesOnly }),
+        ...(minItemsChanged && { freeMinItems: minItems.trim() === '' ? null : num(minItems) }),
+        ...(minPriceChanged && { freeMinProductPrice: minPrice.trim() === '' ? null : num(minPrice) }),
       })
       apply(saved)
       toast.success(tx('Frais de livraison enregistrés'))
@@ -72,7 +89,7 @@ export default function ShippingSettings() {
     <div style={card}>
       <h2 style={h2}>{tx('Frais de livraison')}</h2>
       <p style={{ ...muted, marginBottom: 14 }}>
-        {tx('Le client voit les frais avant de commander. Total = frais de sa ville (sinon frais par défaut) + supplément du produit le plus lourd.')}
+        {tx('Le client voit les frais avant de commander et paie une seule livraison par commande : le frais de sa ville (sinon le frais par défaut), ou le plus élevé de ses produits si un produit a son propre mode de livraison.')}
       </p>
       {!configured && (
         <p style={{ ...muted, marginBottom: 14, color: 'var(--warning)' }}>{tx('Aucune livraison configurée : vos clients ne voient aucun frais. Indiquez 0 pour afficher « Livraison gratuite ».')}</p>
@@ -87,16 +104,33 @@ export default function ShippingSettings() {
           <span style={label}>{tx('Livraison gratuite à partir de (DH, facultatif)')}</span>
           <input inputMode="decimal" value={threshold} onChange={(e) => setThreshold(e.target.value)} style={input} placeholder="500" />
         </div>
+        {rulesKnown && (
+          <div>
+            <span style={label}>{tx('Livraison gratuite à partir de (produits, facultatif)')}</span>
+            <input inputMode="numeric" value={minItems} onChange={(e) => setMinItems(e.target.value)} style={input} placeholder="2" />
+            <p style={{ ...muted, marginTop: 4, fontSize: 12 }}>{tx('Nombre d’articles dans la commande (2 fois le même produit compte 2).')}</p>
+          </div>
+        )}
+        {rulesKnown && (
+          <div>
+            <span style={label}>{tx('Livraison gratuite pour un produit à partir de (DH, facultatif)')}</span>
+            <input inputMode="decimal" value={minPrice} onChange={(e) => setMinPrice(e.target.value)} style={input} placeholder="400" />
+            <p style={{ ...muted, marginTop: 4, fontSize: 12 }}>{tx('Un produit à ce prix ou plus est livré gratuitement. Un produit moins cher dans la même commande paie sa livraison.')}</p>
+          </div>
+        )}
       </div>
 
       <div style={{ marginTop: 20 }}>
         <span style={label}>{tx('Frais par ville (facultatif)')}</span>
-        <p style={{ ...muted, marginBottom: 10, fontSize: 12 }}>{tx('Remplace le frais par défaut pour cette ville. Les autres villes gardent le frais par défaut.')}</p>
+        <p style={{ ...muted, marginBottom: 10, fontSize: 12 }}>{tx('Remplace le frais par défaut pour cette ville. Les autres villes gardent le frais par défaut. « Gratuite » met la livraison à 0 dans cette ville.')}</p>
         {zones.map((z, i) => (
           <div key={z.cityKey} style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
             <span style={{ flex: 1, fontSize: 14, fontWeight: 600, color: 'var(--text)' }}>{z.cityName}</span>
             <input inputMode="decimal" aria-label={tx('Frais pour {0}', [z.cityName])} value={z.fee} placeholder="DH"
               onChange={(e) => setZones((zs) => zs.map((x, j) => (j === i ? { ...x, fee: e.target.value } : x)))} style={{ ...input, width: 110 }} />
+            {validFee(z.fee) && num(z.fee) === 0
+              ? <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--success)', minWidth: 64, textAlign: 'center' }}>{tx('Gratuite')}</span>
+              : <button type="button" onClick={() => setZones((zs) => zs.map((x, j) => (j === i ? { ...x, fee: '0' } : x)))} style={{ ...btn('ghost'), minWidth: 64 }}>{tx('Gratuite')}</button>}
             <button type="button" aria-label={tx('Retirer {0}', [z.cityName])} onClick={() => setZones((zs) => zs.filter((_, j) => j !== i))} style={btn('ghost')}><Trash2 size={14} /></button>
           </div>
         ))}

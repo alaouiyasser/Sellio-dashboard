@@ -13,7 +13,7 @@ import {
 } from '@/lib/storefront'
 import { Img, btnStyle, type Look } from './kit'
 import { CITY_NOT_DELIVERED, CityField, EMPTY_CITY, useCityRule, type CityValue } from './CityField'
-import { freeShippingProgress, summaryKey, type OrderSummary } from '@/lib/store-extras'
+import { freeItemsLeft, freeShippingProgress, summaryKey, type OrderSummary } from '@/lib/store-extras'
 import { orderAttribution, productEvent, track, trackPurchase } from '@/lib/meta-pixel'
 
 export interface CartLine {
@@ -185,10 +185,13 @@ function saveSummary(slug: string, summary: Omit<OrderSummary, 'storeSlug' | 'at
   try { sessionStorage.setItem(summaryKey(slug), JSON.stringify({ ...summary, storeSlug: slug, at: Date.now() })) } catch { /* no summary */ }
 }
 
-/** « Plus que X DH pour la livraison gratuite » / « Livraison gratuite »: only when the merchant set a threshold. */
-function FreeShippingBar({ l, threshold, subtotal }: { l: Look; threshold: number | null; subtotal: number }) {
+/**
+ * « Plus que X DH pour la livraison gratuite » / « Livraison gratuite »: only when the merchant set a threshold.
+ * Delivery already free by another rule (products, city, number of products): no « Plus que » that would say otherwise.
+ */
+function FreeShippingBar({ l, threshold, subtotal, free }: { l: Look; threshold: number | null; subtotal: number; free: boolean }) {
   const p = freeShippingProgress(threshold, subtotal)
-  if (!p) return null
+  if (!p || (free && p.state === 'left')) return null
   const reached = p.state === 'reached'
   return (
     <div aria-live="polite" style={{ display: 'grid', gap: 7, padding: '11px 13px', borderRadius: Math.max(l.t.radius, 6), background: l.c.secondary, color: l.s.textOnSecondary, fontSize: 13.5 }}>
@@ -320,7 +323,13 @@ export function OrderForm({ l, preview, lines, total, onDone, slug, contentIds =
   )
   return (
     <form onSubmit={submit} onFocus={startCheckout} onInput={startCheckout} noValidate style={{ display: 'grid', gap: 12 }}>
-      {quote && <FreeShippingBar l={l} threshold={quote.freeThreshold} subtotal={quote.subtotal} />}
+      {quote && <FreeShippingBar l={l} threshold={quote.freeThreshold} subtotal={quote.subtotal} free={quote.freeShipping} />}
+      {quote && freeItemsLeft(quote) !== null && (
+        <p aria-live="polite" style={{ display: 'flex', alignItems: 'center', gap: 8, margin: 0, padding: '9px 13px', borderRadius: Math.max(l.t.radius, 6), background: l.c.secondary, color: l.s.textOnSecondary, fontSize: 13.5, fontWeight: 600 }}>
+          <Truck size={17} style={{ color: l.s.accentOnSecondary, flexShrink: 0 }} />
+          {freeItemsLeft(quote) === 1 ? 'Ajoutez encore 1 produit pour la livraison gratuite' : `Ajoutez encore ${freeItemsLeft(quote)} produits pour la livraison gratuite`}
+        </p>
+      )}
       {FIELDS.map(field)}
       <CityField l={l} value={city} error={err('city')} errorId="sf-err-city"
         onChange={(c) => { setCity(c); if (errors.city) setErrors((x) => ({ ...x, city: undefined })) }} />
