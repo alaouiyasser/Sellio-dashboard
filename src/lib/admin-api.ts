@@ -109,6 +109,28 @@ export interface ActivationRequest {
   tenants: { name: string | null; owner_phone: string | null } | null
 }
 
+// ─── Qualification funnel (apps/api/src/modules/leads) ───────────────────────
+export type LeadTier = 'tres_gros' | 'gros' | 'moyen' | 'petit'
+export type LeadStage = 'premier_colis_livre' | 'livraison_connectee' | 'boutique_creee' | 'setup_fait' | 'setup_demande' | 'nouveau'
+export interface Lead {
+  id: string; tenantId: string; createdAt: string; reason: 'carrier_connected' | 'setup_requested'
+  shopName: string | null; fullName: string | null; city: string | null; phone: string | null; waLink: string | null; email: string | null
+  shopLink: string | null; ordersBucket: string; pains: string[]; painOther: string | null
+  orderSource: string | null; website: string | null; carrierChoice: string | null; carrierOtherName: string | null
+  utm: { source: string | null; medium: string | null; campaign: string | null; content: string | null; term: string | null }; fbclid: string | null
+  setupRequest: { status: string; preferredMoment: string; createdAt: string } | null
+  setupDoneAt: string | null; carrierConnected: boolean; duplicate: boolean
+  score: number; tier: LeadTier; stage: LeadStage
+}
+export type FunnelGroup = 'none' | 'utm_campaign' | 'utm_content'
+export interface QuizFunnelRow {
+  key: string; visitors: number
+  reached: Record<'q2' | 'q3' | 'q4' | 'q5' | 'q6', number>
+  websiteSkipped: number; stoppedZero: number; stoppedNoCarrier: number; passed: number; accounts: number; leads: number
+  pains: { passed: Record<string, number>; leads: Record<string, number> }
+}
+export interface QuizFunnel { days: number; group: FunnelGroup; rows: QuizFunnelRow[]; total: QuizFunnelRow | null; blockedReentries: number }
+
 export const adminApi = {
   me: () => call<{ founder: boolean }>('/me'),
   activations: () => call<{ requests: ActivationRequest[] }>('/stores/activations?status=pending'),
@@ -125,6 +147,9 @@ export const adminApi = {
   addExpense: (e: Omit<Expense, 'id' | 'created_at'>) => call<{ expense: Expense }>('/expenses', { method: 'POST', body: JSON.stringify(e) }),
   deleteExpense: (id: number) => call<{ ok: true }>(`/expenses/${id}`, { method: 'DELETE' }),
   opsFeed: () => call<{ items: OpsItem[] }>('/ops/feed'),
+  leads: () => call<{ leads: Lead[] }>('/leads').then((d) => d.leads),
+  leadSetupDone: (id: string) => call<{ ok: true; setupDoneAt: string }>(`/leads/${encodeURIComponent(id)}/setup-done`, { method: 'POST' }),
+  quizFunnel: (days: number, group: FunnelGroup) => call<QuizFunnel>(`/funnel?days=${days}&group=${group}`),
   reportNow: () => call<{ ok: true }>('/ops/report-now', { method: 'POST' }),
   pushKey: () => call<{ publicKey: string }>('/push/key'),
   pushSubscribe: (endpoint: string) => call<{ ok: true }>('/push/subscribe', { method: 'POST', body: JSON.stringify({ endpoint }) }),
