@@ -11,7 +11,9 @@ const SEEN_KEY = 'sellio_admin_leads_seen'
 
 export default function AdminBell() {
   const [items, setItems] = useState<OpsItem[]>([])
-  const [seen, setSeen] = useState<string>('')
+  const [seen, setSeen] = useState<string>(() => {
+    try { return typeof window === 'undefined' ? '' : localStorage.getItem(SEEN_KEY) ?? '' } catch { return '' }
+  })
   const [open, setOpen] = useState(false)
   const box = useRef<HTMLDivElement>(null)
 
@@ -20,7 +22,6 @@ export default function AdminBell() {
   }, [])
 
   useEffect(() => {
-    try { setSeen(localStorage.getItem(SEEN_KEY) ?? '') } catch {}
     load()
     const t = setInterval(load, 60_000)
     return () => clearInterval(t)

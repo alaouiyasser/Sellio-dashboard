@@ -33,11 +33,19 @@ export default function AdminFunnelPage() {
   const [data, setData] = useState<QuizFunnel | null>(null)
   const [error, setError] = useState<string | null>(null)
 
+  // Refresh / retry button: shows the skeleton again, then the new numbers.
   const load = useCallback(() => {
     setData(null)
     adminApi.quizFunnel(days, group).then((d) => { setData(d); setError(null) }).catch((e) => setError(e.message))
   }, [days, group])
-  useEffect(load, [load])
+  // Period or grouping changed: fetch, and drop a late answer from an older choice.
+  useEffect(() => {
+    let current = true
+    adminApi.quizFunnel(days, group)
+      .then((d) => { if (current) { setData(d); setError(null) } })
+      .catch((e) => { if (current) setError(e.message) })
+    return () => { current = false }
+  }, [days, group])
 
   const t = data?.total
   return (
