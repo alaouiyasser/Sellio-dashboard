@@ -132,13 +132,6 @@ export interface StoreVisitStats {
   series: { day: string; visits: number; pageViews: number; productViews: number; orders: number }[]
 }
 
-/** Orders a day told on the presentation page after signup (QualifiedLead on Sellio's pixel from 1-5 up). */
-export const ORDER_BUCKETS = ['0', '1-5', '5-10', '10-30', '30+'] as const
-export type OrderBucket = (typeof ORDER_BUCKETS)[number]
-export interface Qualification { bucket: OrderBucket | null; hasSite: boolean | null; storeName: string | null; needed: boolean }
-export interface QualificationAnswer { bucket: OrderBucket; storeName: string; hasSite: boolean }
-export interface QualificationSaved { bucket: OrderBucket; qualified: boolean; metaEventId: string | null; next: '/store' | '/onboarding' }
-
 /** WhatsApp Business link for « je n'ai pas compris » on the delivery step (support number from the API). */
 export const carrierHelpLink = (supportWhatsapp: string | null | undefined): string | null => {
   const n = String(supportWhatsapp ?? '').replace(/\D/g, '')
@@ -212,8 +205,6 @@ export const storeApi = {
     call<{ shipping: ShippingSettings }>('/store/shipping', json('PUT', b)).then((d) => d.shipping),
 
   activation: () => call<{ activation: Activation }>('/store/activation').then((d) => d.activation),
-  qualification: () => call<{ qualification: Qualification }>('/store/qualification').then((d) => d.qualification),
-  qualify: (a: QualificationAnswer) => call<{ qualification: QualificationSaved }>('/store/qualification', json('POST', a)).then((d) => d.qualification),
   requestActivation: () => call<{ activation: Activation }>('/store/activation', { method: 'POST' }).then((d) => d.activation),
 
   // Reviews (Lot C). available=false: the SQL of Lot C has not run yet.

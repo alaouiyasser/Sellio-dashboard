@@ -37,6 +37,12 @@ export default function LoginPage() {
   }, [])
 
   useEffect(() => {
+    const e = new URLSearchParams(window.location.search).get('e')
+    if (e === 'email') toast.error(tx('Cet email a déjà un compte Sellio : connectez-vous avec votre mot de passe.'))
+    else if (e === 'signup') toast.error(tx('Création échouée, réessayez'))
+  }, [])
+
+  useEffect(() => {
     let cancel = false
     ;(async () => {
       if (window.location.hash.includes('type=recovery')) { return }
@@ -85,7 +91,7 @@ export default function LoginPage() {
       subtitle={tx("Connectez-vous a votre dashboard")}
       footer={
         <>{tx("Pas encore de compte ?")}{' '}
-          <button type="button" onClick={() => { window.location.href = '/signup' }}
+          <button type="button" onClick={() => { window.location.href = '/demarrer' }}
             className="font-medium text-brand hover:underline">{tx("Creer un compte")}</button>
         </>
       }

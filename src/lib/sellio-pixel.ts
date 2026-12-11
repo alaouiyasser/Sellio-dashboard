@@ -34,14 +34,29 @@ export async function sellioTrackSignup(metaEventId: unknown): Promise<void> {
   await new Promise((r) => setTimeout(r, 600))
 }
 
+const PAINS_RE = /^[a-z_]+(,[a-z_]+)*$/
+const painsData = (pains: unknown) => (typeof pains === 'string' && PAINS_RE.test(pains) ? { pains } : {})
+
 /**
- * QualifiedLead (custom event): the merchant already has orders (1-5 a day and up). Same id as the API's
- * Conversions API event. « 0 » gets no event: the API returns no id.
+ * QualifiedLead (custom event): the quiz /demarrer is passed. Same id as the API's Conversions API event
+ * (sellio_qualified_<quiz session id>), custom_data pains = comma-separated codes. Stopped visitors get nothing.
  */
-export async function sellioTrackQualified(metaEventId: unknown, ordersPerDay: string): Promise<void> {
+export async function sellioTrackQualified(metaEventId: unknown, ordersPerDay: string | null, pains?: string): Promise<void> {
   if (!enabled() || typeof metaEventId !== 'string' || !/^sellio_qualified_[0-9a-f-]{36}$/.test(metaEventId)) return
   sellioPageView()
   if (!pixelActive()) return
-  try { (window as unknown as { fbq: (...a: unknown[]) => void }).fbq('trackCustom', 'QualifiedLead', { orders_per_day: ordersPerDay }, { eventID: metaEventId }) } catch { return }
+  try { (window as unknown as { fbq: (...a: unknown[]) => void }).fbq('trackCustom', 'QualifiedLead', { orders_per_day: ordersPerDay ?? '', ...painsData(pains) }, { eventID: metaEventId }) } catch { return }
+  await new Promise((r) => setTimeout(r, 600))
+}
+
+/**
+ * Lead (standard event): the merchant connected an API carrier himself or asked for a setup. Sent once, with the
+ * API's id (sellio_lead_<tenant id>) so Meta merges it with the Conversions API event.
+ */
+export async function sellioTrackLead(leadEventId: unknown, pains?: string): Promise<void> {
+  if (!enabled() || typeof leadEventId !== 'string' || !/^sellio_lead_[0-9a-f-]{36}$/.test(leadEventId)) return
+  sellioPageView()
+  if (!pixelActive()) return
+  try { (window as unknown as { fbq: (...a: unknown[]) => void }).fbq('track', 'Lead', painsData(pains), { eventID: leadEventId }) } catch { return }
   await new Promise((r) => setTimeout(r, 600))
 }
