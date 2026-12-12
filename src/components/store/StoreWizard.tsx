@@ -19,7 +19,7 @@ import {
   type Category, type ColorKey, type Colors, type Product, type SiteType, type Store, type StoreProfile, type StoreStatus, type ThemeId,
 } from '@/lib/store-api'
 import { tx } from '@/lib/i18n'
-import PhonePreview, { type PreviewData } from './PhonePreview'
+import PhonePreview, { type PreviewData, type PreviewFocus } from './PhonePreview'
 import ProductEditor from './ProductEditor'
 import CategoriesStep from './CategoriesStep'
 import MessagesStep from './MessagesStep'
@@ -38,6 +38,8 @@ const STEPS = [
   'Que vendez-vous ?', 'Type de site', 'Thème', 'Couleurs', 'Marque et infos', 'Catégories', 'Produits', 'Sections', 'Messages automatiques',
 ] as const
 const CATEGORIES = 5, PRODUCTS = 6, SECTIONS_STEP = 7, MESSAGES = 8
+/** Where the phone preview goes when the merchant opens a step (data-pv ids of PhonePreview; 'top' = the header). */
+const STEP_FOCUS: Record<number, string> = { 0: 'top', 1: 'top', 2: 'top', 3: 'hero', 4: 'top', 6: 'products' }
 const OLD_ACTIVATE = 9 // the "Activer" screen of the previous wizard: a merchant saved there has finished it
 const STEP_KEY = 'sellio-store-step-v2' // v2: Catégories became its own step (before Produits)
 
@@ -47,6 +49,7 @@ const TABS = [
   { id: 'appearance', label: 'Apparence' }, { id: 'messages', label: 'Messages automatiques' }, { id: 'settings', label: 'Paramètres' },
 ] as const
 type Tab = typeof TABS[number]['id']
+const TAB_FOCUS: Partial<Record<Tab, string>> = { products: 'products', appearance: 'top', settings: 'top' }
 const SLUG_RE = /^[a-z0-9](?:[a-z0-9-]{1,38}[a-z0-9])$/
 
 interface Draft extends PreviewData {
@@ -86,6 +89,14 @@ export default function StoreWizard() {
   const [step, setStep] = useState(0)
   const [saving, setSaving] = useState(false)
   const [showPreview, setShowPreview] = useState(false)
+  /** The block of the store being edited: the phone preview scrolls to it (PhonePreview focus). */
+  const [focus, setFocus] = useState<PreviewFocus | null>(null)
+  const pointTo = (id: string | undefined) => { if (id) setFocus((f) => ({ id, n: (f?.n ?? 0) + 1 })) }
+  /** A click or focus inside a form part marked data-preview="<block>" shows that block in the phone. */
+  const followEdit = (e: React.SyntheticEvent) => {
+    const el = e.target instanceof Element ? e.target.closest('[data-preview]') : null
+    if (el) pointTo(el.getAttribute('data-preview') ?? undefined)
+  }
   /** Product being edited: an id, or a new product in a category ('' = landing page, no category). */
   const [editing, setEditing] = useState<{ id: string | null; categoryId: string } | null>(null)
   const [uploadingLogo, setUploadingLogo] = useState(false)
@@ -197,6 +208,7 @@ export default function StoreWizard() {
       if (!(await persist(step))) return false // refused (message already shown)
       setEditing(null)
       setStep(to)
+      pointTo(STEP_FOCUS[to])
       window.scrollTo({ top: 0, behavior: 'smooth' })
       return true
     } catch (e) { toast.error((e as Error).message); return false }
@@ -254,7 +266,7 @@ export default function StoreWizard() {
   }
   const setHero = (patch: Partial<Hero>) => setD((x) => ({ ...x, hero: { ...x.hero, ...patch } }))
 
-  const preview = useMemo(() => <PhonePreview d={d} products={products.filter((p) => p.status === 'active')} categories={categories} />, [d, products, categories])
+  const preview = useMemo(() => <PhonePreview d={d} products={products.filter((p) => p.status === 'active')} categories={categories} focus={focus} />, [d, products, categories, focus])
 
   const urlParts = storeUrlParts()
   const tops = categories.filter((c) => !c.parent_id).sort((a, b) => a.position - b.position)
@@ -337,13 +349,13 @@ export default function StoreWizard() {
           </div>
           <ContrastWarnings colors={d.colors} onFix={() => set({ colors: fixColors(d.colors) })} />
           {d.siteType !== 'landing' && (
-            <HeroSettings hero={d.hero} effectiveImage={heroImageOf(d.hero, products.filter((p) => p.status === 'active'), d.logoUrl)}
+            <div data-preview="hero"><HeroSettings hero={d.hero} effectiveImage={heroImageOf(d.hero, products.filter((p) => p.status === 'active'), d.logoUrl)}
               photos={[...new Set(products.filter((p) => p.status === 'active').flatMap((p) => p.images ?? []))].slice(0, 12)}
-              uploading={uploadingHero} onUpload={() => heroRef.current?.click()} onChange={setHero} />
+              uploading={uploadingHero} onUpload={() => heroRef.current?.click()} onChange={setHero} /></div>
           )}
           <input ref={heroRef} type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={(e) => uploadHero(e.target.files?.[0])} />
-          <PhotoSettings value={d.imageDisplay} theme={d.theme} sample={products.find((p) => p.status === 'active' && p.images?.[0])?.images[0] ?? null}
-            onChange={(patch) => set({ imageDisplay: { ...d.imageDisplay, ...patch } })} />
+          <div data-preview="products"><PhotoSettings value={d.imageDisplay} theme={d.theme} sample={products.find((p) => p.status === 'active' && p.images?.[0])?.images[0] ?? null}
+            onChange={(patch) => set({ imageDisplay: { ...d.imageDisplay, ...patch } })} /></div>
           <span style={{ ...label, marginTop: 16 }}>{tx('Police')}</span>
           <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : 'repeat(3, 1fr)', gap: 10 }}>
             {FONTS.map((f) => (
@@ -358,7 +370,7 @@ export default function StoreWizard() {
       case 4: return (
         <Section title={tx('Marque et infos')} hint={tx('Ce que vos clients voient en haut de la boutique et avant de commander.')}>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 12 }}>
-            <div>
+            <div data-preview="top">
               <span style={label}>{tx('Nom de la boutique')}</span>
               <input value={d.name} onChange={(e) => set({ name: e.target.value })} maxLength={60} style={input} />
             </div>
@@ -371,7 +383,7 @@ export default function StoreWizard() {
               </div>
               {status === 'online' && <p style={{ ...muted, fontSize: 11, marginTop: 4 }}>{tx('L’adresse d’une boutique en ligne ne peut plus changer')}</p>}
             </div>
-            <div>
+            <div data-preview="top">
               <span style={label}>{tx('Logo (facultatif)')}</span>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                 {d.logoUrl
@@ -384,25 +396,25 @@ export default function StoreWizard() {
                 <input ref={logoRef} type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={(e) => uploadLogo(e.target.files?.[0])} />
               </div>
             </div>
-            <div>
+            <div data-preview="whatsapp_button">
               <span style={label}>{tx('WhatsApp de la boutique')}</span>
               <input type="tel" dir="ltr" placeholder="06 12 34 56 78" value={d.whatsapp} onChange={(e) => set({ whatsapp: e.target.value })} style={input} />
             </div>
-            <div>
+            <div data-preview="delivery">
               <span style={label}>{tx('Ville')}</span>
               <input value={d.city} onChange={(e) => set({ city: e.target.value })} maxLength={60} style={input} />
             </div>
-            <div style={{ gridColumn: '1 / -1' }}>
+            <div data-preview="delivery" style={{ gridColumn: '1 / -1' }}>
               <span style={label}>{tx('Livraison')}</span>
               <textarea rows={2} value={d.deliveryText} onChange={(e) => set({ deliveryText: e.target.value })} maxLength={1000}
                 placeholder={tx('Ex : Livraison partout au Maroc en 24 à 72 h. Paiement à la livraison.')} style={{ ...input, resize: 'vertical' }} />
             </div>
-            <div style={{ gridColumn: '1 / -1' }}>
+            <div data-preview="delivery" style={{ gridColumn: '1 / -1' }}>
               <span style={label}>{tx('Retours')}</span>
               <textarea rows={2} value={d.returnText} onChange={(e) => set({ returnText: e.target.value })} maxLength={1000}
                 placeholder={tx('Ex : Échange possible sous 7 jours si le produit n’a pas été utilisé.')} style={{ ...input, resize: 'vertical' }} />
             </div>
-            <div style={{ gridColumn: '1 / -1', borderTop: '1px solid var(--border)', paddingTop: 14 }}>
+            <div data-preview="top" style={{ gridColumn: '1 / -1', borderTop: '1px solid var(--border)', paddingTop: 14 }}>
               <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, fontWeight: 600, color: 'var(--text)', cursor: 'pointer' }}>
                 <input type="checkbox" checked={d.announcement.enabled} onChange={(e) => set({ announcement: { ...d.announcement, enabled: e.target.checked } })} />
                 {tx('Barre d’annonce en haut de la boutique')}
@@ -423,7 +435,7 @@ export default function StoreWizard() {
                 </div>
               )}
             </div>
-            <div style={{ gridColumn: '1 / -1', borderTop: '1px solid var(--border)', paddingTop: 14 }}>
+            <div data-preview="footer" style={{ gridColumn: '1 / -1', borderTop: '1px solid var(--border)', paddingTop: 14 }}>
               <span style={label}>{tx('Réseaux sociaux (facultatif)')}</span>
               <p style={{ ...muted, fontSize: 12, margin: '0 0 8px' }}>{tx('Collez le lien de votre page ou votre @nom. Les icônes s’affichent en bas de la boutique.')}</p>
               <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : 'repeat(3, 1fr)', gap: 8 }}>
@@ -497,13 +509,13 @@ export default function StoreWizard() {
         <Section title={tx('Sections')} hint={tx('Les sections de votre niche. Choisissez ce qui s’affiche sur la boutique : l’essentiel est déjà coché.')}>
           <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : '1fr 1fr', gap: 8 }}>
             {sectionsFor(d.profile, d.siteType).map((s) => (
-              <Toggle key={s.id} on={!!d.sections[s.id]} title={tx(s.label)} hint={tx(s.hint)} onChange={(v) => set({ sections: { ...d.sections, [s.id]: v } })} />
+              <Toggle key={s.id} preview={s.id} on={!!d.sections[s.id]} title={tx(s.label)} hint={tx(s.hint)} onChange={(v) => set({ sections: { ...d.sections, [s.id]: v } })} />
             ))}
           </div>
           {d.siteType !== 'landing' && filtersFor(d.profile).length > 0 && (<>
             <span style={{ ...label, marginTop: 16 }}>{tx('Filtres du catalogue')}</span>
             <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : '1fr 1fr', gap: 8 }}>
-              {filtersFor(d.profile).map((f) => <Toggle key={f.id} on={!!d.sections[f.id]} title={tx(f.label)} onChange={(v) => set({ sections: { ...d.sections, [f.id]: v } })} />)}
+              {filtersFor(d.profile).map((f) => <Toggle key={f.id} preview="filters" on={!!d.sections[f.id]} title={tx(f.label)} onChange={(v) => set({ sections: { ...d.sections, [f.id]: v } })} />)}
             </div>
           </>)}
         </Section>
@@ -563,26 +575,37 @@ export default function StoreWizard() {
   })()
 
   const ownPhone = mode === 'manage' ? tab === 'categories' && needsCategories : step === CATEGORIES && needsCategories
-  const sidePreview = ownPhone ? null : isMobile ? (
-    <div>
-      <button type="button" onClick={() => setShowPreview((v) => !v)} style={{ ...btn('ghost'), width: '100%' }}><Eye size={14} /> {showPreview ? tx('Masquer l’aperçu') : tx('Voir l’aperçu')}</button>
-      {showPreview && <div style={{ marginTop: 12 }}>{preview}</div>}
-    </div>
-  ) : (
-    <div style={{ position: 'sticky', top: 16 }}>
+  // Phone: a floating « Aperçu » button, always in reach while scrolling the form, opens the preview over the page.
+  const sidePreview = ownPhone ? null : isMobile ? (<>
+    {!showPreview && (
+      <button type="button" onClick={() => setShowPreview(true)} style={{
+        ...btn('primary'), position: 'fixed', bottom: 'calc(16px + env(safe-area-inset-bottom))', insetInlineEnd: 16, zIndex: 90,
+        borderRadius: 999, padding: '10px 16px', boxShadow: '0 8px 24px rgba(0,0,0,.22)',
+      }}><Eye size={16} /> {tx('Aperçu')}</button>
+    )}
+    {showPreview && (
+      <div role="dialog" aria-modal="true" aria-label={tx('Aperçu en direct')} onClick={() => setShowPreview(false)}
+        style={{ position: 'fixed', inset: 0, zIndex: 130, background: 'rgba(20,20,26,.55)', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 12, padding: 12 }}>
+        <div onClick={(e) => e.stopPropagation()}>{preview}</div>
+        <button type="button" onClick={() => setShowPreview(false)} style={{ ...btn('ghost'), background: 'var(--card)' }}><X size={14} /> {tx('Fermer l’aperçu')}</button>
+      </div>
+    )}
+  </>) : (
+    // Stays in view while the form scrolls (the page scrolls: app/(dashboard)/store/page.tsx), under the dashboard's top bar.
+    <div style={{ position: 'sticky', top: 'calc(var(--topbar-h) + 16px)' }}>
       {preview}
       <p style={{ fontSize: 11, color: 'var(--text-muted)', textAlign: 'center', marginTop: 8 }}>{tx('Aperçu en direct')}</p>
     </div>
   )
   const layout = (main: React.ReactNode) => (
     <div style={{ display: 'grid', gridTemplateColumns: isMobile || ownPhone ? '1fr' : 'minmax(0, 1fr) 320px', gap: 24, alignItems: 'start' }}>
-      <div style={{ minWidth: 0 }}>{main}</div>
+      <div style={{ minWidth: 0 }} onFocusCapture={followEdit} onPointerDownCapture={followEdit}>{main}</div>
       {sidePreview}
     </div>
   )
 
   return (
-    <div style={{ padding: isMobile ? 12 : 24 }}>
+    <div style={{ padding: isMobile ? 12 : 24, paddingBottom: isMobile && !ownPhone ? 80 : undefined }}>
       <link rel="stylesheet" href={FONTS_HREF} precedence="default" />
       {celebrate && <Celebration name={d.name} logoUrl={d.logoUrl} colors={d.colors} font={d.font} onDone={() => { setCelebrate(false); setMode('manage'); setTab('products'); setJustDone(true); window.scrollTo({ top: 0 }) }} />}
 
@@ -626,7 +649,7 @@ export default function StoreWizard() {
           {TABS.map((t) => {
             const on = t.id === tab
             return (
-              <button key={t.id} type="button" role="tab" aria-selected={on} disabled={!!editing && t.id !== 'products'} onClick={() => setTab(t.id)}
+              <button key={t.id} type="button" role="tab" aria-selected={on} disabled={!!editing && t.id !== 'products'} onClick={() => { setTab(t.id); pointTo(TAB_FOCUS[t.id]) }}
                 style={{
                   flexShrink: 0, padding: '8px 14px', fontSize: 13, fontWeight: 600, background: 'none', border: 'none', cursor: 'pointer',
                   borderBottom: `2px solid ${on ? 'var(--brand)' : 'transparent'}`, color: on ? 'var(--brand)' : 'var(--text)', marginBottom: -7,
@@ -729,9 +752,9 @@ function Section({ title, hint, children }: { title: string; hint: string; child
   )
 }
 
-function Toggle({ on, title, hint, onChange }: { on: boolean; title: string; hint?: string; onChange: (v: boolean) => void }) {
+function Toggle({ on, title, hint, onChange, preview }: { on: boolean; title: string; hint?: string; onChange: (v: boolean) => void; preview?: string }) {
   return (
-    <button type="button" role="switch" aria-checked={on} onClick={() => onChange(!on)}
+    <button type="button" data-preview={preview} role="switch" aria-checked={on} onClick={() => onChange(!on)}
       style={{ ...choice(on), display: 'flex', alignItems: 'center', gap: 10, padding: 10 }}>
       <span style={{ width: 34, height: 20, borderRadius: 999, background: on ? 'var(--brand)' : 'var(--border)', position: 'relative', flexShrink: 0, transition: 'background .15s' }}>
         <span style={{ position: 'absolute', top: 2, insetInlineStart: on ? 16 : 2, width: 16, height: 16, borderRadius: 999, background: '#fff', transition: 'inset-inline-start .15s' }} />
