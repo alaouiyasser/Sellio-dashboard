@@ -31,6 +31,7 @@ import StoreVisitsCard from './StoreVisitsCard'
 import { CopyButton, btn, card, choice, h2, input, label, muted } from './ui'
 import { contrastIssues, fixColors } from '@/lib/store-contrast'
 import { HERO_MAX_OPACITY, heroImageOf, heroOf, type Hero } from '@/lib/store-hero'
+import { IMAGE_SHAPE_CHOICES, imageDisplayOf, photoFrame, type ImageDisplay } from '@/lib/store-photos'
 import { ANNOUNCEMENT_MAX, SOCIAL_LABELS, SOCIAL_NETWORKS, announcementLink, announcementOf, socialOf, socialUrlFromInput, type Announcement, type SocialNetwork } from '@/lib/store-extras'
 
 const STEPS = [
@@ -49,7 +50,7 @@ type Tab = typeof TABS[number]['id']
 const SLUG_RE = /^[a-z0-9](?:[a-z0-9-]{1,38}[a-z0-9])$/
 
 interface Draft extends PreviewData {
-  profile: StoreProfile; slug: string; hero: Hero
+  profile: StoreProfile; slug: string; hero: Hero; imageDisplay: ImageDisplay
   announcement: Announcement
   /** what the merchant typed (a URL or @name), '' = none */
   social: Record<SocialNetwork, string>
@@ -65,7 +66,7 @@ function fromStore(s: Store | null, fallbackName: string): Draft {
     city: s?.city ?? '', deliveryText: s?.delivery_text ?? '', returnText: s?.return_text ?? '',
     sections: s?.sections && Object.keys(s.sections).length ? s.sections : presetSections(profile),
     whatsapp: s?.whatsapp ?? '',
-    hero: heroOf(s?.hero),
+    hero: heroOf(s?.hero), imageDisplay: imageDisplayOf(s?.image_display),
     announcement: { ...announcementOf(s?.announcement), link: announcementOf(s?.announcement).link ?? '' } as Announcement,
     social: socialDraft(s?.social),
   }
@@ -154,8 +155,9 @@ export default function StoreWizard() {
     } else if (at === 1) s = await storeApi.update({ siteType: d.siteType })
     else if (at === 2) s = await storeApi.update({ theme: d.theme })
     else if (at === 3) {
-      s = await storeApi.update({ colors: d.colors, font: d.font, hero: d.hero })
-      setD((x) => ({ ...x, hero: heroOf(s!.hero) }))
+      s = await storeApi.update({ colors: d.colors, font: d.font, hero: d.hero, imageDisplay: d.imageDisplay })
+      // An older API (or the SQL not run yet) returns no image_display: keep the merchant's choice on screen.
+      setD((x) => ({ ...x, hero: heroOf(s!.hero), ...(s!.image_display !== undefined && { imageDisplay: imageDisplayOf(s!.image_display) }) }))
     }
     else if (at === 4) {
       if (d.name.trim().length < 2) { toast.error(tx('Donnez un nom à la boutique')); return null }
@@ -340,6 +342,8 @@ export default function StoreWizard() {
               uploading={uploadingHero} onUpload={() => heroRef.current?.click()} onChange={setHero} />
           )}
           <input ref={heroRef} type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={(e) => uploadHero(e.target.files?.[0])} />
+          <PhotoSettings value={d.imageDisplay} theme={d.theme} sample={products.find((p) => p.status === 'active' && p.images?.[0])?.images[0] ?? null}
+            onChange={(patch) => set({ imageDisplay: { ...d.imageDisplay, ...patch } })} />
           <span style={{ ...label, marginTop: 16 }}>{tx('Police')}</span>
           <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : 'repeat(3, 1fr)', gap: 10 }}>
             {FONTS.map((f) => (
@@ -539,7 +543,7 @@ export default function StoreWizard() {
       case 'appearance': return (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
           {bodyOf(2)}{bodyOf(3)}{bodyOf(SECTIONS_STEP)}
-          {saveBar([2, 3, SECTIONS_STEP], ['theme', 'colors', 'font', 'hero', 'sections'])}
+          {saveBar([2, 3, SECTIONS_STEP], ['theme', 'colors', 'font', 'hero', 'imageDisplay', 'sections'])}
         </div>
       )
       case 'messages': return bodyOf(MESSAGES)
@@ -700,7 +704,7 @@ function ProductRow({ p, onEdit, onRemove }: { p: Product; onEdit: () => void; o
   const stock = vs.reduce((n, v) => n + (Number(v.stock) || 0), 0)
   return (
     <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: 10, borderRadius: 12, border: '1px solid var(--border)', background: 'var(--bg)' }}>
-      {p.images?.[0] ? <img src={p.images[0]} alt="" style={{ width: 48, height: 48, borderRadius: 10, objectFit: 'cover' }} />
+      {p.images?.[0] ? <img src={p.images[0]} alt="" style={{ width: 48, height: 48, borderRadius: 10, objectFit: 'contain', background: 'var(--bg)' }} />
         : <div style={{ width: 48, height: 48, borderRadius: 10, background: 'var(--border)', display: 'grid', placeItems: 'center', color: 'var(--text-muted)' }}><Package size={18} /></div>}
       <div style={{ flex: 1, minWidth: 0 }}>
         <div style={{ fontSize: 14, fontWeight: 600, color: 'var(--text)' }}>{p.name}</div>
@@ -813,6 +817,42 @@ function HeroSettings({ hero, effectiveImage, photos, uploading, onUpload, onCha
         {tx('Opacité du voile : {0} %', [hero.opacity])}
         <input type="range" min={0} max={HERO_MAX_OPACITY} step={5} value={hero.opacity} onChange={(e) => onChange({ opacity: Number(e.target.value) })} />
       </label>
+    </div>
+  )
+}
+
+/** « Photos des produits »: the frame of product photos on the store (stores.image_display). Whole photo by default. */
+function PhotoSettings({ value, theme, sample, onChange }: {
+  value: ImageDisplay; theme: ThemeId; sample: string | null; onChange: (patch: Partial<ImageDisplay>) => void
+}) {
+  return (
+    <div style={{ marginTop: 16 }}>
+      <span style={label}>{tx('Photos des produits')}</span>
+      <p style={{ ...muted, fontSize: 12, margin: '0 0 8px' }}>{tx('La forme des photos dans la boutique. Vos photos ne sont jamais coupées à l’envoi.')}</p>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))', gap: 10 }}>
+        {IMAGE_SHAPE_CHOICES.map((c) => {
+          const on = value.shape === c.id
+          const frame = photoFrame({ shape: c.id, fill: value.fill }, theme, 'card')
+          return (
+            <button key={c.id} type="button" onClick={() => onChange({ shape: c.id })} aria-pressed={on} style={{ ...choice(on), padding: 10, display: 'flex', flexDirection: 'column', gap: 6 }}>
+              <div style={{ height: 70, display: 'grid', placeItems: 'center' }}>
+                {sample
+                  // eslint-disable-next-line @next/next/no-img-element
+                  ? <img src={sample} alt="" style={{ height: 70, width: frame.ratio ? 'auto' : undefined, maxWidth: '100%', aspectRatio: frame.ratio, objectFit: frame.fit, borderRadius: 6, background: 'var(--border)' }} />
+                  : <div style={{ height: 60, aspectRatio: frame.ratio ?? '2 / 3', borderRadius: 6, background: 'var(--border)' }} />}
+              </div>
+              <div style={{ fontWeight: 700, fontSize: 13 }}>{tx(c.label)}</div>
+              <div style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>{tx(c.hint)}</div>
+            </button>
+          )
+        })}
+      </div>
+      {value.shape !== 'original' && (
+        <label style={{ display: 'flex', alignItems: 'flex-start', gap: 8, marginTop: 10, fontSize: 13, cursor: 'pointer' }}>
+          <input type="checkbox" checked={value.fill} onChange={(e) => onChange({ fill: e.target.checked })} style={{ marginTop: 2 }} />
+          <span>{tx('Remplir le cadre')}<span style={{ ...muted, display: 'block', fontSize: 11.5 }}>{tx('La photo occupe tout le cadre, ses bords peuvent être coupés.')}</span></span>
+        </label>
+      )}
     </div>
   )
 }

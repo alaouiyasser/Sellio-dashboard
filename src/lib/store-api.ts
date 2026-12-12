@@ -32,6 +32,8 @@ export interface Store {
   /** stores.announcement / stores.social (Lot A): read through announcementOf() / socialOf() (lib/store-extras.ts). */
   announcement?: unknown
   social?: unknown
+  /** stores.image_display ({ shape, fill }): how product photos are framed. Read through imageDisplayOf() (lib/store-photos.ts). */
+  image_display?: unknown
 }
 /** Body of POST/PATCH /store (camelCase, as the API reads it). */
 export interface StoreInput {
@@ -44,6 +46,8 @@ export interface StoreInput {
   announcement?: { enabled: boolean; text: string; link: string | null } | null
   /** each: a profile URL or @name (the API turns it into the URL); '' = removed */
   social?: Partial<Record<'instagram' | 'tiktok' | 'facebook', string>>
+  /** How product photos are framed (lib/store-photos.ts); a missing field keeps its value. */
+  imageDisplay?: { shape?: 'auto' | 'square' | 'portrait' | 'original'; fill?: boolean }
 }
 
 export interface Category { id: string; parent_id: string | null; name: string; image_url: string | null; position: number }

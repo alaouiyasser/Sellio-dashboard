@@ -271,7 +271,7 @@ export default function ProductEditor({ productId, initialCategoryId = '', requi
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
           {images.map((u, i) => (
             <div key={u} style={{ position: 'relative', width: 72, height: 72 }}>
-              <img src={u} alt="" style={{ width: 72, height: 72, objectFit: 'cover', borderRadius: 10, border: i === 0 ? '2px solid var(--brand)' : '1px solid var(--border)' }} />
+              <img src={u} alt="" style={{ width: 72, height: 72, objectFit: 'contain', background: 'var(--bg)', borderRadius: 10, border: i === 0 ? '2px solid var(--brand)' : '1px solid var(--border)' }} />
               <button type="button" aria-label={tx('Retirer')} onClick={() => setImages((x) => x.filter((y) => y !== u))}
                 style={{ position: 'absolute', top: -6, insetInlineEnd: -6, width: 20, height: 20, borderRadius: 999, border: 'none', background: 'var(--destructive)', color: '#fff', display: 'grid', placeItems: 'center', cursor: 'pointer' }}><X size={12} /></button>
               {i > 0 && <button type="button" onClick={() => setImages((x) => [u, ...x.filter((y) => y !== u)])} title={tx('Photo principale')}
@@ -571,7 +571,7 @@ function ColorExtras({ def, images, onSwatch, onImage }: {
                         <button key={u} type="button" aria-pressed={on} aria-label={tx('Photo {0} pour « {1} »', [i + 1, v])} onClick={() => onImage(def.name, v, u)}
                           style={{ position: 'relative', width: 48, height: 48, padding: 0, borderRadius: 8, overflow: 'hidden', cursor: 'pointer', background: 'var(--bg)',
                             border: on ? '2px solid var(--brand)' : '1px solid var(--border)', opacity: on ? 1 : 0.6 }}>
-                          <img src={u} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
+                          <img src={u} alt="" style={{ width: '100%', height: '100%', objectFit: 'contain', display: 'block' }} />
                           {on && <span aria-hidden style={{ position: 'absolute', top: 2, insetInlineEnd: 2, width: 14, height: 14, borderRadius: 999, background: 'var(--brand)', color: '#fff', display: 'grid', placeItems: 'center' }}><Check size={10} strokeWidth={3} /></span>}
                         </button>
                       )

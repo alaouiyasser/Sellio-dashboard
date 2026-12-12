@@ -1491,5 +1491,16 @@
  "Un produit à ce prix ou plus est livré gratuitement. Un produit moins cher dans la même commande paie sa livraison.": "Un producto a este precio o más se envía gratis. Un producto más barato en el mismo pedido paga su envío.",
  "Livraison gratuite à partir de : un nombre de produits entre 2 et {0}": "Envío gratis a partir de: un número de productos entre 2 y {0}",
  "Prix du produit pour la livraison gratuite : plus de 0 DH": "Precio del producto para el envío gratis: más de 0 DH",
- "Remplace le frais par défaut pour cette ville. Les autres villes gardent le frais par défaut. « Gratuite » met la livraison à 0 dans cette ville.": "Reemplaza los gastos por defecto para esta ciudad. Las demás ciudades mantienen los gastos por defecto. «Gratis» pone el envío a 0 en esta ciudad."
+ "Remplace le frais par défaut pour cette ville. Les autres villes gardent le frais par défaut. « Gratuite » met la livraison à 0 dans cette ville.": "Reemplaza los gastos por defecto para esta ciudad. Las demás ciudades mantienen los gastos por defecto. «Gratis» pone el envío a 0 en esta ciudad.",
+ "Photos des produits": "Fotos de los productos",
+ "La forme des photos dans la boutique. Vos photos ne sont jamais coupées à l’envoi.": "La forma de las fotos en la tienda. Tus fotos nunca se recortan al subirlas.",
+ "Remplir le cadre": "Llenar el marco",
+ "La photo occupe tout le cadre, ses bords peuvent être coupés.": "La foto ocupa todo el marco; sus bordes pueden cortarse.",
+ "Le cadre du thème (carré, 4:5 en Élégance)": "El marco del tema (cuadrado, 4:5 en Élégance)",
+ "Carré": "Cuadrado",
+ "1:1, idéal pour les photos carrées": "1:1, ideal para fotos cuadradas",
+ "Portrait": "Vertical",
+ "3:4, idéal pour les vêtements et les flacons": "3:4, ideal para ropa y frascos",
+ "Originale": "Original",
+ "Chaque photo garde ses proportions": "Cada foto conserva sus proporciones"
 }

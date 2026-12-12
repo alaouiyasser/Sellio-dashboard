@@ -35,7 +35,7 @@ export default function ThankYou({ store, base }: { store: PublicStore; base: st
           <div style={{ marginTop: 22, padding: 18, borderRadius: t.radius, background: c.secondary, color: s.textOnSecondary }}>
             {summary.lines.map((x, i) => (
               <div key={i} style={{ display: 'flex', gap: 12, alignItems: 'center', padding: '8px 0', borderBottom: `1px solid ${s.textOnSecondary}1a` }}>
-                <div style={{ width: 56, flexShrink: 0 }}><Img l={l} src={x.image} ratio="1 / 1" /></div>
+                <div style={{ width: 56, flexShrink: 0 }}><Img l={l} src={x.image} photo="thumb" /></div>
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <div style={{ fontWeight: 600, overflowWrap: 'anywhere' }}>{x.name}</div>
                   <div style={{ fontSize: 13, opacity: 0.75 }}>{[x.variant, `Quantité : ${x.quantity}`].filter(Boolean).join(' · ')}</div>

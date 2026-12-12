@@ -149,6 +149,11 @@ test('builder strings: every warning and hero setting is translated in EN / AR /
   const hostile = { primary: '#ffff00', secondary: '#ffffff', button: '#fefefe', background: '#ffffff', text: '#f0f0f0' }
   for (const i of contrastIssues(hostile)) used.add(i.message)
   used.add('Les textes des blocs colorés seront peu lisibles')
+  // « Photos des produits » (PhotoSettings + the choices of lib/store-photos.ts, shown through tx()).
+  const photos = wizard.slice(wizard.indexOf('function PhotoSettings'))
+  for (const m of photos.matchAll(/tx\('([^']+)'/g)) used.add(m[1])
+  const { IMAGE_SHAPE_CHOICES } = await import('../src/lib/store-photos.ts')
+  for (const c of IMAGE_SHAPE_CHOICES) { used.add(c.label); used.add(c.hint) }
   assert.ok(used.size >= 20)
   for (const lang of ['en', 'ar', 'es']) {
     const dict = JSON.parse(readFileSync(new URL(`../messages/ui/${lang}.json`, import.meta.url), 'utf8'))

@@ -11,6 +11,7 @@ import { onColor, resolveColors } from '@/lib/store-contrast'
 import { priceView } from '@/lib/store-price'
 import { HERO_DEFAULT, heroImageOf, heroOverlay, type Hero } from '@/lib/store-hero'
 import type { Announcement } from '@/lib/store-extras'
+import { IMAGE_DISPLAY_DEFAULT, photoFrame, type ImageDisplay, type PhotoSpot } from '@/lib/store-photos'
 import { announcementBand } from '@/components/storefront/kit'
 
 export { readable }
@@ -24,6 +25,8 @@ export interface PreviewData {
   hero?: Hero
   /** Announcement bar above the header (stores.announcement), as on the public store (kit.tsx AnnouncementBar). */
   announcement?: Announcement
+  /** How product photos are framed (stores.image_display). Absent = the default (theme frame, whole photo). */
+  imageDisplay?: ImageDisplay
 }
 
 /** Edit mode of the « Vos catégories » row (categories step): tiles are buttons, a + tile adds one,
@@ -101,7 +104,7 @@ export default function PhonePreview({ d, products, categories, edit }: { d: Pre
         <div style={{ display: 'flex', gap: 8, overflowX: 'auto', paddingBottom: 4 }}>
           {list.map((p) => (
             <div key={p.id} style={{ flexShrink: 0, width: 96, textAlign: d.theme === 'elegance' ? 'center' : 'left' }}>
-              {img(p.images?.[0], 84)}
+              {photo(p.images?.[0], 'card')}
               <div style={{ fontSize: 10, fontWeight: d.theme === 'elegance' ? 400 : 600, marginTop: 4, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{p.name}</div>
               {priceEl(p, 11)}
             </div>
@@ -114,6 +117,15 @@ export default function PhonePreview({ d, products, categories, edit }: { d: Pre
   const img = (src: string | null | undefined, h: number, key?: string) => src
     ? <img key={key} src={src} alt="" style={{ width: '100%', height: h, objectFit: 'cover', borderRadius: t.imgRadius, display: 'block' }} />
       : <div key={key} style={{ height: h, borderRadius: t.imgRadius, background: c.secondary, display: 'grid', placeItems: 'center', color: s.textOnSecondary, opacity: 0.5 }}><ImageIcon size={22} /></div>
+  /** A product photo, framed as on the public store (components/storefront/kit.tsx Img, lib/store-photos.ts). */
+  const photo = (src: string | null | undefined, spot: PhotoSpot, maxH?: number) => {
+    const f = photoFrame(d.imageDisplay ?? IMAGE_DISPLAY_DEFAULT, d.theme, spot)
+    const box = { width: '100%', aspectRatio: f.ratio, borderRadius: t.imgRadius, display: 'block', maxHeight: maxH } as const
+    return src
+      // eslint-disable-next-line @next/next/no-img-element
+      ? <img src={src} alt="" style={{ ...box, height: 'auto', objectFit: f.fit, background: c.secondary }} />
+      : <div style={{ ...box, aspectRatio: f.ratio ?? '1 / 1', background: c.secondary, display: 'grid', placeItems: 'center', color: s.textOnSecondary, opacity: 0.5 }}><ImageIcon size={22} /></div>
+  }
 
   return (
     <div aria-label={tx('Aperçu sur téléphone')} style={{
@@ -165,7 +177,7 @@ export default function PhonePreview({ d, products, categories, edit }: { d: Pre
                 {o && <div aria-hidden style={{ position: 'absolute', inset: 0, background: o.layer }} />}
                 {o?.scrim && <div aria-hidden style={{ position: 'absolute', inset: 0, background: o.scrim }} />}
                 <div style={{ position: 'relative', textShadow: o?.shadow }}>
-                  {landing && d.theme === 'elegance' && img(first?.images?.[0] ?? d.logoUrl, 150)}
+                  {landing && d.theme === 'elegance' && photo(first?.images?.[0] ?? d.logoUrl, 'main', 220)}
                   <div style={{
                     fontSize: t.h1, fontWeight: d.theme === 'elegance' ? 400 : 900, lineHeight: 1.15, margin: landing && d.theme === 'elegance' ? '14px 0 6px' : '0 0 8px',
                     fontStyle: d.theme === 'elegance' ? 'italic' : 'normal', textTransform: d.theme === 'impact' ? 'uppercase' : 'none',
@@ -173,7 +185,7 @@ export default function PhonePreview({ d, products, categories, edit }: { d: Pre
                     {landing && first ? first.name : d.name || tx('Votre boutique')}
                   </div>
                   {landing && first && <div style={{ marginBottom: 10 }}>{priceEl(first, 15, fg)}</div>}
-                  {d.theme === 'impact' && landing && <div style={{ marginBottom: 12 }}>{img(first?.images?.[0], 150)}</div>}
+                  {d.theme === 'impact' && landing && <div style={{ marginBottom: 12 }}>{photo(first?.images?.[0], 'main', 220)}</div>}
                   <div style={{ textShadow: 'none' }}>{btnEl(tx('Commander — paiement à la livraison'))}</div>
                 </div>
               </div>
@@ -262,7 +274,7 @@ export default function PhonePreview({ d, products, categories, edit }: { d: Pre
                   border: d.theme === 'essentiel' ? `1px solid ${c.secondary}` : 'none', padding: d.theme === 'essentiel' ? 6 : 0,
                   textAlign: d.theme === 'elegance' ? 'center' : 'left',
                 }}>
-                  {img(p.images?.[0], d.theme === 'elegance' ? 160 : 90)}
+                  {photo(p.images?.[0], 'card')}
                   <div style={{ fontSize: 11, fontWeight: d.theme === 'elegance' ? 400 : 600, marginTop: 6, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{p.name}</div>
                   {priceEl(p, 12)}
                 </div>
@@ -277,7 +289,7 @@ export default function PhonePreview({ d, products, categories, edit }: { d: Pre
 
           {landing && on('gallery') && first && (first.images?.length ?? 0) > 1 && (
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6, padding: 12 }}>
-              {first.images.slice(1, 5).map((u) => img(u, 80, u))}
+              {first.images.slice(1, 5).map((u) => <div key={u}>{photo(u, 'card')}</div>)}
             </div>
           )}
           {landing && !first && (
