@@ -62,6 +62,8 @@
  "Annulée": "Cancelada",
  "Annulées": "Canceladas",
  "Année": "Año",
+ "Aperçu": "Vista previa",
+ "Fermer l'aperçu": "Cerrar vista previa",
  "Aperçu en direct": "Vista previa en directo",
  "Aperçu sur téléphone": "Vista previa en el móvil",
  "Appareil": "Dispositivo",
@@ -1502,5 +1504,18 @@
  "Portrait": "Vertical",
  "3:4, idéal pour les vêtements et les flacons": "3:4, ideal para ropa y frascos",
  "Originale": "Original",
- "Chaque photo garde ses proportions": "Cada foto conserva sus proporciones"
+ "Chaque photo garde ses proportions": "Cada foto conserva sus proporciones",
+ "Offre : la quantité va de 2 à 10": "Oferta: cantidad de 2 a 10",
+ "Deux offres pour la même quantité": "Dos ofertas para la misma cantidad",
+ "Offre de {0} : indiquez le prix total": "Oferta de {0}: indica el precio total",
+ "Offre de {0} : le prix total doit être plus bas que {0} × le prix ({1} DH)": "Oferta de {0}: el precio total debe ser inferior a {0} × el precio ({1} DH)",
+ "Date de fin invalide": "Fecha de fin no válida",
+ "La date de fin du compte à rebours doit être dans le futur": "La fecha de fin de la cuenta atrás debe ser futura",
+ "Offres de quantité (facultatif)": "Ofertas por cantidad (opcional)",
+ "Exemple : 2 pièces pour 349 DH. Le client choisit l’offre sur la page produit, le prix total s’applique à la commande.": "Ejemplo: 2 piezas por 349 DH. El cliente elige la oferta en la página del producto y el precio total se aplica al pedido.",
+ "Prix total (DH)": "Precio total (DH)",
+ "soit {0} DH la pièce": "es decir, {0} DH por pieza",
+ "Ajouter une offre": "Añadir una oferta",
+ "Fin de l’offre — compte à rebours (facultatif)": "Fin de la oferta — cuenta atrás (opcional)",
+ "Affiché sur la page produit jusqu’à cette date, puis il disparaît. Mettez la vraie date de fin de votre promotion.": "Se muestra en la página del producto hasta esta fecha y luego desaparece. Pon la fecha real de fin de tu promoción."
 }
