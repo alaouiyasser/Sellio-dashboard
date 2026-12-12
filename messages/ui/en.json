@@ -1489,5 +1489,16 @@
  "Un produit à ce prix ou plus est livré gratuitement. Un produit moins cher dans la même commande paie sa livraison.": "A product at this price or more ships free. A cheaper product in the same order pays its delivery.",
  "Livraison gratuite à partir de : un nombre de produits entre 2 et {0}": "Free delivery from: a number of products between 2 and {0}",
  "Prix du produit pour la livraison gratuite : plus de 0 DH": "Product price for free delivery: more than 0 DH",
- "Remplace le frais par défaut pour cette ville. Les autres villes gardent le frais par défaut. « Gratuite » met la livraison à 0 dans cette ville.": "Replaces the default fee for this city. Other cities keep the default fee. \"Free\" sets delivery to 0 in this city."
+ "Remplace le frais par défaut pour cette ville. Les autres villes gardent le frais par défaut. « Gratuite » met la livraison à 0 dans cette ville.": "Replaces the default fee for this city. Other cities keep the default fee. \"Free\" sets delivery to 0 in this city.",
+ "Photos des produits": "Product photos",
+ "La forme des photos dans la boutique. Vos photos ne sont jamais coupées à l’envoi.": "The shape of photos in your store. Your photos are never cropped when uploaded.",
+ "Remplir le cadre": "Fill the frame",
+ "La photo occupe tout le cadre, ses bords peuvent être coupés.": "The photo fills the whole frame; its edges may be cut.",
+ "Le cadre du thème (carré, 4:5 en Élégance)": "The theme's frame (square, 4:5 in Élégance)",
+ "Carré": "Square",
+ "1:1, idéal pour les photos carrées": "1:1, best for square photos",
+ "Portrait": "Portrait",
+ "3:4, idéal pour les vêtements et les flacons": "3:4, best for clothes and bottles",
+ "Originale": "Original",
+ "Chaque photo garde ses proportions": "Each photo keeps its proportions"
 }

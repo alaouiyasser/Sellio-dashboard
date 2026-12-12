@@ -11,6 +11,7 @@ import { WEB_THEME, type ThemeTokens } from '@/lib/store-theme'
 import { contrastRatio, onColor, resolveColors, type SafeColors } from '@/lib/store-contrast'
 import { heroOverlay, heroOf, type Hero as HeroSetting } from '@/lib/store-hero'
 import { priceView, type PriceView } from '@/lib/store-price'
+import { imageDisplayOf, photoFrame, type ImageDisplay, type PhotoSpot } from '@/lib/store-photos'
 import { colorOptionOf, swatchColors } from '@/lib/store-colors'
 import { announcementHref, announcementOf, socialLinks, socialOf, type SocialNetwork } from '@/lib/store-extras'
 import Swatch from './Swatch'
@@ -26,11 +27,15 @@ import {
  * `c`: the merchant's raw colours (fills, borders). `s`: the colours to WRITE with (text, prices, labels, icons),
  * guarded for contrast against their real background (lib/store-contrast.ts). Text never uses `c` directly.
  */
-export interface Look { store: PublicStore; c: Colors; s: SafeColors; t: ThemeTokens; theme: ThemeId; font: string; base: string; hero: HeroSetting }
+export interface Look {
+  store: PublicStore; c: Colors; s: SafeColors; t: ThemeTokens; theme: ThemeId; font: string; base: string; hero: HeroSetting
+  /** How product photos are framed (stores.image_display, lib/store-photos.ts): whole photo by default. */
+  photos: ImageDisplay
+}
 export const lookOf = (store: PublicStore, base: string): Look => {
   const theme = themeOf(store)
   const c = colorsOf(store)
-  return { store, c, s: resolveColors(c), t: WEB_THEME[theme], theme, font: fontCss(store.font), base, hero: heroOf(store.hero) }
+  return { store, c, s: resolveColors(c), t: WEB_THEME[theme], theme, font: fontCss(store.font), base, hero: heroOf(store.hero), photos: imageDisplayOf(store.image_display) }
 }
 export const homeHref = (l: Look) => l.base || '/'
 export const productHref = (l: Look, p: { slug: string }) => `${l.base}/products/${p.slug}`
@@ -51,12 +56,23 @@ export function ghostBtnStyle(l: Look, extra?: CSSProperties): CSSProperties {
   return { ...btnStyle(l), background: 'transparent', color: l.s.text, border: `1.5px solid ${l.s.text}`, boxShadow: 'none', ...extra }
 }
 
-export function Img({ l, src, h, alt = '', ratio }: { l: Look; src: string | null | undefined; h?: number; alt?: string; ratio?: string }) {
-  const box: CSSProperties = { width: '100%', height: ratio ? 'auto' : h, aspectRatio: ratio, borderRadius: l.t.imgRadius, display: 'block' }
+/**
+ * An image in a rounded box. `ratio` / `h`: a fixed frame filled edge to edge (category banners).
+ * `photo`: a PRODUCT photo, framed as the merchant chose (lib/store-photos.ts): the whole photo by default, the
+ * frame's empty space in the store's secondary colour; « original » = the photo's own proportions.
+ */
+export function Img({ l, src, h, alt = '', ratio, photo }: { l: Look; src: string | null | undefined; h?: number; alt?: string; ratio?: string; photo?: PhotoSpot }) {
+  const frame = photo ? photoFrame(l.photos, l.theme, photo) : { ratio, fit: 'cover' as const }
+  const natural = !!photo && !frame.ratio
+  const box: CSSProperties = {
+    width: '100%', height: frame.ratio || natural ? 'auto' : h, aspectRatio: frame.ratio, borderRadius: l.t.imgRadius, display: 'block',
+    // The big photo in its own proportions: never taller than the screen (the whole photo, centred).
+    ...(natural && photo === 'main' && { maxHeight: '80vh' }),
+  }
   return src
     // eslint-disable-next-line @next/next/no-img-element
-    ? <img src={src} alt={alt} loading="lazy" style={{ ...box, objectFit: 'cover', background: l.c.secondary }} />
-    : <div aria-hidden style={{ ...box, background: l.c.secondary, display: 'grid', placeItems: 'center', color: l.s.textOnSecondary, opacity: 0.5 }}><ImageIcon size={28} /></div>
+    ? <img src={src} alt={alt} loading="lazy" style={{ ...box, objectFit: frame.fit, background: l.c.secondary }} />
+    : <div aria-hidden style={{ ...box, aspectRatio: box.aspectRatio ?? '1 / 1', background: l.c.secondary, display: 'grid', placeItems: 'center', color: l.s.textOnSecondary, opacity: 0.5 }}><ImageIcon size={28} /></div>
 }
 
 export function Block({ l, id, title, children, tinted, narrow, style }: { l: Look; id?: string; title?: ReactNode; children: ReactNode; tinted?: boolean; narrow?: boolean; style?: CSSProperties }) {
@@ -116,7 +132,7 @@ export function ProductCard({ l, p }: { l: Look; p: PublicProduct }) {
       border: l.theme === 'essentiel' ? `1px solid ${l.c.secondary}` : 'none', padding: l.theme === 'essentiel' ? 8 : 0,
       textAlign: l.theme === 'elegance' ? 'center' : 'left', position: 'relative',
     }}>
-      <Img l={l} src={p.images?.[0]} ratio={l.theme === 'elegance' ? '4 / 5' : '1 / 1'} alt={p.name} />
+      <Img l={l} src={p.images?.[0]} photo="card" alt={p.name} />
       {soldOut && <span style={{ position: 'absolute', top: 12, left: 12, fontSize: 11, fontWeight: 700, padding: '4px 8px', borderRadius: 999, background: l.s.text, color: l.s.onText }}>Épuisé</span>}
       <div style={{ fontSize: 14, fontWeight: l.theme === 'elegance' ? 400 : 600, marginTop: 10, lineHeight: 1.3, overflow: 'hidden', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical' }}>{p.name}</div>
       <CardRating p={p} center={l.theme === 'elegance'} />
@@ -531,7 +547,7 @@ export function Gallery({ l, images }: { l: Look; images: string[] }) {
   if (images.length < 2) return null
   return (
     <Block l={l} id="galerie" title="Photos">
-      <div className="sf-gallery">{images.slice(0, 10).map((u) => <Img key={u} l={l} src={u} ratio="1 / 1" />)}</div>
+      <div className="sf-gallery">{images.slice(0, 10).map((u) => <Img key={u} l={l} src={u} photo="card" />)}</div>
     </Block>
   )
 }

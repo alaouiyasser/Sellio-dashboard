@@ -1595,5 +1595,16 @@
  "Un produit à ce prix ou plus est livré gratuitement. Un produit moins cher dans la même commande paie sa livraison.": "المنتج بهذا الثمن أو أكثر يُوصَّل مجانًا. المنتج الأرخص في نفس الطلب يدفع توصيله.",
  "Livraison gratuite à partir de : un nombre de produits entre 2 et {0}": "توصيل مجاني ابتداء من: عدد منتجات بين 2 و{0}",
  "Prix du produit pour la livraison gratuite : plus de 0 DH": "ثمن المنتج للتوصيل المجاني: أكثر من 0 درهم",
- "Remplace le frais par défaut pour cette ville. Les autres villes gardent le frais par défaut. « Gratuite » met la livraison à 0 dans cette ville.": "يعوّض الرسوم الافتراضية لهذه المدينة. تحتفظ المدن الأخرى بالرسوم الافتراضية. « مجاني » يجعل التوصيل 0 في هذه المدينة."
+ "Remplace le frais par défaut pour cette ville. Les autres villes gardent le frais par défaut. « Gratuite » met la livraison à 0 dans cette ville.": "يعوّض الرسوم الافتراضية لهذه المدينة. تحتفظ المدن الأخرى بالرسوم الافتراضية. « مجاني » يجعل التوصيل 0 في هذه المدينة.",
+ "Photos des produits": "صور المنتجات",
+ "La forme des photos dans la boutique. Vos photos ne sont jamais coupées à l’envoi.": "شكل الصور في المتجر. صورك لا تُقص أبدًا عند الرفع.",
+ "Remplir le cadre": "ملء الإطار",
+ "La photo occupe tout le cadre, ses bords peuvent être coupés.": "الصورة تملأ الإطار كاملًا، وقد تُقص حوافها.",
+ "Le cadre du thème (carré, 4:5 en Élégance)": "إطار القالب (مربع، 4:5 في Élégance)",
+ "Carré": "مربع",
+ "1:1, idéal pour les photos carrées": "1:1، مثالي للصور المربعة",
+ "Portrait": "عمودي",
+ "3:4, idéal pour les vêtements et les flacons": "3:4، مثالي للملابس والقنينات",
+ "Originale": "الأصلية",
+ "Chaque photo garde ses proportions": "كل صورة تحافظ على أبعادها"
 }

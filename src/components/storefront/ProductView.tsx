@@ -88,13 +88,13 @@ export default function ProductView({ store, product: p, base, preview, reviews 
   // ─── Pieces ────────────────────────────────────────────────────────────────
   const photos = (
     <div>
-      <Img l={l} src={mainImage} ratio="1 / 1" alt={p.name} />
+      <Img l={l} src={mainImage} photo="main" alt={p.name} />
       {images.length > 1 && (
         <div style={{ display: 'flex', gap: 8, marginTop: 10, overflowX: 'auto' }}>
           {images.map((u, i) => (
             <button key={u} type="button" onClick={() => setPicked(u)} aria-label={`Photo ${i + 1}`} aria-pressed={u === mainImage}
               style={{ width: 68, flexShrink: 0, padding: 0, border: 'none', background: 'none', cursor: 'pointer', borderRadius: l.t.imgRadius, outline: u === mainImage ? `2px solid ${l.s.accentUi}` : 'none', outlineOffset: 2 }}>
-              <Img l={l} src={u} ratio="1 / 1" />
+              <Img l={l} src={u} photo="thumb" />
             </button>
           ))}
         </div>
@@ -257,7 +257,7 @@ function LandingHero({ l, p, chosenPrice, image, hasReviews }: { l: Look; p: Pub
   return (
     <section id="produit" style={{ background: bg, color: fg }}>
       <div className="sf-wrap sf-product" style={{ padding: t.heroPad, alignItems: 'center' }}>
-        <Img l={l} src={image} ratio="1 / 1" alt={p.name} />
+        <Img l={l} src={image} photo="main" alt={p.name} />
         <div style={{ textAlign: theme === 'essentiel' ? 'left' : 'center' }}>
           <h1 style={{
             fontSize: `clamp(${Math.round(t.h1 * 0.7)}px, 5vw, ${t.h1}px)`, fontWeight: theme === 'elegance' ? 400 : 900, lineHeight: 1.1, margin: '0 0 14px',

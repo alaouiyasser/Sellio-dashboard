@@ -20,6 +20,8 @@ export interface PublicStore {
   /** stores.announcement / stores.social (Lot A): read through announcementOf / socialOf (lib/store-extras.ts). */
   announcement?: unknown
   social?: unknown
+  /** stores.image_display ({ shape, fill }): how product photos are framed. Read through imageDisplayOf() (lib/store-photos.ts). */
+  image_display?: unknown
 }
 export interface PublicCategory { id: string; parent_id: string | null; name: string; image_url: string | null; position: number }
 export interface PublicVariant { id: string; options: Record<string, string>; price: number; imageUrl: string | null; inStock: boolean; position: number }

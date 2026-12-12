@@ -124,7 +124,7 @@ export function CartDrawer({ l, preview }: { l: Look; preview: boolean }) {
           <>
             {cart.lines.map((line) => (
               <div key={line.variantId} style={{ display: 'flex', gap: 12, padding: '12px 0', borderBottom: `1px solid ${s.text}1a` }}>
-                <div style={{ width: 72, flexShrink: 0 }}><Img l={l} src={line.image} ratio="1 / 1" /></div>
+                <div style={{ width: 72, flexShrink: 0 }}><Img l={l} src={line.image} photo="thumb" /></div>
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <div style={{ fontWeight: 600, lineHeight: 1.3 }}>{line.name}</div>
                   {line.variantLabel && <div style={{ fontSize: 13, opacity: 0.7 }}>{line.variantLabel}</div>}
