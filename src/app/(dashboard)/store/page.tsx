@@ -10,7 +10,9 @@ export default function StorePage() {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
       <PageHeader title={t('nav.store')} subtitle={tx('Créez votre boutique Sellio')} />
-      <div style={{ flex: 1, overflow: 'auto', overflowX: 'hidden' }}>
+      {/* No scroll box here: the page itself scrolls, so the editor's phone preview can stay in view
+          (position: sticky in StoreWizard). 'clip' hides sideways overflow without making a scroll box. */}
+      <div style={{ flex: 1, overflowX: 'clip' }}>
         <StoreWizard />
       </div>
     </div>

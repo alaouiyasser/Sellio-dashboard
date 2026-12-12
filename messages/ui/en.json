@@ -62,6 +62,8 @@
  "Annulée": "Cancelled",
  "Annulées": "Cancelled",
  "Année": "Year",
+ "Aperçu": "Preview",
+ "Fermer l'aperçu": "Close preview",
  "Aperçu en direct": "Live preview",
  "Aperçu sur téléphone": "Phone preview",
  "Appareil": "Device",
@@ -1500,5 +1502,18 @@
  "Portrait": "Portrait",
  "3:4, idéal pour les vêtements et les flacons": "3:4, best for clothes and bottles",
  "Originale": "Original",
- "Chaque photo garde ses proportions": "Each photo keeps its proportions"
+ "Chaque photo garde ses proportions": "Each photo keeps its proportions",
+ "Offre : la quantité va de 2 à 10": "Offer: quantity from 2 to 10",
+ "Deux offres pour la même quantité": "Two offers for the same quantity",
+ "Offre de {0} : indiquez le prix total": "Offer for {0}: enter the total price",
+ "Offre de {0} : le prix total doit être plus bas que {0} × le prix ({1} DH)": "Offer for {0}: the total price must be lower than {0} × the price ({1} DH)",
+ "Date de fin invalide": "Invalid end date",
+ "La date de fin du compte à rebours doit être dans le futur": "The countdown end date must be in the future",
+ "Offres de quantité (facultatif)": "Quantity offers (optional)",
+ "Exemple : 2 pièces pour 349 DH. Le client choisit l’offre sur la page produit, le prix total s’applique à la commande.": "Example: 2 pieces for 349 DH. The customer picks the offer on the product page, and the total price applies to the order.",
+ "Prix total (DH)": "Total price (DH)",
+ "soit {0} DH la pièce": "that is {0} DH each",
+ "Ajouter une offre": "Add an offer",
+ "Fin de l’offre — compte à rebours (facultatif)": "Offer end — countdown (optional)",
+ "Affiché sur la page produit jusqu’à cette date, puis il disparaît. Mettez la vraie date de fin de votre promotion.": "Shown on the product page until this date, then it disappears. Use the real end date of your promotion."
 }

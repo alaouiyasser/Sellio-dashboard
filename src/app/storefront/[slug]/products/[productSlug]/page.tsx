@@ -32,7 +32,7 @@ export default async function ProductPage({ params }: { params: Params }) {
   return (
     <>
       {ld && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdText(ld) }} />}
-      <ProductView store={data.store} product={p} base={await storeBasePath(data.store.slug)} preview={data.preview} reviews={data.reviews} />
+      <ProductView store={data.store} product={p} base={await storeBasePath(data.store.slug)} preview={data.preview} reviews={data.reviews} related={data.related} />
     </>
   )
 }

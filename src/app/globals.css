@@ -219,6 +219,11 @@ input:-webkit-autofill:focus {
   .shell-overlay[data-open="true"] { display: block; position: fixed; inset: 0; z-index: 110; background: rgba(20,20,26,0.4); }
 }
 
+/* Store editor phone preview (components/store/PhonePreview.tsx): the block being edited, outlined for a moment. */
+@keyframes pv-focus { 0%, 70% { outline-color: var(--brand); } 100% { outline-color: transparent; } }
+.pv-focus { outline: 2px dashed var(--brand); outline-offset: -3px; animation: pv-focus 1.6s ease-out forwards; }
+@media (prefers-reduced-motion: reduce) { .pv-focus { animation: none; } }
+
 /* ── Founder console (/admin) ─────────────────── */
 @keyframes admin-pulse { 0%,100% { opacity: 1 } 50% { opacity: .55 } }
 .admin-skel { animation: admin-pulse 1.4s ease-in-out infinite; background: color-mix(in srgb, var(--border) 45%, var(--card)) !important; }

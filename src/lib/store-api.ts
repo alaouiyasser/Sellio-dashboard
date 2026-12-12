@@ -70,6 +70,10 @@ export interface Product {
   size_guide_id?: string | null
   /** Rich description (Lot C); null/absent = the plain description. */
   description_doc?: unknown
+  /** Quantity offers: `price` is the total for `qty` pieces (lineTotal in lib/storefront.ts). */
+  bundle_offers?: Array<{ qty: number; price: number }> | null
+  /** End of the product's countdown (ISO); shown only while in the future. */
+  countdown_ends_at?: string | null
   store_variants?: Variant[]; variants?: Variant[]; fitments?: Fitment[]
 }
 export interface ProductInput {
@@ -83,6 +87,10 @@ export interface ProductInput {
   sizeGuideId?: string | null
   /** Rich description: the API also stores its plain text in description. null = plain text only. */
   descriptionDoc?: DescriptionDoc | null
+  /** Up to 3 quantity offers (API LIMITS.bundleOffers); [] removes them. */
+  bundleOffers?: Array<{ qty: number; price: number }>
+  /** ISO end date of the countdown, in the future (the API refuses a past one); null removes it. */
+  countdownEndsAt?: string | null
 }
 
 /**

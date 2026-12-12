@@ -1,4 +1,5 @@
 'use client'
+import { useEffect, useRef } from 'react'
 // Live phone preview of the store while the merchant fills the wizard. It only shows what the
 // merchant entered (no invented products, reviews or counters): empty parts show a placeholder.
 import { Banknote, ChevronDown, CircleCheck, House, ImageIcon, Loader2, MapPin, MessageCircle, Plus, Ruler, Search, ShoppingBag, Sparkles, Truck } from 'lucide-react'
@@ -41,7 +42,35 @@ export interface CategoryEdit {
 const fmt = (n: number) => `${Math.round(Number(n) || 0)} DH`
 const BENEFIT_ICON: Record<BenefitKey, typeof Banknote> = { cod: Banknote, whatsapp: CircleCheck, delivery: House }
 
-export default function PhonePreview({ d, products, categories, edit }: { d: PreviewData; products: Product[]; categories: Category[]; edit?: CategoryEdit }) {
+/** The part of the store the merchant is editing: the phone scrolls to it and outlines it.
+ *  `id` is a data-pv value below ('top' = the header); `n` changes on every edit, so a second
+ *  click on the same field scrolls again. */
+export interface PreviewFocus { id: string; n: number }
+
+/** Scrolls the phone's screen to the block being edited and outlines it for a moment. Missing block
+ *  (section off, nothing to show yet) = nothing moves. */
+function useScrollToFocus(focus: PreviewFocus | null | undefined) {
+  const screen = useRef<HTMLDivElement>(null)
+  const phone = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const box = screen.current
+    if (!focus || !box) return
+    if (focus.id === 'top') { box.scrollTo({ top: 0, behavior: 'smooth' }); return }
+    const el = phone.current?.querySelector<HTMLElement>(`[data-pv="${focus.id}"]`)
+    if (!el) return
+    // Inside the scrolling screen: bring it near the top. The WhatsApp button floats over the screen: only outline it.
+    if (box.contains(el)) box.scrollTo({ top: Math.max(0, el.offsetTop - 8), behavior: 'smooth' })
+    el.classList.remove('pv-focus')
+    void el.offsetWidth // restart the outline animation
+    el.classList.add('pv-focus')
+    const t = setTimeout(() => el.classList.remove('pv-focus'), 1600)
+    return () => clearTimeout(t)
+  }, [focus])
+  return { screen, phone }
+}
+
+export default function PhonePreview({ d, products, categories, edit, focus }: { d: PreviewData; products: Product[]; categories: Category[]; edit?: CategoryEdit; focus?: PreviewFocus | null }) {
+  const { screen, phone } = useScrollToFocus(focus)
   const c = d.colors
   // The colours to write with, guarded for contrast exactly as on the public store (components/storefront/kit.tsx).
   const s = resolveColors(c)
@@ -98,7 +127,7 @@ export default function PhonePreview({ d, products, categories, edit }: { d: Pre
     <div style={{ fontSize: 10.5, opacity: 0.6, textAlign: 'center', padding: 14, border: `1px dashed ${s.text}44`, borderRadius: t.radius }}>{text}</div>
   )
   const productRow = (id: 'featured' | 'new_arrivals', list: Product[], empty: string) => (
-    <div style={{ padding: '12px 12px 4px' }}>
+    <div data-pv={id} style={{ padding: '12px 12px 4px' }}>
       {title(tx(BLOCK_TITLES[id]))}
       {list.length > 0 ? (
         <div style={{ display: 'flex', gap: 8, overflowX: 'auto', paddingBottom: 4 }}>
@@ -128,8 +157,9 @@ export default function PhonePreview({ d, products, categories, edit }: { d: Pre
   }
 
   return (
-    <div aria-label={tx('Aperçu sur téléphone')} style={{
-      width: 300, maxWidth: '100%', height: 600, borderRadius: 40, padding: 10, background: '#0b0d12',
+    <div ref={phone} aria-label={tx('Aperçu sur téléphone')} style={{
+      // Fits the screen under the dashboard's top bar (sticky side preview), 600 px at most.
+      width: 300, maxWidth: '100%', height: 'min(600px, max(420px, calc(100dvh - var(--topbar-h, 56px) - 72px)))', borderRadius: 40, padding: 10, background: '#0b0d12',
       boxShadow: '0 20px 50px rgba(0,0,0,.25)', margin: '0 auto', flexShrink: 0,
     }}>
       <div style={{ height: '100%', borderRadius: 31, overflow: 'hidden', background: c.background, color: s.text, fontFamily: font, position: 'relative', display: 'flex', flexDirection: 'column' }}>
@@ -160,7 +190,7 @@ export default function PhonePreview({ d, products, categories, edit }: { d: Pre
           {!landing && d.theme === 'elegance' && <ShoppingBag size={15} style={{ position: 'absolute', right: 14 }} />}
         </div>
 
-        <div style={{ flex: 1, overflowY: 'auto', overflowX: 'hidden' }}>
+        <div ref={screen} style={{ flex: 1, overflowY: 'auto', overflowX: 'hidden', position: 'relative' }}>
           {/* Hero. Boutique: the hero image as background under the merchant's layer (stores.hero), as on the
               public store (kit.tsx Hero). Landing: the product's band, unchanged (no overlay). */}
           {on('hero') && (() => {
@@ -170,7 +200,7 @@ export default function PhonePreview({ d, products, categories, edit }: { d: Pre
             const fg = o ? o.text : d.theme === 'impact' ? s.onPrimary : d.theme === 'essentiel' ? s.textOnSecondary : s.text
             const align = d.theme === 'essentiel' ? 'left' : 'center'
             return (
-              <div data-hero={o ? `${hero.mode}-${hero.opacity}` : 'solid'} style={o ? {
+              <div data-pv="hero" data-hero={o ? `${hero.mode}-${hero.opacity}` : 'solid'} style={o ? {
                 position: 'relative', padding: t.heroPad, color: fg, textAlign: align, minHeight: 200, display: 'flex', flexDirection: 'column', justifyContent: 'center',
                 backgroundColor: c.secondary, backgroundImage: `url(${JSON.stringify(heroImg)})`, backgroundSize: 'cover', backgroundPosition: 'center',
               } : { padding: t.heroPad, background: solidBg, color: fg, textAlign: align }}>
@@ -193,7 +223,7 @@ export default function PhonePreview({ d, products, categories, edit }: { d: Pre
           })()}
 
           {on('vehicle_search') && !landing && (
-            <div style={{ margin: 12, padding: 10, borderRadius: t.radius, background: c.secondary, color: s.textOnSecondary }}>
+            <div data-pv="vehicle_search" style={{ margin: 12, padding: 10, borderRadius: t.radius, background: c.secondary, color: s.textOnSecondary }}>
               <div style={{ fontSize: 11, fontWeight: 700, marginBottom: 6 }}>{tx('Trouvez la pièce de votre voiture')}</div>
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 4 }}>
                 {[tx('Marque'), tx('Modèle'), tx('Année')].map((l) => (
@@ -204,7 +234,7 @@ export default function PhonePreview({ d, products, categories, edit }: { d: Pre
           )}
 
           {!landing && (edit || (on('categories') && tops.length > 0)) && (
-            <div style={{ padding: '12px 0 4px', outline: edit ? `2px dashed ${s.accentUi}` : 'none', outlineOffset: -4, borderRadius: 12 }}>
+            <div data-pv="categories" style={{ padding: '12px 0 4px', outline: edit ? `2px dashed ${s.accentUi}` : 'none', outlineOffset: -4, borderRadius: 12 }}>
               <div style={{ fontSize: 12, fontWeight: 800, padding: '0 12px 8px' }}>{edit ? tx('Vos catégories') : tx('Catégories')}</div>
               <div style={{ display: 'flex', gap: 10, overflowX: 'auto', padding: '0 12px 6px' }}>
                 {tops.map((cat) => {
@@ -260,14 +290,14 @@ export default function PhonePreview({ d, products, categories, edit }: { d: Pre
           {on('new_arrivals') && !landing && productRow('new_arrivals', fresh, tx('Vos derniers produits ajoutés s’afficheront ici'))}
 
           {!landing && Object.keys(d.sections).some((k) => k.startsWith('filter_') && d.sections[k]) && (
-            <div style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '8px 12px', fontSize: 10, opacity: 0.8 }}>
+            <div data-pv="filters" style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '8px 12px', fontSize: 10, opacity: 0.8 }}>
               <Search size={11} /> {tx('Filtres')}
             </div>
           )}
 
           {/* Products */}
           {!landing && (
-            <div style={{ display: 'grid', gridTemplateColumns: d.theme === 'elegance' ? '1fr' : '1fr 1fr', gap: d.theme === 'elegance' ? 18 : 10, padding: 12 }}>
+            <div data-pv="products" style={{ display: 'grid', gridTemplateColumns: d.theme === 'elegance' ? '1fr' : '1fr 1fr', gap: d.theme === 'elegance' ? 18 : 10, padding: 12 }}>
               {products.slice(0, 6).map((p) => (
                 <div key={p.id} style={{
                   background: d.theme === 'essentiel' ? c.background : 'transparent', borderRadius: t.radius,
@@ -288,18 +318,18 @@ export default function PhonePreview({ d, products, categories, edit }: { d: Pre
           )}
 
           {landing && on('gallery') && first && (first.images?.length ?? 0) > 1 && (
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6, padding: 12 }}>
+            <div data-pv="gallery" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6, padding: 12 }}>
               {first.images.slice(1, 5).map((u) => <div key={u}>{photo(u, 'card')}</div>)}
             </div>
           )}
           {landing && !first && (
-            <div style={{ margin: 12, fontSize: 11, opacity: 0.6, textAlign: 'center', padding: 20, border: `1px dashed ${s.text}44`, borderRadius: t.radius }}>
+            <div data-pv="products" style={{ margin: 12, fontSize: 11, opacity: 0.6, textAlign: 'center', padding: 20, border: `1px dashed ${s.text}44`, borderRadius: t.radius }}>
               {tx('Ajoutez votre produit pour le voir ici')}
             </div>
           )}
 
           {on('benefits') && (
-            <div style={{ margin: '8px 0', padding: 12, background: c.secondary, color: s.textOnSecondary }}>
+            <div data-pv="benefits" style={{ margin: '8px 0', padding: 12, background: c.secondary, color: s.textOnSecondary }}>
               {title(tx(BLOCK_TITLES.benefits))}
               <div style={{ display: 'grid', gap: 6 }}>
                 {benefitItems(d.deliveryText).map((b) => {
@@ -325,7 +355,7 @@ export default function PhonePreview({ d, products, categories, edit }: { d: Pre
           )}
 
           {on('how_it_works') && (
-            <div style={{ padding: 12, fontSize: 11 }}>
+            <div data-pv="how_it_works" style={{ padding: 12, fontSize: 11 }}>
               <div style={{ fontWeight: 700, marginBottom: 6 }}>{tx('Comment ça marche')}</div>
               {[tx('1. Vous commandez en 30 secondes'), tx('2. Nous confirmons sur WhatsApp'), tx('3. Vous payez à la livraison')].map((s) => (
                 <div key={s} style={{ opacity: 0.85, marginBottom: 3 }}>{s}</div>
@@ -334,7 +364,7 @@ export default function PhonePreview({ d, products, categories, edit }: { d: Pre
           )}
 
           {on('size_guide') && (
-            <div style={{ padding: 12, fontSize: 10.5, lineHeight: 1.45 }}>
+            <div data-pv="size_guide" style={{ padding: 12, fontSize: 10.5, lineHeight: 1.45 }}>
               {title(tx(BLOCK_TITLES.size_guide), Ruler)}
               <div style={{ opacity: 0.85 }}>{tx(sizeGuideIntro(niche))} {tx(sizeGuideHelp(hasWa))}</div>
               {sizeValues.length > 0 && (
@@ -348,7 +378,7 @@ export default function PhonePreview({ d, products, categories, edit }: { d: Pre
           )}
 
           {on('how_to_use') && (
-            <div style={{ padding: 12, fontSize: 10.5, lineHeight: 1.45 }}>
+            <div data-pv="how_to_use" style={{ padding: 12, fontSize: 10.5, lineHeight: 1.45 }}>
               {title(tx(BLOCK_TITLES.how_to_use), Sparkles)}
               <ul style={{ margin: 0, paddingInlineStart: 16, opacity: 0.85 }}>
                 {howToUseTips(niche, hasWa).map((x) => <li key={x} style={{ marginBottom: 3 }}>{tx(x)}</li>)}
@@ -357,24 +387,24 @@ export default function PhonePreview({ d, products, categories, edit }: { d: Pre
           )}
 
           {on('delivery') && (d.deliveryText || d.returnText || d.city) && (
-            <div style={{ margin: 12, padding: 10, borderRadius: t.radius, background: c.secondary, color: s.textOnSecondary, fontSize: 10.5, lineHeight: 1.45 }}>
+            <div data-pv="delivery" style={{ margin: 12, padding: 10, borderRadius: t.radius, background: c.secondary, color: s.textOnSecondary, fontSize: 10.5, lineHeight: 1.45 }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 5, fontWeight: 700, marginBottom: 4 }}><Truck size={12} /> {tx('Livraison')}</div>
               {d.deliveryText && <div style={{ marginBottom: 4 }}>{d.deliveryText}</div>}
               {d.returnText && <div style={{ opacity: 0.8 }}>{d.returnText}</div>}
               {d.city && <div style={{ opacity: 0.7, marginTop: 4, display: 'flex', alignItems: 'center', gap: 4 }}><MapPin size={11} strokeWidth={1.8} />{d.city}</div>}
             </div>
           )}
-          {on('banners') && !landing && <div style={{ padding: '4px 12px' }}>{img(null, 70)}</div>}
+          {on('banners') && !landing && <div data-pv="banners" style={{ padding: '4px 12px' }}>{img(null, 70)}</div>}
 
           {on('trust') && (
-            <div style={{ display: 'flex', justifyContent: 'center', gap: 10, flexWrap: 'wrap', padding: '10px 12px', fontSize: 10, fontWeight: 600 }}>
+            <div data-pv="trust" style={{ display: 'flex', justifyContent: 'center', gap: 10, flexWrap: 'wrap', padding: '10px 12px', fontSize: 10, fontWeight: 600 }}>
               <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}><Banknote size={12} strokeWidth={1.8} />{tx('Paiement à la livraison')}</span>
               <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}><CircleCheck size={12} strokeWidth={1.8} />{tx('Confirmation sur WhatsApp')}</span>
             </div>
           )}
 
           {on('faq') && (
-            <div style={{ padding: '8px 12px', fontSize: 11 }}>
+            <div data-pv="faq" style={{ padding: '8px 12px', fontSize: 11 }}>
               <div style={{ fontWeight: 700, marginBottom: 6 }}>{tx('Questions fréquentes')}</div>
               {[tx('Livraison'), tx('Paiement'), tx('Retours')].map((q) => (
                 <div key={q} style={{ display: 'flex', justifyContent: 'space-between', padding: '6px 0', borderBottom: `1px solid ${c.secondary}`, opacity: 0.85 }}>{q} <span>+</span></div>
@@ -383,7 +413,7 @@ export default function PhonePreview({ d, products, categories, edit }: { d: Pre
           )}
 
           {on('footer') && (
-            <div style={{ marginTop: 12, padding: '14px 12px', background: c.secondary, color: s.textOnSecondary, fontSize: 10, textAlign: 'center', lineHeight: 1.5 }}>
+            <div data-pv="footer" style={{ marginTop: 12, padding: '14px 12px', background: c.secondary, color: s.textOnSecondary, fontSize: 10, textAlign: 'center', lineHeight: 1.5 }}>
               <div style={{ fontWeight: 700 }}>{d.name || tx('Votre boutique')}</div>
               {d.city && <div style={{ opacity: 0.75 }}>{d.city}</div>}
             </div>
@@ -392,7 +422,7 @@ export default function PhonePreview({ d, products, categories, edit }: { d: Pre
         </div>
 
         {on('whatsapp_button') && d.whatsapp && (
-          <div style={{ position: 'absolute', right: 12, bottom: 12, width: 40, height: 40, borderRadius: 999, background: '#25d366', color: '#fff', display: 'grid', placeItems: 'center', boxShadow: '0 4px 12px rgba(0,0,0,.25)' }}>
+          <div data-pv="whatsapp_button" style={{ position: 'absolute', right: 12, bottom: 12, width: 40, height: 40, borderRadius: 999, background: '#25d366', color: '#fff', display: 'grid', placeItems: 'center', boxShadow: '0 4px 12px rgba(0,0,0,.25)' }}>
             <MessageCircle size={20} />
           </div>
         )}

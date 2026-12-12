@@ -26,6 +26,15 @@ interface Row { sold: boolean; price: string; stock: string; sku: string }
 interface FitRow { make: string; model: string; yearFrom: string; yearTo: string }
 
 const num = (s: string) => Number(String(s).replace(',', '.').trim())
+const MAX_OFFERS = 3
+interface OfferRow { qty: string; price: string }
+/** ISO date → the value of an <input type="datetime-local"> in the merchant's own time zone. */
+function toLocalInput(iso: string | null | undefined): string {
+  const t = iso ? new Date(iso) : null
+  if (!t || Number.isNaN(t.getTime())) return ''
+  const pad = (n: number) => String(n).padStart(2, '0')
+  return `${t.getFullYear()}-${pad(t.getMonth() + 1)}-${pad(t.getDate())}T${pad(t.getHours())}:${pad(t.getMinutes())}`
+}
 
 /** What each delivery mode means for the buyer (French source; translated by tx). */
 const SHIP_HELP: Record<ShippingMode, string> = {
@@ -55,6 +64,10 @@ export default function ProductEditor({ productId, initialCategoryId = '', requi
   const [docDirty, setDocDirty] = useState(false)
   const [price, setPrice] = useState('')
   const [compareAt, setCompareAt] = useState('')
+  // Quantity offers ("2 pour 349 DH": price = total for qty) and the countdown, both shown on the product page.
+  const [offers, setOffers] = useState<OfferRow[]>([])
+  const [countdown, setCountdown] = useState('')
+  const [loadedCountdown, setLoadedCountdown] = useState('')
   // Delivery of this product inside the order's ONE fee (see ShippingMode); shipFee for custom / surcharge only.
   const [shipMode, setShipMode] = useState<ShippingMode>('store')
   const [shipFee, setShipFee] = useState('')
@@ -88,6 +101,8 @@ export default function ProductEditor({ productId, initialCategoryId = '', requi
       for (const c of combinations(defs)) { const k = comboKey(defs, c); if (!r[k]) r[k] = { sold: false, price: String(p.price ?? ''), stock: '0', sku: '' } }
       setRows(r)
       setSizeGuideId(p.size_guide_id ?? '')
+      setOffers((p.bundle_offers ?? []).filter((o) => Number(o.qty) > 1).map((o) => ({ qty: String(o.qty), price: String(o.price) })))
+      const cd = toLocalInput(p.countdown_ends_at); setCountdown(cd); setLoadedCountdown(cd)
       setFitments((p.fitments ?? []).map((f) => ({ make: f.make, model: f.model, yearFrom: f.year_from ? String(f.year_from) : '', yearTo: f.year_to ? String(f.year_to) : '' })))
     }).catch((e) => { toast.error((e as Error).message); onClose() }).finally(() => setLoading(false))
   }, [productId]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -230,6 +245,21 @@ export default function ProductEditor({ productId, initialCategoryId = '', requi
       if (!(num(r.price) > 0)) { toast.error(tx('Chaque ligne cochée doit avoir un prix')); return }
       if (!(Number.isInteger(num(r.stock || '0')) && num(r.stock || '0') >= 0)) { toast.error(tx('Stock invalide')); return }
     }
+    const offerRows = offers.filter((o) => o.qty.trim() || o.price.trim())
+    const qtys = new Set<number>()
+    for (const o of offerRows) {
+      const q = num(o.qty)
+      if (!(Number.isInteger(q) && q >= 2 && q <= 10)) { toast.error(tx('Offre : la quantité va de 2 à 10')); return }
+      if (qtys.has(q)) { toast.error(tx('Deux offres pour la même quantité')); return }
+      qtys.add(q)
+      if (!(num(o.price) > 0)) { toast.error(tx('Offre de {0} : indiquez le prix total', [q])); return }
+      if (!(num(o.price) < q * num(price))) { toast.error(tx('Offre de {0} : le prix total doit être plus bas que {0} × le prix ({1} DH)', [q, Math.round(q * num(price) * 100) / 100])); return }
+    }
+    // An expired countdown kept as loaded is removed (the API refuses a past date); a new past date is an error.
+    const cdTime = countdown ? new Date(countdown).getTime() : NaN
+    if (countdown && Number.isNaN(cdTime)) { toast.error(tx('Date de fin invalide')); return }
+    const cdFuture = countdown !== '' && cdTime > Date.now()
+    if (countdown && !cdFuture && countdown !== loadedCountdown) { toast.error(tx('La date de fin du compte à rebours doit être dans le futur')); return }
     const fits = fitments.filter((f) => f.make.trim() || f.model.trim())
     if (fits.some((f) => !f.make.trim() || !f.model.trim())) { toast.error(tx('Chaque véhicule doit avoir une marque et un modèle')); return }
 
@@ -237,7 +267,10 @@ export default function ProductEditor({ productId, initialCategoryId = '', requi
     try {
       const body = {
         name: name.trim(), ...descriptionFields(), images, options: pruneOptionExtras(options, images), price: num(price),
-        compareAtPrice: compareAt.trim() ? num(compareAt) : null, shippingMode: shipMode, shippingFee: withFee ? num(shipFee) : null, categoryId: categoryId || null, status: 'active' as const,
+        compareAtPrice: compareAt.trim() ? num(compareAt) : null,
+        bundleOffers: offerRows.map((o) => ({ qty: num(o.qty), price: num(o.price) })).sort((a, b) => a.qty - b.qty),
+        countdownEndsAt: cdFuture ? new Date(cdTime).toISOString() : null,
+        shippingMode: shipMode, shippingFee: withFee ? num(shipFee) : null, categoryId: categoryId || null, status: 'active' as const,
         // Without a size option the buyer never sees the guide: it is detached. Not sent when the guides could not be loaded.
         ...(guides !== null && { sizeGuideId: sizeOption && sizeGuideId ? sizeGuideId : null }),
       }
@@ -300,6 +333,40 @@ export default function ProductEditor({ productId, initialCategoryId = '', requi
         <div>
           <span style={label}>{tx('Ancien prix barré (DH, facultatif)')}</span>
           <input inputMode="decimal" value={compareAt} onChange={(e) => setCompareAt(e.target.value)} style={input} />
+        </div>
+        <div style={{ gridColumn: '1 / -1' }}>
+          <span style={label}>{tx('Offres de quantité (facultatif)')}</span>
+          <p style={{ ...muted, marginTop: 0, marginBottom: 6, fontSize: 12 }}>{tx('Exemple : 2 pièces pour 349 DH. Le client choisit l’offre sur la page produit, le prix total s’applique à la commande.')}</p>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+            {offers.map((o, i) => {
+              const q = num(o.qty), t = num(o.price), base = num(price)
+              const ok = Number.isInteger(q) && q >= 2 && t > 0 && base > 0
+              const pct = ok ? Math.round((1 - t / (q * base)) * 100) : 0
+              return (
+                <div key={i} style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+                  <input inputMode="numeric" value={o.qty} placeholder={tx('Quantité')} aria-label={tx('Quantité')}
+                    onChange={(e) => setOffers((x) => x.map((y, j) => (j === i ? { ...y, qty: e.target.value } : y)))} style={{ ...input, width: 90 }} />
+                  <input inputMode="decimal" value={o.price} placeholder={tx('Prix total (DH)')} aria-label={tx('Prix total (DH)')}
+                    onChange={(e) => setOffers((x) => x.map((y, j) => (j === i ? { ...y, price: e.target.value } : y)))} style={{ ...input, width: 140 }} />
+                  {ok && <span style={{ ...muted, fontSize: 12 }}>{tx('soit {0} DH la pièce', [Math.round((t / q) * 100) / 100])}{pct > 0 ? ` · -${pct}%` : ''}</span>}
+                  <button type="button" aria-label={tx('Retirer')} onClick={() => setOffers((x) => x.filter((_, j) => j !== i))}
+                    style={{ background: 'none', border: 'none', color: 'var(--text-muted)', cursor: 'pointer', display: 'grid', placeItems: 'center' }}><Trash2 size={16} /></button>
+                </div>
+              )
+            })}
+            {offers.length < MAX_OFFERS && (
+              <button type="button" onClick={() => setOffers((x) => [...x, { qty: String(Math.min(10, Math.max(1, ...x.map((y) => num(y.qty) || 1)) + 1)), price: '' }])}
+                style={{ ...btn('ghost'), alignSelf: 'flex-start' }}><Plus size={14} /> {tx('Ajouter une offre')}</button>
+            )}
+          </div>
+        </div>
+        <div style={{ gridColumn: '1 / -1' }}>
+          <span style={label}>{tx('Fin de l’offre — compte à rebours (facultatif)')}</span>
+          <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+            <input type="datetime-local" value={countdown} onChange={(e) => setCountdown(e.target.value)} aria-label={tx('Fin de l’offre — compte à rebours (facultatif)')} style={{ ...input, width: 'auto' }} />
+            {countdown && <button type="button" onClick={() => setCountdown('')} style={btn('ghost')}>{tx('Retirer')}</button>}
+          </div>
+          <p style={{ ...muted, marginTop: 4, fontSize: 12 }}>{tx('Affiché sur la page produit jusqu’à cette date, puis il disparaît. Mettez la vraie date de fin de votre promotion.')}</p>
         </div>
         <div style={{ gridColumn: '1 / -1' }}>
           <span style={label}>{tx('Livraison de ce produit')}</span>

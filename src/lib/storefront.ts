@@ -57,7 +57,8 @@ export function deliveryBadge(p: Pick<PublicProduct, 'delivery'>): string | null
 /** shipping: present only when the merchant delivers to the zones' cities only (cityRuleOf, lib/store-extras.ts). */
 /** reviews: « Avis clients » home section (Lot C), only when the section is on; absent from an older API. */
 export interface StorePageData { store: PublicStore; categories: PublicCategory[]; products: PublicProduct[]; preview: boolean; metaPixelId?: string; shipping?: unknown; reviews?: HomeReview[]; firstProductReviews?: PublicReview[] }
-export interface ProductPageData { store: PublicStore; product: PublicProduct; preview: boolean; metaPixelId?: string; shipping?: unknown; reviews?: PublicReview[] }
+/** related: « Vous aimerez aussi » (absent from an older API: nothing shown). */
+export interface ProductPageData { store: PublicStore; product: PublicProduct; preview: boolean; metaPixelId?: string; shipping?: unknown; reviews?: PublicReview[]; related?: PublicProduct[] }
 
 // ─── Look ────────────────────────────────────────────────────────────────────
 
@@ -112,7 +113,8 @@ const HOME_ORDER = [
 const LANDING_ORDER = [
   'product', 'gallery', 'product_reviews', 'benefits', 'size_guide', 'how_to_use', 'order', 'how_it_works', 'delivery', 'trust', 'faq', 'footer',
 ] as const
-const PRODUCT_ORDER = ['product', 'product_reviews', 'size_guide', 'how_to_use', 'benefits', 'how_it_works', 'delivery', 'trust', 'faq', 'footer'] as const
+// related: « Vous aimerez aussi » (other products of the store, sent by the API). Not a merchant section either.
+const PRODUCT_ORDER = ['product', 'product_reviews', 'size_guide', 'how_to_use', 'benefits', 'how_it_works', 'delivery', 'trust', 'faq', 'related', 'footer'] as const
 
 export type PageBlock = (typeof HOME_ORDER)[number] | (typeof LANDING_ORDER)[number] | (typeof PRODUCT_ORDER)[number]
 
@@ -137,7 +139,7 @@ export function homeBlocks(store: PublicStore): PageBlock[] {
 export function productBlocks(store: PublicStore): PageBlock[] {
   if (hasDirectOrder(store)) return landingBlocks(store)
   const on = enabledSections(store)
-  return PRODUCT_ORDER.filter((b) => b === 'product' || b === 'product_reviews' || on.has(b))
+  return PRODUCT_ORDER.filter((b) => b === 'product' || b === 'product_reviews' || b === 'related' || on.has(b))
 }
 
 export const showWhatsappButton = (store: PublicStore) => enabledSections(store).has('whatsapp_button') && !!waNumber(store.whatsapp)

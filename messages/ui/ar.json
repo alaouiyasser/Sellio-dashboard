@@ -62,6 +62,8 @@
  "Annulée": "ملغاة",
  "Annulées": "الملغاة",
  "Année": "السنة",
+ "Aperçu": "معاينة",
+ "Fermer l'aperçu": "إغلاق المعاينة",
  "Aperçu en direct": "معاينة مباشرة",
  "Aperçu sur téléphone": "معاينة على الهاتف",
  "Appareil": "الجهاز",
@@ -1606,5 +1608,18 @@
  "Portrait": "عمودي",
  "3:4, idéal pour les vêtements et les flacons": "3:4، مثالي للملابس والقنينات",
  "Originale": "الأصلية",
- "Chaque photo garde ses proportions": "كل صورة تحافظ على أبعادها"
+ "Chaque photo garde ses proportions": "كل صورة تحافظ على أبعادها",
+ "Offre : la quantité va de 2 à 10": "العرض: الكمية من 2 إلى 10",
+ "Deux offres pour la même quantité": "عرضان لنفس الكمية",
+ "Offre de {0} : indiquez le prix total": "عرض {0}: أدخل السعر الإجمالي",
+ "Offre de {0} : le prix total doit être plus bas que {0} × le prix ({1} DH)": "عرض {0}: يجب أن يكون السعر الإجمالي أقل من {0} × السعر ({1} درهم)",
+ "Date de fin invalide": "تاريخ الانتهاء غير صالح",
+ "La date de fin du compte à rebours doit être dans le futur": "يجب أن يكون تاريخ انتهاء العد التنازلي في المستقبل",
+ "Offres de quantité (facultatif)": "عروض الكمية (اختياري)",
+ "Exemple : 2 pièces pour 349 DH. Le client choisit l’offre sur la page produit, le prix total s’applique à la commande.": "مثال: قطعتان بـ 349 درهم. يختار الزبون العرض في صفحة المنتج، ويُطبَّق السعر الإجمالي على الطلب.",
+ "Prix total (DH)": "السعر الإجمالي (درهم)",
+ "soit {0} DH la pièce": "أي {0} درهم للقطعة",
+ "Ajouter une offre": "إضافة عرض",
+ "Fin de l’offre — compte à rebours (facultatif)": "نهاية العرض — عد تنازلي (اختياري)",
+ "Affiché sur la page produit jusqu’à cette date, puis il disparaît. Mettez la vraie date de fin de votre promotion.": "يظهر في صفحة المنتج حتى هذا التاريخ ثم يختفي. ضع تاريخ الانتهاء الحقيقي لعرضك."
 }

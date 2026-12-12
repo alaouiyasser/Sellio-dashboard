@@ -1,9 +1,10 @@
 'use client'
-// One product. Boutique: photos, options, « Ajouter au panier ». Landing / both: the product's
+// One product. Boutique: photos, options, « Commander maintenant » (this product's COD form, opened under the
+// buttons) and « Ajouter au panier », then « Vous aimerez aussi ». Landing / both: the product's
 // landing (hero band, photos, then the COD form; « both » can also add to the cart).
 // Blocks and their order: productBlocks() in lib/storefront.ts.
 import { useEffect, useMemo, useState } from 'react'
-import { Clock, ShoppingBag, Truck } from 'lucide-react'
+import { Banknote, Clock, RotateCcw, ShoppingBag, Truck, X } from 'lucide-react'
 import { colorOptionOf, galleryFor, isColorOption, swatchColors } from '@/lib/store-colors'
 import { priceView } from '@/lib/store-price'
 import {
@@ -19,12 +20,17 @@ import { productEvent, track } from '@/lib/meta-pixel'
 import RichDescription from './RichDescription'
 import { ProductReviews, RatingLine } from './Reviews'
 import type { PublicReview } from '@/lib/store-reviews'
+import { buyBoxLines, type BuyBoxLine } from '@/lib/store-buybox'
 import {
-  Benefits, Block, Delivery, Faq, Footer, Gallery, HowItWorks, HowToUse, Img, Price, SizeGuide, Trust,
+  Benefits, Block, Delivery, Faq, Footer, Gallery, HowItWorks, HowToUse, Img, Price, ProductRow, SizeGuide, Trust,
   btnStyle, ghostBtnStyle, lookOf, priceOf, type Look,
 } from './kit'
 
-export default function ProductView({ store, product: p, base, preview, reviews }: { store: PublicStore; product: PublicProduct; base: string; preview: boolean; reviews?: PublicReview[] }) {
+export default function ProductView({ store, product: p, base, preview, reviews, related }: {
+  store: PublicStore; product: PublicProduct; base: string; preview: boolean; reviews?: PublicReview[]
+  /** « Vous aimerez aussi » (boutique only), from the API; absent = nothing. */
+  related?: PublicProduct[]
+}) {
   const l = lookOf(store, base)
   const cart = useCart()
   const defs = useMemo(() => (p.option_defs ?? []).filter((d) => d.values.length > 0), [p])
@@ -34,6 +40,8 @@ export default function ProductView({ store, product: p, base, preview, reviews 
     return Object.fromEntries(defs.map((d) => [d.name, d.values.length === 1 ? d.values[0] : first?.options?.[d.name] ?? '']).filter(([, v]) => v))
   })
   const [qty, setQty] = useState(1)
+  // Boutique « Commander maintenant »: this product's COD form, opened under the buttons (n: scroll to it on each open).
+  const [buyNow, setBuyNow] = useState<{ open: boolean; n: number }>({ open: false, n: 0 })
   // « Guide des tailles »: only with a guide AND a size option (the link sits next to that option).
   const sizeGuide = useMemo(() => sizeGuideOf(p), [p])
   const soldOutGuideSizes = useMemo(() => (sizeGuide ? soldOutSizes(p, sizeGuide.option) : new Set<string>()), [p, sizeGuide])
@@ -64,6 +72,12 @@ export default function ProductView({ store, product: p, base, preview, reviews 
   const landing = hasDirectOrder(store)
   const withCart = hasCart(store) && !!cart
 
+  // Lines under the order buttons: cash on delivery, the store's delivery text, its return policy (lib/store-buybox.ts).
+  const trustLines = buyBoxLines(store, {
+    delivery: blocks.includes('delivery') && !!(store.delivery_text?.trim() || store.return_text?.trim() || store.city?.trim()),
+    faq: blocks.includes('faq'),
+  })
+
   const status = !p.variants.length ? 'Ce produit n’est pas disponible pour le moment.'
     : missing.length ? `Choisissez : ${missing.join(', ').toLowerCase()}`
       : !variant ? 'Cette combinaison n’est pas disponible.'
@@ -84,6 +98,11 @@ export default function ProductView({ store, product: p, base, preview, reviews 
     else addedToast(ok, p.name, () => cart.setOpen(true))
     if (ok) track('AddToCart', { ...productEvent([p.id], lineTotal(variant.price, qty, p.bundle_offers), qty), content_name: p.name })
   }
+
+  const openBuyNow = () => { if (canBuy) setBuyNow((b) => ({ open: true, n: b.n + 1 })) }
+  useEffect(() => {
+    if (buyNow.n) document.getElementById('acheter')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
+  }, [buyNow.n])
 
   // ─── Pieces ────────────────────────────────────────────────────────────────
   const photos = (
@@ -172,10 +191,27 @@ export default function ProductView({ store, product: p, base, preview, reviews 
     </div>
   )
 
+  // Boutique: « Commander maintenant » is the main button; the cart stays one tap away (outlined).
   const cartButton = withCart && (
-    <button type="button" {...(!landing && { [CTA_ATTR]: '' })} onClick={() => addToCart()} disabled={!canBuy} style={landing ? ghostBtnStyle(l, { width: '100%' }) : btnStyle(l, { width: '100%' })}>
+    <button type="button" {...(!landing && { [CTA_ATTR]: '' })} onClick={() => addToCart()} disabled={!canBuy} style={ghostBtnStyle(l, { width: '100%' })}>
       <ShoppingBag size={18} /> Ajouter au panier
     </button>
+  )
+  const buyNowButton = (
+    <button type="button" {...{ [CTA_ATTR]: '' }} onClick={openBuyNow} disabled={!canBuy} aria-expanded={buyNow.open && canBuy} aria-controls="acheter" style={btnStyle(l, { width: '100%' })}>
+      <Banknote size={18} /> Commander maintenant
+    </button>
+  )
+  const buyNowForm = buyNow.open && canBuy && (
+    <div id="acheter" style={{ padding: 16, borderRadius: Math.max(l.t.radius, 6), background: l.c.secondary, color: l.s.textOnSecondary, scrollMarginTop: 90 }}>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, marginBottom: 12 }}>
+        <strong style={{ fontSize: 16 }}>Commander — paiement à la livraison</strong>
+        <button type="button" onClick={() => setBuyNow((b) => ({ ...b, open: false }))} aria-label="Fermer le formulaire"
+          style={{ background: 'none', border: 'none', color: 'inherit', cursor: 'pointer', display: 'grid', placeItems: 'center', padding: 4 }}><X size={18} /></button>
+      </div>
+      <OrderForm l={l} preview={preview} lines={[{ variantId: variant!.id, quantity: qty }]} total={total} contentIds={[p.id]}
+        summary={[{ name: p.name, variant: variantLabelOf(variant!.options, defs), quantity: qty, total, image: variant!.imageUrl ?? p.images?.[0] ?? null }]} />
+    </div>
   )
 
   // Rich description (Lot C) when the merchant wrote one; otherwise the plain text exactly as before.
@@ -194,7 +230,7 @@ export default function ProductView({ store, product: p, base, preview, reviews 
               <div style={{ display: 'grid', gap: 18 }}>
                 <div>{title}</div>
                 {!landing && chooser}
-                {!landing && cartButton}
+                {!landing && <div style={{ display: 'grid', gap: 10 }}>{buyNowButton}{cartButton}{buyNowForm}<BuyBoxTrust l={l} lines={trustLines} /></div>}
                 {landing && <a href="#commander" {...{ [CTA_ATTR]: '' }} style={btnStyle(l, { width: '100%' })}>Commander — paiement à la livraison</a>}
                 {description}
                 {p.reference && <div style={{ fontSize: 13, opacity: 0.6 }}>Réf. {p.reference}</div>}
@@ -213,6 +249,7 @@ export default function ProductView({ store, product: p, base, preview, reviews 
               {cartButton}
               <OrderForm l={l} preview={preview} lines={canBuy ? [{ variantId: variant!.id, quantity: qty }] : []} total={total} contentIds={[p.id]}
                 summary={canBuy ? [{ name: p.name, variant: variantLabelOf(variant!.options, defs), quantity: qty, total, image: variant!.imageUrl ?? p.images?.[0] ?? null }] : []} />
+              <BuyBoxTrust l={l} lines={trustLines} />
             </div>
           </Block>
         )
@@ -228,23 +265,24 @@ export default function ProductView({ store, product: p, base, preview, reviews 
       case 'delivery': return <Delivery key={b} l={l} />
       case 'trust': return <Trust key={b} l={l} />
       case 'faq': return <Faq key={b} l={l} />
+      case 'related': return <ProductRow key={b} l={l} id="similaires" title="Vous aimerez aussi" products={related ?? []} />
       case 'footer': return <Footer key={b} l={l} />
       default: return null
     }
   }
-  // Mobile order bar. Landing / both: to the COD form. Boutique: straight into the cart (drawer opened) once the
-  // options are chosen; before that, back to the options.
+  // Mobile order bar. Landing / both: to the COD form. Boutique: opens this product's COD form (« Commander
+  // maintenant ») once the options are chosen; before that, back to the options.
   const scrollTo = (id: string) => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
   const orderFromBar = () => {
     if (landing) return scrollTo('commander')
-    if (canBuy) return addToCart(true)
+    if (canBuy) return openBuyNow()
     scrollTo('produit')
   }
-  const barDisabled = !p.variants.length || soldOut || (!landing && !withCart)
+  const barDisabled = !p.variants.length || soldOut
   return (
     <>
       {blocks.map(render)}
-      <StickyOrderBar l={l} price={priceView(p, variant?.price)} onOrder={orderFromBar} disabled={barDisabled} suspended={!!cart?.open} />
+      <StickyOrderBar l={l} price={priceView(p, variant?.price)} onOrder={orderFromBar} disabled={barDisabled} suspended={!!cart?.open || (!landing && buyNow.open)} />
     </>
   )
 }
@@ -274,7 +312,24 @@ function LandingHero({ l, p, chosenPrice, image, hasReviews }: { l: Look; p: Pub
   )
 }
 
-/** Real end date set by the merchant, still in the future; nothing otherwise. Ticks after hydration only. */
+/** Short true lines under the order buttons (lib/store-buybox.ts); a link goes to where the page has the full text. */
+function BuyBoxTrust({ l, lines }: { l: Look; lines: BuyBoxLine[] }) {
+  const icon = { cod: Banknote, delivery: Truck, returns: RotateCcw }
+  return (
+    <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'grid', gap: 7, fontSize: 13.5 }}>
+      {lines.map((x) => {
+        const Icon = icon[x.kind]
+        return (
+          <li key={x.kind} style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <Icon size={16} strokeWidth={1.8} style={{ flexShrink: 0, color: l.s.accent }} aria-hidden />
+            {x.href ? <a href={x.href} style={{ color: 'inherit', textDecoration: 'underline', textUnderlineOffset: 3 }}>{x.text}</a> : <span>{x.text}</span>}
+          </li>
+        )
+      })}
+    </ul>
+  )
+}
+
 /** « Livraison gratuite » / « Livraison incluse » under the price, when the product has it (never a fee: it depends on the city). */
 function DeliveryBadge({ l, p, color }: { l: Look; p: PublicProduct; color?: string }) {
   const text = deliveryBadge(p)
@@ -286,6 +341,7 @@ function DeliveryBadge({ l, p, color }: { l: Look; p: PublicProduct; color?: str
   )
 }
 
+/** Real end date set by the merchant, still in the future; nothing otherwise. Ticks after hydration only. */
 function Countdown({ l, endsAt, color }: { l: Look; endsAt: string | null; color?: string }) {
   const [now, setNow] = useState<number | null>(null)
   useEffect(() => {
