@@ -1526,5 +1526,13 @@
  "Commande test confirmée : c'est exactement ce qui se passe avec vos vrais clients.": "Test order confirmed: this is exactly what happens with your real customers.",
  "En attente de votre réponse sur WhatsApp...": "Waiting for your answer on WhatsApp...",
  "Voir mes commandes": "See my orders",
- "Passer cette étape": "Skip this step"
+ "Passer cette étape": "Skip this step",
+ "Par ville": "By city",
+ "Colis livrés de la période, avant publicité (la pub n’est pas répartie par ville), avec les prix enregistrés.": "Parcels delivered in the period, before ads (ads are not split by city), with the saved prices.",
+ "Enregistrez les prix pour mettre ce tableau à jour.": "Save the prices to update this table.",
+ "Bénéfice avant pub": "Profit before ads",
+ "Par commande": "Per order",
+ "Sans ville": "No city",
+ "Afficher moins": "Show less",
+ "Afficher les {0} villes": "Show all {0} cities"
 }

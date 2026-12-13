@@ -1632,5 +1632,13 @@
  "Commande test confirmée : c'est exactement ce qui se passe avec vos vrais clients.": "تأكد الطلب التجريبي: هادشي بالضبط اللي كيوقع مع الزبناء الحقيقيين ديالك.",
  "En attente de votre réponse sur WhatsApp...": "كنتسناو الجواب ديالك على واتساب...",
  "Voir mes commandes": "شوف الطلبات ديالي",
- "Passer cette étape": "دوز هاد المرحلة"
+ "Passer cette étape": "دوز هاد المرحلة",
+ "Par ville": "حسب المدينة",
+ "Colis livrés de la période, avant publicité (la pub n’est pas répartie par ville), avec les prix enregistrés.": "الطرود المسلَّمة خلال الفترة، قبل الإشهار (الإشهار لا يُوزَّع حسب المدينة)، بالأثمنة المسجلة.",
+ "Enregistrez les prix pour mettre ce tableau à jour.": "سجّل الأثمنة لتحديث هذا الجدول.",
+ "Bénéfice avant pub": "الربح قبل الإشهار",
+ "Par commande": "لكل طلب",
+ "Sans ville": "بدون مدينة",
+ "Afficher moins": "عرض أقل",
+ "Afficher les {0} villes": "عرض المدن الـ{0}"
 }
