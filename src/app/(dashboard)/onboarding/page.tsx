@@ -40,7 +40,7 @@ export default function OnboardingPage() {
           {tx("Configurez votre compte en quelques étapes")}
         </p>
       </div>
-      <WizardOnboarding tenantId={tenantId} onComplete={() => router.push('/orders')} />
+      <WizardOnboarding tenantId={tenantId} testOrder onComplete={() => router.push('/orders')} />
     </div>
   )
 }

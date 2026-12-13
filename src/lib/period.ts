@@ -44,13 +44,18 @@ export const PRESETS: { key: PresetKey; label: () => string }[] = [
   { key: 'custom', label: () => tx('Personnalisé') },
 ]
 
-/** Orders of the tenant created in the period, all pages (Supabase returns 1 000 rows at most). */
-export async function ordersInPeriod(supabase: any, tenantId: string, p: Period, cols = '*'): Promise<any[]> {
+/** Source of the demo order sent during onboarding: never shipped, charged or counted. */
+export const TEST_SOURCE = 'test'
+
+/** Orders of the tenant created in the period, all pages (Supabase returns 1 000 rows at most).
+ *  Test orders are left out unless withTest (the orders list shows them, the KPIs never count them). */
+export async function ordersInPeriod(supabase: any, tenantId: string, p: Period, cols = '*', opts: { withTest?: boolean } = {}): Promise<any[]> {
   const out: any[] = []
   for (let i = 0; i < 50_000; i += 1000) {
-    const { data, error } = await supabase.from('orders').select(cols).eq('tenant_id', tenantId)
+    let q = supabase.from('orders').select(cols).eq('tenant_id', tenantId)
       .gte('created_at', p.from.toISOString()).lt('created_at', p.to.toISOString())
-      .order('created_at', { ascending: false }).range(i, i + 999)
+    if (!opts.withTest) q = q.neq('source', TEST_SOURCE)
+    const { data, error } = await q.order('created_at', { ascending: false }).range(i, i + 999)
     if (error) throw new Error(error.message)
     out.push(...(data ?? []))
     if (!data || data.length < 1000) break

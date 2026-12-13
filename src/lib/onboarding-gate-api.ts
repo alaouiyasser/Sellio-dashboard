@@ -22,6 +22,9 @@ export const gateApi = {
     call<{ gate: Gate }>('/onboarding/profile', { method: 'POST', body: JSON.stringify(b) }).then((d) => d.gate),
   setupRequest: (moment: Moment) =>
     call<{ gate: Gate; leadEventId: string | null; pains: string }>('/onboarding/setup-request', { method: 'POST', body: JSON.stringify({ moment }) }),
+  /** Demo order sent to the merchant's own WhatsApp (3 per day at most). */
+  testOrder: () =>
+    call<{ orderId: string; externalId: string; phone: string }>('/onboarding/test-order', { method: 'POST', body: '{}' }),
 }
 
 export const GATE_OK_KEY = 'sellio_gate_ok'

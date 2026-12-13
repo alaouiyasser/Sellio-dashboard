@@ -9,6 +9,7 @@ import { toast } from 'sonner'
 import { NICHE_LABEL, SOURCE_LABEL, VOLUME_LABEL } from '@/lib/merchant-profile'
 import { fetchWaMode, type WaMode } from '@/lib/whatsapp-mode'
 import OfficialNumberCard from '@/components/OfficialNumberCard'
+import TestOrderStep from '@/components/onboarding/TestOrderStep'
 import {
   ShoppingBag, ShoppingCart, Store, KeyRound, Truck, Package, Rocket,
   Phone, Smartphone, QrCode, Copy, Info, Check, ArrowLeft, ArrowRight,
@@ -49,10 +50,11 @@ const backBtn: React.CSSProperties = {
 const h2: React.CSSProperties = { display: 'flex', alignItems: 'center', gap: 9, fontSize: 18, fontWeight: 700, color: 'var(--text)', marginBottom: 6 }
 const fieldLabel: React.CSSProperties = { fontSize: 12, color: 'var(--text-muted)', display: 'block', marginBottom: 8 }
 
-/** carrierOnly (/livraison): carrier → WhatsApp. Profile and store platform stay in the full wizard. */
-interface Props { tenantId: string; onComplete: () => void; carrierOnly?: boolean }
+/** carrierOnly (/livraison): carrier → WhatsApp. Profile and store platform stay in the full wizard.
+ *  testOrder (first onboarding only): once set up, the merchant can receive a demo order on their WhatsApp. */
+interface Props { tenantId: string; onComplete: () => void; carrierOnly?: boolean; testOrder?: boolean }
 
-export default function WizardOnboarding({ tenantId, onComplete, carrierOnly = false }: Props) {
+export default function WizardOnboarding({ tenantId, onComplete, carrierOnly = false, testOrder = false }: Props) {
   const [step, setStep] = useState(carrierOnly ? 4 : 1)
 
   const [source, setSource] = useState<string | null>(null)
@@ -179,7 +181,9 @@ export default function WizardOnboarding({ tenantId, onComplete, carrierOnly = f
       const supabase = createClient()
       await supabase.from('tenants').update({ onboarding_completed: true }).eq('id', tenantId)
     } catch {}
-    onComplete()
+    // Setup is saved either way: the test order is an optional last look at Sellio working.
+    if (testOrder && !carrierOnly) setStep(8)
+    else onComplete()
   }
 
   async function handleWhatsApp() {
@@ -202,6 +206,8 @@ export default function WizardOnboarding({ tenantId, onComplete, carrierOnly = f
   const TOTAL = carrierOnly ? 2 : 5
   // Filled segments of the progress bar.
   const progress = !carrierOnly ? step : step >= 6 ? 2 : 1
+
+  if (step === 8) return <div style={card}><TestOrderStep onDone={onComplete} /></div>
 
   if (step === 7 && qrCode) return (
     <div style={card}>

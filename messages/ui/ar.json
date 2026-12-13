@@ -1621,5 +1621,16 @@
  "soit {0} DH la pièce": "أي {0} درهم للقطعة",
  "Ajouter une offre": "إضافة عرض",
  "Fin de l’offre — compte à rebours (facultatif)": "نهاية العرض — عد تنازلي (اختياري)",
- "Affiché sur la page produit jusqu’à cette date, puis il disparaît. Mettez la vraie date de fin de votre promotion.": "يظهر في صفحة المنتج حتى هذا التاريخ ثم يختفي. ضع تاريخ الانتهاء الحقيقي لعرضك."
+ "Affiché sur la page produit jusqu’à cette date, puis il disparaît. Mettez la vraie date de fin de votre promotion.": "يظهر في صفحة المنتج حتى هذا التاريخ ثم يختفي. ضع تاريخ الانتهاء الحقيقي لعرضك.",
+ "Test": "تجربة",
+ "Essayez Sellio sur vous-même": "جرّب Sellio بنفسك",
+ "Recevez une commande test sur votre WhatsApp et répondez comme un client. Elle n'est jamais envoyée à un transporteur ni facturée.": "توصل بطلب تجريبي على واتساب ديالك وجاوب بحال شي زبون. هاد الطلب ما كيتصيفطش للناقل وما كيتحسبش.",
+ "Envoi...": "جاري الإرسال...",
+ "Envoyer une commande test": "صيفط طلب تجريبي",
+ "Commande test envoyée au {0}. Ouvrez WhatsApp et répondez au message de Sellio.": "تصيفط الطلب التجريبي إلى {0}. حل واتساب وجاوب على رسالة Sellio.",
+ "Commande test annulée, comme quand un client refuse.": "تلغى الطلب التجريبي، بحال ملي كيرفض الزبون.",
+ "Commande test confirmée : c'est exactement ce qui se passe avec vos vrais clients.": "تأكد الطلب التجريبي: هادشي بالضبط اللي كيوقع مع الزبناء الحقيقيين ديالك.",
+ "En attente de votre réponse sur WhatsApp...": "كنتسناو الجواب ديالك على واتساب...",
+ "Voir mes commandes": "شوف الطلبات ديالي",
+ "Passer cette étape": "دوز هاد المرحلة"
 }
