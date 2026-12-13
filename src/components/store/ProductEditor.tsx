@@ -12,6 +12,7 @@ import {
   type Category, type OptionDef, type Product, type ShippingMode, type SizeGuide, type StoreProfile,
 } from '@/lib/store-api'
 import { isSizeOption } from '@/lib/storefront'
+import { stockDrift } from '@/lib/stock'
 import SizeGuideEditor from './SizeGuideEditor'
 import RichDescriptionEditor from './RichDescriptionEditor'
 import { docIsRich, docToPlain, docToTextarea, normalizeDoc, plainToDoc, type DescriptionDoc } from '@/lib/rich-description'
@@ -55,6 +56,8 @@ export default function ProductEditor({ productId, initialCategoryId = '', requi
   const [saving, setSaving] = useState(false)
   const [uploading, setUploading] = useState(false)
   const fileRef = useRef<HTMLInputElement>(null)
+  /** Stock of each line (comboKey) when the product was loaded: sent as stockBase. */
+  const loadedStock = useRef<Record<string, number>>({})
 
   const [name, setName] = useState('')
   const [description, setDescription] = useState('')
@@ -96,7 +99,13 @@ export default function ProductEditor({ productId, initialCategoryId = '', requi
       const defs = p.option_defs ?? []
       setOptions(defs)
       const r: Record<string, Row> = {}
-      for (const v of p.variants ?? []) r[comboKey(defs, v.options)] = { sold: true, price: String(v.price), stock: String(v.stock), sku: v.sku ?? '' }
+      const base: Record<string, number> = {}
+      for (const v of p.variants ?? []) {
+        const k = comboKey(defs, v.options)
+        r[k] = { sold: true, price: String(v.price), stock: String(v.stock), sku: v.sku ?? '' }
+        base[k] = Number(v.stock) || 0
+      }
+      loadedStock.current = base
       // Combinations not sold yet: shown unticked.
       for (const c of combinations(defs)) { const k = comboKey(defs, c); if (!r[k]) r[k] = { sold: false, price: String(p.price ?? ''), stock: '0', sku: '' } }
       setRows(r)
@@ -275,13 +284,32 @@ export default function ProductEditor({ productId, initialCategoryId = '', requi
         ...(guides !== null && { sizeGuideId: sizeOption && sizeGuideId ? sizeGuideId : null }),
       }
       const p = productId ? await storeApi.updateProduct(productId, body) : await storeApi.createProduct(body)
-      const saved = await storeApi.setVariants(p.id, variants.map(({ c, r }) => ({ options: c, price: num(r.price), stock: Math.round(num(r.stock || '0')), sku: r.sku.trim() || null })))
+      // stockBase = the stock shown when the page was opened: only the change typed is applied, so pieces
+      // taken by an order confirmed meanwhile are not given back (and a cancelled one is not lost).
+      const typed = variants.map(({ c, r }) => ({ key: comboKey(options, c), c, r, stock: Math.round(num(r.stock || '0')) }))
+      const saved = await storeApi.setVariants(p.id, typed.map(({ key, c, r, stock }) => ({
+        options: c, price: num(r.price), stock, sku: r.sku.trim() || null,
+        ...(loadedStock.current[key] !== undefined && { stockBase: loadedStock.current[key] }),
+      })))
+      // Next save starts from what is saved now (the page may stay open).
+      const after: Record<string, number> = {}
+      for (const v of saved ?? []) after[comboKey(options, v.options)] = Number(v.stock) || 0
+      loadedStock.current = after
+      setRows((rs) => { const o = { ...rs }; for (const [k, n] of Object.entries(after)) if (o[k]) o[k] = { ...o[k]!, stock: String(n) }; return o })
+      const drift = stockDrift(typed.map(({ key, stock }) => ({ key, stock })), (saved ?? []).map((v) => ({ key: comboKey(options, v.options), stock: Number(v.stock) })))
       if (preset.fields.vehicles) {
         await storeApi.setFitments(p.id, fits.map((f) => ({
           make: f.make.trim(), model: f.model.trim(), yearFrom: f.yearFrom ? Number(f.yearFrom) : null, yearTo: f.yearTo ? Number(f.yearTo) : null,
         })))
       }
       toast.success(tx('Produit enregistré'))
+      if (drift.length) {
+        toast(tx('Stock mis à jour par des commandes pendant la modification'), {
+          description: drift.length === 1
+            ? tx('Vous avez saisi {0}, le stock est maintenant de {1}.', [drift[0]!.typed, drift[0]!.saved])
+            : tx('{0} variantes : votre changement a été ajouté au stock réel.', [drift.length]),
+        })
+      }
       onSaved({ ...p, store_variants: saved })
     } catch (e) { toast.error((e as Error).message) }
     finally { setSaving(false) }
