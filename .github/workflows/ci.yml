@@ -1,0 +1,33 @@
+name: Dashboard checks
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - name: Typecheck (blocking)
+        run: npx tsc --noEmit -p .
+      - name: Tests (blocking)
+        run: npm test
+      - name: Build (blocking)
+        # Placeholders only: the build must not need real keys. Real values live in Vercel.
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: https://ci-placeholder.supabase.co
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: ci-placeholder
+          NEXT_PUBLIC_API_URL: https://ci-placeholder.example.com
+          NEXT_TELEMETRY_DISABLED: '1'
+        run: npx next build
+      - name: Lint (report only, 111 errors already on main)
+        continue-on-error: true
+        run: npx eslint .
