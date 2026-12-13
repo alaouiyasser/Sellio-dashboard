@@ -12,7 +12,7 @@ import ShipAllBar from '@/components/orders/ShipAllBar'
 import PeriodFilter from '@/components/common/PeriodFilter'
 import { usePagePeriod } from '@/hooks/usePagePeriod'
 import { orderCity, statusLabel, groupOf, customerName, productsLine, STATUS_GROUPS } from '@/lib/order-view'
-import { presetPeriod, ordersInPeriod, type Period } from '@/lib/period'
+import { presetPeriod, ordersInPeriod, TEST_SOURCE, type Period } from '@/lib/period'
 import { tx, intlLocale } from '@/lib/i18n'
 import { fmtDate, fmtTime } from '@/lib/tz'
 import { displayOrderRef, orderRefMatches } from '@/lib/order-ref'
@@ -70,9 +70,9 @@ export default function OrdersPage() {
     setTenantId(user.id)
     // Orders to act on are shown whatever the period.
     const [rows, { data: todo }] = await Promise.all([
-      ordersInPeriod(supabase, user.id, p).catch(() => []),
+      ordersInPeriod(supabase, user.id, p, '*', { withTest: true }).catch(() => []),
       supabase.from('orders').select('id, external_id, status, customer_name, customer_phone, delivery_status, delivery_tracking_code')
-        .eq('tenant_id', user.id).in('status', ['needs_merchant_confirm', 'confirmed', 'awaiting_merchant_change']).order('created_at', { ascending: false }).limit(200),
+        .eq('tenant_id', user.id).neq('source', TEST_SOURCE).in('status', ['needs_merchant_confirm', 'confirmed', 'awaiting_merchant_change']).order('created_at', { ascending: false }).limit(200),
     ])
     setOrders(rows)
     setAlerts(todo ?? [])
@@ -201,7 +201,7 @@ export default function OrdersPage() {
                 const name = customerName(o)
                 return (
                   <tr key={o.id} style={{ borderTop: '1px solid var(--border)', cursor: 'pointer' }} onClick={() => window.location.href = `/orders/${o.id}`}>
-                    <td style={{ ...td, fontSize: 12, color: 'var(--brand)', fontWeight: 600, whiteSpace: 'nowrap' }}>#{displayOrderRef(o.external_id, o.id)}</td>
+                    <td style={{ ...td, fontSize: 12, color: 'var(--brand)', fontWeight: 600, whiteSpace: 'nowrap' }}>#{displayOrderRef(o.external_id, o.id)}{o.source === TEST_SOURCE && <span style={{ marginLeft: 6, fontSize: 10, fontWeight: 700, padding: '1px 6px', borderRadius: 6, background: 'var(--border)', color: 'var(--text-muted)' }}>{tx("Test")}</span>}</td>
                     <td style={td}>
                       <div style={{ fontWeight: 600 }}>{name || o.customer_phone || '—'}</div>
                       {name && <div style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>{o.customer_phone}</div>}

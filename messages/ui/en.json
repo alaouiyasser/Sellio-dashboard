@@ -1515,5 +1515,16 @@
  "soit {0} DH la pièce": "that is {0} DH each",
  "Ajouter une offre": "Add an offer",
  "Fin de l’offre — compte à rebours (facultatif)": "Offer end — countdown (optional)",
- "Affiché sur la page produit jusqu’à cette date, puis il disparaît. Mettez la vraie date de fin de votre promotion.": "Shown on the product page until this date, then it disappears. Use the real end date of your promotion."
+ "Affiché sur la page produit jusqu’à cette date, puis il disparaît. Mettez la vraie date de fin de votre promotion.": "Shown on the product page until this date, then it disappears. Use the real end date of your promotion.",
+ "Test": "Test",
+ "Essayez Sellio sur vous-même": "Try Sellio on yourself",
+ "Recevez une commande test sur votre WhatsApp et répondez comme un client. Elle n'est jamais envoyée à un transporteur ni facturée.": "Get a test order on your WhatsApp and answer like a customer. It is never sent to a carrier or billed.",
+ "Envoi...": "Sending...",
+ "Envoyer une commande test": "Send a test order",
+ "Commande test envoyée au {0}. Ouvrez WhatsApp et répondez au message de Sellio.": "Test order sent to {0}. Open WhatsApp and answer Sellio's message.",
+ "Commande test annulée, comme quand un client refuse.": "Test order cancelled, just like when a customer declines.",
+ "Commande test confirmée : c'est exactement ce qui se passe avec vos vrais clients.": "Test order confirmed: this is exactly what happens with your real customers.",
+ "En attente de votre réponse sur WhatsApp...": "Waiting for your answer on WhatsApp...",
+ "Voir mes commandes": "See my orders",
+ "Passer cette étape": "Skip this step"
 }

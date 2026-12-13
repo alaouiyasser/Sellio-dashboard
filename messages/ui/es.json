@@ -1517,5 +1517,16 @@
  "soit {0} DH la pièce": "es decir, {0} DH por pieza",
  "Ajouter une offre": "Añadir una oferta",
  "Fin de l’offre — compte à rebours (facultatif)": "Fin de la oferta — cuenta atrás (opcional)",
- "Affiché sur la page produit jusqu’à cette date, puis il disparaît. Mettez la vraie date de fin de votre promotion.": "Se muestra en la página del producto hasta esta fecha y luego desaparece. Pon la fecha real de fin de tu promoción."
+ "Affiché sur la page produit jusqu’à cette date, puis il disparaît. Mettez la vraie date de fin de votre promotion.": "Se muestra en la página del producto hasta esta fecha y luego desaparece. Pon la fecha real de fin de tu promoción.",
+ "Test": "Prueba",
+ "Essayez Sellio sur vous-même": "Prueba Sellio contigo mismo",
+ "Recevez une commande test sur votre WhatsApp et répondez comme un client. Elle n'est jamais envoyée à un transporteur ni facturée.": "Recibe un pedido de prueba en tu WhatsApp y responde como un cliente. Nunca se envía a un transportista ni se factura.",
+ "Envoi...": "Enviando...",
+ "Envoyer une commande test": "Enviar un pedido de prueba",
+ "Commande test envoyée au {0}. Ouvrez WhatsApp et répondez au message de Sellio.": "Pedido de prueba enviado a {0}. Abre WhatsApp y responde al mensaje de Sellio.",
+ "Commande test annulée, comme quand un client refuse.": "Pedido de prueba cancelado, como cuando un cliente lo rechaza.",
+ "Commande test confirmée : c'est exactement ce qui se passe avec vos vrais clients.": "Pedido de prueba confirmado: esto es exactamente lo que pasa con tus clientes reales.",
+ "En attente de votre réponse sur WhatsApp...": "Esperando tu respuesta en WhatsApp...",
+ "Voir mes commandes": "Ver mis pedidos",
+ "Passer cette étape": "Saltar este paso"
 }
