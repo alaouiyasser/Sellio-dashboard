@@ -1528,5 +1528,13 @@
  "Commande test confirmée : c'est exactement ce qui se passe avec vos vrais clients.": "Pedido de prueba confirmado: esto es exactamente lo que pasa con tus clientes reales.",
  "En attente de votre réponse sur WhatsApp...": "Esperando tu respuesta en WhatsApp...",
  "Voir mes commandes": "Ver mis pedidos",
- "Passer cette étape": "Saltar este paso"
+ "Passer cette étape": "Saltar este paso",
+ "Par ville": "Por ciudad",
+ "Colis livrés de la période, avant publicité (la pub n’est pas répartie par ville), avec les prix enregistrés.": "Paquetes entregados en el período, antes de publicidad (la publicidad no se reparte por ciudad), con los precios guardados.",
+ "Enregistrez les prix pour mettre ce tableau à jour.": "Guarde los precios para actualizar esta tabla.",
+ "Bénéfice avant pub": "Beneficio antes de publicidad",
+ "Par commande": "Por pedido",
+ "Sans ville": "Sin ciudad",
+ "Afficher moins": "Mostrar menos",
+ "Afficher les {0} villes": "Mostrar las {0} ciudades"
 }

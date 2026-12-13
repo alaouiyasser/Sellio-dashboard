@@ -11,7 +11,7 @@ import { Loader2, Trash2, Info, Pencil } from 'lucide-react'
 import PageHeader from '@/components/layout/PageHeader'
 import { useLang } from '@/components/layout/LanguageProvider'
 import { useIsMobile } from '@/hooks/useIsMobile'
-import { profitApi, type ProfitData, type ProductProfit, type AdEntry } from '@/lib/profit-api'
+import { profitApi, type ProfitData, type ProductProfit, type AdEntry, type CityProfit } from '@/lib/profit-api'
 import PeriodFilter from '@/components/common/PeriodFilter'
 import { usePagePeriod } from '@/hooks/usePagePeriod'
 import { presetPeriod, periodQuery, type Period } from '@/lib/period'
@@ -385,9 +385,56 @@ export default function ProfitPage() {
                 </div>
               </div>
             )}
+
+            {isStore && (r.cities?.length ?? 0) > 0 && <CityTable cities={r.cities!} dirty={dirty} />}
           </>
         )}
       </div>
+    </div>
+  )
+}
+
+const CITY_ROWS = 15
+
+/** Where the store makes or loses money: delivered parcels of the period, before ads, with the saved prices. */
+function CityTable({ cities, dirty }: { cities: CityProfit[]; dirty: boolean }) {
+  const [all, setAll] = useState(false)
+  const shown = all ? cities : cities.slice(0, CITY_ROWS)
+  return (
+    <div style={card}>
+      <div style={{ fontSize: 14, fontWeight: 600, color: 'var(--text)', marginBottom: 2 }}>{tx('Par ville')}</div>
+      <div style={{ fontSize: 12, color: 'var(--text-muted)', marginBottom: 12 }}>
+        {tx('Colis livrés de la période, avant publicité (la pub n’est pas répartie par ville), avec les prix enregistrés.')}
+        {dirty && <> {tx('Enregistrez les prix pour mettre ce tableau à jour.')}</>}
+      </div>
+      <div style={{ overflowX: 'auto' }}>
+        <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: 560 }}>
+          <thead>
+            <tr>
+              <th style={{ ...th, textAlign: 'left' }}>{tx('Ville')}</th>
+              <th style={th}>{tx('Commandes')}</th><th style={th}>{tx('Livrées')}</th><th style={th}>{tx('Retours')}</th>
+              <th style={th}>{tx('Bénéfice avant pub')}</th><th style={th}>{tx('Par commande')}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {shown.map((c) => (
+              <tr key={c.city ?? '—'} style={{ borderTop: '1px solid var(--border)' }}>
+                <td style={{ ...td, textAlign: 'left', fontWeight: 600, color: c.city ? 'var(--text)' : 'var(--text-muted)' }}>{c.city ?? tx('Sans ville')}</td>
+                <td style={td}>{c.orders}</td>
+                <td style={td}>{c.delivered}</td>
+                <td style={{ ...td, color: (c.returnRate ?? 0) >= 40 ? 'var(--destructive)' : 'var(--text)' }}>{c.returnRate === null ? '—' : `${c.returnRate} %`}</td>
+                <td style={{ ...td, fontWeight: 700, color: signColor(c.profitBeforeAds) }} title={c.missingCost ? tx('Prix d’achat manquant') : undefined}>{c.missingCost ? '—' : dh(c.profitBeforeAds)}</td>
+                <td style={td}>{c.missingCost ? '—' : dh(c.profitPerOrder)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {cities.length > CITY_ROWS && (
+        <button onClick={() => setAll((v) => !v)} style={{ ...linkBtn, marginTop: 10, fontSize: 13 }}>
+          {all ? tx('Afficher moins') : tx('Afficher les {0} villes', [cities.length])}
+        </button>
+      )}
     </div>
   )
 }

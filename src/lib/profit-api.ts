@@ -11,6 +11,13 @@ export interface ProductProfit {
   adsDirect: number; adsShared: number; price: number | null
   orderShare: number; confirmedShare: number; deliveredShare: number; returnedShare: number; orderValue: number; orderUnits: number
 }
+/** Profit before ads of one city (delivered parcels of the period, saved purchase prices). city null = no city on the order. */
+export interface CityProfit {
+  city: string | null; orders: number; delivered: number; returned: number
+  deliveryRate: number | null; returnRate: number | null
+  revenue: number; goods: number; delivery: number; fees: number
+  profitBeforeAds: number | null; profitPerOrder: number | null; missingCost: boolean
+}
 export interface AdEntry { id: number; spent_on: string; spent_to?: string | null; amount_total?: number; amount_mad: number; product_name: string | null; channel: string | null }
 export interface ProfitData {
   days: number
@@ -23,6 +30,8 @@ export interface ProfitData {
       deliveryRate: number | null; returnRate: number | null; breakEvenCpa: number | null; roas: number | null
     }
     feePerDelivered: number; storeAds: number
+    /** Absent from an older API. */
+    cities?: CityProfit[]
     missing: { productCosts: string[]; shippingCost: boolean; returnCost: boolean }
   }
   costs: Record<string, number>
