@@ -9,6 +9,7 @@ import { STORE_ROOT_DOMAIN } from './storefront-host'
 import { ownerUrl } from './store-visits'
 import type { DescriptionDoc } from './rich-description'
 import type { MerchantReview, MerchantReviewInput } from './store-reviews'
+import type { AdjustMode, AdjustReason, Inventory, MovementsPage } from './stock'
 
 // ─── Types (API rows) ────────────────────────────────────────────────────────
 
@@ -222,7 +223,11 @@ export const storeApi = {
   createProduct: (b: ProductInput) => call<{ product: Product }>('/store/products', json('POST', b)).then((d) => d.product),
   updateProduct: (id: string, b: ProductInput) => call<{ product: Product }>(`/store/products/${id}`, json('PATCH', b)).then((d) => d.product),
   archiveProduct: (id: string) => call(`/store/products/${id}`, { method: 'DELETE' }),
-  setVariants: (id: string, variants: Array<{ options: Record<string, string>; price: number; stock: number; sku?: string | null }>) =>
+  /**
+   * stockBase: the stock shown when the page was loaded. The API then applies only the change typed
+   * (stock − stockBase), so pieces taken by an order confirmed meanwhile are not given back. Omit it for a new line.
+   */
+  setVariants: (id: string, variants: Array<{ options: Record<string, string>; price: number; stock: number; stockBase?: number; sku?: string | null }>) =>
     call<{ variants: Variant[] }>(`/store/products/${id}/variants`, json('PUT', { variants })).then((d) => d.variants),
   setFitments: (id: string, fitments: Array<{ make: string; model: string; yearFrom: number | null; yearTo: number | null }>) =>
     call<{ fitments: Fitment[] }>(`/store/products/${id}/fitments`, json('PUT', { fitments })).then((d) => d.fitments),
@@ -255,6 +260,22 @@ export const storeApi = {
   updateReview: (id: string, b: MerchantReviewInput) => call<{ review: MerchantReview }>(`/store/reviews/${id}`, json('PATCH', b)).then((d) => d.review),
   deleteReview: (id: string) => call(`/store/reviews/${id}`, { method: 'DELETE' }),
   reorderReviews: (productId: string, order: string[]) => call<{ reviews: MerchantReview[] }>('/store/reviews/order', json('PUT', { productId, order })),
+
+  // Stock (sellio/apps/api/src/modules/store-builder/stock.service.ts). 404 = no store yet.
+  stock: () => call<{ stock: Inventory }>('/store/stock').then((d) => d.stock),
+  /** History, newest first, 50 per page; `before` = the `next` of the previous page. */
+  stockMovements: (q: { variantId?: string; before?: number } = {}) => {
+    const qs = new URLSearchParams()
+    if (q.variantId) qs.set('variantId', q.variantId)
+    if (q.before) qs.set('before', String(q.before))
+    const s = qs.toString()
+    return call<MovementsPage & { success?: boolean }>(`/store/stock/movements${s ? `?${s}` : ''}`)
+  },
+  adjustStock: (variantId: string, b: { mode: AdjustMode; quantity: number; reason: AdjustReason; note?: string | null }) =>
+    call<{ variant: { variantId: string; stock: number; level: 'ok' | 'low' | 'out' } }>(`/store/stock/${variantId}/adjust`, json('POST', b)).then((d) => d.variant),
+  /** null = no low-stock alert (only « Rupture »). */
+  setStockThreshold: (lowStockThreshold: number | null) =>
+    call<{ threshold: number | null }>('/store/stock/settings', json('PUT', { lowStockThreshold })).then((d) => d.threshold),
 }
 
 // ─── Images: compressed in the browser (the API refuses more than 1 MB) ──────

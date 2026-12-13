@@ -50,7 +50,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   const main: NavItem[] = [
     { href: '/dashboard', icon: LayoutGrid, label: t('nav.dashboard') },
     { href: '/orders', icon: Package, label: t('nav.orders'), badge: 'orders' },
-    { href: '/stock', icon: Boxes, label: tx('Stock'), soon: true },
+    { href: '/stock', icon: Boxes, label: tx('Stock') },
     { href: '/returns', icon: Undo2, label: tx('Retours'), soon: true },
     { href: '/logs', icon: MessageSquare, label: t('nav.messages') },
     { href: '/analytics', icon: BarChart3, label: t('nav.analytics') },
