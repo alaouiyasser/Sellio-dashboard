@@ -17,6 +17,7 @@ import { SizeGuideLink } from './SizeGuideModal'
 import StickyOrderBar, { CTA_ATTR } from './StickyOrderBar'
 import { SIZE_GUIDE_SECTION_ID } from '@/lib/store-blocks'
 import { productEvent, track } from '@/lib/meta-pixel'
+import { tiktokProps, ttTrack } from '@/lib/tiktok-pixel'
 import RichDescription from './RichDescription'
 import { ProductReviews, RatingLine } from './Reviews'
 import type { PublicReview } from '@/lib/store-reviews'
@@ -83,9 +84,11 @@ export default function ProductView({ store, product: p, base, preview, reviews,
       : !variant ? 'Cette combinaison n’est pas disponible.'
         : soldOut ? 'En rupture de stock' : null
 
-  // Meta pixel (no-op unless the merchant's pixel is loaded on this page): one ViewContent per product shown.
+  // Meta / TikTok pixels (no-op unless the merchant's pixels are loaded on this page): one ViewContent per product shown.
   useEffect(() => {
-    track('ViewContent', { ...productEvent([p.id], priceOf(p).price), content_name: p.name })
+    const params = { ...productEvent([p.id], priceOf(p).price), content_name: p.name }
+    track('ViewContent', params)
+    ttTrack('ViewContent', tiktokProps(params))
   }, [p])
 
   const addToCart = (openCart = false) => {
@@ -96,7 +99,11 @@ export default function ProductView({ store, product: p, base, preview, reviews,
     })
     if (ok && openCart) cart.setOpen(true)
     else addedToast(ok, p.name, () => cart.setOpen(true))
-    if (ok) track('AddToCart', { ...productEvent([p.id], lineTotal(variant.price, qty, p.bundle_offers), qty), content_name: p.name })
+    if (ok) {
+      const params = { ...productEvent([p.id], lineTotal(variant.price, qty, p.bundle_offers), qty), content_name: p.name }
+      track('AddToCart', params)
+      ttTrack('AddToCart', tiktokProps(params))
+    }
   }
 
   const openBuyNow = () => { if (canBuy) setBuyNow((b) => ({ open: true, n: b.n + 1 })) }

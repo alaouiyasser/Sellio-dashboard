@@ -20,7 +20,7 @@ import BrandLogo from '@/components/common/BrandLogo'
 import PageHeader from '@/components/layout/PageHeader'
 import ShipModeCard from '@/components/integrations/ShipModeCard'
 import EliteWebhookCard from '@/components/integrations/EliteWebhookCard'
-import MetaPixelCard from '@/components/integrations/MetaPixelCard'
+import PixelListCard from '@/components/integrations/PixelListCard'
 
 import { tx } from '@/lib/i18n'
 const card: React.CSSProperties = {
@@ -331,7 +331,8 @@ export default function IntegrationsManager({ scope = 'stores' }: { scope?: 'sto
       ))}
 
       {/* ─── META PIXEL (Sellio store: pixel + Conversions API) ─── */}
-      {scope === 'stores' && tid && <MetaPixelCard tenantId={tid} />}
+      {scope === 'stores' && tid && <PixelListCard tenantId={tid} platform="meta" />}
+      {scope === 'stores' && tid && <PixelListCard tenantId={tid} platform="tiktok" />}
 
       {/* WhatsApp add-number modal */}
       {scope === 'stores' && waModal && (

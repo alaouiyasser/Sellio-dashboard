@@ -53,12 +53,13 @@ export interface PublicProduct {
 export function deliveryBadge(p: Pick<PublicProduct, 'delivery'>): string | null {
   return p.delivery === 'free' ? 'Livraison gratuite' : p.delivery === 'included' ? 'Livraison incluse' : null
 }
-/** metaPixelId: the merchant's Meta pixel, present only when it is ON (API: modules/meta-pixel). */
+/** metaPixelId: the merchant's (first) Meta pixel, present only when it is ON; metaPixelIds / tiktokPixelIds: every
+ * Meta / TikTok pixel that is ON (several ad accounts), absent when none is (API: modules/meta-pixel, modules/tiktok-pixel). */
 /** shipping: present only when the merchant delivers to the zones' cities only (cityRuleOf, lib/store-extras.ts). */
 /** reviews: « Avis clients » home section (Lot C), only when the section is on; absent from an older API. */
-export interface StorePageData { store: PublicStore; categories: PublicCategory[]; products: PublicProduct[]; preview: boolean; metaPixelId?: string; shipping?: unknown; reviews?: HomeReview[]; firstProductReviews?: PublicReview[] }
+export interface StorePageData { store: PublicStore; categories: PublicCategory[]; products: PublicProduct[]; preview: boolean; metaPixelId?: string; metaPixelIds?: string[]; tiktokPixelIds?: string[]; shipping?: unknown; reviews?: HomeReview[]; firstProductReviews?: PublicReview[] }
 /** related: « Vous aimerez aussi » (absent from an older API: nothing shown). */
-export interface ProductPageData { store: PublicStore; product: PublicProduct; preview: boolean; metaPixelId?: string; shipping?: unknown; reviews?: PublicReview[]; related?: PublicProduct[] }
+export interface ProductPageData { store: PublicStore; product: PublicProduct; preview: boolean; metaPixelId?: string; metaPixelIds?: string[]; tiktokPixelIds?: string[]; shipping?: unknown; reviews?: PublicReview[]; related?: PublicProduct[] }
 
 // ─── Look ────────────────────────────────────────────────────────────────────
 

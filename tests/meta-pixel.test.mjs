@@ -4,7 +4,7 @@ import { test, beforeEach } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import {
-  attributionIds, currentFbc, fbcFromFbclid, installFbq, orderAttribution, pixelActive, pixelToLoad, productEvent, readCookie, track, trackPurchase,
+  attributionIds, currentFbc, fbcFromFbclid, installFbq, orderAttribution, pixelActive, pixelToLoad, pixelsToLoad, productEvent, readCookie, track, trackPurchase,
 } from '../src/lib/meta-pixel.ts'
 
 // ─── Minimal browser ─────────────────────────────────────────────────────────────────────────
@@ -12,7 +12,7 @@ let scripts
 function fakeBrowser({ cookie = '', search = '', href = 'https://sara.sellioagency.store/' } = {}) {
   scripts = []
   globalThis.window = globalThis
-  delete globalThis.fbq; delete globalThis._fbq; delete globalThis.__sellioPixelId
+  delete globalThis.fbq; delete globalThis._fbq; delete globalThis.__sellioPixelId; delete globalThis.__sellioPixelIds
   globalThis.document = {
     cookie,
     head: { appendChild: (s) => scripts.push(s.src) },
@@ -31,6 +31,30 @@ test('pixelToLoad: an id only when the merchant\'s pixel is ON, on the store\'s 
   assert.equal(pixelToLoad({ metaPixelId: "1');alert(1);//", preview: false, onStoreHost: true }), null)  // digits only
 })
 
+test('pixelsToLoad: every pixel that is ON (several ad accounts), deduplicated, digits only, 10 at most; an older API\'s single id still works', () => {
+  const on = { preview: false, onStoreHost: true }
+  assert.deepEqual(pixelsToLoad({ ...on, metaPixelIds: ['1111111111', '2222222222', '1111111111', 'x<script>', 42] }), ['1111111111', '2222222222'])
+  assert.deepEqual(pixelsToLoad({ ...on, metaPixelId: '1111111111' }), ['1111111111'])                  // older API: one id
+  assert.deepEqual(pixelsToLoad({ ...on, metaPixelIds: ['2222222222'], metaPixelId: '1111111111' }), ['2222222222'])
+  assert.deepEqual(pixelsToLoad({ ...on, metaPixelIds: [] }), [])
+  assert.deepEqual(pixelsToLoad({ ...on, metaPixelIds: Array.from({ length: 12 }, (_, i) => String(1000000000 + i)) }).length, 10)
+  assert.deepEqual(pixelsToLoad({ metaPixelIds: ['1111111111'], preview: true, onStoreHost: true }), [])
+  assert.deepEqual(pixelsToLoad({ metaPixelIds: ['1111111111'], preview: false, onStoreHost: false }), [])
+})
+
+test('several Meta pixels: one script, one init per pixel, then each event once (fbq sends it to every inited pixel)', () => {
+  assert.equal(installFbq(['1111111111', '2222222222', '1111111111', 'bad']), true)
+  assert.equal(installFbq(['3333333333']), false)                                                       // already installed
+  assert.deepEqual(scripts, ['https://connect.facebook.net/en_US/fbevents.js'])
+  track('PageView')
+  track('Purchase', productEvent(['P1'], 100, 1), 'purchase_abc')
+  assert.deepEqual(globalThis.fbq.queue, [
+    ['init', '1111111111'], ['init', '2222222222'],
+    ['track', 'PageView', {}],
+    ['track', 'Purchase', { content_ids: ['P1'], content_type: 'product', value: 100, currency: 'MAD', num_items: 1 }, { eventID: 'purchase_abc' }],
+  ])
+})
+
 test('pixel OFF: no fbq, no script, every event is a no-op and the order body gets no Meta field', () => {
   fakeBrowser({ cookie: '_fbp=fb.1.1733499999000.42', search: '?fbclid=IwAR0abc' })
   assert.equal(pixelActive(), false)
@@ -41,13 +65,18 @@ test('pixel OFF: no fbq, no script, every event is a no-op and the order body ge
   assert.equal(globalThis.document.cookie, '_fbp=fb.1.1733499999000.42')                              // no _fbc written either
 })
 
-test('StoreShell renders the pixel only through pixelToLoad (no id → no component, no script)', () => {
+test('StoreShell renders the pixels only through pixelsToLoad / tiktokToLoad (no id → no component, no script)', () => {
   const shell = readFileSync(new URL('../src/components/storefront/StoreShell.tsx', import.meta.url), 'utf8')
   // never on the review page (/avis/<token>): its URL holds a private token (Lot C)
-  assert.match(shell, /const pixel = !reviewPage && pixelToLoad\(\{ metaPixelId, preview, onStoreHost: base === '' \}\)/)
+  assert.match(shell, /const metaIds = reviewPage \? \[\] : pixelsToLoad\(\{ metaPixelIds, metaPixelId, preview, onStoreHost: base === '' \}\)/)
+  assert.match(shell, /const tiktokIds = reviewPage \? \[\] : tiktokToLoad\(\{ tiktokPixelIds, preview, onStoreHost: base === '' \}\)/)
   assert.match(shell, /const reviewPage = \/\\\/avis\\\/\/\.test\(usePathname\(\) \?\? ''\)/)
-  assert.match(shell, /\{pixel && <MetaPixel pixelId=\{pixel\} \/>\}/)
+  assert.match(shell, /\{metaIds\.length > 0 && <MetaPixel pixelIds=\{metaIds\} \/>\}/)
+  assert.match(shell, /\{tiktokIds\.length > 0 && <TikTokPixel codes=\{tiktokIds\} \/>\}/)
   assert.equal((shell.match(/<MetaPixel\b/g) ?? []).length, 1)
+  assert.equal((shell.match(/<TikTokPixel\b/g) ?? []).length, 1)
+  const layout = readFileSync(new URL('../src/app/storefront/[slug]/layout.tsx', import.meta.url), 'utf8')
+  assert.match(layout, /metaPixelIds=\{data\.metaPixelIds\} tiktokPixelIds=\{data\.tiktokPixelIds\}/)
 })
 
 test('pixel ON: Meta\'s script once, init then queued events; Purchase carries the API\'s eventID', () => {
@@ -113,10 +142,16 @@ test('Purchase after the order: only with the API\'s metaEventId; an answer with
   assert.deepEqual(globalThis.fbq.queue.at(-1), ['track', 'Purchase', { content_ids: ['P1'], content_type: 'product', value: 448, currency: 'MAD', num_items: 1 }, { eventID: id }])
 })
 
-test('Meta pixel card: every French string it shows exists in the EN / AR / ES dictionaries (four languages in sync)', () => {
-  const card = readFileSync(new URL('../src/components/integrations/MetaPixelCard.tsx', import.meta.url), 'utf8')
-  const keys = [...card.matchAll(/tx\("((?:[^"\\]|\\.)*)"/g)].map((m) => m[1])
-  assert.ok(keys.length > 20)
+test('Pixel cards (Meta and TikTok): every French string they show exists in the EN / AR / ES dictionaries (four languages in sync)', () => {
+  const card = readFileSync(new URL('../src/components/integrations/PixelListCard.tsx', import.meta.url), 'utf8')
+  const keys = [...card.matchAll(/tx\(("|')((?:(?!\1)[^\\]|\\.)*)\1/g)].map((m) => m[2].replace(/\\(.)/g, '$1'))
+  assert.ok(keys.length > 60)
+  // The API's own error messages that the cards show (tx() on the message) are translated too.
+  keys.push('10 pixels au maximum', 'Ce pixel est déjà ajouté', 'Pixel introuvable', 'Ajoutez le token d’accès de l’API Events',
+    'Ajoutez un code d’événement test (TikTok Events Manager → Tester les événements)', 'Code du pixel TikTok invalide (lettres et chiffres uniquement)')
+  const mgr = readFileSync(new URL('../src/components/integrations/IntegrationsManager.tsx', import.meta.url), 'utf8')
+  assert.match(mgr, /<PixelListCard tenantId=\{tid\} platform="meta" \/>/)
+  assert.match(mgr, /<PixelListCard tenantId=\{tid\} platform="tiktok" \/>/)
   for (const lang of ['en', 'ar', 'es']) {
     const dict = JSON.parse(readFileSync(new URL(`../messages/ui/${lang}.json`, import.meta.url), 'utf8'))
     for (const k of keys) assert.ok(typeof dict[k] === 'string' && dict[k].trim() !== '', `${lang}: ${k}`)
