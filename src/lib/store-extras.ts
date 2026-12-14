@@ -140,6 +140,8 @@ export interface OrderSummary {
   storeSlug: string
   lines: Array<{ name: string; variant: string; quantity: number; total: number; image: string | null }>
   subtotal: number | null; shippingFee: number | null; total: number | null
+  /** promo code applied to the order and its discount (absent / null = none) */
+  couponCode?: string | null; discount?: number | null
   /** the buyer's city, as sent */
   city: string
   at: number
@@ -169,5 +171,7 @@ export function parseSummary(raw: string | null | undefined, slug: string, now =
   return {
     storeSlug: slug, lines, subtotal: num(o.subtotal), shippingFee: num(o.shippingFee), total: num(o.total),
     city: typeof o.city === 'string' ? o.city.slice(0, 60) : '', at,
+    ...(typeof o.couponCode === 'string' && /^[A-Z0-9_-]{3,30}$/.test(o.couponCode) && num(o.discount) !== null
+      ? { couponCode: o.couponCode, discount: num(o.discount) } : {}),
   }
 }

@@ -7,6 +7,7 @@ import {
 } from './store-api'
 import { matchesSearch, searchKey } from './store-extras'
 import type { HomeReview, PublicReview } from './store-reviews'
+import type { QuoteCoupon } from './coupons'
 export { searchKey }
 
 // ─── API shapes (GET /s/:slug, GET /s/:slug/products/:productSlug) ───────────
@@ -57,9 +58,9 @@ export function deliveryBadge(p: Pick<PublicProduct, 'delivery'>): string | null
  * Meta / TikTok pixel that is ON (several ad accounts), absent when none is (API: modules/meta-pixel, modules/tiktok-pixel). */
 /** shipping: present only when the merchant delivers to the zones' cities only (cityRuleOf, lib/store-extras.ts). */
 /** reviews: « Avis clients » home section (Lot C), only when the section is on; absent from an older API. */
-export interface StorePageData { store: PublicStore; categories: PublicCategory[]; products: PublicProduct[]; preview: boolean; metaPixelId?: string; metaPixelIds?: string[]; tiktokPixelIds?: string[]; shipping?: unknown; reviews?: HomeReview[]; firstProductReviews?: PublicReview[] }
+export interface StorePageData { store: PublicStore; categories: PublicCategory[]; products: PublicProduct[]; preview: boolean; metaPixelId?: string; metaPixelIds?: string[]; tiktokPixelIds?: string[]; shipping?: unknown; couponsEnabled?: boolean; reviews?: HomeReview[]; firstProductReviews?: PublicReview[] }
 /** related: « Vous aimerez aussi » (absent from an older API: nothing shown). */
-export interface ProductPageData { store: PublicStore; product: PublicProduct; preview: boolean; metaPixelId?: string; metaPixelIds?: string[]; tiktokPixelIds?: string[]; shipping?: unknown; reviews?: PublicReview[]; related?: PublicProduct[] }
+export interface ProductPageData { store: PublicStore; product: PublicProduct; preview: boolean; metaPixelId?: string; metaPixelIds?: string[]; tiktokPixelIds?: string[]; shipping?: unknown; couponsEnabled?: boolean; reviews?: PublicReview[]; related?: PublicProduct[] }
 
 // ─── Look ────────────────────────────────────────────────────────────────────
 
@@ -400,7 +401,13 @@ export interface ShippingQuote {
   freeMinItems?: number | null
   items?: number | null
   city: { key: string; name: string } | null
+  /** The promo code sent with the quote: applied (its discount, `total` already has it) or refused (why). Absent = none sent. */
+  coupon?: QuoteCoupon
 }
+
+/** Discount of the applied promo code (0 without one or when refused). `subtotal` is before it, `total` after it. */
+export const couponDiscount = (q: ShippingQuote | null | undefined): number =>
+  q?.coupon?.ok && Number.isFinite(q.coupon.discount) && q.coupon.discount > 0 ? q.coupon.discount : 0
 
 /**
  * Cities matching what the buyer typed (name, Arabic name, everyday spellings), best first: name starting
@@ -437,9 +444,9 @@ export function deliveryRow(q: ShippingQuote | null, cityKnown: boolean): { labe
   return null
 }
 
-/** What to show as the total: the API's (delivery included) once the fee is certain, else the items only. */
+/** What to show as the total: the API's (delivery included) once the fee is certain, else the items only (less the promo code). */
 export const payableTotal = (q: ShippingQuote | null, cityKnown: boolean, items: number): number =>
-  q && (cityKnown || q.freeShipping || q.shippingFee === 0) ? q.total : items
+  q && (cityKnown || q.freeShipping || q.shippingFee === 0) ? q.total : Math.max(Math.round((items - couponDiscount(q)) * 100) / 100, 0)
 
 // ─── Links ───────────────────────────────────────────────────────────────────
 

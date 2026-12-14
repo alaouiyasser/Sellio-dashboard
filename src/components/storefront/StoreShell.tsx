@@ -6,6 +6,7 @@ import { FONTS_HREF } from '@/lib/store-api'
 import { CartButton, CartDrawer, CartProvider } from './cart'
 import { AnnouncementBar, Header, PreviewBanner, StoreStyles, WhatsappFloat, lookOf } from './kit'
 import { CityRuleProvider } from './CityField'
+import { CouponProvider } from './coupon'
 import { cityRuleOf } from '@/lib/store-extras'
 import { pixelsToLoad } from '@/lib/meta-pixel'
 import { tiktokToLoad } from '@/lib/tiktok-pixel'
@@ -15,12 +16,14 @@ import StoreVisitBeacon from './StoreVisitBeacon'
 import { shouldCountVisits, visitPrivacyText } from '@/lib/store-visits'
 
 /** Frame of every store page: announcement, header (cart button on boutique / both), drawer, floating WhatsApp. */
-export default function StoreShell({ store, base, preview, metaPixelId, metaPixelIds, tiktokPixelIds, shipping, children }: {
+export default function StoreShell({ store, base, preview, metaPixelId, metaPixelIds, tiktokPixelIds, shipping, couponsEnabled = false, children }: {
   store: PublicStore; base: string; preview: boolean; metaPixelId?: string | null
   /** GET /s/<slug> → the merchant's pixels that are ON, one per ad account (absent = none ON) */
   metaPixelIds?: string[]; tiktokPixelIds?: string[]
   /** GET /s/<slug> → shipping: the merchant's city policy (cityRuleOf), for every COD form of the store */
   shipping?: unknown
+  /** GET /s/<slug> → couponsEnabled: the store has a promo code usable now (the order form shows « Code promo »). */
+  couponsEnabled?: boolean
   children: ReactNode
 }) {
   const l = lookOf(store, base)
@@ -35,6 +38,7 @@ export default function StoreShell({ store, base, preview, metaPixelId, metaPixe
   const countVisits = !reviewPage && shouldCountVisits({ preview, onStoreHost: base === '' })
   return (
     <CityRuleProvider rule={cityRuleOf(shipping)}>
+    <CouponProvider slug={store.slug} enabled={couponsEnabled} preview={preview}>
     <CartProvider slug={store.slug} enabled={cart}>
       <link rel="stylesheet" href={FONTS_HREF} />
       <StoreStyles l={l} />
@@ -51,6 +55,7 @@ export default function StoreShell({ store, base, preview, metaPixelId, metaPixe
         {showWhatsappButton(store) && <WhatsappFloat l={l} />}
       </div>
     </CartProvider>
+    </CouponProvider>
     </CityRuleProvider>
   )
 }

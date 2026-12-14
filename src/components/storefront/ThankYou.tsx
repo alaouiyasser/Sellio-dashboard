@@ -45,6 +45,7 @@ export default function ThankYou({ store, base }: { store: PublicStore; base: st
             ))}
             <dl style={{ margin: '12px 0 0', display: 'grid', gap: 4, fontSize: 14 }}>
               {summary.subtotal !== null && <div style={row}><dt>Sous-total</dt><dd style={{ margin: 0 }}>{fmtDh(summary.subtotal)}</dd></div>}
+              {summary.couponCode && summary.discount != null && summary.discount > 0 && <div style={row}><dt>Code {summary.couponCode}</dt><dd style={{ margin: 0 }}>-{fmtDh(summary.discount)}</dd></div>}
               {summary.shippingFee !== null && summary.shippingFee > 0 && <div style={row}><dt>Livraison{summary.city ? ` (${summary.city})` : ''}</dt><dd style={{ margin: 0 }}>{fmtDh(summary.shippingFee)}</dd></div>}
               {summary.total !== null && <div style={{ ...row, fontWeight: 800, fontSize: 16 }}><dt>Total à payer à la livraison</dt><dd style={{ margin: 0 }}>{fmtDh(summary.total)}</dd></div>}
             </dl>
