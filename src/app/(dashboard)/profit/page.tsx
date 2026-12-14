@@ -180,7 +180,8 @@ export default function ProfitPage() {
       return deliveryRateOf({ deliveredShare: d, returnedShare: rt }, assumedRate)
     })()
     : deliveryRateOf(product!.p, assumedRate)
-  const productAds = (data?.ads ?? []).filter((a) => (isStore ? true : same(a.product_name, product!.p.name)))
+  // Ads saved under a name the product had before it was renamed count for it too.
+  const productAds = (data?.ads ?? []).filter((a) => (isStore ? true : [product!.p.name, ...(product!.p.aliases ?? [])].some((n) => same(a.product_name, n))))
   const missingCost = isStore ? rows.some((x) => costOf(x.p.name) === null) : costOf(product!.p.name) === null
 
   return (
@@ -217,6 +218,11 @@ export default function ProfitPage() {
                   <div style={{ fontSize: 15, fontWeight: 700, color: 'var(--text)' }}>
                     {isStore ? tx('Réglages de la boutique') : tx('Fiche produit : {0}', [product!.p.name])}
                   </div>
+                  {!isStore && (product!.p.aliases?.length ?? 0) > 0 && (
+                    <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: -12 }}>
+                      {tx('Renommé dans votre boutique, aussi vendu sous : {0}. Les commandes sont comptées ensemble, avec le même prix d’achat.', [product!.p.aliases!.join(', ')])}
+                    </div>
+                  )}
 
                   <Step n={1} title={tx('Prix')}>
                     {isStore ? (
@@ -373,7 +379,10 @@ export default function ProfitPage() {
                         const n = net(estimate), b = beforeAds(estimate)
                         return (
                           <tr key={p.name} onClick={() => setSelected(p.name)} style={{ borderTop: '1px solid var(--border)', cursor: 'pointer' }}>
-                            <td style={{ ...td, textAlign: 'left', fontWeight: 600, color: 'var(--text)' }}>{p.name}</td>
+                            <td style={{ ...td, textAlign: 'left', fontWeight: 600, color: 'var(--text)' }} title={p.aliases?.length ? tx('Aussi vendu sous : {0}', [p.aliases.join(', ')]) : undefined}>
+                              {p.name}
+                              {(p.aliases?.length ?? 0) > 0 && <span style={{ display: 'block', fontSize: 11, fontWeight: 400, color: 'var(--text-muted)' }}>{tx('aussi : {0}', [p.aliases!.join(', ')])}</span>}
+                            </td>
                             <td style={td}>{p.orders}</td><td style={td}>{p.delivered}</td><td style={td}>{dh(p.ads)}</td>
                             <td style={{ ...td, fontWeight: 700, color: signColor(n) }}>{dh(n)}</td>
                             <td style={td}>{b === null || !estimate.orders ? '—' : dh(b / estimate.orders)}</td>

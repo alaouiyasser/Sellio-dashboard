@@ -2,7 +2,10 @@ import { authFetch } from './api-fetch'
 import { API_BASE } from './auth-client'
 
 export interface ProductProfit {
-  name: string; orders: number; confirmed: number; cancelled: number; delivered: number; returned: number
+  name: string
+  /** Other names this product was sold under (renamed in the shop): counted with it. */
+  aliases?: string[]
+  orders: number; confirmed: number; cancelled: number; delivered: number; returned: number
   units: number; avgPrice: number | null
   revenue: number; goods: number; shipping: number; returns: number; delivery: number; fees: number; ads: number
   profitBeforeAds: number | null; profit: number | null; profitPerDelivered: number | null; margin: number | null
