@@ -8,7 +8,7 @@ import { removePushOnLogout } from '@/lib/merchant-push'
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
 import {
-  LayoutGrid, Package, Boxes, Undo2, MessageSquare, BarChart3, Coins, Tag, Store, Star, Bot,
+  LayoutGrid, Package, Boxes, Undo2, MessageSquare, BarChart3, Coins, Banknote, Tag, Store, Star, Bot,
   Truck, UserX, ShoppingBag, Wallet, Settings, Search, Menu, X, LogOut, ShieldCheck, ChevronDown,
   type LucideIcon,
 } from 'lucide-react'
@@ -55,6 +55,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
     { href: '/logs', icon: MessageSquare, label: t('nav.messages') },
     { href: '/analytics', icon: BarChart3, label: t('nav.analytics') },
     { href: '/profit', icon: Coins, label: t('nav.profit') },
+    { href: '/cash', icon: Banknote, label: tx('Encaissements') },
     { href: '/offers', icon: Tag, label: t('nav.offers') },
     { href: '/store', icon: Store, label: t('nav.store') },
     { href: '/avis', icon: Star, label: tx('Avis clients'), badge: 'reviews' },
