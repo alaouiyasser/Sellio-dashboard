@@ -4,17 +4,19 @@
 // prices the order again from the merchant's variants (priceStoreOrder) and answers the real total.
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { useRouter } from 'next/navigation'
-import { Loader2, Minus, Plus, ShoppingBag, Trash2, Truck, X } from 'lucide-react'
+import { Loader2, Minus, Plus, ShoppingBag, TicketPercent, Trash2, Truck, X } from 'lucide-react'
 import { toast } from 'sonner'
 import { API_BASE } from '@/lib/auth-client'
 import {
-  ORDER_LIMITS, checkOrder, deliveryRow, fmtDh, lineTotal, payableTotal,
+  ORDER_LIMITS, checkOrder, couponDiscount, deliveryRow, fmtDh, lineTotal, payableTotal,
   type BundleOffer, type OrderForm as OrderFormValues, type OrderLine, type ShippingQuote,
 } from '@/lib/storefront'
 import { Img, btnStyle, type Look } from './kit'
 import { CITY_NOT_DELIVERED, CityField, EMPTY_CITY, useCityRule, type CityValue } from './CityField'
 import { freeItemsLeft, freeShippingProgress, summaryKey, type OrderSummary } from '@/lib/store-extras'
 import { orderAttribution, productEvent, track, trackPurchase } from '@/lib/meta-pixel'
+import { couponToSend, normalizeCode, type QuoteCoupon } from '@/lib/coupons'
+import { useCoupon } from './coupon'
 import { tiktokAttribution, tiktokProps, ttTrack, ttTrackPurchase } from '@/lib/tiktok-pixel'
 
 export interface CartLine {
@@ -222,7 +224,9 @@ export function OrderForm({ l, preview, lines, total, onDone, slug, contentIds =
   const [v, setV] = useState<Pick<OrderFormValues, 'name' | 'phone' | 'address'>>({ name: '', phone: '', address: '' })
   const [city, setCity] = useState<CityValue>(EMPTY_CITY)
   const [hp, setHp] = useState('')
-  const [errors, setErrors] = useState<Partial<Record<FieldKey | 'items' | 'form', string>>>({})
+  const [errors, setErrors] = useState<Partial<Record<FieldKey | 'items' | 'form' | 'coupon', string>>>({})
+  // Promo code: the one applied for this tab (typed here or brought by a ?code= link), checked by every quote.
+  const coupon = useCoupon()
   const [busy, setBusy] = useState(false)
   // One id per filled form: a retry or a double click is the same order (API: clientOrderId).
   const clientOrderId = useRef<string | null>(null)
@@ -238,8 +242,9 @@ export function OrderForm({ l, preview, lines, total, onDone, slug, contentIds =
   }
 
   // Delivery fee: asked to the API (same calculation as the order), for this cart and this city.
-  const reqKey = `${JSON.stringify(lines)}|${city.key ?? ''}`
-  const [answer, setAnswer] = useState<{ key: string; quote: ShippingQuote } | null>(null)
+  const reqKey = `${JSON.stringify(lines)}|${city.key ?? ''}|${coupon.code ?? ''}`
+  // quote null with this key = the API did not answer (the order still goes; the API prices it the same way).
+  const [answer, setAnswer] = useState<{ key: string; quote: ShippingQuote | null } | null>(null)
   useEffect(() => {
     if (preview || lines.length === 0) return
     const ctrl = new AbortController()
@@ -247,12 +252,12 @@ export function OrderForm({ l, preview, lines, total, onDone, slug, contentIds =
       try {
         const res = await fetch(quoteUrl(storeSlug), {
           method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: ctrl.signal,
-          body: JSON.stringify({ items: lines, ...(city.key ? { cityKey: city.key } : {}) }),
+          body: JSON.stringify({ items: lines, ...(city.key ? { cityKey: city.key } : {}), ...(coupon.code ? { couponCode: coupon.code } : {}) }),
         })
         const data = await res.json().catch(() => null) as ({ ok?: boolean } & Partial<ShippingQuote>) | null
         if (res.ok && data?.ok && typeof data.total === 'number') setAnswer({ key: reqKey, quote: data as ShippingQuote })
-        else setAnswer(null)
-      } catch { if (!ctrl.signal.aborted) setAnswer(null) }
+        else setAnswer({ key: reqKey, quote: null })
+      } catch { if (!ctrl.signal.aborted) setAnswer({ key: reqKey, quote: null }) }
     }, 250)
     return () => { clearTimeout(timer); ctrl.abort() }
     // lines is summarised by reqKey
@@ -260,6 +265,8 @@ export function OrderForm({ l, preview, lines, total, onDone, slug, contentIds =
   }, [reqKey, storeSlug, preview])
   // An answer for another cart or city is never shown: the total follows what is on screen.
   const quote = answer?.key === reqKey ? answer.quote : null
+  const quoting = !preview && lines.length > 0 && answer?.key !== reqKey
+  const discount = couponDiscount(quote)
   const cityKnown = city.key !== null || (city.free && city.text.trim().length >= 2)
   const row = deliveryRow(quote, cityKnown)
   const payable = payableTotal(quote, cityKnown, total)
@@ -280,13 +287,15 @@ export function OrderForm({ l, preview, lines, total, onDone, slug, contentIds =
     setErrors({})
     setBusy(true)
     clientOrderId.current ??= newId()
+    const sentCode = couponToSend(coupon.code, quote?.coupon)
     try {
       const res = await fetch(ordersUrl(storeSlug), {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         // fbp / fbc / ttclid / ttp / page URL only when the merchant's pixels are on (body only, never the URL).
-        body: JSON.stringify({ ...check.body, clientOrderId: clientOrderId.current, sellio_hp: hp, ...tiktokAttribution(), ...orderAttribution() }),
+        // The promo code only when the latest quote did not refuse it (the API checks it again, phone included).
+        body: JSON.stringify({ ...check.body, ...(sentCode ? { couponCode: sentCode } : {}), clientOrderId: clientOrderId.current, sellio_hp: hp, ...tiktokAttribution(), ...orderAttribution() }),
       })
-      const data = await res.json().catch(() => ({})) as { ok?: boolean; total?: number; subtotal?: number; shippingFee?: number; duplicate?: boolean; message?: string; field?: string; metaEventId?: string }
+      const data = await res.json().catch(() => ({})) as { ok?: boolean; total?: number; subtotal?: number; shippingFee?: number; discount?: number; couponCode?: string; duplicate?: boolean; message?: string; field?: string; metaEventId?: string }
       if (res.ok && data.ok) {
         // Purchase only after the API accepted the order, with ITS event id (deduplicated with the API's CAPI Purchase).
         // No id back (pixel off, blocked order) → nothing fires.
@@ -300,10 +309,20 @@ export function OrderForm({ l, preview, lines, total, onDone, slug, contentIds =
           subtotal: typeof data.subtotal === 'number' ? data.subtotal : null,
           shippingFee: typeof data.shippingFee === 'number' ? data.shippingFee : null,
           total: typeof data.total === 'number' ? data.total : null,
+          ...(typeof data.couponCode === 'string' && typeof data.discount === 'number' ? { couponCode: data.couponCode, discount: data.discount } : {}),
         })
         setV((x) => ({ ...x, address: '' }))
+        // A code used by this order is not kept for the next one (most codes are once per customer).
+        if (data.couponCode) coupon.apply(null)
         onDone?.()
         router.push(`${l.base}/merci`)
+        return
+      }
+      // Code refused when the order was placed (already used by this phone, limit reached meanwhile...): the buyer
+      // sees why and the price without it, and presses again. Never dropped silently.
+      if (data.field === 'coupon') {
+        coupon.apply(null)
+        setErrors({ coupon: data.message || 'Code promo invalide' })
         return
       }
       const field = data.field === 'quantity' ? 'items' : data.field
@@ -327,7 +346,7 @@ export function OrderForm({ l, preview, lines, total, onDone, slug, contentIds =
   )
   return (
     <form onSubmit={submit} onFocus={startCheckout} onInput={startCheckout} noValidate style={{ display: 'grid', gap: 12 }}>
-      {quote && <FreeShippingBar l={l} threshold={quote.freeThreshold} subtotal={quote.subtotal} free={quote.freeShipping} />}
+      {quote && <FreeShippingBar l={l} threshold={quote.freeThreshold} subtotal={quote.subtotal - discount} free={quote.freeShipping} />}
       {quote && freeItemsLeft(quote) !== null && (
         <p aria-live="polite" style={{ display: 'flex', alignItems: 'center', gap: 8, margin: 0, padding: '9px 13px', borderRadius: Math.max(l.t.radius, 6), background: l.c.secondary, color: l.s.textOnSecondary, fontSize: 13.5, fontWeight: 600 }}>
           <Truck size={17} style={{ color: l.s.accentOnSecondary, flexShrink: 0 }} />
@@ -338,13 +357,20 @@ export function OrderForm({ l, preview, lines, total, onDone, slug, contentIds =
       <CityField l={l} value={city} error={err('city')} errorId="sf-err-city"
         onChange={(c) => { setCity(c); if (errors.city) setErrors((x) => ({ ...x, city: undefined })) }} />
       {field(ADDRESS_FIELD)}
+      {(coupon.enabled || coupon.code || errors.coupon) && (
+        <CouponBox l={l} code={coupon.code} answer={quote?.coupon} checking={quoting && !!coupon.code} orderError={errors.coupon}
+          onApply={(c) => { coupon.apply(c); setErrors((x) => ({ ...x, coupon: undefined })) }} />
+      )}
       <Honeypot value={hp} onChange={setHp} />
       {errors.items && <div role="alert" style={{ color: '#dc2626', fontSize: 14 }}>{errors.items}</div>}
       {errors.form && <div role="alert" style={{ color: '#dc2626', fontSize: 14 }}>{errors.form}</div>}
-      {row && (
+      {(row || discount > 0) && (
         <dl aria-live="polite" style={{ margin: '4px 0 0', display: 'grid', gap: 4, fontSize: 14 }}>
           <div style={{ display: 'flex', justifyContent: 'space-between' }}><dt>Sous-total</dt><dd style={{ margin: 0 }}>{fmtDh(quote?.subtotal ?? total)}</dd></div>
-          <div style={{ display: 'flex', justifyContent: 'space-between' }}><dt>{row.label}</dt><dd style={{ margin: 0, fontWeight: 600 }}>{row.value}</dd></div>
+          {discount > 0 && quote?.coupon?.ok && (
+            <div style={{ display: 'flex', justifyContent: 'space-between', color: '#15803d' }}><dt>Code {quote.coupon.code}</dt><dd style={{ margin: 0, fontWeight: 600 }}>-{fmtDh(discount)}</dd></div>
+          )}
+          {row && <div style={{ display: 'flex', justifyContent: 'space-between' }}><dt>{row.label}</dt><dd style={{ margin: 0, fontWeight: 600 }}>{row.value}</dd></div>}
           <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 800, fontSize: 16 }}><dt>Total</dt><dd style={{ margin: 0 }}>{fmtDh(payable)}</dd></div>
         </dl>
       )}
@@ -354,6 +380,72 @@ export function OrderForm({ l, preview, lines, total, onDone, slug, contentIds =
       </button>
       <div style={{ fontSize: 12.5, opacity: 0.7, textAlign: 'center' }}>Paiement à la livraison. Confirmation sur WhatsApp.</div>
     </form>
+  )
+}
+
+/**
+ * « Code promo »: a link that opens the field (only when the store has a usable code, or one is applied), then the
+ * code applied with what it gives, or why it was refused. Enter applies the code; it never sends the order.
+ */
+function CouponBox({ l, code, answer, checking, orderError, onApply }: {
+  l: Look; code: string | null; answer: QuoteCoupon | undefined; checking: boolean; orderError?: string
+  onApply: (code: string | null) => void
+}) {
+  const [open, setOpen] = useState(false)
+  const [typed, setTyped] = useState('')
+  const [local, setLocal] = useState<string | null>(null)
+  const applied = code && answer?.ok ? answer : null
+  const refused = code && answer && !answer.ok ? answer : null
+  const apply = () => {
+    const c = normalizeCode(typed)
+    if (!c) { setLocal('Code promo invalide'); return }
+    setLocal(null)
+    onApply(c)
+  }
+  const remove = () => { onApply(null); setTyped(''); setLocal(null); setOpen(true) }
+  const box: React.CSSProperties = { display: 'grid', gap: 6, fontSize: 14 }
+  const linkBtn: React.CSSProperties = { background: 'none', border: 'none', padding: 0, font: 'inherit', fontSize: 13.5, fontWeight: 600, color: l.s.text, textDecoration: 'underline', cursor: 'pointer' }
+
+  if (code && !refused) {
+    return (
+      <div aria-live="polite" style={{ ...box, gridTemplateColumns: '1fr auto', alignItems: 'center', padding: '10px 12px', borderRadius: Math.max(l.t.radius, 6), border: `1.5px dashed ${applied ? '#16a34a' : l.s.text + '55'}`, background: applied ? '#16a34a12' : 'transparent' }}>
+        <span style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
+          {checking ? <Loader2 size={16} className="animate-spin" style={{ flexShrink: 0 }} /> : <TicketPercent size={17} style={{ color: applied ? '#16a34a' : undefined, flexShrink: 0 }} />}
+          <span style={{ minWidth: 0 }}>
+            <strong style={{ letterSpacing: 0.4 }}>{code}</strong>
+            <span style={{ display: 'block', fontSize: 12.5, opacity: 0.8 }}>
+              {checking ? 'Vérification du code…'
+                : applied ? (applied.discount > 0 ? `Code appliqué : -${fmtDh(applied.discount)}${applied.freeShipping ? ' et livraison offerte' : ''}` : applied.freeShipping ? 'Code appliqué : livraison offerte' : 'Code appliqué')
+                : 'Le code sera vérifié avec votre commande'}
+            </span>
+          </span>
+        </span>
+        <button type="button" onClick={remove} style={linkBtn}>Retirer</button>
+      </div>
+    )
+  }
+  if (!open && !refused && !orderError) {
+    return <button type="button" onClick={() => setOpen(true)} style={{ ...linkBtn, justifySelf: 'start', display: 'inline-flex', alignItems: 'center', gap: 6 }}><TicketPercent size={15} />Vous avez un code promo ?</button>
+  }
+  const message = local ?? refused?.message ?? orderError ?? null
+  return (
+    <div style={box}>
+      <label htmlFor="sf-coupon" style={{ fontWeight: 600 }}>Code promo</label>
+      <div style={{ display: 'flex', gap: 8 }}>
+        <input id="sf-coupon" className="sf-input" value={typed} autoComplete="off" autoCapitalize="characters" spellCheck={false} maxLength={40}
+          placeholder="Votre code" aria-invalid={!!message} aria-describedby={message ? 'sf-err-coupon' : undefined}
+          onChange={(e) => { setTyped(e.target.value); setLocal(null) }}
+          onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); apply() } }}
+          style={{ textTransform: 'uppercase', flex: 1, minWidth: 0 }} />
+        <button type="button" onClick={apply} disabled={!typed.trim()} style={btnStyle(l, { flexShrink: 0, padding: '0 18px' })}>Appliquer</button>
+      </div>
+      {message && (
+        <span id="sf-err-coupon" role="alert" style={{ color: '#dc2626', fontWeight: 500, fontSize: 13 }}>
+          {refused && !local ? `${code} : ` : ''}{message}{refused?.minSubtotal && !local ? ` (${fmtDh(refused.minSubtotal)} de produits)` : ''}
+          {refused && !local && <> · <button type="button" onClick={remove} style={{ ...linkBtn, fontSize: 13, color: '#dc2626' }}>Retirer</button></>}
+        </span>
+      )}
+    </div>
   )
 }
 

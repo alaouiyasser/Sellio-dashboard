@@ -36,5 +36,5 @@ export default async function StoreLayout({ children, params }: { children: Reac
   const { slug } = await params
   const data = await loadStorePage(slug)
   if (!data) notFound()
-  return <StoreShell store={data.store} base={await storeBasePath(data.store.slug)} preview={data.preview} metaPixelId={data.metaPixelId} metaPixelIds={data.metaPixelIds} tiktokPixelIds={data.tiktokPixelIds} shipping={data.shipping}>{children}</StoreShell>
+  return <StoreShell store={data.store} base={await storeBasePath(data.store.slug)} preview={data.preview} metaPixelId={data.metaPixelId} metaPixelIds={data.metaPixelIds} tiktokPixelIds={data.tiktokPixelIds} shipping={data.shipping} couponsEnabled={data.couponsEnabled === true}>{children}</StoreShell>
 }

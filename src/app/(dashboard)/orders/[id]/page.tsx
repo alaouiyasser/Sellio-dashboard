@@ -20,6 +20,8 @@ import {
 } from 'lucide-react'
 
 import { tx } from '@/lib/i18n'
+import { couponsApi } from '@/lib/coupons-api'
+import type { OrderCoupon } from '@/lib/coupons'
 import { fmtDateTime } from '@/lib/tz'
 const OLIVE = 'var(--brand)'
 
@@ -288,6 +290,7 @@ export default function OrderDetailPage() {
                 <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 4, marginTop: 14, paddingTop: 14, borderTop: '1px solid var(--border)' }}>
                   {fee !== null && (
                     <>
+                      <OrderCouponLine orderId={order.id} />
                       <div style={{ fontSize: 13, color: 'var(--text-muted)' }}>{tx("Sous-total")} : {(Number(order.total_price) - fee).toLocaleString()} {tx("MAD")}</div>
                       <div style={{ fontSize: 13, color: 'var(--text-muted)' }}>{tx("Livraison")} : {fee > 0 ? `${fee.toLocaleString()} ${tx("MAD")}` : feeFree ? tx("Gratuite") : '—'}</div>
                     </>
@@ -395,6 +398,25 @@ export default function OrderDetailPage() {
           </div>
         </div>
       </div>
+    </div>
+  )
+}
+
+/** Promo code of a Sellio store order (GET /api/coupons/order/:id): nothing shown without one or if it can't be read. */
+function OrderCouponLine({ orderId }: { orderId: string }) {
+  const [c, setC] = useState<OrderCoupon | null>(null)
+  useEffect(() => {
+    let off = false
+    couponsApi.ofOrder(orderId).then((r) => { if (!off) setC(r.coupon) }, () => { /* no line */ })
+    return () => { off = true }
+  }, [orderId])
+  if (!c) return null
+  const what = c.discount > 0
+    ? tx("Code promo {0} : -{1} MAD (déjà déduit)", [c.code, c.discount.toLocaleString()])
+    : c.freeShipping ? tx("Code promo {0} : livraison offerte", [c.code]) : tx("Code promo {0}", [c.code])
+  return (
+    <div style={{ fontSize: 13, color: 'var(--success)', fontWeight: 600 }}>
+      {what}{c.givenBack ? ` · ${tx("utilisation rendue au code")}` : ''}
     </div>
   )
 }
