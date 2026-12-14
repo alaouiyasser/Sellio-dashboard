@@ -1,24 +1,33 @@
-// Merchant's Meta pixel on the public store (<slug>.sellioagency.store). Works alone (merchant without a Conversions
+// Merchant's Meta pixels on the public store (<slug>.sellioagency.store), one per ad account (10 at most): one fbq,
+// one init per pixel, so every track() reaches every pixel with the same event id. Works alone (merchant without a Conversions
 // API token: browser only) or as the browser half of « pixel + Conversions API »: every event the API also sends
 // (Purchase) carries the SAME event id, so Meta keeps one. Purchase always uses the API's event id, stored on the order.
-// The API decides (GET /s/<slug> → metaPixelId only when the merchant turned the pixel ON); without it no
+// The API decides (GET /s/<slug> → metaPixelIds only for the pixels the merchant turned ON); without one no
 // script is loaded and every helper below is a no-op. No imports: tested with `node --test` (src/lib/meta-pixel.test.ts).
 
 export const PIXEL_ID_RE = /^\d{8,20}$/
+export const MAX_PIXELS = 10
 export const PIXEL_CURRENCY = 'MAD'
 const FBC_COOKIE = '_fbc'
 const FBP_COOKIE = '_fbp'
 const FBC_MAX_AGE_S = 90 * 24 * 60 * 60
 
 /**
- * The pixel id to load, or null = no script at all.
- * - only an id the API sent (the merchant's pixel is ON), digits only (it is written into a script);
+ * The pixel ids to load, [] = no script at all.
+ * - only ids the API sent (the merchant's pixels that are ON), digits only (they are written into a script);
+ *   metaPixelIds (several ad accounts) or, from an older API, metaPixelId alone;
  * - never in the merchant's preview (a draft store must not count as traffic);
  * - only on the store's own address: on the dashboard host the cookies and the page URL would be the dashboard's.
  */
+export function pixelsToLoad(o: { metaPixelIds?: unknown; metaPixelId?: string | null; preview: boolean; onStoreHost: boolean }): string[] {
+  if (o.preview || !o.onStoreHost) return []
+  const raw = Array.isArray(o.metaPixelIds) ? o.metaPixelIds : [o.metaPixelId]
+  return [...new Set(raw.map((x) => String(x ?? '')).filter((id) => PIXEL_ID_RE.test(id)))].slice(0, MAX_PIXELS)
+}
+
+/** The first pixel to load, or null (pixelsToLoad with one id). */
 export function pixelToLoad(o: { metaPixelId?: string | null; preview: boolean; onStoreHost: boolean }): string | null {
-  const id = String(o.metaPixelId ?? '')
-  return PIXEL_ID_RE.test(id) && !o.preview && o.onStoreHost ? id : null
+  return pixelsToLoad(o)[0] ?? null
 }
 
 /** Meta's format for a click id taken from the URL: fb.1.<ms timestamp>.<fbclid>. */
@@ -58,19 +67,21 @@ export function attributionIds(cookies: string, search: string, now = Date.now()
 // ─── Browser ───────────────────────────────────────────────────────────────────────────────────
 
 type Fbq = ((...args: unknown[]) => void) & { callMethod?: (...a: unknown[]) => void; queue?: unknown[]; push?: unknown; loaded?: boolean; version?: string }
-type PixelWindow = Window & { fbq?: Fbq; _fbq?: Fbq; __sellioPixelId?: string }
+type PixelWindow = Window & { fbq?: Fbq; _fbq?: Fbq; __sellioPixelId?: string; __sellioPixelIds?: string[] }
 const win = (): PixelWindow | null => (typeof window === 'undefined' ? null : (window as PixelWindow))
 
 /** True once this page loaded the merchant's pixel (installFbq). */
 export const pixelActive = () => { const w = win(); return !!w?.__sellioPixelId && typeof w.fbq === 'function' }
 
 /**
- * Meta's base code (the fbq queue + fbevents.js), then init. Idempotent: true only the first time, so the
- * caller fires the first PageView once. Called before the page's own effects (see MetaPixel.tsx).
+ * Meta's base code (the fbq queue + fbevents.js), then one init per pixel. Idempotent: true only the first time, so
+ * the caller fires the first PageView once (it reaches every inited pixel). Called before the page's own effects
+ * (see MetaPixel.tsx).
  */
-export function installFbq(pixelId: string): boolean {
+export function installFbq(pixelIds: string | string[]): boolean {
   const w = win()
-  if (!w || !PIXEL_ID_RE.test(pixelId) || w.__sellioPixelId) return false
+  const ids = [...new Set((Array.isArray(pixelIds) ? pixelIds : [pixelIds]).filter((id) => PIXEL_ID_RE.test(id)))].slice(0, MAX_PIXELS)
+  if (!w || !ids.length || w.__sellioPixelId) return false
   if (!w.fbq) {
     const n: Fbq = function (...args: unknown[]) { if (n.callMethod) n.callMethod(...args); else n.queue!.push(args) }
     n.push = n; n.loaded = true; n.version = '2.0'; n.queue = []
@@ -81,8 +92,9 @@ export function installFbq(pixelId: string): boolean {
     s.src = 'https://connect.facebook.net/en_US/fbevents.js'
     document.head.appendChild(s)
   }
-  w.__sellioPixelId = pixelId
-  w.fbq!('init', pixelId)
+  w.__sellioPixelId = ids[0]
+  w.__sellioPixelIds = ids
+  for (const id of ids) w.fbq!('init', id)
   // Landing from an ad (?fbclid=): this click replaces any older _fbc (another ad, another store), 90 days like Meta.
   try {
     const existing = readCookie(document.cookie, FBC_COOKIE)
@@ -92,7 +104,7 @@ export function installFbq(pixelId: string): boolean {
   return true
 }
 
-/** fbq('track', …). No pixel on this page → nothing. `eventId` = Meta's eventID (deduplication with the API). */
+/** fbq('track', …), to every pixel of the page. No pixel on this page → nothing. `eventId` = Meta's eventID (deduplication with the API). */
 export function track(event: 'PageView' | 'ViewContent' | 'AddToCart' | 'InitiateCheckout' | 'Purchase', params?: Record<string, unknown>, eventId?: string): void {
   if (!pixelActive()) return
   try { win()!.fbq!('track', event, params ?? {}, ...(eventId ? [{ eventID: eventId }] : [])) } catch { /* never breaks the page */ }

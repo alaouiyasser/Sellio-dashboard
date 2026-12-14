@@ -15,6 +15,7 @@ import { Img, btnStyle, type Look } from './kit'
 import { CITY_NOT_DELIVERED, CityField, EMPTY_CITY, useCityRule, type CityValue } from './CityField'
 import { freeItemsLeft, freeShippingProgress, summaryKey, type OrderSummary } from '@/lib/store-extras'
 import { orderAttribution, productEvent, track, trackPurchase } from '@/lib/meta-pixel'
+import { tiktokAttribution, tiktokProps, ttTrack, ttTrackPurchase } from '@/lib/tiktok-pixel'
 
 export interface CartLine {
   /** productId: absent from carts saved before the Meta pixel (only used for its content_ids). */
@@ -231,7 +232,9 @@ export function OrderForm({ l, preview, lines, total, onDone, slug, contentIds =
   const startCheckout = () => {
     if (checkoutTracked.current || preview) return
     checkoutTracked.current = true
-    track('InitiateCheckout', productEvent(contentIds, total, items))
+    const params = productEvent(contentIds, total, items)
+    track('InitiateCheckout', params)
+    ttTrack('InitiateCheckout', tiktokProps(params))
   }
 
   // Delivery fee: asked to the API (same calculation as the order), for this cart and this city.
@@ -280,14 +283,15 @@ export function OrderForm({ l, preview, lines, total, onDone, slug, contentIds =
     try {
       const res = await fetch(ordersUrl(storeSlug), {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        // fbp / fbc / page URL only when the merchant's pixel is on (body only, never the URL).
-        body: JSON.stringify({ ...check.body, clientOrderId: clientOrderId.current, sellio_hp: hp, ...orderAttribution() }),
+        // fbp / fbc / ttclid / ttp / page URL only when the merchant's pixels are on (body only, never the URL).
+        body: JSON.stringify({ ...check.body, clientOrderId: clientOrderId.current, sellio_hp: hp, ...tiktokAttribution(), ...orderAttribution() }),
       })
       const data = await res.json().catch(() => ({})) as { ok?: boolean; total?: number; subtotal?: number; shippingFee?: number; duplicate?: boolean; message?: string; field?: string; metaEventId?: string }
       if (res.ok && data.ok) {
         // Purchase only after the API accepted the order, with ITS event id (deduplicated with the API's CAPI Purchase).
         // No id back (pixel off, blocked order) → nothing fires.
         trackPurchase(data, contentIds, payable ?? total, items)
+        ttTrackPurchase(data, tiktokProps(productEvent(contentIds, payable ?? total, items)))
         clientOrderId.current = null
         // Thank-you page: the summary goes through sessionStorage (nothing about the order is in the URL), and
         // /merci fires no pixel event: a refresh or a later visit never counts a second Purchase.
