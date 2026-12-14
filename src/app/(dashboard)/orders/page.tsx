@@ -9,6 +9,7 @@ import PageHeader from '@/components/layout/PageHeader'
 import { useLang } from '@/components/layout/LanguageProvider'
 import CarrierExportImport from '@/components/orders/CarrierExportImport'
 import ShipAllBar from '@/components/orders/ShipAllBar'
+import StartChecklist from '@/components/onboarding/StartChecklist'
 import PeriodFilter from '@/components/common/PeriodFilter'
 import { usePagePeriod } from '@/hooks/usePagePeriod'
 import { orderCity, statusLabel, groupOf, customerName, productsLine, STATUS_GROUPS } from '@/lib/order-view'
@@ -136,6 +137,7 @@ export default function OrdersPage() {
     <div style={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
       <PageHeader title={t('orders.title')} subtitle={tx('{0} commandes sur la période', [orders.length])} />
       <div style={{ flex: 1, overflow: 'auto', padding: 24 }}>
+        <StartChecklist where="orders" />
 
         {tenantId && (
           <ShipAllBar tenantId={tenantId} refreshKey={loadTick} errorFilterOn={shipErrorOnly}
