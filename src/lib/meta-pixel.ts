@@ -1,7 +1,7 @@
 // Merchant's Meta pixels on the public store (<slug>.sellioagency.store), one per ad account (10 at most): one fbq,
-// one init per pixel, so every track() reaches every pixel with the same event id. Works alone (merchant without a Conversions
-// API token: browser only) or as the browser half of « pixel + Conversions API »: every event the API also sends
-// (Purchase) carries the SAME event id, so Meta keeps one. Purchase always uses the API's event id, stored on the order.
+// one init per pixel, so every track() reaches every pixel. The page fires PageView / ViewContent / AddToCart /
+// InitiateCheckout only: Purchase means a CONFIRMED order and is sent by the API (Conversions API) when the customer
+// confirms on WhatsApp, never by the page. The order body carries fbp / fbc so that Purchase keeps the ad click.
 // The API decides (GET /s/<slug> → metaPixelIds only for the pixels the merchant turned ON); without one no
 // script is loaded and every helper below is a no-op. No imports: tested with `node --test` (src/lib/meta-pixel.test.ts).
 
@@ -104,22 +104,12 @@ export function installFbq(pixelIds: string | string[]): boolean {
   return true
 }
 
-/** fbq('track', …), to every pixel of the page. No pixel on this page → nothing. `eventId` = Meta's eventID (deduplication with the API). */
-export function track(event: 'PageView' | 'ViewContent' | 'AddToCart' | 'InitiateCheckout' | 'Purchase', params?: Record<string, unknown>, eventId?: string): void {
+/** fbq('track', …), to every pixel of the page. No pixel on this page → nothing. Never Purchase (sent by the API at the confirmation). */
+export function track(event: 'PageView' | 'ViewContent' | 'AddToCart' | 'InitiateCheckout', params?: Record<string, unknown>): void {
   if (!pixelActive()) return
-  try { win()!.fbq!('track', event, params ?? {}, ...(eventId ? [{ eventID: eventId }] : [])) } catch { /* never breaks the page */ }
+  try { win()!.fbq!('track', event, params ?? {}) } catch { /* never breaks the page */ }
 }
 
-/**
- * After POST /s/<slug>/orders answered ok (a duplicate answer too): Purchase with the API's event id, the same id the
- * API sends by CAPI. No id in the answer (pixel off, blacklisted customer's order, older API) → nothing fires.
- */
-export function trackPurchase(answer: { metaEventId?: unknown; total?: unknown }, contentIds: Array<string | null | undefined>, fallbackValue: number, numItems: number): boolean {
-  const id = typeof answer.metaEventId === 'string' && /^purchase_[0-9a-f-]{36}$/.test(answer.metaEventId) ? answer.metaEventId : null
-  if (!id || !pixelActive()) return false
-  track('Purchase', productEvent(contentIds, typeof answer.total === 'number' ? answer.total : fallbackValue, numItems), id)
-  return true
-}
 
 /** Extra fields of POST /s/<slug>/orders when the pixel is on: {} otherwise (the API ignores them without a pixel anyway). */
 export function orderAttribution(): { fbp?: string; fbc?: string; eventSourceUrl?: string } {

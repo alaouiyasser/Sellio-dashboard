@@ -4,7 +4,7 @@
 import { test, beforeEach } from 'node:test'
 import assert from 'node:assert/strict'
 import {
-  currentTtclid, installTtq, tiktokActive, tiktokAttribution, tiktokIds, tiktokProps, tiktokToLoad, ttPage, ttTrack, ttTrackPurchase,
+  currentTtclid, installTtq, tiktokActive, tiktokAttribution, tiktokIds, tiktokProps, tiktokToLoad, ttPage, ttTrack,
 } from '../src/lib/tiktok-pixel.ts'
 
 let scripts
@@ -19,7 +19,6 @@ beforeEach(() => fakeBrowser())
 
 const A = 'C4ABCDEF1234567890AB'
 const B = 'CXYZ98765432100000ZZ'
-const ID = 'purchase_aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
 const calls = () => [...globalThis.ttq].map((c) => [...c])
 
 test('tiktokToLoad: only codes the API sent (pixels ON), letters and digits, deduplicated, 10 at most; never in preview or off the store host', () => {
@@ -35,14 +34,14 @@ test('tiktokToLoad: only codes the API sent (pixels ON), letters and digits, ded
 test('no TikTok pixel: no ttq, no script, every event is a no-op and the order body gets no TikTok field', () => {
   fakeBrowser({ cookie: '_ttp=abcdefgh123', search: '?ttclid=E.C.P.abcdefgh' })
   assert.equal(tiktokActive(), false)
-  ttPage(); ttTrack('ViewContent', {}); assert.equal(ttTrackPurchase({ metaEventId: ID }, {}), false)
+  ttPage(); ttTrack('ViewContent', {}); ttTrack('InitiateCheckout', {})
   assert.equal(globalThis.ttq, undefined)
   assert.deepEqual(scripts, [])
   assert.deepEqual(tiktokAttribution(), {})
   assert.equal(globalThis.document.cookie, '_ttp=abcdefgh123')                                   // no ttclid cookie written
 })
 
-test('several TikTok pixels: one script per pixel (ttq.load), then each event once with the same event_id', () => {
+test('several TikTok pixels: one script per pixel (ttq.load), then each event once', () => {
   assert.equal(installTtq([A, B, A, 'bad']), true)
   assert.equal(installTtq([A]), false)                                                           // idempotent
   assert.deepEqual(scripts, [
@@ -54,20 +53,12 @@ test('several TikTok pixels: one script per pixel (ttq.load), then each event on
   assert.equal(tiktokActive(), true)
   ttPage()
   ttTrack('AddToCart', tiktokProps({ content_ids: ['P1'], value: 199.999, num_items: 2, content_name: 'Riggs' }))
-  assert.equal(ttTrackPurchase({ ok: true, total: 448.5, metaEventId: ID }, tiktokProps({ content_ids: ['P1', 'P2', 'P1'], value: 400, num_items: 3 })), true)
+  ttTrack('InitiateCheckout', tiktokProps({ content_ids: ['P1', 'P2', 'P1'], value: 448.5, num_items: 3 }))
   assert.deepEqual(calls(), [
     ['page'],
     ['track', 'AddToCart', { contents: [{ content_id: 'P1', quantity: 2, content_name: 'Riggs' }], content_type: 'product', value: 200, currency: 'MAD' }],
-    ['track', 'Purchase', { contents: [{ content_id: 'P1' }, { content_id: 'P2' }], content_type: 'product', value: 448.5, currency: 'MAD' }, { event_id: ID }],
+    ['track', 'InitiateCheckout', { contents: [{ content_id: 'P1' }, { content_id: 'P2' }], content_type: 'product', value: 448.5, currency: 'MAD' }],
   ])
-})
-
-test('Purchase only with the API\'s event id (blocked order, duplicate without id, bad id → nothing)', () => {
-  installTtq([A])
-  assert.equal(ttTrackPurchase({ ok: true, total: 448 }, {}), false)
-  assert.equal(ttTrackPurchase({ ok: true, duplicate: true }, {}), false)
-  assert.equal(ttTrackPurchase({ ok: true, metaEventId: 'not-an-id' }, {}), false)
-  assert.deepEqual(calls(), [])
 })
 
 test('ttclid / ttp: ?ttclid= wins and is kept 30 days in its own cookie; sent in the order body (with the page) only with a TikTok pixel', () => {
@@ -94,5 +85,5 @@ test('the product page and the checkout fire TikTok events next to Meta\'s, and 
   const cart = readFileSync(new URL('../src/components/storefront/cart.tsx', import.meta.url), 'utf8')
   assert.match(cart, /ttTrack\('InitiateCheckout', tiktokProps\(params\)\)/)
   assert.match(cart, /\.\.\.tiktokAttribution\(\), \.\.\.orderAttribution\(\)/)
-  assert.match(cart, /ttTrackPurchase\(data, /)
+  assert.doesNotMatch(cart, /ttTrackPurchase|'Purchase'/)                                     // Purchase = confirmed order, sent by the API
 })
