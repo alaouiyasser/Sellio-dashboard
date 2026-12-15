@@ -2045,5 +2045,11 @@
  "Je n’ai pas de site": "No tengo sitio web",
  "J’ai un site": "Tengo un sitio web",
  "YouCan, Shopify ou WooCommerce": "YouCan, Shopify o WooCommerce",
- "Découvrez ma boutique : {0}": "Descubre mi tienda: {0}"
+ "Découvrez ma boutique : {0}": "Descubre mi tienda: {0}",
+ "Boutique WooCommerce autorisée": "Tienda WooCommerce autorizada",
+ "Boutique {0} connectée": "Tienda {0} conectada",
+ "Connexion de la boutique échouée": "No se pudo conectar la tienda",
+ "Boutique connectée": "Tienda conectada",
+ "Livraison configurée": "Envío configurado",
+ "Vue d’ensemble de votre activité": "Resumen de tu negocio"
 }

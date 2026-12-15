@@ -82,10 +82,10 @@ export default function WizardOnboarding({ tenantId, onComplete, carrierOnly = f
     if (!r) return
     setStoreType(r.store)
     if (r.ok) {
-      toast.success(r.store === 'youcan' ? 'Boutique YouCan connectee' : r.store === 'shopify' ? 'Boutique Shopify connectee' : 'Boutique WooCommerce autorisee')
+      toast.success(r.store === 'woocommerce' ? tx('Boutique WooCommerce autorisée') : tx('Boutique {0} connectée', [r.store === 'shopify' ? 'Shopify' : 'YouCan']))
       setStep(4)
     } else {
-      toast.error(r.message ?? 'Connexion de la boutique echouee')
+      toast.error(r.message ?? tx('Connexion de la boutique échouée'))
       setStep(3)
     }
   }, [carrierOnly])
@@ -149,7 +149,7 @@ export default function WizardOnboarding({ tenantId, onComplete, carrierOnly = f
     try {
       // The API opens the store with these credentials before saving them.
       const r: any = await connectIntegration(tenantId, storeType, storeForm)
-      toast.success(r?.detail ?? 'Boutique connectee')
+      toast.success(r?.detail ?? tx('Boutique connectée'))
       setStep(4)
     } catch (e: any) { toast.error(e.message) } finally { setLoading(false) }
   }
@@ -171,7 +171,7 @@ export default function WizardOnboarding({ tenantId, onComplete, carrierOnly = f
       }
       const supabase = createClient()
       await supabase.from('tenants').update({ delivery_provider: deliveryProvider }).eq('id', tenantId)
-      toast.success(tx("Livraison configuree"))
+      toast.success(tx("Livraison configurée"))
       setStep(6)
     } catch (e: any) { toast.error(tx(e.message)) } finally { setLoading(false) }
   }

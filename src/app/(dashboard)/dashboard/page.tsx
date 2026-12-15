@@ -117,7 +117,7 @@ export default function OverviewPage() {
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
-      <PageHeader title={t('nav.dashboard')} subtitle={companyName || tx("Business overview")} />
+      <PageHeader title={t('nav.dashboard')} subtitle={companyName || tx('Vue d’ensemble de votre activité')} />
       <div style={{ flex: 1, overflow: 'auto', overflowX: 'hidden', padding: isMobile ? 12 : 24 }}>
         <StartChecklist where="dashboard" />
 
