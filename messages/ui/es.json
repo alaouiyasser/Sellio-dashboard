@@ -2045,5 +2045,11 @@
  "Je n’ai pas de site": "No tengo sitio web",
  "J’ai un site": "Tengo un sitio web",
  "YouCan, Shopify ou WooCommerce": "YouCan, Shopify o WooCommerce",
- "Découvrez ma boutique : {0}": "Descubre mi tienda: {0}"
+ "Découvrez ma boutique : {0}": "Descubre mi tienda: {0}",
+ "Votre premier produit": "Tu primer producto",
+ "Thème, couleurs et sections sont déjà choisis pour votre niche : vous pourrez tout changer ensuite dans Apparence.": "El tema, los colores y las secciones ya están elegidos para tu nicho: podrás cambiarlo todo después en Apariencia.",
+ "Dans quelle catégorie rangez-vous ce produit ? Vos clients la verront dans le menu de la boutique.": "¿En qué categoría va este producto? Tus clientes la verán en el menú de la tienda.",
+ "Autre catégorie…": "Otra categoría…",
+ "Créer et ajouter un produit": "Crear y añadir un producto",
+ "Organiser toutes mes catégories": "Organizar todas mis categorías"
 }

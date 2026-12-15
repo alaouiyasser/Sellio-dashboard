@@ -28,16 +28,20 @@ import Celebration from './Celebration'
 import PagesPanel from './PagesPanel'
 import ShippingSettings from './ShippingSettings'
 import StoreVisitsCard from './StoreVisitsCard'
-import { CopyButton, btn, card, choice, h2, input, label, muted } from './ui'
+import { CopyButton, btn, card, chip, choice, h2, input, label, muted } from './ui'
 import { contrastIssues, fixColors } from '@/lib/store-contrast'
 import { HERO_MAX_OPACITY, heroImageOf, heroOf, type Hero } from '@/lib/store-hero'
 import { IMAGE_SHAPE_CHOICES, imageDisplayOf, photoFrame, type ImageDisplay } from '@/lib/store-photos'
 import { ANNOUNCEMENT_MAX, SOCIAL_LABELS, SOCIAL_NETWORKS, announcementLink, announcementOf, socialOf, socialUrlFromInput, type Announcement, type SocialNetwork } from '@/lib/store-extras'
 
-const STEPS = [
-  'Que vendez-vous ?', 'Type de site', 'Thème', 'Couleurs', 'Marque et infos', 'Catégories', 'Produits', 'Sections', 'Messages automatiques',
-] as const
 const CATEGORIES = 5, PRODUCTS = 6, SECTIONS_STEP = 7, MESSAGES = 8
+/**
+ * The first pass: 3 steps, the product first (Dec 2026: 24 of 31 draft stores had no product after the 9-step
+ * wizard). Values are bodyOf() indices; theme, colours, categories, sections and messages keep the niche's
+ * defaults and are changed later in the tabs (Apparence, Catégories, Messages automatiques).
+ */
+const FLOW = [0, PRODUCTS, 4] as const
+const FLOW_LABEL: Record<number, string> = { 0: 'Que vendez-vous ?', [PRODUCTS]: 'Votre premier produit', 4: 'Marque et infos' }
 /** Where the phone preview goes when the merchant opens a step (data-pv ids of PhonePreview; 'top' = the header). */
 const STEP_FOCUS: Record<number, string> = { 0: 'top', 1: 'top', 2: 'top', 3: 'hero', 4: 'top', 6: 'products' }
 const OLD_ACTIVATE = 9 // the "Activer" screen of the previous wizard: a merchant saved there has finished it
@@ -138,14 +142,14 @@ export default function StoreWizard() {
             if (open === 'en-ligne') goLive()
             if (open) window.history.replaceState(null, '', window.location.pathname)
           }
-          setStep(Number.isInteger(saved) && saved >= 0 && saved <= MESSAGES ? saved : c.length || s.site_type === 'landing' ? PRODUCTS : CATEGORIES)
+          // Where the merchant left off: no product yet → the product step, else the name and infos.
+          setStep(p.some((x) => x.status === 'active') ? 4 : PRODUCTS)
         }
       } catch (e) { toast.error((e as Error).message) }
       finally { setLoading(false) }
     })()
   }, [])
 
-  useEffect(() => { if (store && mode === 'wizard') try { localStorage.setItem(STEP_KEY, String(step)) } catch {} }, [step, store, mode])
 
   const set = (patch: Partial<Draft>) => setD((x) => ({ ...x, ...patch }))
   const activeProducts = products.filter((p) => p.status === 'active').length
@@ -202,18 +206,21 @@ export default function StoreWizard() {
 
   /** Save what the current step changed, then go to `to`. */
   async function saveAndGo(to: number): Promise<boolean> {
-    // Products always go in a category: categories first (except a landing page).
-    // The current step is still saved, then the merchant lands on Catégories.
-    if (to >= PRODUCTS && step <= CATEGORIES && store && needsCategories && categories.length === 0) {
-      toast.error(tx('Créez d’abord au moins une catégorie'))
-      to = CATEGORIES
-    }
     setSaving(true)
     try {
       if (!(await persist(step))) return false // refused (message already shown)
       setEditing(null)
       setStep(to)
       pointTo(STEP_FOCUS[to])
+      // The product step opens straight on the product form when the store has none yet
+      // (a catalogue without any category first asks for one: QuickCategory).
+      // A store just created here: its products / categories were reloaded by persist(), read them fresh.
+      const [prods, cats] = to === PRODUCTS && !store ? await Promise.all([storeApi.products(), storeApi.categories()]) : [products, categories]
+      if (to === PRODUCTS && !prods.some((x) => x.status === 'active')) {
+        const top = cats.filter((c) => !c.parent_id).sort((a, b) => a.position - b.position)[0]
+        if (!needsCategories) setEditing({ id: null, categoryId: '' })
+        else if (top) setEditing({ id: null, categoryId: top.id })
+      }
       window.scrollTo({ top: 0, behavior: 'smooth' })
       return true
     } catch (e) { toast.error((e as Error).message); return false }
@@ -281,7 +288,8 @@ export default function StoreWizard() {
   if (loading) return <div style={{ padding: 60, textAlign: 'center', color: 'var(--text-muted)' }}>{tx('Chargement...')}</div>
 
   /** Categories first: opens the categories (wizard step or management tab). */
-  const toCategories = () => (mode === 'manage' ? setTab('categories') : setStep(CATEGORIES))
+  /** Categories tab (management space; the first pass has no categories step: QuickCategory creates one). */
+  const toCategories = () => setTab('categories')
   /** « Ajouter un produit » from a category: the product editor, in that category. */
   async function addProductIn(categoryId: string) {
     if (mode === 'manage') { setTab('products'); setEditing({ id: null, categoryId }); return }
@@ -473,10 +481,8 @@ export default function StoreWizard() {
               <div><button type="button" onClick={() => setEditing({ id: null, categoryId: '' })} style={btn('primary')}>+ {tx('Ajouter un produit')}</button></div>
             </div>
           ) : categories.length === 0 ? (
-            <div>
-              <p style={muted}>{tx('Créez d’abord au moins une catégorie : chaque produit est rangé dans une catégorie.')}</p>
-              <button type="button" onClick={toCategories} style={{ ...btn('primary'), marginTop: 10 }}>{tx('Créer mes catégories')}</button>
-            </div>
+            <QuickCategory profile={d.profile} onMore={mode === 'manage' ? toCategories : undefined}
+              onCreated={(c) => { setCategories([c]); setEditing({ id: null, categoryId: c.id }) }} />
           ) : (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
               {tops.flatMap((t) => [t, ...childrenOf(t.id)]).map((cat) => {
@@ -579,6 +585,8 @@ export default function StoreWizard() {
     }
   })()
 
+  /** Position in the 3-step first pass. */
+  const pos = Math.max(0, (FLOW as readonly number[]).indexOf(step))
   const ownPhone = mode === 'manage' ? tab === 'categories' && needsCategories : step === CATEGORIES && needsCategories
   // Phone: a floating « Aperçu » button, always in reach while scrolling the form, opens the preview over the page.
   const sidePreview = ownPhone ? null : isMobile ? (<>
@@ -669,33 +677,36 @@ export default function StoreWizard() {
       </>) : (<>
         {/* Stepper */}
         <div style={{ display: 'flex', gap: 6, overflowX: 'auto', paddingBottom: 6, marginBottom: 16 }}>
-          {STEPS.map((s, i) => {
-            const on = i === step, done = !!store && i < step
+          {FLOW.map((at, i) => {
+            const on = at === step, done = !!store && i < pos
             const reachable = !!store || i === 0
             return (
-              <button key={s} type="button" disabled={!reachable || saving || !!editing} onClick={() => { if (i !== step) saveAndGo(i) }}
+              <button key={at} type="button" disabled={!reachable || saving || !!editing} onClick={() => { if (at !== step) saveAndGo(at) }}
                 style={{
                   flexShrink: 0, display: 'inline-flex', alignItems: 'center', gap: 6, padding: '6px 12px', borderRadius: 999, fontSize: 12, fontWeight: 600,
                   border: `1px solid ${on ? 'var(--brand)' : 'var(--border)'}`, background: on ? 'var(--brand)' : 'var(--card)',
                   color: on ? '#fff' : reachable ? 'var(--text)' : 'var(--text-muted)', cursor: reachable ? 'pointer' : 'not-allowed', opacity: reachable ? 1 : 0.6,
                 }}>
-                {done ? <Check size={12} /> : <span>{i + 1}</span>} {tx(s)}
+                {done ? <Check size={12} /> : <span>{i + 1}</span>} {tx(FLOW_LABEL[at])}
               </button>
             )
           })}
         </div>
 
         {layout(<>
-          <div style={{ fontSize: 12, color: 'var(--text-muted)', marginBottom: 6 }}>{tx('Étape {0} sur {1}', [step + 1, STEPS.length])}</div>
+          <div style={{ fontSize: 12, color: 'var(--text-muted)', marginBottom: 6 }}>{tx('Étape {0} sur {1}', [pos + 1, FLOW.length])}</div>
+          {pos === FLOW.length - 1 && (
+            <p style={{ ...muted, fontSize: 12, marginBottom: 10 }}>{tx('Thème, couleurs et sections sont déjà choisis pour votre niche : vous pourrez tout changer ensuite dans Apparence.')}</p>
+          )}
           {bodyOf(step)}
           <div style={{ display: 'flex', gap: 8, marginTop: 16, justifyContent: 'space-between' }}>
-            <button type="button" onClick={() => saveAndGo(step - 1)} disabled={step === 0 || saving} style={btn('ghost', step === 0 || saving)}><ArrowLeft size={14} /> {tx('Retour')}</button>
-            {step === MESSAGES ? (
+            <button type="button" onClick={() => saveAndGo(FLOW[pos - 1])} disabled={pos === 0 || saving} style={btn('ghost', pos === 0 || saving)}><ArrowLeft size={14} /> {tx('Retour')}</button>
+            {pos === FLOW.length - 1 ? (
               <button type="button" onClick={finish} disabled={saving || !!editing} style={btn('primary', saving || !!editing)}>
                 {saving ? <Loader2 size={14} className="animate-spin" /> : <Check size={14} />} {tx('Terminer')}
               </button>
             ) : (
-              <button type="button" onClick={() => saveAndGo(step + 1)} disabled={saving || !!editing} style={btn('primary', saving || !!editing)}>
+              <button type="button" onClick={() => saveAndGo(FLOW[pos + 1])} disabled={saving || !!editing} style={btn('primary', saving || !!editing)}>
                 {saving && <Loader2 size={14} className="animate-spin" />} {tx('Suivant')} <ArrowRight size={14} />
               </button>
             )}
@@ -724,6 +735,40 @@ function NicheCard({ p, on, onPick }: { p: ProfilePreset; on: boolean; onPick: (
         <div style={{ fontSize: 11.5, color: 'var(--text-muted)', marginTop: 2, lineHeight: 1.35 }}>{tx(p.hint)}</div>
       </div>
     </button>
+  )
+}
+
+/**
+ * A catalogue with no category yet: one tap on a niche suggestion (or a typed name) creates the category and opens
+ * the product form in it, so the first product is never more than one step away.
+ */
+function QuickCategory({ profile, onCreated, onMore }: { profile: StoreProfile; onCreated: (c: Category) => void; onMore?: () => void }) {
+  const [busy, setBusy] = useState('')
+  const [name, setName] = useState('')
+  const create = async (n: string) => {
+    const v = n.replace(/\s+/g, ' ').trim()
+    if (v.length < 2 || busy) return
+    setBusy(v)
+    try { onCreated(await storeApi.createCategory(v)) }
+    catch (e) { toast.error((e as Error).message) }
+    finally { setBusy('') }
+  }
+  return (
+    <div>
+      <p style={muted}>{tx('Dans quelle catégorie rangez-vous ce produit ? Vos clients la verront dans le menu de la boutique.')}</p>
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 10 }}>
+        {profileOf(profile).categories.map((c) => (
+          <button key={c} type="button" disabled={!!busy} onClick={() => create(tx(c))} style={{ ...chip(false), opacity: busy && busy !== tx(c) ? 0.5 : 1 }}>
+            {busy === tx(c) ? <Loader2 size={13} className="animate-spin" /> : <Plus size={13} />} {tx(c)}
+          </button>
+        ))}
+      </div>
+      <form onSubmit={(e) => { e.preventDefault(); create(name) }} style={{ display: 'flex', gap: 8, marginTop: 12, flexWrap: 'wrap' }}>
+        <input value={name} onChange={(e) => setName(e.target.value)} maxLength={60} placeholder={tx('Autre catégorie…')} aria-label={tx('Nom de la catégorie')} style={{ ...input, flex: 1, minWidth: 180 }} />
+        <button type="submit" disabled={!!busy || name.trim().length < 2} style={btn('primary', !!busy || name.trim().length < 2)}>{tx('Créer et ajouter un produit')}</button>
+      </form>
+      {onMore && <button type="button" onClick={onMore} style={{ ...btn('ghost'), marginTop: 10 }}>{tx('Organiser toutes mes catégories')}</button>}
+    </div>
   )
 }
 
