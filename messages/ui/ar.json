@@ -2122,5 +2122,11 @@
  "« À commander » couvre le délai du fournisseur plus {0} jours de ventes, moins ce qui reste en stock.": "«الكمية المطلوبة» تغطي مدة التوريد زائد {0} يومًا من المبيعات، ناقص ما تبقى في المخزون.",
  "À commander": "للطلب",
  "À commander bientôt": "اطلب قريبًا",
- "À commander maintenant": "اطلب الآن"
+ "À commander maintenant": "اطلب الآن",
+ "Votre premier produit": "منتجك الأول",
+ "Thème, couleurs et sections sont déjà choisis pour votre niche : vous pourrez tout changer ensuite dans Apparence.": "تم اختيار القالب والألوان والأقسام مسبقًا حسب مجالك: يمكنك تغيير كل شيء لاحقًا في المظهر.",
+ "Dans quelle catégorie rangez-vous ce produit ? Vos clients la verront dans le menu de la boutique.": "في أي فئة تضع هذا المنتج؟ سيراها عملاؤك في قائمة المتجر.",
+ "Autre catégorie…": "فئة أخرى…",
+ "Créer et ajouter un produit": "أنشئ وأضف منتجًا",
+ "Organiser toutes mes catégories": "نظّم كل فئاتي"
 }

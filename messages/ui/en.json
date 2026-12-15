@@ -2016,5 +2016,11 @@
  "« À commander » couvre le délai du fournisseur plus {0} jours de ventes, moins ce qui reste en stock.": "“To order” covers the supplier lead time plus {0} days of sales, minus what is left in stock.",
  "À commander": "To order",
  "À commander bientôt": "Order soon",
- "À commander maintenant": "Order now"
+ "À commander maintenant": "Order now",
+ "Votre premier produit": "Your first product",
+ "Thème, couleurs et sections sont déjà choisis pour votre niche : vous pourrez tout changer ensuite dans Apparence.": "Theme, colours and sections are already picked for your niche: you can change everything later in Appearance.",
+ "Dans quelle catégorie rangez-vous ce produit ? Vos clients la verront dans le menu de la boutique.": "Which category does this product go in? Your customers will see it in the store menu.",
+ "Autre catégorie…": "Another category…",
+ "Créer et ajouter un produit": "Create and add a product",
+ "Organiser toutes mes catégories": "Organise all my categories"
 }
