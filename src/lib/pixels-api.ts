@@ -1,7 +1,8 @@
 // The merchant's pixels on the Sellio store, several per platform (one per ad account, 10 at most).
 // API: /api/integrations/:tenantId/meta-pixels and /tiktok-pixels (modules/meta-pixel, modules/tiktok-pixel).
 // Tokens are write-only: the API never sends one back, only `hasToken`. Without a token a pixel runs in the browser
-// only; the server-side features (Conversions API / Events API, test event, Meta ConfirmedOrder) need it.
+// only (visits, products, carts) and gets NO Purchase: Purchase (= order confirmed by the customer on WhatsApp) and the
+// test event go through the server (Conversions API / Events API).
 import { authFetch } from './api-fetch'
 import { API_BASE } from './auth-client'
 
@@ -10,13 +11,11 @@ export type PixelPlatform = 'meta' | 'tiktok'
 export interface SavedPixel {
   pixelId: string; label: string | null; hasToken: boolean; enabled: boolean
   testEventCode: string | null; testEventCodeExpiresAt: string | null
-  /** Meta only (custom ConfirmedOrder event). */
-  sendConfirmedEvent?: boolean
   lastTestAt: string | null; lastTestOk: boolean | null; lastError: string | null
 }
 export interface PixelList { max: number; pixels: SavedPixel[] }
 export interface PixelInput {
-  pixelId: string; label: string; accessToken?: string; testEventCode: string; enabled: boolean; sendConfirmedEvent?: boolean
+  pixelId: string; label: string; accessToken?: string; testEventCode: string; enabled: boolean
 }
 /** The platform's answer to a test event (Meta: events_received / fbtrace_id; TikTok: code / request_id). */
 export interface PixelTestResult {

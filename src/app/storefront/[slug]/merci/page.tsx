@@ -1,7 +1,7 @@
 // Thank-you page of a store order: <slug>.sellioagency.store/merci (src/proxy.ts rewrites it like every store page)
 // or /storefront/<slug>/merci on the dashboard host. Never indexed. The order summary comes from this tab's
 // sessionStorage (written by the COD form after the API accepted the order); without it, a plain thank-you.
-// No pixel event here: Purchase is fired once by the form, before it navigates to this page.
+// No pixel event here: Purchase is sent by the API when the customer confirms the order on WhatsApp.
 import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
 import ThankYou from '@/components/storefront/ThankYou'
