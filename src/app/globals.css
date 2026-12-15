@@ -259,3 +259,11 @@ input:-webkit-autofill:focus {
   .admin-grid-2 { grid-template-columns: minmax(0, 1fr); }
   .admin-page { padding: 16px !important; }
 }
+
+/* Dashboard assistant « Aide » (components/layout/AssistantPanel.tsx): full screen on a phone. */
+@media (max-width: 640px) {
+  .assistant-panel { inset: 0 !important; width: 100% !important; height: 100dvh !important; border-radius: 0 !important; border: none !important; }
+  .assistant-fab span { display: none; }
+  .assistant-fab { width: 48px; height: 48px !important; padding: 0 !important; justify-content: center; }
+}
+@media print { .assistant-fab, .assistant-panel { display: none !important; } }

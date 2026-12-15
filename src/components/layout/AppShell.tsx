@@ -22,6 +22,7 @@ import NotificationBell from './NotificationBell'
 import LangSwitcher from './LangSwitcher'
 import InstallAppButton from '@/components/pwa/InstallAppButton'
 import CapacityBanner from '@/components/credits/CapacityBanner'
+import AssistantPanel from './AssistantPanel'
 
 type NavItem = { href: string; icon: LucideIcon; label: string; soon?: boolean; badge?: 'orders' | 'reviews' }
 
@@ -244,6 +245,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
           </div>
         </aside>
         <main className="shell-main"><CapacityBanner /><Suspense fallback={null}>{children}</Suspense></main>
+        <Suspense fallback={null}><AssistantPanel /></Suspense>
       </div>
     </div>
   )
