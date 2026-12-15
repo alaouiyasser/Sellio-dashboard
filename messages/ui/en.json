@@ -2043,5 +2043,8 @@
  "Je n’ai pas de site": "I don’t have a site",
  "J’ai un site": "I have a site",
  "YouCan, Shopify ou WooCommerce": "YouCan, Shopify or WooCommerce",
- "Découvrez ma boutique : {0}": "Check out my store: {0}"
+ "Découvrez ma boutique : {0}": "Check out my store: {0}",
+ "Ouvrir la commande {0}": "Open order {0}",
+ "Appeler": "Call",
+ "WhatsApp": "WhatsApp"
 }
