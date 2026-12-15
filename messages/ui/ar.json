@@ -2163,5 +2163,18 @@
  "Connexion de la boutique échouée": "فشل ربط المتجر",
  "Boutique connectée": "تم ربط المتجر",
  "Livraison configurée": "تم إعداد التوصيل",
- "Vue d’ensemble de votre activité": "نظرة عامة على نشاطك"
+ "Vue d’ensemble de votre activité": "نظرة عامة على نشاطك",
+ "Votre compte est en attente": "حسابك في الانتظار",
+ "Yasser vous appelle pour activer votre compte avec vous": "سيتصل بك ياسر لتفعيل حسابك معك",
+ "Pendant l’appel, on ouvre votre dashboard et on connecte votre société de livraison ensemble. Ça prend une dizaine de minutes.": "خلال المكالمة، نفتح لوحة التحكم ونربط شركة التوصيل معًا. يستغرق ذلك حوالي عشر دقائق.",
+ "Appel prévu {0}": "المكالمة مقررة {0}",
+ "Gardez votre WhatsApp à portée de main.": "أبقِ واتساب في متناول يدك.",
+ "Quand préférez-vous être appelé ?": "متى تفضل أن نتصل بك؟",
+ "le matin": "في الصباح",
+ "l’après-midi": "بعد الظهر",
+ "le soir": "في المساء",
+ "Écrire à Sellio sur WhatsApp": "راسل Sellio على واتساب",
+ "Cette page s’ouvre toute seule sur votre dashboard dès que votre compte est activé.": "تفتح هذه الصفحة لوحة التحكم تلقائيًا بمجرد تفعيل حسابك.",
+ "C’est noté : nous vous appelons {0}.": "تم التسجيل: سنتصل بك {0}.",
+ "Bonjour Sellio, je viens de créer mon compte et j’attends votre appel pour l’activer.": "مرحبًا Sellio، أنشأت حسابي للتو وأنتظر اتصالكم لتفعيله."
 }

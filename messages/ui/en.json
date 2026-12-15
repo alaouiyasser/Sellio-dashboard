@@ -2059,5 +2059,21 @@
  "Connexion de la boutique échouée": "Store connection failed",
  "Boutique connectée": "Store connected",
  "Livraison configurée": "Delivery set up",
- "Vue d’ensemble de votre activité": "Overview of your business"
+ "Vue d’ensemble de votre activité": "Overview of your business",
+ "Votre compte est en attente": "Your account is waiting",
+ "Yasser vous appelle pour activer votre compte avec vous": "Yasser will call you to activate your account with you",
+ "Pendant l’appel, on ouvre votre dashboard et on connecte votre société de livraison ensemble. Ça prend une dizaine de minutes.": "During the call, we open your dashboard and connect your delivery company together. It takes about ten minutes.",
+ "Appel prévu {0}": "Call planned {0}",
+ "Gardez votre WhatsApp à portée de main.": "Keep your WhatsApp close by.",
+ "Quand préférez-vous être appelé ?": "When would you like to be called?",
+ "Le matin": "In the morning",
+ "L’après-midi": "In the afternoon",
+ "Le soir": "In the evening",
+ "le matin": "in the morning",
+ "l’après-midi": "in the afternoon",
+ "le soir": "in the evening",
+ "Écrire à Sellio sur WhatsApp": "Message Sellio on WhatsApp",
+ "Cette page s’ouvre toute seule sur votre dashboard dès que votre compte est activé.": "This page opens your dashboard by itself as soon as your account is activated.",
+ "C’est noté : nous vous appelons {0}.": "Noted: we will call you {0}.",
+ "Bonjour Sellio, je viens de créer mon compte et j’attends votre appel pour l’activer.": "Hello Sellio, I just created my account and I am waiting for your call to activate it."
 }

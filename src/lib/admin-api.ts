@@ -106,7 +106,11 @@ export interface ActivationRequest {
   id: string; tenant_id: string; store_id: string; status: 'pending' | 'approved' | 'rejected'
   reason: string | null; created_at: string; decided_at: string | null
   stores: { name: string; slug: string; status: string; whatsapp: string | null; city: string | null } | null
-  tenants: { name: string | null; owner_phone: string | null } | null
+  tenants: { name: string | null; owner_phone: string | null; daily_orders_bucket?: string | null } | null
+  /** Call-first access: the time the merchant picked on his waiting screen (pending list only). */
+  call_moment?: 'matin' | 'apres_midi' | 'soir' | null
+  /** Answered « 0 commande par jour » in the quiz: called last (the API sorts them at the end). */
+  zero_orders?: boolean
 }
 
 // ─── Qualification funnel (apps/api/src/modules/leads) ───────────────────────

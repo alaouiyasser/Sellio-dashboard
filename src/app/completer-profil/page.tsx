@@ -11,7 +11,7 @@ import { gateApi, GATE_OK_KEY, type Gate } from '@/lib/onboarding-gate-api'
 import { isMoroccanMobile } from '@/lib/quiz-api'
 import { tx } from '@/lib/i18n'
 
-const next = (g: Gate) => (g.needsCarrier ? '/configuration/livraison' : '/dashboard')
+const next = (g: Gate) => (g.needsActivation ? '/en-attente' : g.needsCarrier ? '/configuration/livraison' : '/dashboard')
 
 export default function CompleteProfilePage() {
   const [gate, setGate] = useState<Gate | null>(null)
