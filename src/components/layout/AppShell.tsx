@@ -10,8 +10,7 @@ import { usePathname, useRouter } from 'next/navigation'
 import {
   LayoutGrid, Package, Boxes, Undo2, MessageSquare, BarChart3, Coins, Banknote, Tag, TicketPercent, Store, Star, Bot,
   Truck, UserX, ShoppingBag, Wallet, Settings, Search, Menu, X, LogOut, ShieldCheck, ChevronDown,
-  type LucideIcon,
-} from 'lucide-react'
+  TrendingUp, type LucideIcon } from 'lucide-react'
 import { API_BASE } from '@/lib/auth-client'
 import { adminApi } from '@/lib/admin-api'
 import { gateApi, GATE_OK_KEY } from '@/lib/onboarding-gate-api'
@@ -54,6 +53,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
     { href: '/returns', icon: Undo2, label: tx('Retours') },
     { href: '/logs', icon: MessageSquare, label: t('nav.messages') },
     { href: '/analytics', icon: BarChart3, label: t('nav.analytics') },
+    { href: '/forecast', icon: TrendingUp, label: tx('Prévisions') },
     { href: '/profit', icon: Coins, label: t('nav.profit') },
     { href: '/cash', icon: Banknote, label: tx('Encaissements') },
     { href: '/offers', icon: Tag, label: t('nav.offers') },
