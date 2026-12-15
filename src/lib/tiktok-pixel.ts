@@ -1,7 +1,7 @@
 // Merchant's TikTok pixels on the public store (<slug>.sellioagency.store), one per ad account (10 at most): one ttq,
-// one ttq.load per pixel, so every event reaches every pixel. Works alone (no Events API token: browser only) or as
-// the browser half of « pixel + Events API »: Purchase carries the SAME event id as the API's server event (the order
-// answer's metaEventId, shared by Meta and TikTok), so TikTok keeps one.
+// one ttq.load per pixel, so every event reaches every pixel. The page fires page views / ViewContent / AddToCart /
+// InitiateCheckout only: Purchase means a CONFIRMED order and is sent by the API (Events API) when the customer
+// confirms on WhatsApp, never by the page. The order body carries ttclid / _ttp so that Purchase keeps the ad click.
 // The API decides (GET /s/<slug> → tiktokPixelIds only for the pixels the merchant turned ON); without one no
 // script is loaded and every helper below is a no-op. No imports: tested with `node --test` (tests/tiktok-pixel.test.mjs).
 
@@ -124,22 +124,12 @@ export function ttPage(): void {
   try { win()!.ttq!.page!() } catch { /* never breaks the page */ }
 }
 
-/** ttq.track(…), to every pixel. `eventId` = TikTok's event_id (deduplication with the Events API). */
-export function ttTrack(event: 'ViewContent' | 'AddToCart' | 'InitiateCheckout' | 'Purchase', props: Record<string, unknown>, eventId?: string): void {
+/** ttq.track(…), to every pixel. Never Purchase (sent by the API at the confirmation). */
+export function ttTrack(event: 'ViewContent' | 'AddToCart' | 'InitiateCheckout', props: Record<string, unknown>): void {
   if (!tiktokActive()) return
-  try { win()!.ttq!.track!(event, props, ...(eventId ? [{ event_id: eventId }] : [])) } catch { /* never breaks the page */ }
+  try { win()!.ttq!.track!(event, props) } catch { /* never breaks the page */ }
 }
 
-/**
- * After POST /s/<slug>/orders answered ok: Purchase with the API's event id (the same id the Events API sends).
- * No id in the answer (no pixel ON, blacklisted customer's order, older API) → nothing fires.
- */
-export function ttTrackPurchase(answer: { metaEventId?: unknown; total?: unknown }, props: Record<string, unknown>): boolean {
-  const id = typeof answer.metaEventId === 'string' && /^purchase_[0-9a-f-]{36}$/.test(answer.metaEventId) ? answer.metaEventId : null
-  if (!id || !tiktokActive()) return false
-  ttTrack('Purchase', { ...props, ...(typeof answer.total === 'number' && { value: Math.round(answer.total * 100) / 100 }) }, id)
-  return true
-}
 
 /** Extra fields of POST /s/<slug>/orders when a TikTok pixel is on (eventSourceUrl: the page, as with Meta): {} otherwise. */
 export function tiktokAttribution(): { ttclid?: string; ttp?: string; eventSourceUrl?: string } {

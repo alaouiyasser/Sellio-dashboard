@@ -1,7 +1,7 @@
 'use client'
 // « Meta Pixel » / « TikTok Pixel » — the merchant's pixels on their Sellio store, one per ad account (10 at most).
-// Every pixel that is ON loads on the store and gets the same events, with the same event ids (no double count).
-// Browser pixel + server API (Meta Conversions API / TikTok Events API) when a token is saved. The token is never
+// Every pixel that is ON loads on the store and gets the same browser events. Purchase = an order the customer
+// confirmed on WhatsApp, sent by the server API (Meta Conversions API / TikTok Events API): only with a saved token. The token is never
 // shown back: only « token enregistré ». Same frame as ShipModeCard.
 import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
@@ -21,9 +21,9 @@ function texts(p: PixelPlatform) {
     intro: tx("Mesurez vos publicités Facebook et Instagram sur votre boutique Sellio : le pixel dans le navigateur et l’API Conversions côté serveur, sans doublons."),
     loadError: tx("Impossible de charger le pixel Meta."),
     idLabel: tx("Identifiant du pixel"), idPlaceholder: '123456789012345', idInvalid: tx("Identifiant du pixel invalide (chiffres uniquement)"),
-    tokenLabel: tx("Token d’accès (API Conversions, facultatif)"), tokenPlaceholder: 'EAA…',
-    browserOnly: tx("Pixel actif dans le navigateur uniquement. Ajoutez le token d’accès pour envoyer aussi les événements depuis le serveur (API Conversions)."),
-    enableHint: tx("PageView, ViewContent, AddToCart, InitiateCheckout et Purchase dans le navigateur. Avec le token, Purchase part aussi du serveur, avec le même identifiant d’événement."),
+    tokenLabel: tx("Token d’accès (API Conversions, nécessaire pour Purchase)"), tokenPlaceholder: 'EAA…',
+    browserOnly: tx("Sans token, ce pixel reçoit les visites et les paniers mais aucun Purchase. Ajoutez le token d’accès (API Conversions) pour recevoir Purchase à chaque commande confirmée sur WhatsApp."),
+    enableHint: tx("PageView, ViewContent, AddToCart et InitiateCheckout dans le navigateur. Purchase est envoyé par le serveur (API Conversions) uniquement quand le client confirme sa commande sur WhatsApp : vos publicités apprennent sur les commandes confirmées."),
     testNeedsToken: tx("L’événement test passe par l’API Conversions : enregistrez d’abord le token d’accès."),
     testOk: tx("Meta a reçu l’événement test"), testKo: tx("Meta a refusé l’événement test"),
     testWhere: tx("Vérifiez-le dans le Gestionnaire d’événements → Tester les événements."),
@@ -34,9 +34,9 @@ function texts(p: PixelPlatform) {
     intro: tx("Mesurez vos publicités TikTok sur votre boutique Sellio : le pixel dans le navigateur et l’API Events côté serveur, sans doublons."),
     loadError: tx("Impossible de charger le pixel TikTok."),
     idLabel: tx("Code du pixel TikTok"), idPlaceholder: 'C4ABCDEF1234567890AB', idInvalid: tx("Code du pixel TikTok invalide (lettres et chiffres uniquement)"),
-    tokenLabel: tx("Token d’accès (API Events, facultatif)"), tokenPlaceholder: '…',
-    browserOnly: tx("Pixel actif dans le navigateur uniquement. Ajoutez le token d’accès pour envoyer aussi les achats depuis le serveur (API Events)."),
-    enableHint: tx("Pages vues, ViewContent, AddToCart, InitiateCheckout et Purchase dans le navigateur. Avec le token, Purchase part aussi du serveur, avec le même identifiant d’événement."),
+    tokenLabel: tx("Token d’accès (API Events, nécessaire pour Purchase)"), tokenPlaceholder: '…',
+    browserOnly: tx("Sans token, ce pixel reçoit les visites et les paniers mais aucun Purchase. Ajoutez le token d’accès (API Events) pour recevoir Purchase à chaque commande confirmée sur WhatsApp."),
+    enableHint: tx("Pages vues, ViewContent, AddToCart et InitiateCheckout dans le navigateur. Purchase est envoyé par le serveur (API Events) uniquement quand le client confirme sa commande sur WhatsApp : vos publicités apprennent sur les commandes confirmées."),
     testNeedsToken: tx("L’événement test passe par l’API Events : enregistrez d’abord le token d’accès."),
     testOk: tx("TikTok a reçu l’événement test"), testKo: tx("TikTok a refusé l’événement test"),
     testWhere: tx("Vérifiez-le dans TikTok Events Manager → Tester les événements."),
@@ -139,7 +139,9 @@ export default function PixelListCard({ tenantId, platform }: { tenantId: string
                   <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 8 }}>
                     <Chip tone={p.enabled ? 'on' : 'off'}>{p.enabled ? tx("Actif") : tx("Désactivé")}</Chip>
                     <Chip>{p.hasToken ? tx("Navigateur + serveur") : tx("Navigateur uniquement")}</Chip>
-                    {platform === 'meta' && p.sendConfirmedEvent && <Chip>{tx("Commande confirmée")}</Chip>}
+                    {p.hasToken
+                      ? <Chip>{tx("Purchase = commande confirmée")}</Chip>
+                      : p.enabled && <Chip tone="warn">{tx("Sans Purchase : token manquant")}</Chip>}
                     {p.testEventCode && <Chip tone="warn">{tx("Code test actif")}</Chip>}
                   </div>
                   {p.lastTestAt && result?.pixelId !== p.pixelId && (
@@ -206,7 +208,6 @@ function PixelForm({ tenantId, platform, saved, onSaved, onCancel, onDirty }: {
   const [token, setToken] = useState('')
   const [testCode, setTestCode] = useState(saved?.testEventCode ?? '')
   const [enabled, setEnabled] = useState(saved ? saved.enabled : true)          // a new pixel is ON by default
-  const [confirmedEvent, setConfirmedEvent] = useState(!!saved?.sendConfirmedEvent)
   const [errors, setErrors] = useState<Partial<Record<Field, string>>>({})
   const [idTouched, setIdTouched] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -214,11 +215,9 @@ function PixelForm({ tenantId, platform, saved, onSaved, onCancel, onDirty }: {
   const cleanId = cleanPixelId(platform, pixelId)
   const idOk = PIXEL_ID_RE[platform].test(cleanId)
   const tokenReady = !!saved?.hasToken || token.trim() !== ''
-  // « Commande confirmée » (Meta) is sent by the server only: never ON without a token.
-  const confirmedOn = platform === 'meta' && tokenReady && confirmedEvent
   const dirty = saved
     ? cleanId !== saved.pixelId || label.trim() !== (saved.label ?? '') || token.trim() !== '' || testCode.trim() !== (saved.testEventCode ?? '')
-      || enabled !== saved.enabled || (platform === 'meta' && confirmedOn !== !!saved.sendConfirmedEvent)
+      || enabled !== saved.enabled
     : cleanId !== '' || label.trim() !== '' || token.trim() !== '' || testCode.trim() !== ''
   useEffect(() => { onDirty(dirty) }, [dirty, onDirty])
   const idError = errors.pixelId ?? (idTouched && cleanId !== '' && !idOk ? t.idInvalid : undefined)
@@ -230,10 +229,7 @@ function PixelForm({ tenantId, platform, saved, onSaved, onCancel, onDirty }: {
     if (busy || !dirty) return
     if (!idOk) { setIdTouched(true); setErrors({ pixelId: t.idInvalid }); return }
     setErrors({}); setBusy(true)
-    const input = {
-      pixelId: cleanId, label: label.trim(), accessToken: token.trim() || undefined, testEventCode: testCode.trim(), enabled,
-      ...(platform === 'meta' && { sendConfirmedEvent: confirmedOn }),
-    }
+    const input = { pixelId: cleanId, label: label.trim(), accessToken: token.trim() || undefined, testEventCode: testCode.trim(), enabled }
     try { onSaved(saved ? await updatePixel(tenantId, platform, saved.pixelId, input) : await addPixel(tenantId, platform, input)) }
     catch (e) {
       const msg = errMsg(e, tx("Échec de l'enregistrement"))
@@ -294,12 +290,6 @@ function PixelForm({ tenantId, platform, saved, onSaved, onCancel, onDirty }: {
           <div role="status" style={{ ...note, padding: '10px 12px', borderRadius: 8, border: '1px solid var(--border)', background: 'var(--brand-tint-soft)', color: 'var(--text)' }}>
             {t.browserOnly}
           </div>
-        )}
-        {platform === 'meta' && (
-          <Toggle on={confirmedOn} onChange={setConfirmedEvent} disabled={!tokenReady} label={tx("Envoyer l’événement « commande confirmée »")}
-            hint={tokenReady
-              ? tx("Événement personnalisé ConfirmedOrder quand le client confirme sur WhatsApp (commandes de moins de 7 jours).")
-              : tx("Nécessite le token d’accès : cet événement est envoyé depuis le serveur (API Conversions).")} />
         )}
       </div>
 

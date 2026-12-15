@@ -4,7 +4,7 @@ import { test, beforeEach } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import {
-  attributionIds, currentFbc, fbcFromFbclid, installFbq, orderAttribution, pixelActive, pixelToLoad, pixelsToLoad, productEvent, readCookie, track, trackPurchase,
+  attributionIds, currentFbc, fbcFromFbclid, installFbq, orderAttribution, pixelActive, pixelToLoad, pixelsToLoad, productEvent, readCookie, track,
 } from '../src/lib/meta-pixel.ts'
 
 // ─── Minimal browser ─────────────────────────────────────────────────────────────────────────
@@ -47,18 +47,18 @@ test('several Meta pixels: one script, one init per pixel, then each event once 
   assert.equal(installFbq(['3333333333']), false)                                                       // already installed
   assert.deepEqual(scripts, ['https://connect.facebook.net/en_US/fbevents.js'])
   track('PageView')
-  track('Purchase', productEvent(['P1'], 100, 1), 'purchase_abc')
+  track('AddToCart', productEvent(['P1'], 100, 1))
   assert.deepEqual(globalThis.fbq.queue, [
     ['init', '1111111111'], ['init', '2222222222'],
     ['track', 'PageView', {}],
-    ['track', 'Purchase', { content_ids: ['P1'], content_type: 'product', value: 100, currency: 'MAD', num_items: 1 }, { eventID: 'purchase_abc' }],
+    ['track', 'AddToCart', { content_ids: ['P1'], content_type: 'product', value: 100, currency: 'MAD', num_items: 1 }],
   ])
 })
 
 test('pixel OFF: no fbq, no script, every event is a no-op and the order body gets no Meta field', () => {
   fakeBrowser({ cookie: '_fbp=fb.1.1733499999000.42', search: '?fbclid=IwAR0abc' })
   assert.equal(pixelActive(), false)
-  for (const e of ['PageView', 'ViewContent', 'AddToCart', 'InitiateCheckout', 'Purchase']) track(e, { value: 1 }, 'purchase_x')
+  for (const e of ['PageView', 'ViewContent', 'AddToCart', 'InitiateCheckout']) track(e, { value: 1 })
   assert.equal(globalThis.fbq, undefined)
   assert.deepEqual(scripts, [])
   assert.deepEqual(orderAttribution(), {})
@@ -79,16 +79,16 @@ test('StoreShell renders the pixels only through pixelsToLoad / tiktokToLoad (no
   assert.match(layout, /metaPixelIds=\{data\.metaPixelIds\} tiktokPixelIds=\{data\.tiktokPixelIds\}/)
 })
 
-test('pixel ON: Meta\'s script once, init then queued events; Purchase carries the API\'s eventID', () => {
+test('pixel ON: Meta\'s script once, init then queued events (content ids by product, deduplicated)', () => {
   assert.equal(installFbq('1234567890123456'), true)
   assert.equal(installFbq('1234567890123456'), false)                                                // idempotent: one PageView
   assert.deepEqual(scripts, ['https://connect.facebook.net/en_US/fbevents.js'])
   track('PageView')
-  track('Purchase', productEvent(['P1', 'P1', '', 'P2'], 448.5, 3), 'purchase_abc')
+  track('InitiateCheckout', productEvent(['P1', 'P1', '', 'P2'], 448.5, 3))
   assert.deepEqual(globalThis.fbq.queue, [
     ['init', '1234567890123456'],
     ['track', 'PageView', {}],
-    ['track', 'Purchase', { content_ids: ['P1', 'P2'], content_type: 'product', value: 448.5, currency: 'MAD', num_items: 3 }, { eventID: 'purchase_abc' }],
+    ['track', 'InitiateCheckout', { content_ids: ['P1', 'P2'], content_type: 'product', value: 448.5, currency: 'MAD', num_items: 3 }],
   ])
 })
 
@@ -130,16 +130,13 @@ test('no fbclid in the URL: an existing _fbc is left untouched and used for the 
   assert.equal(orderAttribution().fbc, 'fb.1.1700000000000.OLDCLICK')
 })
 
-test('Purchase after the order: only with the API\'s metaEventId; an answer without one (blocked order, pixel off) fires nothing', () => {
-  installFbq('1234567890123456')
-  const before = globalThis.fbq.queue.length
-  assert.equal(trackPurchase({ ok: true, total: 448 }, ['P1'], 448, 1), false)                         // blocked order: no id
-  assert.equal(trackPurchase({ ok: true, duplicate: true }, ['P1'], 448, 1), false)                   // duplicate without id
-  assert.equal(trackPurchase({ ok: true, total: 448, metaEventId: 'not-an-id' }, ['P1'], 448, 1), false)
-  assert.equal(globalThis.fbq.queue.length, before)
-  const id = 'purchase_aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
-  assert.equal(trackPurchase({ ok: true, duplicate: true, metaEventId: id }, ['P1'], 448, 1), true)   // duplicate WITH id fires
-  assert.deepEqual(globalThis.fbq.queue.at(-1), ['track', 'Purchase', { content_ids: ['P1'], content_type: 'product', value: 448, currency: 'MAD', num_items: 1 }, { eventID: id }])
+test('Purchase is NEVER fired by a store page (it means a confirmed order: the API sends it at the WhatsApp confirmation)', () => {
+  const files = ['lib/meta-pixel.ts', 'lib/tiktok-pixel.ts', 'components/storefront/cart.tsx', 'components/storefront/ProductView.tsx',
+    'components/storefront/MetaPixel.tsx', 'components/storefront/TikTokPixel.tsx', 'app/storefront/[slug]/merci/page.tsx']
+  for (const f of files) {
+    const src = readFileSync(new URL(`../src/${f}`, import.meta.url), 'utf8')
+    assert.doesNotMatch(src, /track\(\s*['"]Purchase|fbq\([^)]*['"]Purchase|['"]CompletePayment|trackPurchase|metaEventId/, f)
+  }
 })
 
 test('Pixel cards (Meta and TikTok): every French string they show exists in the EN / AR / ES dictionaries (four languages in sync)', () => {

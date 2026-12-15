@@ -14,10 +14,10 @@ import {
 import { Img, btnStyle, type Look } from './kit'
 import { CITY_NOT_DELIVERED, CityField, EMPTY_CITY, useCityRule, type CityValue } from './CityField'
 import { freeItemsLeft, freeShippingProgress, summaryKey, type OrderSummary } from '@/lib/store-extras'
-import { orderAttribution, productEvent, track, trackPurchase } from '@/lib/meta-pixel'
+import { orderAttribution, productEvent, track } from '@/lib/meta-pixel'
 import { couponToSend, normalizeCode, type QuoteCoupon } from '@/lib/coupons'
 import { useCoupon } from './coupon'
-import { tiktokAttribution, tiktokProps, ttTrack, ttTrackPurchase } from '@/lib/tiktok-pixel'
+import { tiktokAttribution, tiktokProps, ttTrack } from '@/lib/tiktok-pixel'
 
 export interface CartLine {
   /** productId: absent from carts saved before the Meta pixel (only used for its content_ids). */
@@ -295,15 +295,13 @@ export function OrderForm({ l, preview, lines, total, onDone, slug, contentIds =
         // The promo code only when the latest quote did not refuse it (the API checks it again, phone included).
         body: JSON.stringify({ ...check.body, ...(sentCode ? { couponCode: sentCode } : {}), clientOrderId: clientOrderId.current, sellio_hp: hp, ...tiktokAttribution(), ...orderAttribution() }),
       })
-      const data = await res.json().catch(() => ({})) as { ok?: boolean; total?: number; subtotal?: number; shippingFee?: number; discount?: number; couponCode?: string; duplicate?: boolean; message?: string; field?: string; metaEventId?: string }
+      const data = await res.json().catch(() => ({})) as { ok?: boolean; total?: number; subtotal?: number; shippingFee?: number; discount?: number; couponCode?: string; duplicate?: boolean; message?: string; field?: string }
       if (res.ok && data.ok) {
-        // Purchase only after the API accepted the order, with ITS event id (deduplicated with the API's CAPI Purchase).
-        // No id back (pixel off, blocked order) → nothing fires.
-        trackPurchase(data, contentIds, payable ?? total, items)
-        ttTrackPurchase(data, tiktokProps(productEvent(contentIds, payable ?? total, items)))
+        // No Purchase here: an order placed is not a sale yet. The API sends Purchase to the merchant's pixels only
+        // when the customer confirms on WhatsApp (with the fbp / fbc / ttclid / _ttp sent in this body).
         clientOrderId.current = null
         // Thank-you page: the summary goes through sessionStorage (nothing about the order is in the URL), and
-        // /merci fires no pixel event: a refresh or a later visit never counts a second Purchase.
+        // /merci fires no pixel event.
         saveSummary(storeSlug, {
           lines: summary, city: city.text.trim(),
           subtotal: typeof data.subtotal === 'number' ? data.subtotal : null,
