@@ -2,7 +2,9 @@
 
 import { useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'next/navigation'
-import { Search, AlertTriangle, ChevronLeft, ChevronRight } from 'lucide-react'
+import { Search, AlertTriangle, ChevronLeft, ChevronRight, MessageCircle, Phone } from 'lucide-react'
+import { useIsMobile } from '@/hooks/useIsMobile'
+import { waLink } from '@/lib/storefront'
 import { shipFailed } from '@/lib/shipping-api'
 import { createClient } from '@/lib/supabase'
 import PageHeader from '@/components/layout/PageHeader'
@@ -33,6 +35,7 @@ const GROUPS: { key: string; label: () => string }[] = [
 export default function OrdersPage() {
   const supabase = createClient()
   const { t, locale } = useLang()
+  const isMobile = useIsMobile()
   const [orders, setOrders] = useState<any[]>([])
   const [alerts, setAlerts] = useState<any[]>([])
   // Elite tracking is webhook-only: parcels with no news for 72 h, or whose code was not read (own query: new columns).
@@ -136,7 +139,7 @@ export default function OrdersPage() {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
       <PageHeader title={t('orders.title')} subtitle={tx('{0} commandes sur la période', [orders.length])} />
-      <div style={{ flex: 1, overflow: 'auto', padding: 24 }}>
+      <div style={{ flex: 1, overflow: 'auto', padding: isMobile ? 12 : 24 }}>
         <StartChecklist where="orders" />
 
         {tenantId && (
@@ -164,7 +167,7 @@ export default function OrdersPage() {
         <div style={{ marginBottom: 14 }}><PeriodFilter value={period} onChange={(p) => { setPeriod(p); setPage(1) }} /></div>
 
         <div style={{ display: 'flex', gap: 12, marginBottom: 16, flexWrap: 'wrap', alignItems: 'center' }}>
-          <div style={{ position: 'relative', minWidth: 260, flex: '0 1 340px' }}>
+          <div style={{ position: 'relative', minWidth: isMobile ? 0 : 260, flex: isMobile ? '1 1 100%' : '0 1 340px' }}>
             <Search size={15} color="var(--text-muted)" style={{ position: 'absolute', insetInlineStart: 12, top: '50%', transform: 'translateY(-50%)' }} />
             <input placeholder={tx('Nom, téléphone, produit, ville, n° de commande')} value={search} onChange={(e) => { setSearch(e.target.value); setPage(1) }}
               style={{ padding: '9px 14px', paddingInlineStart: 36, borderRadius: 10, border: '1px solid var(--border)', background: 'var(--card)', color: 'var(--text)', fontSize: 13, outline: 'none', width: '100%' }} />
@@ -185,6 +188,16 @@ export default function OrdersPage() {
         <CarrierExportImport />
 
         <div style={{ background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 16, overflow: 'hidden' }}>
+          {isMobile ? (
+            // Phone: one card per order (no sideways scrolling), call and WhatsApp the client in one tap.
+            <div role="list">
+              {loading ? (
+                <div style={{ padding: 40, textAlign: 'center', color: 'var(--text-muted)' }}>{tx("Chargement...")}</div>
+              ) : paginated.length === 0 ? (
+                <div style={{ padding: 40, textAlign: 'center', color: 'var(--text-muted)', fontSize: 13 }}>{tx("Aucune commande sur cette période.")}</div>
+              ) : paginated.map((o, i) => <OrderCard key={o.id} o={o} locale={locale} first={i === 0} />)}
+            </div>
+          ) : (
           <div className="table-scroll"><table style={{ width: '100%', borderCollapse: 'collapse', minWidth: 760 }}>
             <thead>
               <tr style={{ background: 'var(--sidebar)' }}>
@@ -224,8 +237,9 @@ export default function OrdersPage() {
               })}
             </tbody>
           </table></div>
+          )}
           {totalPages > 1 && (
-            <div style={{ padding: '14px 20px', borderTop: '1px solid var(--border)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <div style={{ padding: isMobile ? '12px 14px' : '14px 20px', borderTop: '1px solid var(--border)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
               <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>{tx("Page")} {page} / {totalPages} · {tx('{0} commandes', [filtered.length])}</span>
               <div style={{ display: 'flex', gap: 8 }}>
                 <button onClick={() => setPage((p) => Math.max(1, p - 1))} disabled={page === 1} style={{ padding: '6px 14px', borderRadius: 8, border: '1px solid var(--border)', background: 'var(--card)', color: 'var(--text)', cursor: 'pointer', opacity: page === 1 ? 0.4 : 1, display: 'grid', placeItems: 'center' }} aria-label={tx('Page précédente')}><ChevronLeft size={16} strokeWidth={1.8} /></button>
@@ -235,6 +249,48 @@ export default function OrdersPage() {
           )}
         </div>
       </div>
+    </div>
+  )
+}
+
+/** Phone layout of one order: ref, status, client, product, city · amount · date, call / WhatsApp buttons. */
+function OrderCard({ o, locale, first }: { o: any; locale: string; first: boolean }) { // eslint-disable-line @typescript-eslint/no-explicit-any
+  const s = statusLabel(o.status, locale)
+  const name = customerName(o)
+  const phone = String(o.customer_phone ?? '').trim()
+  const wa = waLink(phone)
+  const open = () => { window.location.href = `/orders/${o.id}` }
+  const action: React.CSSProperties = {
+    display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 6, flex: 1, padding: '9px 10px', borderRadius: 10,
+    border: '1px solid var(--border)', color: 'var(--text)', fontSize: 13, fontWeight: 600, textDecoration: 'none', background: 'var(--bg)',
+  }
+  return (
+    <div role="listitem" style={{ padding: 14, borderTop: first ? 'none' : '1px solid var(--border)' }}>
+      <div role="link" tabIndex={0} onClick={open} onKeyDown={(e) => { if (e.key === 'Enter') open() }} style={{ cursor: 'pointer' }}
+        aria-label={tx('Ouvrir la commande {0}', [displayOrderRef(o.external_id, o.id)])}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+          <span style={{ fontSize: 12, color: 'var(--brand)', fontWeight: 700, whiteSpace: 'nowrap' }}>
+            #{displayOrderRef(o.external_id, o.id)}
+            {o.source === TEST_SOURCE && <span style={{ marginInlineStart: 6, fontSize: 10, fontWeight: 700, padding: '1px 6px', borderRadius: 6, background: 'var(--border)', color: 'var(--text-muted)' }}>{tx("Test")}</span>}
+          </span>
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, padding: '3px 9px', borderRadius: 6, background: s.bg, color: s.color, fontSize: 11.5, fontWeight: 600, whiteSpace: 'nowrap' }}>
+            <span style={{ width: 5, height: 5, borderRadius: '50%', background: s.color }} />{tx(s.label)}
+          </span>
+        </div>
+        <div style={{ fontSize: 14.5, fontWeight: 700, color: 'var(--text)', marginTop: 6 }}>{name || phone || '—'}</div>
+        <div style={{ fontSize: 13, color: 'var(--text)', marginTop: 2, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{productsLine(o) || '—'}</div>
+        <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 4, display: 'flex', flexWrap: 'wrap', gap: '2px 10px' }}>
+          {orderCity(o) && <span>{orderCity(o)}</span>}
+          {o.total_price ? <strong style={{ color: 'var(--text)' }}>{tx("{0} MAD", [o.total_price])}</strong> : null}
+          <span>{fmtDate(o.created_at, { day: '2-digit', month: '2-digit' })} {fmtTime(o.created_at)}</span>
+        </div>
+      </div>
+      {phone && (
+        <div style={{ display: 'flex', gap: 8, marginTop: 10 }}>
+          <a href={`tel:${phone.replace(/[^\d+]/g, '')}`} style={action}><Phone size={14} /> {tx('Appeler')}</a>
+          {wa && <a href={wa} target="_blank" rel="noopener noreferrer" style={action}><MessageCircle size={14} /> {tx('WhatsApp')}</a>}
+        </div>
+      )}
     </div>
   )
 }

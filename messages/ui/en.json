@@ -2049,5 +2049,8 @@
  "Dans quelle catégorie rangez-vous ce produit ? Vos clients la verront dans le menu de la boutique.": "Which category does this product go in? Your customers will see it in the store menu.",
  "Autre catégorie…": "Another category…",
  "Créer et ajouter un produit": "Create and add a product",
- "Organiser toutes mes catégories": "Organise all my categories"
+ "Organiser toutes mes catégories": "Organise all my categories",
+ "Ouvrir la commande {0}": "Open order {0}",
+ "Appeler": "Call",
+ "WhatsApp": "WhatsApp"
 }
