@@ -113,6 +113,19 @@ export interface ActivationRequest {
   zero_orders?: boolean
 }
 
+/** Requests from the dashboard assistant (« Parler à l’équipe Sellio »), apps/api/src/modules/assistant. */
+export interface MerchantTicket {
+  id: string; tenant_id: string; kind: 'complaint' | 'human' | 'bug'; message: string; order_ref: string | null; page: string | null
+  status: 'received' | 'done'; reply: string | null; created_at: string; done_at: string | null
+  context: {
+    page?: string | null; userAgent?: string | null; clientErrors?: string[]
+    conversation?: Array<{ role: 'user' | 'assistant'; content: string; at?: string }>
+    order?: { found: boolean; ref?: string; statusLabel?: string; blockedBecause?: string | null; action?: string | null; timeline?: Array<{ at: string; what: string }>; hint?: string } | null
+    account?: Record<string, unknown> | null
+  } | null
+  tenants: { name: string | null; owner_name: string | null; owner_phone: string | null } | null
+}
+
 // ─── Qualification funnel (apps/api/src/modules/leads) ───────────────────────
 export type LeadTier = 'tres_gros' | 'gros' | 'moyen' | 'petit'
 export type LeadStage = 'premier_colis_livre' | 'livraison_connectee' | 'boutique_creee' | 'setup_fait' | 'setup_demande' | 'nouveau'
@@ -138,6 +151,8 @@ export interface QuizFunnel { days: number; group: FunnelGroup; rows: QuizFunnel
 export const adminApi = {
   me: () => call<{ founder: boolean }>('/me'),
   activations: () => call<{ requests: ActivationRequest[] }>('/stores/activations?status=pending'),
+  tickets: (status?: 'received' | 'done') => call<{ tickets: MerchantTicket[] }>(`/tickets${status ? `?status=${status}` : ''}`),
+  closeTicket: (id: string, reply: string) => call<{ ok: true }>(`/tickets/${encodeURIComponent(id)}/done`, { method: 'POST', body: JSON.stringify({ reply }) }),
   approveActivation: (id: string) => call<{ ok: true }>(`/stores/activations/${encodeURIComponent(id)}/approve`, { method: 'POST' }),
   /** The reason (3 characters at least, cut at 500) is shown to the merchant; the store goes back to draft. */
   rejectActivation: (id: string, reason: string) =>
