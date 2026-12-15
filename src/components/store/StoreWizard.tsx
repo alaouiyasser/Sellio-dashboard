@@ -136,6 +136,11 @@ export default function StoreWizard() {
             setMode('manage')
             // Finished before the flag existed: write it, so every device opens the management space.
             if (!s.sections?.[SETUP_DONE_KEY]) storeApi.update({ sections: { ...(s.sections ?? {}), [SETUP_DONE_KEY]: true } }).then(setStore).catch(() => {})
+            // Shortcuts of the « Démarrer » checklist: /store?ouvrir=produits | en-ligne (once: removed from the address).
+            const open = new URLSearchParams(window.location.search).get('ouvrir')
+            if (open === 'produits') setTab('products')
+            if (open === 'en-ligne') goLive()
+            if (open) window.history.replaceState(null, '', window.location.pathname)
           }
           // Where the merchant left off: no product yet → the product step, else the name and infos.
           setStep(p.some((x) => x.status === 'active') ? 4 : PRODUCTS)
@@ -247,7 +252,7 @@ export default function StoreWizard() {
   /** « Mettre en ligne »: Paramètres, at the activation block. */
   function goLive() {
     setJustDone(false); setMode('manage'); setEditing(null); setTab('settings')
-    setTimeout(() => document.getElementById('store-activation')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50)
+    setTimeout(() => document.getElementById('store-activation')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 150)
   }
 
   async function removeProduct(p: Product) {

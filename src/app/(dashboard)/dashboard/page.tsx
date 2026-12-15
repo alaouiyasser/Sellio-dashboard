@@ -4,6 +4,7 @@ import { useEffect, useState, useMemo } from 'react'
 import { useIsMobile } from '@/hooks/useIsMobile'
 import { createClient } from '@/lib/supabase'
 import PageHeader from '@/components/layout/PageHeader'
+import StartChecklist from '@/components/onboarding/StartChecklist'
 import { useLang } from '@/components/layout/LanguageProvider'
 import OrdersChart from '@/components/charts/OrdersChart'
 import PeriodFilter from '@/components/common/PeriodFilter'
@@ -118,6 +119,7 @@ export default function OverviewPage() {
     <div style={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
       <PageHeader title={t('nav.dashboard')} subtitle={companyName || tx("Business overview")} />
       <div style={{ flex: 1, overflow: 'auto', overflowX: 'hidden', padding: isMobile ? 12 : 24 }}>
+        <StartChecklist where="dashboard" />
 
         <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 10, marginBottom: 16 }}>
           <PeriodFilter value={period} onChange={setPeriod} />
