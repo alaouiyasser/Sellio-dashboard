@@ -2157,5 +2157,11 @@
  "Organiser toutes mes catégories": "نظّم كل فئاتي",
  "Ouvrir la commande {0}": "افتح الطلب {0}",
  "Appeler": "اتصال",
- "Chiffres": "الأرقام"
+ "Chiffres": "الأرقام",
+ "Boutique WooCommerce autorisée": "تم تفويض متجر WooCommerce",
+ "Boutique {0} connectée": "تم ربط متجر {0}",
+ "Connexion de la boutique échouée": "فشل ربط المتجر",
+ "Boutique connectée": "تم ربط المتجر",
+ "Livraison configurée": "تم إعداد التوصيل",
+ "Vue d’ensemble de votre activité": "نظرة عامة على نشاطك"
 }

@@ -2053,5 +2053,11 @@
  "Ouvrir la commande {0}": "Open order {0}",
  "Appeler": "Call",
  "WhatsApp": "WhatsApp",
- "Chiffres": "Numbers"
+ "Chiffres": "Numbers",
+ "Boutique WooCommerce autorisée": "WooCommerce store authorised",
+ "Boutique {0} connectée": "{0} store connected",
+ "Connexion de la boutique échouée": "Store connection failed",
+ "Boutique connectée": "Store connected",
+ "Livraison configurée": "Delivery set up",
+ "Vue d’ensemble de votre activité": "Overview of your business"
 }

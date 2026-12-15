@@ -2055,5 +2055,11 @@
  "Ouvrir la commande {0}": "Abrir el pedido {0}",
  "Appeler": "Llamar",
  "WhatsApp": "WhatsApp",
- "Chiffres": "Cifras"
+ "Chiffres": "Cifras",
+ "Boutique WooCommerce autorisée": "Tienda WooCommerce autorizada",
+ "Boutique {0} connectée": "Tienda {0} conectada",
+ "Connexion de la boutique échouée": "No se pudo conectar la tienda",
+ "Boutique connectée": "Tienda conectada",
+ "Livraison configurée": "Envío configurado",
+ "Vue d’ensemble de votre activité": "Resumen de tu negocio"
 }
