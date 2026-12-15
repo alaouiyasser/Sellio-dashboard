@@ -1,9 +1,9 @@
 'use client'
 
 // Dashboard shell (docs/REDESIGN.md §2): a 56px top bar (wordmark, global search ⌘K, credits
-// pill, bell, avatar) and a 232px left menu with a "Réglages" group. On a phone the menu is a drawer.
+// pill, bell, avatar) and a 232px left menu in 4 groups (daily work, Boutique, Chiffres, Réglages). On a phone the menu is a drawer.
 
-import { Suspense, useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { Fragment, Suspense, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { removePushOnLogout } from '@/lib/merchant-push'
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
@@ -46,28 +46,35 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   const [initials, setInitials] = useState('')
   const [founder, setFounder] = useState(false)
 
-  const main: NavItem[] = [
-    { href: '/dashboard', icon: LayoutGrid, label: t('nav.dashboard') },
-    { href: '/orders', icon: Package, label: t('nav.orders'), badge: 'orders' },
-    { href: '/stock', icon: Boxes, label: tx('Stock') },
-    { href: '/returns', icon: Undo2, label: tx('Retours') },
-    { href: '/logs', icon: MessageSquare, label: t('nav.messages') },
-    { href: '/analytics', icon: BarChart3, label: t('nav.analytics') },
-    { href: '/forecast', icon: TrendingUp, label: tx('Prévisions') },
-    { href: '/profit', icon: Coins, label: t('nav.profit') },
-    { href: '/cash', icon: Banknote, label: tx('Encaissements') },
-    { href: '/offers', icon: Tag, label: t('nav.offers') },
-    { href: '/coupons', icon: TicketPercent, label: tx('Codes promo') },
-    { href: '/store', icon: Store, label: t('nav.store') },
-    { href: '/avis', icon: Star, label: tx('Avis clients'), badge: 'reviews' },
-    { href: '/ai-coach', icon: Bot, label: t('nav.aicoach') },
-  ]
-  const settings: NavItem[] = [
-    { href: '/integrations', icon: ShoppingBag, label: tx('Intégrations') },
-    { href: '/livraison', icon: Truck, label: tx('Livraison') },
-    { href: '/blacklist', icon: UserX, label: tx('Clients bloqués') },
-    { href: '/credits', icon: Wallet, label: t('nav.credits') },
-    { href: '/settings', icon: Settings, label: t('nav.settings') },
+  // 4 groups (Dec 2026 UX review: 19 flat items, « Ma boutique » was 11th). Daily work first, then the store.
+  const groups: { title: string | null; items: NavItem[] }[] = [
+    { title: null, items: [
+      { href: '/dashboard', icon: LayoutGrid, label: t('nav.dashboard') },
+      { href: '/orders', icon: Package, label: t('nav.orders'), badge: 'orders' },
+      { href: '/logs', icon: MessageSquare, label: t('nav.messages') },
+      { href: '/stock', icon: Boxes, label: tx('Stock') },
+      { href: '/returns', icon: Undo2, label: tx('Retours') },
+    ] },
+    { title: tx('Boutique'), items: [
+      { href: '/store', icon: Store, label: t('nav.store') },
+      { href: '/offers', icon: Tag, label: t('nav.offers') },
+      { href: '/coupons', icon: TicketPercent, label: tx('Codes promo') },
+      { href: '/avis', icon: Star, label: tx('Avis clients'), badge: 'reviews' },
+    ] },
+    { title: tx('Chiffres'), items: [
+      { href: '/analytics', icon: BarChart3, label: t('nav.analytics') },
+      { href: '/profit', icon: Coins, label: t('nav.profit') },
+      { href: '/cash', icon: Banknote, label: tx('Encaissements') },
+      { href: '/forecast', icon: TrendingUp, label: tx('Prévisions') },
+      { href: '/ai-coach', icon: Bot, label: t('nav.aicoach') },
+    ] },
+    { title: tx('Réglages'), items: [
+      { href: '/integrations', icon: ShoppingBag, label: tx('Intégrations') },
+      { href: '/livraison', icon: Truck, label: tx('Livraison') },
+      { href: '/blacklist', icon: UserX, label: tx('Clients bloqués') },
+      { href: '/credits', icon: Wallet, label: t('nav.credits') },
+      { href: '/settings', icon: Settings, label: t('nav.settings') },
+    ] },
   ]
 
   useEffect(() => {
@@ -211,11 +218,16 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
             <button onClick={() => setOpen(false)} aria-label={tx('Fermer le menu')} className="shell-icon-btn" style={iconBtn}><X {...ICON} /></button>
           </div>
           <nav style={{ flex: 1, overflowY: 'auto', padding: '12px 10px', display: 'flex', flexDirection: 'column', gap: 2 }}>
-            {main.map(renderItem)}
-            <div style={{ margin: '18px 10px 6px', fontSize: 11, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '.06em', color: 'var(--text-tertiary)' }}>
-              {tx('Réglages')}
-            </div>
-            {settings.map(renderItem)}
+            {groups.map((g) => (
+              <Fragment key={g.title ?? 'main'}>
+                {g.title && (
+                  <div style={{ margin: '16px 10px 6px', fontSize: 11, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '.06em', color: 'var(--text-tertiary)' }}>
+                    {g.title}
+                  </div>
+                )}
+                {g.items.map(renderItem)}
+              </Fragment>
+            ))}
             {founder && (
               <Link href="/admin" className="shell-nav-item" style={{ display: 'flex', alignItems: 'center', gap: 10, height: 36, padding: '0 10px', marginTop: 14, borderRadius: 'var(--radius-control)', fontSize: 13, fontWeight: 600, color: 'var(--brand)', textDecoration: 'none', border: '1px dashed var(--border)' }}>
                 <ShieldCheck {...ICON} style={{ flexShrink: 0 }} />

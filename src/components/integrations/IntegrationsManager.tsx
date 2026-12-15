@@ -27,6 +27,11 @@ const card: React.CSSProperties = {
   background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 14, padding: 18,
 }
 const sectionTitle: React.CSSProperties = { fontSize: 16, fontWeight: 800, color: 'var(--text)', letterSpacing: '-0.01em' }
+/** Modal box: never taller than the screen; its content scrolls inside (long carrier forms on a laptop or a phone). */
+const modalPanel: React.CSSProperties = {
+  width: '100%', maxHeight: 'calc(100dvh - 32px)', overflowY: 'auto', overscrollBehavior: 'contain',
+  background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 16, boxSizing: 'border-box',
+}
 const smallBtn: React.CSSProperties = {
   display: 'inline-flex', alignItems: 'center', gap: 6, padding: '7px 13px', borderRadius: 9,
   fontSize: 12.5, fontWeight: 600, cursor: 'pointer', border: '1px solid var(--border)',
@@ -337,7 +342,7 @@ export default function IntegrationsManager({ scope = 'stores' }: { scope?: 'sto
       {/* WhatsApp add-number modal */}
       {scope === 'stores' && waModal && (
         <div onClick={() => !waBusy && !waQr && setWaModal(false)} style={{ position: 'fixed', inset: 0, zIndex: 200, background: 'rgba(0,0,0,0.5)', display: 'grid', placeItems: 'center', padding: 16 }}>
-          <div onClick={(e) => e.stopPropagation()} style={{ width: '100%', maxWidth: 400, background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 16, padding: 22, textAlign: 'center' }}>
+          <div onClick={(e) => e.stopPropagation()} style={{ ...modalPanel, maxWidth: 400, padding: 22, textAlign: 'center' }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16 }}>
               <div style={{ fontSize: 16, fontWeight: 700, color: 'var(--text)' }}>{tx("Ajouter un numéro WhatsApp")}</div>
               <button onClick={() => { setWaModal(false); setWaQr(null); if (waPoll.current) clearInterval(waPoll.current) }} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-muted)' }}><X size={18} /></button>
@@ -375,17 +380,20 @@ export default function IntegrationsManager({ scope = 'stores' }: { scope?: 'sto
       {/* Connect modal */}
       {modal && (
         <div onClick={() => !busy && setModal(null)} style={{ position: 'fixed', inset: 0, zIndex: 200, background: 'rgba(0,0,0,0.5)', display: 'grid', placeItems: 'center', padding: 16 }}>
-          <div onClick={(e) => e.stopPropagation()} style={{ width: '100%', maxWidth: 420, background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 16, padding: 22 }}>
+          <div onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true" style={{ ...modalPanel, maxWidth: 420, padding: '22px 22px 0' }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16 }}>
               <div style={{ fontSize: 16, fontWeight: 700, color: 'var(--text)' }}>{modal.connection ? tx("Modifier") : tx("Connecter")} {modal.name}</div>
               <button onClick={() => !busy && setModal(null)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-muted)' }}><X size={18} /></button>
             </div>
             {modal.oneClick && !manual && tid ? (
-              <StoreOneClick item={modal} tenantId={tid} returnTo="integrations"
-                onManual={modal.oneClick !== 'youcan-oauth' ? () => setManual(true) : undefined} />
+              <div style={{ paddingBottom: 22 }}>
+                <StoreOneClick item={modal} tenantId={tid} returnTo="integrations"
+                  onManual={modal.oneClick !== 'youcan-oauth' ? () => setManual(true) : undefined} />
+              </div>
             ) : (<>
             <IntegrationFields item={modal} form={form} tenantId={tid} onChange={(k, v) => setForm((s) => ({ ...s, [k]: v }))} />
-            <div style={{ display: 'flex', gap: 8, marginTop: 20 }}>
+            {/* Always in view: long forms (Ozon, Sendit…) scroll above it. */}
+            <div style={{ display: 'flex', gap: 8, marginTop: 20, position: 'sticky', bottom: 0, background: 'var(--card)', padding: '12px 0 22px', borderTop: '1px solid var(--border)' }}>
               <button onClick={() => setModal(null)} disabled={!!busy} style={{ ...smallBtn, flex: 1, justifyContent: 'center', padding: 10 }}>{tx("Annuler")}</button>
               <button onClick={submitConnect} disabled={!!busy} style={{ ...addBtn, flex: 2, justifyContent: 'center', padding: 10 }}>
                 {busy ? <Loader2 size={15} className="animate-spin" /> : <><Check size={15} /> {tx("Enregistrer")}</>}
