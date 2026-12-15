@@ -4,6 +4,12 @@ import { API_BASE } from './auth-client'
 
 export type Moment = 'matin' | 'apres_midi' | 'soir'
 export interface Gate {
+  /** Call-first access: Démarrage account the founder has not activated yet → only /en-attente opens. */
+  needsActivation?: boolean
+  /** The time picked on the waiting screen for the founder's call. */
+  callRequest?: { preferredMoment: Moment; createdAt: string } | null
+  /** Sellio's support WhatsApp (digits), for the waiting screen. */
+  supportWhatsapp?: string | null
   needsPhone: boolean; needsEmail: boolean; needsCarrier: boolean
   setupRequest: { status: string; preferredMoment: Moment; createdAt: string } | null
   carrierChoice: string | null; carrierOtherName: string | null
@@ -22,6 +28,9 @@ export const gateApi = {
     call<{ gate: Gate }>('/onboarding/profile', { method: 'POST', body: JSON.stringify(b) }).then((d) => d.gate),
   setupRequest: (moment: Moment) =>
     call<{ gate: Gate; leadEventId: string | null; pains: string }>('/onboarding/setup-request', { method: 'POST', body: JSON.stringify({ moment }) }),
+  /** Waiting screen: when the founder should call (changeable). */
+  callRequest: (moment: Moment) =>
+    call<{ gate: Gate }>('/onboarding/call-request', { method: 'POST', body: JSON.stringify({ moment }) }).then((d) => d.gate),
   /** Demo order sent to the merchant's own WhatsApp (3 per day at most). */
   testOrder: () =>
     call<{ orderId: string; externalId: string; phone: string }>('/onboarding/test-order', { method: 'POST', body: '{}' }),

@@ -1,0 +1,98 @@
+'use client'
+// Call-first access (founder's rule, Dec 2026): a new Démarrage account waits here until the founder has called
+// it and pressed « Activer » in /admin/stores. The merchant picks when to be called and can write to Sellio on
+// WhatsApp. The page checks every 30 s (and when the tab comes back): once activated it opens Livraison, where
+// the delivery company is connected together during the call.
+import { useEffect, useState } from 'react'
+import { toast } from 'sonner'
+import { CheckCircle2, Loader2, MessageCircle, PhoneCall } from 'lucide-react'
+import { GateShell } from '@/components/quiz/GateShell'
+import { gateApi, GATE_OK_KEY, type Gate, type Moment } from '@/lib/onboarding-gate-api'
+import { CALL_MOMENTS, nextAfterGate, waitingWhatsappLink } from '@/lib/call-first'
+import { tx } from '@/lib/i18n'
+
+export default function WaitingPage() {
+  const [gate, setGate] = useState<Gate | null>(null)
+  const [busy, setBusy] = useState<Moment | null>(null)
+  const [changing, setChanging] = useState(false)
+
+  useEffect(() => {
+    let alive = true
+    const check = (first: boolean) => gateApi.gate()
+      .then((g) => {
+        if (!alive) return
+        const to = nextAfterGate(g)
+        if (to) {
+          if (to !== '/completer-profil') try { sessionStorage.removeItem(GATE_OK_KEY) } catch {}
+          window.location.replace(to); return
+        }
+        setGate(g)
+      })
+      .catch(() => { if (first) window.location.replace('/dashboard') })   // never lock the merchant out on an API error
+    check(true)
+    const timer = setInterval(() => check(false), 30_000)
+    const onFocus = () => { if (document.visibilityState === 'visible') check(false) }
+    document.addEventListener('visibilitychange', onFocus)
+    return () => { alive = false; clearInterval(timer); document.removeEventListener('visibilitychange', onFocus) }
+  }, [])
+
+  async function pick(m: Moment) {
+    setBusy(m)
+    try {
+      const g = await gateApi.callRequest(m)
+      setGate(g); setChanging(false)
+      toast.success(tx('C’est noté : nous vous appelons {0}.', [tx(CALL_MOMENTS.find((x) => x.id === m)!.when)]))
+    } catch (e) {
+      if ((e as { status?: number }).status === 409) { window.location.replace('/livraison'); return }   // activated meanwhile
+      toast.error(tx((e as Error).message))
+    } finally { setBusy(null) }
+  }
+
+  const chosen = gate?.callRequest?.preferredMoment ?? null
+  const wa = waitingWhatsappLink(gate?.supportWhatsapp, tx('Bonjour Sellio, je viens de créer mon compte et j’attends votre appel pour l’activer.'))
+
+  return (
+    <GateShell subtitle={tx('Votre compte est en attente')}>
+      {!gate ? <div className="flex justify-center py-6"><Loader2 className="h-5 w-5 animate-spin text-brand" /></div> : (
+        <div className="flex flex-col gap-5">
+          <div className="flex flex-col items-center gap-2 text-center">
+            <span className="grid h-12 w-12 place-items-center rounded-full bg-brand/10 text-brand"><PhoneCall className="h-6 w-6" /></span>
+            <p className="font-semibold text-foreground">{tx('Yasser vous appelle pour activer votre compte avec vous')}</p>
+            <p className="text-sm text-muted-foreground">{tx('Pendant l’appel, on ouvre votre dashboard et on connecte votre société de livraison ensemble. Ça prend une dizaine de minutes.')}</p>
+          </div>
+
+          {chosen && !changing ? (
+            <div className="flex items-center gap-3 rounded-xl border border-border p-4">
+              <CheckCircle2 className="h-5 w-5 shrink-0 text-brand" />
+              <div className="min-w-0 flex-1 text-sm">
+                <div className="font-semibold text-foreground">{tx('Appel prévu {0}', [tx(CALL_MOMENTS.find((x) => x.id === chosen)?.when ?? '')])}</div>
+                <div className="text-muted-foreground">{tx('Gardez votre WhatsApp à portée de main.')}</div>
+              </div>
+              <button type="button" onClick={() => setChanging(true)} className="text-xs font-semibold text-brand hover:underline">{tx('Changer')}</button>
+            </div>
+          ) : (
+            <div className="rounded-xl border border-border p-4">
+              <p className="mb-3 text-sm font-semibold text-foreground">{tx('Quand préférez-vous être appelé ?')}</p>
+              <div className="grid grid-cols-3 gap-2">
+                {CALL_MOMENTS.map((m) => (
+                  <button key={m.id} type="button" disabled={busy !== null} onClick={() => pick(m.id)} aria-pressed={chosen === m.id}
+                    className={`flex items-center justify-center gap-1 rounded-lg border px-2 py-2.5 text-xs font-medium transition disabled:opacity-60 ${chosen === m.id ? 'border-brand bg-brand/5 text-foreground ring-2 ring-brand/20' : 'border-border text-muted-foreground hover:border-brand/50'}`}>
+                    {busy === m.id && <Loader2 className="h-3.5 w-3.5 animate-spin" />} {tx(m.label)}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {wa && (
+            <a href={wa} target="_blank" rel="noopener noreferrer"
+              className="flex w-full items-center justify-center gap-2 rounded-lg border border-brand py-2.5 text-sm font-semibold text-brand transition hover:bg-brand/5">
+              <MessageCircle className="h-4 w-4" /> {tx('Écrire à Sellio sur WhatsApp')}
+            </a>
+          )}
+          <p className="text-center text-xs text-muted-foreground">{tx('Cette page s’ouvre toute seule sur votre dashboard dès que votre compte est activé.')}</p>
+        </div>
+      )}
+    </GateShell>
+  )
+}

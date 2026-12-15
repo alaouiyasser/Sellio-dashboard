@@ -2061,5 +2061,21 @@
  "Connexion de la boutique échouée": "No se pudo conectar la tienda",
  "Boutique connectée": "Tienda conectada",
  "Livraison configurée": "Envío configurado",
- "Vue d’ensemble de votre activité": "Resumen de tu negocio"
+ "Vue d’ensemble de votre activité": "Resumen de tu negocio",
+ "Votre compte est en attente": "Tu cuenta está en espera",
+ "Yasser vous appelle pour activer votre compte avec vous": "Yasser te llamará para activar tu cuenta contigo",
+ "Pendant l’appel, on ouvre votre dashboard et on connecte votre société de livraison ensemble. Ça prend une dizaine de minutes.": "Durante la llamada abrimos tu panel y conectamos juntos tu empresa de entrega. Lleva unos diez minutos.",
+ "Appel prévu {0}": "Llamada prevista {0}",
+ "Gardez votre WhatsApp à portée de main.": "Ten tu WhatsApp a mano.",
+ "Quand préférez-vous être appelé ?": "¿Cuándo prefieres que te llamemos?",
+ "Le matin": "Por la mañana",
+ "L’après-midi": "Por la tarde",
+ "Le soir": "Por la noche",
+ "le matin": "por la mañana",
+ "l’après-midi": "por la tarde",
+ "le soir": "por la noche",
+ "Écrire à Sellio sur WhatsApp": "Escribir a Sellio por WhatsApp",
+ "Cette page s’ouvre toute seule sur votre dashboard dès que votre compte est activé.": "Esta página abre tu panel sola en cuanto tu cuenta esté activada.",
+ "C’est noté : nous vous appelons {0}.": "Anotado: te llamaremos {0}.",
+ "Bonjour Sellio, je viens de créer mon compte et j’attends votre appel pour l’activer.": "Hola Sellio, acabo de crear mi cuenta y espero vuestra llamada para activarla."
 }

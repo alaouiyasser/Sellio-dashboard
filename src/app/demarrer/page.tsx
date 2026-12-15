@@ -1,7 +1,7 @@
 'use client'
 // Signup = qualification quiz (FR / AR). One question per screen; the API validates every answer and keeps the
-// session in an httpOnly cookie. « 0 commande » → respectful stop + lock (date shown), « pas de société de
-// livraison » → stop without lock. Passed → account: Google (main button) or email + 6-digit code + password.
+// session in an httpOnly cookie. « 0 commande » goes on (founder's call list, called last), « pas de société de
+// livraison » → stop without lock; an old lock still shows its date until it expires. Passed → account: Google (main button) or email + 6-digit code + password.
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react'
 import { toast } from 'sonner'
 import { ArrowLeft, ArrowRight, Check, ExternalLink, Loader2, Mail, RotateCcw } from 'lucide-react'

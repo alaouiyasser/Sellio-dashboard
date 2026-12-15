@@ -10,6 +10,9 @@ import { adminApi, type ActivationRequest } from '@/lib/admin-api'
 import { waLink } from '@/lib/storefront'
 import { Card, PageHead, Skeleton, ErrorBox, dateFr, th, td, btn, inputStyle } from '@/components/admin/ui'
 
+
+/** The time the merchant picked on his waiting screen (call-first access). */
+const CALL_MOMENT: Record<'matin' | 'apres_midi' | 'soir', string> = { matin: 'Le matin', apres_midi: 'L’après-midi', soir: 'Le soir' }
 export default function AdminActivationsPage() {
   const [rows, setRows] = useState<ActivationRequest[] | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -38,7 +41,7 @@ export default function AdminActivationsPage() {
   }
 
   function approve(r: ActivationRequest) {
-    if (!confirm(`Activer « ${nameOf(r)} » ? Vérifiez d’abord que le marchand suit @sellio sur Instagram.`)) return
+    if (!confirm(`Activer « ${nameOf(r)} » ? Son dashboard s’ouvre et il reçoit 20 livraisons offertes : faites-le pendant l’appel, puis connectez sa société de livraison ensemble.`)) return
     setRefusing(null)
     decide(r, () => adminApi.approveActivation(r.id), `« ${nameOf(r)} » est activé`)
   }
@@ -52,7 +55,7 @@ export default function AdminActivationsPage() {
 
   return (
     <div className="admin-page" style={{ padding: 28, display: 'flex', flexDirection: 'column', gap: 18, maxWidth: 1400 }}>
-      <PageHead title="Activations" subtitle="Plan Démarrage : comptes qui attendent l’activation. Vérifiez le follow @sellio, ouvrez le marchand pour voir sa boutique, ses intégrations et ses messages."
+      <PageHead title="Liste d’appels" subtitle="Chaque inscription Démarrage attend ici, sans accès au dashboard. Appelez le marchand au moment qu’il a choisi, puis « Activer » pendant l’appel : son dashboard s’ouvre et vous connectez sa livraison ensemble. Les comptes « 0 commande » sont en bas."
         right={<button type="button" onClick={load} style={btn('ghost')}><RefreshCw size={14} /> Actualiser</button>} />
 
       {error && <ErrorBox message={error} onRetry={load} />}
@@ -64,7 +67,7 @@ export default function AdminActivationsPage() {
           <div style={{ overflowX: 'auto' }}>
             <table style={{ width: '100%', borderCollapse: 'collapse' }}>
               <thead>
-                <tr>{['Marchand', 'Boutique', 'Ville', 'WhatsApp', 'Demande', ''].map((h, i) => <th key={i} style={th}>{h}</th>)}</tr>
+                <tr>{['Marchand', 'Boutique', 'Appel', 'WhatsApp', 'Inscription', ''].map((h, i) => <th key={i} style={th}>{h}</th>)}</tr>
               </thead>
               <tbody>
                 {rows.map((r) => {
@@ -74,12 +77,13 @@ export default function AdminActivationsPage() {
                     <tr>
                       <td style={td}>
                         <Link href={`/admin/merchants/${r.tenant_id}`} style={{ color: 'var(--brand)', fontWeight: 600, textDecoration: 'none' }}>{r.tenants?.name || 'Sans nom'}</Link>
+                        {r.zero_orders && <span style={{ marginLeft: 8, fontSize: 11, fontWeight: 700, padding: '2px 7px', borderRadius: 6, background: 'var(--border)', color: 'var(--text-muted)' }}>0 commande</span>}
                       </td>
                       <td style={td}>
                         <div style={{ fontWeight: 600 }}>{r.stores?.name ?? '—'}</div>
                         {r.stores && <div style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>{r.stores.slug}</div>}
                       </td>
-                      <td style={td}>{r.stores?.city || '—'}</td>
+                      <td style={td}>{r.call_moment ? CALL_MOMENT[r.call_moment] : <span style={{ color: 'var(--text-muted)' }}>Pas encore choisi</span>}</td>
                       <td style={td}>
                         {phones.length === 0 ? '—' : phones.map((href) => (
                           <a key={href} href={href} target="_blank" rel="noreferrer" style={{ display: 'block', color: 'var(--brand)', fontWeight: 600, textDecoration: 'none' }}>+{href.slice('https://wa.me/'.length)}</a>

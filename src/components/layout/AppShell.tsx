@@ -99,7 +99,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   }, [])
 
   // Blocking steps before the dashboard (API /onboarding/gate): missing WhatsApp / real email → « Complétez
-  // votre profil »; quiz account without a delivery company or setup request → /configuration/livraison
+  // votre profil »; Démarrage account not activated by the founder yet → /en-attente (call-first access); quiz account without a delivery company or setup request → /configuration/livraison
   // (Intégrations stays reachable to connect one). « Nothing to do » is remembered for the tab; an API
   // error never blocks the merchant.
   useEffect(() => {
@@ -107,6 +107,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
     gateApi.gate()
       .then((g) => {
         if (g.needsPhone || g.needsEmail) { window.location.replace('/completer-profil'); return }
+        if (g.needsActivation) { window.location.replace('/en-attente'); return }
         if (g.needsCarrier) { if (!pathname.startsWith('/integrations')) window.location.replace('/configuration/livraison'); return }
         try { sessionStorage.setItem(GATE_OK_KEY, '1') } catch {}
       })

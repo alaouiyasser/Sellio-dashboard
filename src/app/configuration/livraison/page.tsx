@@ -24,6 +24,7 @@ export default function DeliverySetupPage() {
     gateApi.gate()
       .then((g) => {
         if (g.needsPhone || g.needsEmail) { window.location.replace('/completer-profil'); return }
+        if (g.needsActivation) { window.location.replace('/en-attente'); return }
         if (!g.needsCarrier && !g.setupRequest) { window.location.replace('/dashboard'); return }
         setGate(g); setSent(!!g.setupRequest)
       })

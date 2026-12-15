@@ -17,7 +17,7 @@ const NAV = [
   { href: '/admin/leads', label: 'Leads', icon: Target },
   { href: '/admin/funnel', label: 'Funnel /demarrer', icon: Filter },
   { href: '/admin/merchants', label: 'Marchands', icon: Store },
-  { href: '/admin/stores', label: 'Activations', icon: UserCheck },
+  { href: '/admin/stores', label: 'Liste d’appels', icon: UserCheck },
   { href: '/admin/economics', label: 'Rentabilité', icon: Calculator },
   { href: '/admin/expenses', label: 'Coûts & dépenses', icon: Receipt },
 ]
