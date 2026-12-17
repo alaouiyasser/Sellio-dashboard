@@ -21,7 +21,9 @@ import Wordmark from './Wordmark'
 import NotificationBell from './NotificationBell'
 import LangSwitcher from './LangSwitcher'
 import InstallAppButton from '@/components/pwa/InstallAppButton'
-import CapacityBanner from '@/components/credits/CapacityBanner'
+import BillingGate from '@/components/billing/BillingGate'
+import { useBilling } from '@/components/billing/useBilling'
+import type { Wallets } from '@/lib/billing'
 import AssistantPanel from './AssistantPanel'
 
 type NavItem = { href: string; icon: LucideIcon; label: string; soon?: boolean; badge?: 'orders' | 'reviews' }
@@ -29,6 +31,9 @@ type NavItem = { href: string; icon: LucideIcon; label: string; soon?: boolean; 
 const ICON = { size: 17, strokeWidth: 1.8 } as const
 
 const noSubscribe = () => () => {}
+
+/** Orders that wait for the merchant (menu badge): legacy « à valider » and the manual confirmation statuses. */
+const TO_CONFIRM_STATUSES = ['needs_merchant_confirm', 'awaiting_merchant_change', 'awaiting_manual_confirm', 'unreachable', 'postponed', 'awaiting_ai_balance']
 
 export default function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname()
@@ -46,6 +51,8 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   const [company, setCompany] = useState('')
   const [initials, setInitials] = useState('')
   const [founder, setFounder] = useState(false)
+  // Modular billing: « Facturation » replaces « Crédits », and the top bar shows the wallets (AI first).
+  const { modular } = useBilling(pathname)
 
   // 4 groups (Dec 2026 UX review: 19 flat items, « Ma boutique » was 11th). Daily work first, then the store.
   const groups: { title: string | null; items: NavItem[] }[] = [
@@ -73,7 +80,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
       { href: '/integrations', icon: ShoppingBag, label: tx('Intégrations') },
       { href: '/livraison', icon: Truck, label: tx('Livraison') },
       { href: '/blacklist', icon: UserX, label: tx('Clients bloqués') },
-      { href: '/credits', icon: Wallet, label: t('nav.credits') },
+      modular ? { href: '/billing', icon: Wallet, label: tx('Facturation') } : { href: '/credits', icon: Wallet, label: t('nav.credits') },
       { href: '/settings', icon: Settings, label: t('nav.settings') },
     ] },
   ]
@@ -130,7 +137,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
         supabase.from('credits').select('balance').eq('tenant_id', user.id).maybeSingle(),
         supabase.from('tenants').select('company_name, name').eq('id', user.id).maybeSingle(),
         supabase.from('credit_transactions').select('amount, type').eq('tenant_id', user.id).gte('created_at', since).limit(5000),
-        supabase.from('orders').select('id', { count: 'exact', head: true }).eq('tenant_id', user.id).in('status', ['needs_merchant_confirm', 'awaiting_merchant_change']),
+        supabase.from('orders').select('id', { count: 'exact', head: true }).eq('tenant_id', user.id).in('status', TO_CONFIRM_STATUSES),
       ])
       if (!alive) return
       const bal = typeof cr?.balance === 'number' ? cr.balance : null
@@ -206,7 +213,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   return (
     <div style={{ minHeight: '100vh', background: 'var(--bg)' }}>
       <TopBar
-        onMenu={() => setOpen(true)} balance={balance} days={days} company={company}
+        onMenu={() => setOpen(true)} balance={modular ? null : balance} days={days} company={company} wallets={modular?.wallets ?? null}
         initials={initials} founder={founder} onLogout={logout}
       />
       <div className="shell-body">
@@ -244,7 +251,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
             </button>
           </div>
         </aside>
-        <main className="shell-main"><CapacityBanner /><Suspense fallback={null}>{children}</Suspense></main>
+        <main className="shell-main"><BillingGate><Suspense fallback={null}>{children}</Suspense></BillingGate></main>
         <Suspense fallback={null}><AssistantPanel /></Suspense>
       </div>
     </div>
@@ -256,8 +263,8 @@ const iconBtn: React.CSSProperties = {
   color: 'var(--text)', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', flexShrink: 0,
 }
 
-function TopBar({ onMenu, balance, days, company, initials, founder, onLogout }: {
-  onMenu: () => void; balance: number | null; days: number | null; company: string
+function TopBar({ onMenu, balance, days, company, initials, founder, onLogout, wallets }: {
+  onMenu: () => void; balance: number | null; days: number | null; company: string; wallets: Wallets | null
   initials: string; founder: boolean; onLogout: () => void
 }) {
   const router = useRouter()
@@ -322,6 +329,17 @@ function TopBar({ onMenu, balance, days, company, initials, founder, onLogout }:
             <span style={{ width: 8, height: 8, borderRadius: '50%', background: 'var(--brand-accent)', flexShrink: 0 }} />
             {tx('{0} DH', [balance.toLocaleString(intlLocale())])}
             {days !== null && <span className="shell-desktop-only" style={{ fontWeight: 500, color: 'var(--text-muted)' }}>· {tx('≈ {0} jours', [days])}</span>}
+          </Link>
+        )}
+        {wallets && (
+          <Link href="/billing" title={tx('Facturation')} style={{
+            display: 'inline-flex', alignItems: 'center', gap: 6, height: 30, padding: '0 12px', borderRadius: 'var(--radius-pill)',
+            background: 'var(--brand-accent-soft)', border: '1px solid color-mix(in srgb, var(--brand-accent) 60%, transparent)',
+            color: 'var(--text)', fontSize: 12.5, fontWeight: 700, textDecoration: 'none', whiteSpace: 'nowrap',
+          }}>
+            <span style={{ width: 8, height: 8, borderRadius: '50%', background: 'var(--brand-accent)', flexShrink: 0 }} />
+            {tx('{0} confirmations IA', [wallets.aiConfirmationsLeft])}
+            <span className="shell-desktop-only" style={{ fontWeight: 500, color: 'var(--text-muted)' }}>· {tx('{0} actions', [wallets.actions.toLocaleString(intlLocale())])}</span>
           </Link>
         )}
         <NotificationBell />

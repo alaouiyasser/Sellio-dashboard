@@ -1,5 +1,6 @@
 'use client'
 
+import CostTag, { useCostTag } from '@/components/billing/CostTag'
 import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
 import { Truck, AlertTriangle, Loader2 } from 'lucide-react'
@@ -25,6 +26,9 @@ export default function ShipPanel({ tenantId, order, onShipped }: {
 }) {
   const [carriers, setCarriers] = useState<ShipCarrier[] | null>(null)
   const [provider, setProvider] = useState('')
+  // Modular billing: one push costs actions; without enough, the button gives way to « recharger ».
+  const cost = useCostTag(1)
+  const noActions = !!cost && !cost.enough
   const [busy, setBusy] = useState(false)
 
   useEffect(() => {
@@ -89,11 +93,15 @@ export default function ShipPanel({ tenantId, order, onShipped }: {
               ))}
             </select>
           )}
-          <button onClick={send} disabled={busy || !provider}
+          <button onClick={send} disabled={busy || !provider || noActions}
             style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, padding: '11px 14px', borderRadius: 10, border: 'none', cursor: busy ? 'wait' : 'pointer', background: 'var(--brand)', color: '#fff', fontSize: 13, fontWeight: 700, opacity: busy ? 0.7 : 1 }}>
             {busy ? <Loader2 size={15} className="animate-spin" /> : <Truck size={15} strokeWidth={2.4} />}
             {busy ? tx("Envoi…") : failed ? tx("Renvoyer à {0}", [carrierName(provider)]) : tx("Envoyer à {0}", [carrierName(provider)])}
+            <CostTag />
           </button>
+          {noActions && (
+            <a href="/billing?recharge=actions" style={{ fontSize: 12, fontWeight: 600, color: 'var(--destructive)', textAlign: 'center' }}>{tx('Plus d’actions : recharger')}</a>
+          )}
         </div>
       )}
     </div>

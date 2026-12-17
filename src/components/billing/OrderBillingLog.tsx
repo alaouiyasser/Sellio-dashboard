@@ -1,0 +1,65 @@
+'use client'
+// On a modular order (technical spec « Dashboard » → orders/[id]): the merchant's calls from order_calls and
+// Sellio's fees taken on this order from the ledger (commission, AI confirmation, actions). Read with the
+// merchant's session (RLS: his rows only). Nothing is shown when there is neither.
+import { useEffect, useState } from 'react'
+import { Phone, Receipt } from 'lucide-react'
+import { createClient } from '@/lib/supabase'
+import { ledgerAmount, ledgerLabel, type WalletKind } from '@/lib/billing'
+import { tx, intlLocale } from '@/lib/i18n'
+import { fmtDateTime } from '@/lib/tz'
+
+type Call = { id: number; outcome: 'confirmed' | 'canceled' | 'unreachable' | 'postponed'; recall_at: string | null; note: string | null; created_at: string }
+type Fee = { id: number; kind: WalletKind; amount: number | string; reason: string; created_at: string }
+const OUTCOME: Record<Call['outcome'], string> = { confirmed: 'Confirmée', canceled: 'Annulée', unreachable: 'Injoignable', postponed: 'Reportée' }
+
+export default function OrderBillingLog({ orderId, refreshKey }: { orderId: string; refreshKey?: unknown }) {
+  const [calls, setCalls] = useState<Call[]>([])
+  const [fees, setFees] = useState<Fee[]>([])
+  useEffect(() => {
+    const db = createClient()
+    let alive = true
+    Promise.all([
+      db.from('order_calls').select('id, outcome, recall_at, note, created_at').eq('order_id', orderId).order('created_at', { ascending: false }).limit(50),
+      db.from('wallet_ledger').select('id, kind, amount, reason, created_at').eq('order_id', orderId).order('id', { ascending: true }).limit(50),
+    ]).then(([c, f]) => {
+      if (!alive) return
+      setCalls((c.data as Call[] | null) ?? [])
+      setFees((f.data as Fee[] | null) ?? [])
+    }).catch(() => {})
+    return () => { alive = false }
+  }, [orderId, refreshKey])
+
+  if (!calls.length && !fees.length) return null
+  const loc = intlLocale()
+  const box: React.CSSProperties = { background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 16, padding: 16, textAlign: 'start' }
+  const row: React.CSSProperties = { display: 'flex', justifyContent: 'space-between', gap: 10, fontSize: 13, padding: '6px 0', borderTop: '1px solid var(--border)' }
+  return (
+    <>
+      {calls.length > 0 && (
+        <div style={box}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontWeight: 700, fontSize: 14, marginBottom: 6 }}><Phone size={15} /> {tx('Appels')}</div>
+          {calls.map((c) => (
+            <div key={c.id} style={row}>
+              <span>{tx(OUTCOME[c.outcome])}{c.recall_at ? ` · ${tx('rappel {0}', [fmtDateTime(c.recall_at)])}` : ''}{c.note ? <span style={{ color: 'var(--text-muted)' }}> · {c.note}</span> : null}</span>
+              <span style={{ color: 'var(--text-muted)', whiteSpace: 'nowrap' }}>{fmtDateTime(c.created_at)}</span>
+            </div>
+          ))}
+        </div>
+      )}
+      {fees.length > 0 && (
+        <div style={box}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontWeight: 700, fontSize: 14, marginBottom: 6 }}><Receipt size={15} /> {tx('Frais Sellio sur cette commande')}</div>
+          {fees.map((f) => (
+            <div key={f.id} style={row}>
+              <span>{tx(ledgerLabel(f.reason))}</span>
+              <span style={{ fontWeight: 600, color: Number(f.amount) < 0 ? 'var(--destructive)' : 'var(--success)', whiteSpace: 'nowrap' }}>
+                {ledgerAmount(f, loc)}{f.kind === 'actions' ? ` ${tx('action(s)')}` : ''}
+              </span>
+            </div>
+          ))}
+        </div>
+      )}
+    </>
+  )
+}

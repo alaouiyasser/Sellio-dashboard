@@ -14,15 +14,16 @@ import ShipAllBar from '@/components/orders/ShipAllBar'
 import StartChecklist from '@/components/onboarding/StartChecklist'
 import PeriodFilter from '@/components/common/PeriodFilter'
 import { usePagePeriod } from '@/hooks/usePagePeriod'
-import { orderCity, statusLabel, groupOf, customerName, productsLine, STATUS_GROUPS } from '@/lib/order-view'
+import { orderCity, statusLabel, groupOf, customerName, productsLine, STATUS_GROUPS, byRecall } from '@/lib/order-view'
 import { presetPeriod, ordersInPeriod, TEST_SOURCE, type Period } from '@/lib/period'
 import { tx, intlLocale } from '@/lib/i18n'
-import { fmtDate, fmtTime } from '@/lib/tz'
+import { fmtDate, fmtTime, fmtDateTime } from '@/lib/tz'
 import { displayOrderRef, orderRefMatches } from '@/lib/order-ref'
 
 const PER_PAGE = 20
 const GROUPS: { key: string; label: () => string }[] = [
   { key: 'all', label: () => tx('Toutes') },
+  { key: 'to_call', label: () => tx('À appeler') },
   { key: 'pending', label: () => tx('En attente') },
   { key: 'confirmed', label: () => tx('Confirmées') },
   { key: 'shipping', label: () => tx('En livraison') },
@@ -75,8 +76,9 @@ export default function OrdersPage() {
     // Orders to act on are shown whatever the period.
     const [rows, { data: todo }] = await Promise.all([
       ordersInPeriod(supabase, user.id, p, '*', { withTest: true }).catch(() => []),
-      supabase.from('orders').select('id, external_id, status, customer_name, customer_phone, delivery_status, delivery_tracking_code')
-        .eq('tenant_id', user.id).neq('source', TEST_SOURCE).in('status', ['needs_merchant_confirm', 'confirmed', 'awaiting_merchant_change']).order('created_at', { ascending: false }).limit(200),
+      // '*': the manual confirmation columns (recall_at, call_attempts) exist only with the modular billing.
+      supabase.from('orders').select('*')
+        .eq('tenant_id', user.id).neq('source', TEST_SOURCE).in('status', ['needs_merchant_confirm', 'confirmed', 'awaiting_merchant_change', ...STATUS_GROUPS.to_call!]).order('created_at', { ascending: false }).limit(200),
     ])
     setOrders(rows)
     setAlerts(todo ?? [])
@@ -114,6 +116,7 @@ export default function OrdersPage() {
   const notShipped = alerts.filter((o) => shipFailed(o))
   const needsConfirm = alerts.filter((o) => o.status === 'needs_merchant_confirm')
   const toChange = alerts.filter((o) => o.status === 'awaiting_merchant_change')
+  const toCall = byRecall(alerts.filter((o) => STATUS_GROUPS.to_call!.includes(o.status)))
   const th: React.CSSProperties = { padding: '11px 16px', textAlign: 'start', fontSize: 11, fontWeight: 600, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.5px', whiteSpace: 'nowrap' }
   const td: React.CSSProperties = { padding: '12px 16px', fontSize: 13, color: 'var(--text)' }
 
@@ -159,6 +162,12 @@ export default function OrdersPage() {
           carrierWatch.length === 1 ? tx("1 colis Elite à vérifier") : tx("{0} colis Elite à vérifier", [carrierWatch.length]),
           tx("Elite n’a envoyé aucune nouvelle depuis 72 h, ou le code du colis n’a pas été reçu. Vérifiez dans votre espace Elite et que votre adresse de suivi y est bien collée (Livraison)."),
           carrierWatch, tx("Ouvrir →"), (o) => o.carrier_code_pending ? tx("Code du colis en attente") : tx("Sans nouvelles depuis 72 h"))}
+        {toCall.length > 0 && banner('var(--warning)',
+          toCall.length === 1 ? tx("1 commande à appeler") : tx("{0} commandes à appeler", [toCall.length]),
+          tx("Sellio ne leur écrit pas : appelez le client, puis « Confirmer », « Annuler », « Injoignable » ou « Reporter » dans la commande."),
+          toCall, tx("Appeler →"), (o) => [statusLabel(o.status, locale).label,
+            o.recall_at ? tx('rappel {0}', [fmtDateTime(o.recall_at)]) : '',
+            Number(o.call_attempts) > 0 ? tx('{0} appel(s)', [o.call_attempts]) : ''].filter(Boolean).join(' · '))}
         {needsConfirm.length > 0 && banner('var(--warning)',
           needsConfirm.length === 1 ? tx("1 commande à confirmer") : tx("{0} commandes à confirmer", [needsConfirm.length]),
           tx("Le client n'a pas répondu. Confirmez le statut de livraison (Livré / Retourné / Refusé)."),

@@ -10,6 +10,7 @@ import { toast } from 'sonner'
 import WizardOnboarding from '@/components/onboarding/WizardOnboarding'
 import DevicesTab from '@/components/settings/DevicesTab'
 import NotificationsTab from '@/components/settings/NotificationsTab'
+import AiModeSettings from '@/components/billing/AiModeSettings'
 import {
   Building2, Plug, MessageCircle, RotateCcw, AlertTriangle,
   Smartphone, Check, X, Plus, ShieldCheck, Sun, Moon, Bell,
@@ -439,6 +440,9 @@ export default function SettingsPage() {
             </button>
           )}
         </div>
+
+        {/* Modular billing only (renders nothing otherwise): which orders the AI confirms. */}
+        {activeTab === 'general' && <div style={{ maxWidth: 640, marginTop: 20 }}><AiModeSettings /></div>}
       </div>
     </div>
   )

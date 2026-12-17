@@ -1,5 +1,6 @@
 'use client'
 
+import CostTag from '@/components/billing/CostTag'
 import { useCallback, useEffect, useState } from 'react'
 import Link from 'next/link'
 import { toast } from 'sonner'
@@ -88,6 +89,7 @@ export default function ShipAllBar({ tenantId, refreshKey, errorFilterOn, onTogg
         }}>
           {busy ? <Loader2 size={16} className="animate-spin" /> : <Send size={16} strokeWidth={1.8} />}
           {tx("Envoyer tout ({0})", [ready])}
+          <CostTag pushes={ready} />
         </button>
       </div>
 

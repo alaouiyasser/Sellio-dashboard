@@ -1,0 +1,169 @@
+// Modular billing in the dashboard: money and actions shown to the merchant, recharge checks, banners,
+// plans offered, manual confirmation, AI mode, ledger labels, and every text in four languages.
+// Run: npm test  (node --test; Node ≥ 22.18 strips the types of src/lib/billing.ts).
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { readFileSync, readdirSync } from 'node:fs'
+import * as B from '../src/lib/billing.ts'
+
+const prices = {
+  plans: { essentiel: 149, site_flat: 199 }, siteCommissionRate: 0.03,
+  actionCosts: { carrier_push: 1 }, actionPrice: 0.2, aiConfirmationPrice: 2.1,
+  minRecharge: { site_commission: 50, ai_confirmation: 50, actions: 50 },
+}
+
+test('money in DH with two decimals, actions and confirmations left', () => {
+  assert.match(B.fmtDh(50, 'en-US'), /^50\.00 DH$/)
+  assert.match(B.fmtDh('2.1', 'en-US'), /^2\.10 DH$/)
+  assert.match(B.fmtDh('abc', 'en-US'), /^0\.00 DH$/)
+  assert.equal(B.actionsFor(50, 0.2), 250)
+  assert.equal(B.actionsFor(0.39, 0.2), 1)
+  assert.equal(B.confirmationsLeft(21, 2.1), 10)
+  assert.equal(B.confirmationsLeft(2.09, 2.1), 0)
+  assert.equal(B.confirmationsLeft(10, 0), 0)
+})
+
+test('recharge form: wallet, amount with 2 decimals, minimum, reference', () => {
+  const ok = { kind: 'actions', amount: 50, transferRef: 'VIR-123' }
+  assert.equal(B.rechargeError(ok, prices), null)
+  assert.equal(B.rechargeError({ ...ok, kind: 'x' }, prices).msg, 'Choisissez un solde')
+  assert.equal(B.rechargeError({ ...ok, amount: 0 }, prices).msg, 'Indiquez le montant du virement')
+  assert.equal(B.rechargeError({ ...ok, amount: 50.123 }, prices).msg, 'Montant invalide (2 décimales au plus)')
+  assert.deepEqual(B.rechargeError({ ...ok, amount: 49.99 }, prices), { msg: 'Recharge minimum : {0} DH', vars: [50] })
+  assert.equal(B.rechargeError({ ...ok, transferRef: ' a ' }, prices).msg, 'Indiquez la référence du virement')
+  assert.equal(B.rechargeError({ ...ok, transferRef: 'x'.repeat(101) }, prices).msg, 'Référence trop longue (100 caractères au plus)')
+})
+
+test('a site merchant is never offered Essentiel at signup', () => {
+  assert.deepEqual(B.plansOffered(false), ['site_pct', 'site_flat'])
+  assert.deepEqual(B.plansOffered(true), ['essentiel', 'site_pct', 'site_flat'])
+  assert.deepEqual(B.plansOffered(null), ['essentiel', 'site_pct', 'site_flat'])
+})
+
+test('manual confirmation: who can decide, and recall dates', () => {
+  for (const s of ['awaiting_manual_confirm', 'unreachable', 'postponed', 'awaiting_ai_balance']) assert.ok(B.canDecide(s), s)
+  for (const s of ['confirmed', 'shipped', 'delivered', 'canceled', null, undefined]) assert.equal(B.canDecide(s), false, String(s))
+  const now = Date.parse('2026-12-17T10:00:00Z')
+  assert.equal(B.recallError('postpone', '', now), 'Choisissez quand rappeler le client')
+  assert.equal(B.recallError('unreachable', '', now), null)
+  assert.equal(B.recallError('postpone', 'nope', now), 'Date de rappel invalide')
+  assert.equal(B.recallError('postpone', '2026-12-17T08:00:00Z', now), 'La date de rappel est passée')
+  assert.equal(B.recallError('postpone', '2027-03-01T08:00:00Z', now), 'Rappel dans 60 jours au plus')
+  assert.equal(B.recallError('postpone', '2026-12-18T09:00:00Z', now), null)
+})
+
+test('AI mode: same checks as the database, and only the fields of the chosen mode are sent', () => {
+  assert.equal(B.aiModeError({ mode: 'all', params: {} }), null)
+  assert.equal(B.aiModeError({ mode: 'night', params: { start: '20:00', end: '08:00' } }), null)
+  assert.ok(B.aiModeError({ mode: 'night', params: { start: '20:00', end: '20:00' } }))
+  assert.ok(B.aiModeError({ mode: 'night', params: { start: '24:00', end: '08:00' } }))
+  assert.equal(B.aiModeError({ mode: 'percentage', params: { pct: 40 } }), null)
+  assert.ok(B.aiModeError({ mode: 'percentage', params: { pct: 101 } }))
+  assert.ok(B.aiModeError({ mode: 'percentage', params: { pct: 12.5 } }))
+  assert.equal(B.aiModeError({ mode: 'source', params: { sources: ['shopify'] } }), null)
+  assert.ok(B.aiModeError({ mode: 'source', params: { sources: [] } }))
+  assert.ok(B.aiModeError({ mode: 'source', params: { sources: ['amazon'] } }))
+  assert.deepEqual(B.aiModePayload({ mode: 'night', params: { start: '20:00', end: '08:00', pct: 3, sources: ['x'] } }),
+    { mode: 'night', params: { start: '20:00', end: '08:00' } })
+  assert.deepEqual(B.aiModePayload({ mode: 'off', params: { pct: 3 } }), { mode: 'off', params: {} })
+})
+
+test('ledger: AI reading of orders spends nothing; carrier push is the only action reason', () => {
+  assert.equal(Object.keys(B.LEDGER_LABEL).some((k) => k.includes('ai_parse')), false)
+  assert.equal(B.ledgerLabel('action_carrier_push'), 'Envoi au transporteur')
+  assert.equal(B.ledgerLabel('something_new'), 'something_new')
+  assert.equal(B.ledgerAmount({ kind: 'actions', amount: -1 }, 'en-US'), '−1')
+  assert.match(B.ledgerAmount({ kind: 'ai_confirmation', amount: 50 }, 'en-US'), /^\+50\.00 DH$/)
+})
+
+const ALL_REASONS = ['plan_required', 'plan_pending_activation', 'subscription_expiring', 'subscription_grace', 'subscription_blocked',
+  'site_commission', 'ai_balance', 'push_blocked', 'reconnect_app']
+const sub = (over = {}) => ({ state: 'grace', plan: 'essentiel', periodEnd: null, graceEnd: '2026-12-20', daysLeft: 2, paymentDeclared: false, ...over })
+const banner = (over = {}) => ({ reasons: ALL_REASONS, heldSiteOrders: 2, aiWaitingOrders: 3, pushBlockedOrders: 4, subscription: sub(), pendingPlanChange: null, ...over })
+
+test('banner: every reason has a line, a link and the right recharge', () => {
+  const lines = B.bannerLines(banner())
+  assert.deepEqual(lines.map((l) => l.reason), ALL_REASONS)
+  const by = Object.fromEntries(lines.map((l) => [l.reason, l]))
+  assert.equal(by.site_commission.href, '/billing?recharge=site_commission')
+  assert.equal(by.ai_balance.href, '/billing?recharge=ai_confirmation')
+  assert.equal(by.push_blocked.href, '/billing?recharge=actions')
+  assert.deepEqual(by.push_blocked.vars, [4])
+  assert.equal(by.reconnect_app.href, '/integrations')
+  assert.deepEqual(by.subscription_grace.vars, ['2026-12-20'])
+  assert.equal(B.bannerLines(null).length, 0)
+  for (const l of lines) assert.equal((l.text.match(/\{\d+\}/g) ?? []).length, l.vars.length, l.reason)
+  const today = B.bannerLines(banner({ reasons: ['subscription_expiring'], subscription: sub({ daysLeft: 0 }) }))
+  assert.equal(today[0].text, 'Votre abonnement se termine aujourd’hui')
+})
+
+// ---- every text of the billing screens exists in en, es and ar, with the same placeholders ----
+const read = (p) => readFileSync(new URL('../' + p, import.meta.url), 'utf8')
+const lit = /tx\(\s*(['"])((?:\\.|(?!\1).)*?)\1/g
+const unq = (s) => s.replace(/\\(['"\\])/g, '$1')
+function txLiterals(src) { return [...src.matchAll(lit)].map((m) => unq(m[2])) }
+function dictValues(src, name) {
+  const m = src.match(new RegExp(`(?:const|let) ${name}\\b[^=]*=\\s*([\\[{][\\s\\S]*?\\n?[\\]}])\\s*\\n`))
+  assert.ok(m, name)
+  return [...m[1].matchAll(/(?:label:\s*|:\s*)'((?:\\.|[^'])*)'/g)].map((x) => unq(x[1])).filter((s) => !/^(all|night|percentage|source|off)$/.test(s))
+}
+
+const BILLING_FILES = [
+  ...readdirSync(new URL('../src/components/billing/', import.meta.url)).map((f) => 'src/components/billing/' + f),
+  'src/app/(dashboard)/billing/page.tsx',
+]
+
+function billingKeys() {
+  const keys = new Set()
+  for (const f of BILLING_FILES) for (const k of txLiterals(read(f))) keys.add(k)
+  for (const k of Object.values(B.PLAN_NAME)) keys.add(k)
+  for (const k of Object.values(B.LEDGER_LABEL)) keys.add(k)
+  for (const l of B.bannerLines(banner())) keys.add(l.text)
+  keys.add('Votre abonnement se termine aujourd’hui')
+  const lib = read('src/lib/billing.ts')
+  for (const m of lib.matchAll(/(?:msg: |return |\? |: )'([A-ZÀ-Ý][^']*)'/g)) keys.add(m[1])
+  keys.add('Recharge minimum : {0} DH')
+  for (const k of dictValues(read('src/components/billing/RechargeDialog.tsx'), 'WALLET_NAME')) keys.add(k)
+  for (const k of dictValues(read('src/components/billing/PlanPicker.tsx'), 'BLURB')) keys.add(k)
+  for (const k of dictValues(read('src/components/billing/AiModeSettings.tsx'), 'MODES')) keys.add(k)
+  for (const k of dictValues(read('src/components/billing/AiModeSettings.tsx'), 'SOURCE_NAME')) keys.add(k)
+  for (const k of dictValues(read('src/app/(dashboard)/billing/page.tsx'), 'STATE_TEXT')) keys.add(k)
+  for (const k of dictValues(read('src/components/billing/OrderBillingLog.tsx'), 'OUTCOME')) keys.add(k)
+  // activation screens with the modular billing (Instagram optional, plan chosen after)
+  for (const f of ['src/components/store/AccountActivation.tsx', 'src/components/store/ActivateStep.tsx', 'src/components/store/RequestSent.tsx']) for (const k of txLiterals(read(f))) keys.add(k)
+  // texts added to existing screens for billing
+  for (const k of ['Facturation', 'À appeler', '{0} confirmations IA', '{0} actions', 'Voir la facturation', 'Plus d’actions : recharger',
+    'Injoignable', 'Reporter', 'rappel {0}', '{0} appel(s)']) keys.add(k)
+  return [...keys]
+}
+
+test('profit: real Sellio fees come from the API (ledger for modular orders), not 5 DH × delivered', () => {
+  const profit = read('src/app/(dashboard)/profit/page.tsx')
+  assert.match(profit, /fees: p\.fees, ads: p\.ads/)
+  assert.match(profit, /fees: modular \? p\.fees : expDelivered \* fee,/)
+})
+
+test('activation screens: no free deliveries promised and Instagram optional when modular', () => {
+  const act = read('src/components/store/AccountActivation.tsx')
+  assert.match(act, /modular \? tx\('Après l’activation, vous choisissez votre formule dans « Facturation ».'\)/)
+  for (const f of ['src/components/store/AccountActivation.tsx', 'src/components/store/ActivateStep.tsx'])
+    assert.match(read(f), /modular \? tx\('Suivez @\{0\} sur Instagram \(facultatif\).'/, f)
+  assert.match(read('src/components/store/RequestSent.tsx'), /optional \? tx\('Vous pouvez aussi suivre/)
+})
+
+test('every billing text is translated in en, es and ar with the same placeholders', () => {
+  const keys = billingKeys()
+  assert.ok(keys.length > 80, String(keys.length))
+  const ph = (s) => [...s.matchAll(/\{\d+\}/g)].map((x) => x[0]).sort().join()
+  const missing = []
+  for (const lang of ['en', 'es', 'ar']) {
+    const dict = JSON.parse(read(`messages/ui/${lang}.json`))
+    for (const k of keys) {
+      if (!(typeof dict[k] === 'string' && dict[k].trim() !== '')) { missing.push(`${lang}: ${k}`); continue }
+      assert.equal(ph(dict[k]), ph(k), `${lang} placeholders: ${k}`)
+    }
+  }
+  assert.deepEqual(missing, [])
+})
+
+export { billingKeys }

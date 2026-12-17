@@ -39,6 +39,11 @@ export const ORDER_STATUS: Record<string, { label: Record<string, string>; bg: s
   in_delivery: { label: { fr: 'En livraison', en: 'In delivery', ar: 'جاري التوصيل', es: 'En reparto' }, bg: 'rgba(59,130,246,0.15)', color: '#3B82F6' },
   blocked:   { label: { fr: 'Bloquée',    en: 'Blocked',   ar: 'محظورة',       es: 'Bloqueada'   }, bg: 'rgba(136,19,55,0.22)',  color: '#BE123C' },
   delivery_unconfirmed: { label: { fr: 'Non confirmé', en: 'Unconfirmed', ar: 'غير مؤكد', es: 'Sin confirmar' }, bg: 'rgba(156,163,175,0.15)', color: '#9CA3AF' },
+  // Modular billing: orders the merchant confirms by phone.
+  awaiting_manual_confirm: { label: { fr: 'À confirmer', en: 'To confirm', ar: 'خاص تأكيد', es: 'Por confirmar' }, bg: 'rgba(245,158,11,0.2)', color: '#F59E0B' },
+  unreachable: { label: { fr: 'Injoignable', en: 'Unreachable', ar: 'ما جاوبش', es: 'Sin respuesta' }, bg: 'rgba(239,68,68,0.12)', color: '#DC2626' },
+  postponed: { label: { fr: 'Reporté', en: 'Postponed', ar: 'مأجل', es: 'Aplazado' }, bg: 'rgba(99,102,241,0.15)', color: '#6366F1' },
+  awaiting_ai_balance: { label: { fr: 'En attente — solde IA', en: 'Waiting — AI balance', ar: 'كيتسنى — رصيد الذكاء الاصطناعي', es: 'En espera — saldo IA' }, bg: 'rgba(245,158,11,0.15)', color: '#F59E0B' },
 }
 
 export const statusLabel = (status: string, locale: string = txLocale()) => {
@@ -48,6 +53,7 @@ export const statusLabel = (status: string, locale: string = txLocale()) => {
 
 /** Status groups the merchant thinks in (filters, dashboard, KPIs). */
 export const STATUS_GROUPS: Record<string, string[]> = {
+  to_call: ['awaiting_manual_confirm', 'unreachable', 'postponed', 'awaiting_ai_balance'],
   pending: ['pending', 'sent', 'awaiting_upsell', 'awaiting_shipping_info', 'awaiting_cancel_reason', 'awaiting_modify_choice', 'awaiting_modification', 'awaiting_modify_confirmation', 'awaiting_merchant_change', 'modified'],
   confirmed: ['confirmed'],
   shipping: ['in_delivery', 'awaiting_delivery_check', 'needs_merchant_confirm', 'delivery_issue', 'delivery_unconfirmed'],
@@ -55,6 +61,11 @@ export const STATUS_GROUPS: Record<string, string[]> = {
   returned: ['returned'],
   cancelled: ['canceled', 'cancelled'],
   blocked: ['blocked'],
+}
+/** « À appeler » first: the order waiting longest for a recall comes first, then the oldest order. */
+export function byRecall<T extends { recall_at?: string | null; created_at?: string | null }>(list: T[]): T[] {
+  const t = (v?: string | null) => (v ? Date.parse(v) : Number.POSITIVE_INFINITY)
+  return [...list].sort((a, b) => t(a.recall_at) - t(b.recall_at) || String(a.created_at ?? '').localeCompare(String(b.created_at ?? '')))
 }
 export const groupOf = (status: string) => Object.keys(STATUS_GROUPS).find((g) => STATUS_GROUPS[g]!.includes(status)) ?? 'pending'
 
