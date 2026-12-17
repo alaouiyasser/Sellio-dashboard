@@ -11,6 +11,7 @@ import { API_BASE } from '@/lib/auth-client'
 import ShipPanel from '@/components/orders/ShipPanel'
 import ManualConfirm from '@/components/billing/ManualConfirm'
 import TrackingShare from '@/components/billing/TrackingShare'
+import OrderBillingLog from '@/components/billing/OrderBillingLog'
 import { useBilling } from '@/components/billing/useBilling'
 import { canDecide } from '@/lib/billing'
 import CarrierInfo from '@/components/orders/CarrierInfo'
@@ -205,6 +206,7 @@ export default function OrderDetailPage() {
             {tenantId && modular && canDecide(order.status) && order.source !== 'test' && (
               <ManualConfirm tenantId={tenantId} order={order} onDone={fetchOrder} />
             )}
+            {modular && <OrderBillingLog orderId={order.id} refreshKey={`${order.status}:${order.call_attempts ?? 0}`} />}
 
             {tenantId && order.status === AWAITING_MERCHANT_CHANGE && (
               <ChangeRequestPanel key={order.pending_modification?.requestedAt ?? order.id} tenantId={tenantId} order={order} items={items} onDecided={fetchOrder} />

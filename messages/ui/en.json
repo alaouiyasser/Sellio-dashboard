@@ -2306,5 +2306,13 @@
  "Appeler →": "Call →",
  "Comment recharger un solde ?": "How do I top up a balance?",
  "Pourquoi une commande attend le solde IA ?": "Why is an order waiting for the AI balance?",
- "Comment changer de formule ?": "How do I change plan?"
+ "Comment changer de formule ?": "How do I change plan?",
+ "Suivez @{0} sur Instagram (facultatif).": "Follow @{0} on Instagram (optional).",
+ "Après l’activation, vous choisissez votre formule dans « Facturation ».": "After activation, you choose your plan in “Billing”.",
+ "Vous pouvez aussi suivre @{0} sur Instagram.": "You can also follow @{0} on Instagram.",
+ "Appels": "Calls",
+ "Frais Sellio sur cette commande": "Sellio fees on this order",
+ "action(s)": "action(s)",
+ "Reportée": "Postponed",
+ "Connectez votre société de livraison.": "Connect your delivery company."
 }

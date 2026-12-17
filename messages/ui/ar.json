@@ -2407,5 +2407,13 @@
  "Appeler →": "اتصال ←",
  "Comment recharger un solde ?": "كيف أشحن رصيدًا؟",
  "Pourquoi une commande attend le solde IA ?": "لماذا ينتظر طلب رصيد الذكاء الاصطناعي؟",
- "Comment changer de formule ?": "كيف أغيّر باقتي؟"
+ "Comment changer de formule ?": "كيف أغيّر باقتي؟",
+ "Suivez @{0} sur Instagram (facultatif).": "تابع @{0} على إنستغرام (اختياري).",
+ "Après l’activation, vous choisissez votre formule dans « Facturation ».": "بعد التفعيل، تختار باقتك في «الفوترة».",
+ "Vous pouvez aussi suivre @{0} sur Instagram.": "يمكنك أيضًا متابعة @{0} على إنستغرام.",
+ "Appels": "المكالمات",
+ "Frais Sellio sur cette commande": "رسوم Sellio على هذا الطلب",
+ "action(s)": "إجراء",
+ "Reportée": "مؤجلة",
+ "Connectez votre société de livraison.": "اربط شركة التوصيل الخاصة بك."
 }
