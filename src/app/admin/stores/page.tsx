@@ -1,13 +1,15 @@
 'use client'
-// Founder console → "Activations" (/admin/stores, the link of the API's phone notification). Plan
-// Démarrage: the founder checks the merchant follows @sellio on Instagram, then activates by hand,
-// or refuses with a reason the merchant will read.
+// Founder console → "Activations" (/admin/stores, the link of the API's phone notification). The founder
+// calls the merchant, then activates by hand (following @sellio on Instagram is welcome, not required), or
+// refuses with a reason the merchant will read. With the modular billing, activation gives no free
+// deliveries: the welcome offer is granted at signup and the merchant chooses his plan in the dashboard.
 import { Fragment, useCallback, useEffect, useState } from 'react'
 import Link from 'next/link'
 import { toast } from 'sonner'
 import { CheckCircle2, Loader2, RefreshCw, XCircle } from 'lucide-react'
 import { adminApi, type ActivationRequest } from '@/lib/admin-api'
 import { waLink } from '@/lib/storefront'
+import { modularEnabled } from '@/lib/admin-billing-api'
 import { Card, PageHead, Skeleton, ErrorBox, dateFr, th, td, btn, inputStyle } from '@/components/admin/ui'
 
 
@@ -19,6 +21,8 @@ export default function AdminActivationsPage() {
   const [busy, setBusy] = useState<string | null>(null)
   /** The request being refused: its reason is asked under the row before anything is sent. */
   const [refusing, setRefusing] = useState<{ id: string; reason: string } | null>(null)
+  const [modular, setModular] = useState<boolean | null>(null)
+  useEffect(() => { modularEnabled().then(setModular) }, [])
 
   const load = useCallback(() => {
     adminApi.activations().then((r) => { setRows(r.requests); setError(null) }).catch((e) => setError(e.message))
@@ -41,7 +45,8 @@ export default function AdminActivationsPage() {
   }
 
   function approve(r: ActivationRequest) {
-    if (!confirm(`Activer « ${nameOf(r)} » ? Son dashboard s’ouvre et il reçoit 20 livraisons offertes : faites-le pendant l’appel, puis connectez sa société de livraison ensemble.`)) return
+    const gift = modular === true ? 'il choisit ensuite sa formule' : 'il reçoit 20 livraisons offertes'
+    if (!confirm(`Activer « ${nameOf(r)} » ? Son dashboard s’ouvre et ${gift} : faites-le pendant l’appel, puis connectez sa société de livraison ensemble.`)) return
     setRefusing(null)
     decide(r, () => adminApi.approveActivation(r.id), `« ${nameOf(r)} » est activé`)
   }
@@ -110,7 +115,7 @@ export default function AdminActivationsPage() {
                               Refuser « {nameOf(r)} » ? Raison (le marchand la verra) :
                               <textarea autoFocus rows={2} maxLength={500} value={refusing.reason} disabled={busy !== null}
                                 onChange={(e) => setRefusing({ id: r.id, reason: e.target.value })}
-                                placeholder="Ex. : vous ne suivez pas encore @sellio sur Instagram" style={{ ...inputStyle, resize: 'vertical', fontFamily: 'inherit', fontWeight: 400 }} />
+                                placeholder="Ex. : nous n’avons pas pu vous joindre, rappelez-nous sur WhatsApp" style={{ ...inputStyle, resize: 'vertical', fontFamily: 'inherit', fontWeight: 400 }} />
                             </label>
                             <div style={{ display: 'flex', gap: 8 }}>
                               <button type="submit" disabled={busy !== null || refusing.reason.trim().length < 3}

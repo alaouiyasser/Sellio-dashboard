@@ -38,7 +38,9 @@ test('founder call list: call time, « 0 commande » badge, activation explained
   const admin = read('../src/app/admin/stores/page.tsx')
   assert.match(admin, /r\.zero_orders && <span[^>]*>0 commande<\/span>/)
   assert.match(admin, /r\.call_moment \? CALL_MOMENT\[r\.call_moment\]/)
-  assert.match(admin, /Son dashboard s’ouvre et il reçoit 20 livraisons offertes/)
+  // Modular billing: no free deliveries at activation, the merchant then chooses his plan.
+  assert.match(admin, /modular === true \? 'il choisit ensuite sa formule' : 'il reçoit 20 livraisons offertes'/)
+  assert.match(admin, /Son dashboard s’ouvre et \$\{gift\}/)
 })
 
 test('waiting screen strings exist in en, ar and es with the same placeholders', () => {

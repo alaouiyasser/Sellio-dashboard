@@ -8,6 +8,7 @@ import Link from 'next/link'
 import { Calculator, Coins, Target, Users, Layers, SlidersHorizontal, Scale } from 'lucide-react'
 import { adminApi, type Overview } from '@/lib/admin-api'
 import { Card, Kpi, Bar, Badge, PeriodPicker, PageHead, Skeleton, ErrorBox, mad, int, pct, inputStyle } from '@/components/admin/ui'
+import RevenueStreams from '@/components/admin/billing/RevenueStreams'
 
 // Until there are deliveries to measure: ~4.4 Meta messages per received order, 60 % delivered.
 const EST = { msgsPerOrder: 4.4, deliveryRate: 60 }
@@ -56,6 +57,7 @@ export default function EconomicsPage() {
       )}
       {data && !data.unit && <ErrorBox message="L'API ne renvoie pas encore la rentabilité : déployez la dernière version de l'API." onRetry={load} />}
       {data?.unit && <Body data={data} />}
+      <RevenueStreams days={days} />
     </div>
   )
 }
