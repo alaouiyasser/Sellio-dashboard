@@ -11,12 +11,12 @@ import { billingApi, BillingApiError } from '@/lib/billing-api'
 import { tx, intlLocale } from '@/lib/i18n'
 
 export function planPrice(p: Plan, prices: Prices, loc = intlLocale()): string {
-  if (p === 'site_pct') return tx('{0} par commande livrée', [pctText(prices.siteCommissionRate, loc)])
+  if (p === 'site_pct') return tx('{0} par commande de votre boutique', [pctText(prices.siteCommissionRate, loc)])
   return tx('{0} / mois', [fmtDh(p === 'essentiel' ? prices.plans.essentiel : prices.plans.site_flat, loc)])
 }
 const BLURB: Record<Plan, string> = {
   essentiel: 'Pour votre propre site (Shopify, YouCan, WooCommerce) : confirmation, envoi au transporteur, suivi.',
-  site_pct: 'Votre boutique Sellio, sans abonnement : une petite commission sur chaque commande livrée.',
+  site_pct: 'Votre boutique Sellio, sans abonnement : une petite commission sur chaque commande reçue sur votre boutique.',
   site_flat: 'Votre boutique Sellio à prix fixe chaque mois, sans commission.',
 }
 
