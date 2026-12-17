@@ -65,7 +65,7 @@ export default function AdminBillingQueuePage() {
     if (!target) return
     const m = target === 'site_flat' ? Number(months[s.id] ?? '0') : 0
     if (!Number.isInteger(m) || m < 0 || m > 24) { toast.error('Nombre de mois invalide (0 à 24).'); return }
-    const detail = target === 'site_flat' ? (m > 0 ? `${m} mois payé(s)` : 'sans paiement : délai de grâce, puis blocage') : 'commission sur chaque commande livrée'
+    const detail = target === 'site_flat' ? (m > 0 ? `${m} mois payé(s)` : 'sans paiement : délai de grâce, puis blocage') : 'commission sur chaque commande de sa boutique'
     if (!confirm(`Passer « ${tenantName(s)} » d’Essentiel à ${PLAN_LABEL[target]} dès aujourd’hui (${detail}) ? Les jours d’Essentiel payés ne sont pas remboursés.`)) return
     run(s.id, () => adminBillingApi.approveUpgrade(s.id, m), `« ${tenantName(s)} » passe en ${PLAN_LABEL[target]}`)
   }

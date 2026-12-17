@@ -140,7 +140,7 @@ function billingKeys() {
 test('profit: real Sellio fees come from the API (ledger for modular orders), not 5 DH × delivered', () => {
   const profit = read('src/app/(dashboard)/profit/page.tsx')
   assert.match(profit, /fees: p\.fees, ads: p\.ads/)
-  assert.match(profit, /modularRate === null \? expDelivered \* fee : p\.fees \+/)
+  assert.match(profit, /fees: modular \? p\.fees : expDelivered \* fee,/)
 })
 
 test('activation screens: no free deliveries promised and Instagram optional when modular', () => {

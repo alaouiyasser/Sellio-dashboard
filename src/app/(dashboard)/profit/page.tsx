@@ -62,11 +62,11 @@ function deliveryRateOf(p: Pick<ProductProfit, 'deliveredShare' | 'returnedShare
 }
 
 /**
- * fee: the old 5 DH per delivered order. modularRate: with the modular billing, the store commission rate
- * (0 for Essentiel or Site forfait): AI and actions are spent before delivery and are already in p.fees,
- * so only the commission is added for the deliveries still expected.
+ * fee: the old 5 DH per delivered order. modular: with the modular billing every fee (store commission when
+ * the order comes in, AI confirmation, actions) is taken before delivery and is already in p.fees, so the
+ * estimate adds nothing for the deliveries still expected.
  */
-function calc(p: ProductProfit, cost: number | null, ship: number, ret: number, fee: number, assumed: number, modularRate: number | null = null) {
+function calc(p: ProductProfit, cost: number | null, ship: number, ret: number, fee: number, assumed: number, modular = false) {
   const real: Lines = {
     revenue: p.revenue, goods: p.units === 0 ? 0 : cost === null ? null : p.units * cost,
     // Sellio's real fees from the API: 5 DH per delivered order (old billing) or each order's own fees (ledger).
@@ -82,7 +82,7 @@ function calc(p: ProductProfit, cost: number | null, ship: number, ret: number, 
     revenue: expDelivered * perOrderValue,
     goods: cost === null ? (expDelivered ? null : 0) : expDelivered * perOrderUnits * cost,
     shipping: expDelivered * ship, returns: expReturned * ret,
-    fees: modularRate === null ? expDelivered * fee : p.fees + Math.max(0, expDelivered - p.deliveredShare) * perOrderValue * modularRate,
+    fees: modular ? p.fees : expDelivered * fee,
     ads: p.ads,
     delivered: expDelivered, orders: p.orderShare,
   }
@@ -163,8 +163,8 @@ export default function ProfitPage() {
 
   const r = data?.report
   const fee = r?.feePerDelivered ?? 5
-  const { modular, prices } = useBilling()
-  const modularRate = modular ? (modular.subscription?.plan === 'site_pct' ? Number(prices?.siteCommissionRate ?? 0) : 0) : null
+  const { modular } = useBilling()
+  const isModular = !!modular
   const ship = parse(shipping) ?? 0, ret = parse(returns) ?? 0
   const assumedRate = Math.min(100, Math.max(1, parse(assumed) ?? 70)) / 100
   const costOf = (name: string) => {
@@ -172,8 +172,8 @@ export default function ProfitPage() {
     return key === undefined ? null : parse(costs[key] ?? '')
   }
 
-  const rows = useMemo(() => (r?.products ?? []).map((p) => ({ p, ...calc(p, costOf(p.name), ship, ret, fee, assumedRate, modularRate) })),
-    [r, costs, shipping, returns, assumed, modularRate])
+  const rows = useMemo(() => (r?.products ?? []).map((p) => ({ p, ...calc(p, costOf(p.name), ship, ret, fee, assumedRate, isModular) })),
+    [r, costs, shipping, returns, assumed, isModular])
   const product = rows.find((x) => x.p.name === selected) ?? null
   const isStore = selected === STORE || !product
   const view = isStore

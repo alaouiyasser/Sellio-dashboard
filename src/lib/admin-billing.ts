@@ -126,7 +126,7 @@ export interface SettingMeta {
 export const SETTINGS: SettingMeta[] = [
   { key: 'plan_prices_dh', label: 'Prix des abonnements (DH / mois)', type: 'object', help: 'Essentiel et Site forfait. Un changement vaut pour les mois validés ensuite.',
     fields: [{ name: 'essentiel', label: 'Essentiel' }, { name: 'site_flat', label: 'Site forfait' }] },
-  { key: 'site_commission_rate', label: 'Commission Site au pourcentage', type: 'rate', help: 'En %, sur les produits de chaque commande livrée (0,5 = 0,5 %).' },
+  { key: 'site_commission_rate', label: 'Commission Site au pourcentage', type: 'rate', help: 'En %, sur les produits de chaque commande de la boutique Sellio, prise à son arrivée (0,5 = 0,5 %).' },
   { key: 'ai_confirmation_price_dh', label: 'Prix d’une confirmation IA (DH)', type: 'dh', help: 'Pris sur le solde IA pour chaque commande confirmée par l’IA (lien de suivi et numéro du livreur compris).' },
   { key: 'action_price_dh', label: 'Prix d’une action (DH)', type: 'dh', help: 'Une recharge achète montant ÷ prix actions entières.' },
   { key: 'actions_per_carrier_push', label: 'Actions par envoi au transporteur', type: 'int', help: 'La seule chose qui consomme des actions. La lecture des commandes par l’IA est gratuite.' },
