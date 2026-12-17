@@ -10,6 +10,7 @@ import Link from 'next/link'
 import { AtSign, CheckCircle2, Loader2, Store, XCircle } from 'lucide-react'
 import { storeApi, FREE_DELIVERIES_ON_ACTIVATION, PLAN_PRICE_DH, type Activation } from '@/lib/store-api'
 import { tx } from '@/lib/i18n'
+import { useBilling } from '@/components/billing/useBilling'
 import { CopyButton, btn, card, h2, muted } from './ui'
 import RequestSent from './RequestSent'
 import CarrierRequired from './CarrierRequired'
@@ -18,6 +19,8 @@ export default function AccountActivation() {
   const [a, setA] = useState<Activation | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [sending, setSending] = useState(false)
+  // Modular billing: no free deliveries at activation, the plan is chosen after; Instagram is optional.
+  const { modular } = useBilling()
 
   async function request() {
     setSending(true)
@@ -59,7 +62,7 @@ export default function AccountActivation() {
         <p style={muted}>{tx('Tant que votre compte n’est pas activé, les commandes de votre site sont gardées en attente : aucun message WhatsApp n’est envoyé. Elles sont traitées dès l’activation.')}</p>
       </div>
 
-      {pending && a.configured && <RequestSent instagramHandle={a.instagramHandle} />}
+      {pending && a.configured && <RequestSent instagramHandle={a.instagramHandle} optional={!!modular} />}
 
       {rejected && (
         <div style={{ ...card, borderColor: 'var(--destructive)' }}>
@@ -83,10 +86,10 @@ export default function AccountActivation() {
           </div>
           <ol style={{ listStyle: 'decimal', margin: '14px 0 0', paddingInlineStart: 20, fontSize: 13, lineHeight: 1.7, color: 'var(--text)' }}>
             {a.carrierConnected !== undefined && <li>{tx('Connectez votre société de livraison.')}</li>}
-            <li>{tx('Abonnez-vous à @{0} sur Instagram.', [a.instagramHandle])}</li>
+            <li>{modular ? tx('Suivez @{0} sur Instagram (facultatif).', [a.instagramHandle]) : tx('Abonnez-vous à @{0} sur Instagram.', [a.instagramHandle])}</li>
             {!pending && <li>{tx('Cliquez « Demander l’activation ».')}</li>}
           </ol>
-          <p style={{ ...muted, marginTop: 10 }}>{tx('À l’activation : {0} livraisons offertes, puis {1} DH par commande livrée.', [FREE_DELIVERIES_ON_ACTIVATION, PLAN_PRICE_DH])}</p>
+          <p style={{ ...muted, marginTop: 10 }}>{modular ? tx('Après l’activation, vous choisissez votre formule dans « Facturation ».') : tx('À l’activation : {0} livraisons offertes, puis {1} DH par commande livrée.', [FREE_DELIVERIES_ON_ACTIVATION, PLAN_PRICE_DH])}</p>
           <div style={{ display: 'flex', gap: 8, marginTop: 14, flexWrap: 'wrap' }}>
             {a.instagramUrl && (
               <a href={a.instagramUrl} target="_blank" rel="noreferrer" style={{ ...btn('ghost'), textDecoration: 'none' }}>

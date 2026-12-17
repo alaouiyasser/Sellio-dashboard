@@ -2308,5 +2308,13 @@
  "Appeler →": "Llamar →",
  "Comment recharger un solde ?": "¿Cómo recargo un saldo?",
  "Pourquoi une commande attend le solde IA ?": "¿Por qué un pedido espera el saldo IA?",
- "Comment changer de formule ?": "¿Cómo cambio de plan?"
+ "Comment changer de formule ?": "¿Cómo cambio de plan?",
+ "Suivez @{0} sur Instagram (facultatif).": "Siga a @{0} en Instagram (opcional).",
+ "Après l’activation, vous choisissez votre formule dans « Facturation ».": "Tras la activación, elige su plan en «Facturación».",
+ "Vous pouvez aussi suivre @{0} sur Instagram.": "También puede seguir a @{0} en Instagram.",
+ "Appels": "Llamadas",
+ "Frais Sellio sur cette commande": "Comisiones de Sellio en este pedido",
+ "action(s)": "acción(es)",
+ "Reportée": "Aplazada",
+ "Connectez votre société de livraison.": "Conecte su empresa de transporte."
 }

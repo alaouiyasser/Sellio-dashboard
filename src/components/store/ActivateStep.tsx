@@ -8,6 +8,7 @@ import { toast } from 'sonner'
 import { AtSign, CheckCircle2, ExternalLink, Loader2, XCircle } from 'lucide-react'
 import { ownerStoreUrl, storeApi, storeUrl, type Activation, type StoreStatus } from '@/lib/store-api'
 import { tx } from '@/lib/i18n'
+import { useBilling } from '@/components/billing/useBilling'
 import { CopyButton, btn, card, h2, muted } from './ui'
 import RequestSent from './RequestSent'
 import CarrierRequired from './CarrierRequired'
@@ -18,6 +19,8 @@ export default function ActivateStep({ slug, activeProducts, onStatus }: {
   const [a, setA] = useState<Activation | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [sending, setSending] = useState(false)
+  // Modular billing: following Sellio on Instagram is welcome, not required.
+  const { modular } = useBilling()
   const top = useRef<HTMLDivElement>(null)
 
   const load = () => storeApi.activation().then((x) => { setA(x); if (x.status) onStatus(x.status) }).catch((e) => setError((e as Error).message))
@@ -61,7 +64,7 @@ export default function ActivateStep({ slug, activeProducts, onStatus }: {
         </div>
       )}
 
-      {a.status === 'pending' && <RequestSent instagramHandle={a.configured ? a.instagramHandle : null} />}
+      {a.status === 'pending' && <RequestSent instagramHandle={a.configured ? a.instagramHandle : null} optional={!!modular} />}
 
       {rejected && (
         <div style={{ ...card, borderColor: 'var(--destructive)' }}>
@@ -88,7 +91,7 @@ export default function ActivateStep({ slug, activeProducts, onStatus }: {
             </div>
             <ol style={{ listStyle: 'decimal', margin: '14px 0 0', paddingInlineStart: 20,fontSize: 13, lineHeight: 1.7, color: 'var(--text)' }}>
               {a.carrierConnected !== undefined && <li>{tx('Connectez votre société de livraison.')}</li>}
-              <li>{tx('Abonnez-vous à @{0} sur Instagram.', [a.instagramHandle])}</li>
+              <li>{modular ? tx('Suivez @{0} sur Instagram (facultatif).', [a.instagramHandle]) : tx('Abonnez-vous à @{0} sur Instagram.', [a.instagramHandle])}</li>
               {a.status === 'draft' && <li>{tx('Cliquez « Demander l’activation ».')}</li>}
             </ol>
             <div style={{ display: 'flex', gap: 8, marginTop: 14, flexWrap: 'wrap' }}>

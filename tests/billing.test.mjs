@@ -128,11 +128,28 @@ function billingKeys() {
   for (const k of dictValues(read('src/components/billing/AiModeSettings.tsx'), 'MODES')) keys.add(k)
   for (const k of dictValues(read('src/components/billing/AiModeSettings.tsx'), 'SOURCE_NAME')) keys.add(k)
   for (const k of dictValues(read('src/app/(dashboard)/billing/page.tsx'), 'STATE_TEXT')) keys.add(k)
+  for (const k of dictValues(read('src/components/billing/OrderBillingLog.tsx'), 'OUTCOME')) keys.add(k)
+  // activation screens with the modular billing (Instagram optional, plan chosen after)
+  for (const f of ['src/components/store/AccountActivation.tsx', 'src/components/store/ActivateStep.tsx', 'src/components/store/RequestSent.tsx']) for (const k of txLiterals(read(f))) keys.add(k)
   // texts added to existing screens for billing
   for (const k of ['Facturation', 'À appeler', '{0} confirmations IA', '{0} actions', 'Voir la facturation', 'Plus d’actions : recharger',
     'Injoignable', 'Reporter', 'rappel {0}', '{0} appel(s)']) keys.add(k)
   return [...keys]
 }
+
+test('profit: real Sellio fees come from the API (ledger for modular orders), not 5 DH × delivered', () => {
+  const profit = read('src/app/(dashboard)/profit/page.tsx')
+  assert.match(profit, /fees: p\.fees, ads: p\.ads/)
+  assert.match(profit, /modularRate === null \? expDelivered \* fee : p\.fees \+/)
+})
+
+test('activation screens: no free deliveries promised and Instagram optional when modular', () => {
+  const act = read('src/components/store/AccountActivation.tsx')
+  assert.match(act, /modular \? tx\('Après l’activation, vous choisissez votre formule dans « Facturation ».'\)/)
+  for (const f of ['src/components/store/AccountActivation.tsx', 'src/components/store/ActivateStep.tsx'])
+    assert.match(read(f), /modular \? tx\('Suivez @\{0\} sur Instagram \(facultatif\).'/, f)
+  assert.match(read('src/components/store/RequestSent.tsx'), /optional \? tx\('Vous pouvez aussi suivre/)
+})
 
 test('every billing text is translated in en, es and ar with the same placeholders', () => {
   const keys = billingKeys()
