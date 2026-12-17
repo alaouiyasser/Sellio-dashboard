@@ -10,6 +10,7 @@ import {
 } from '@/lib/integrations-api'
 import IntegrationFields from './IntegrationFields'
 import StoreOneClick from './StoreOneClick'
+import StockSyncPanel from './StockSyncPanel'
 import { toast } from 'sonner'
 import { sellioTrackLead } from '@/lib/sellio-pixel'
 import { GATE_OK_KEY } from '@/lib/onboarding-gate-api'
@@ -474,6 +475,9 @@ function ConnectedSection({ icon: Icon, title, connected, available, single, onA
               </div>
               {item.slug === 'elite' && tenantId && (
                 <EliteWebhookCard tenantId={tenantId} url={item.webhookUrl} onChanged={() => onReload?.()} />
+              )}
+              {(item.slug === 'shopify' || item.slug === 'youcan') && tenantId && !disabled && (
+                <StockSyncPanel tenantId={tenantId} provider={item.slug} shopDomain={item.connection?.config?.shopDomain} />
               )}
             </div>
           )
