@@ -9,6 +9,10 @@ import { useParams, useRouter } from 'next/navigation'
 import { useIsMobile } from '@/hooks/useIsMobile'
 import { API_BASE } from '@/lib/auth-client'
 import ShipPanel from '@/components/orders/ShipPanel'
+import ManualConfirm from '@/components/billing/ManualConfirm'
+import TrackingShare from '@/components/billing/TrackingShare'
+import { useBilling } from '@/components/billing/useBilling'
+import { canDecide } from '@/lib/billing'
 import CarrierInfo from '@/components/orders/CarrierInfo'
 import ChangeRequestPanel from '@/components/orders/ChangeRequestPanel'
 import { AWAITING_MERCHANT_CHANGE, SOURCE_LABEL } from '@/lib/order-change-api'
@@ -24,10 +28,16 @@ import { couponsApi } from '@/lib/coupons-api'
 import type { OrderCoupon } from '@/lib/coupons'
 import { fmtDateTime } from '@/lib/tz'
 const OLIVE = 'var(--brand)'
+/** Confirmed and later: the customer can follow the parcel. */
+const TRACKING_SHARE_STATUSES = ['confirmed', 'in_delivery', 'awaiting_delivery_check', 'needs_merchant_confirm', 'delivery_issue', 'delivered']
 
 const STATUS_CONFIG: Record<string, { label: string; color: string; bg: string }> = {
   confirmed: { label: 'Confirmée',   color: 'var(--success)',     bg: 'color-mix(in srgb, var(--success) 15%, transparent)' },
   pending:   { label: 'En attente',  color: 'var(--warning)',     bg: 'color-mix(in srgb, var(--warning) 15%, transparent)' },
+  awaiting_manual_confirm: { label: 'À confirmer', color: 'var(--warning)', bg: 'color-mix(in srgb, var(--warning) 15%, transparent)' },
+  unreachable: { label: 'Injoignable', color: 'var(--destructive)', bg: 'color-mix(in srgb, var(--destructive) 12%, transparent)' },
+  postponed: { label: 'Reporté', color: '#6366F1', bg: 'rgba(99,102,241,0.12)' },
+  awaiting_ai_balance: { label: 'En attente — solde IA', color: 'var(--warning)', bg: 'color-mix(in srgb, var(--warning) 15%, transparent)' },
   canceled:  { label: 'Annulée',     color: 'var(--destructive)', bg: 'color-mix(in srgb, var(--destructive) 15%, transparent)' },
   cancelled: { label: 'Annulée',     color: 'var(--destructive)', bg: 'color-mix(in srgb, var(--destructive) 15%, transparent)' },
   delivered: { label: 'Livrée',      color: 'var(--brand)',       bg: 'color-mix(in srgb, var(--brand) 15%, transparent)' },
@@ -109,6 +119,7 @@ export default function OrderDetailPage() {
   const [loading, setLoading] = useState(true)
   const [actionLoading, setActionLoading] = useState<string | null>(null)
   const [tenantId, setTenantId] = useState<string | null>(null)
+  const { modular } = useBilling()
 
   // Only for « À valider » (J+7, customer never answered the J+4 question): the merchant settles it,
   // which charges (Livré) or refunds (Retourné). Every other status is driven by the carrier API or the J+4 flow.
@@ -190,6 +201,10 @@ export default function OrderDetailPage() {
         <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : '1fr 320px', gap: 20, alignItems: 'start' }}>
 
           <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+
+            {tenantId && modular && canDecide(order.status) && order.source !== 'test' && (
+              <ManualConfirm tenantId={tenantId} order={order} onDone={fetchOrder} />
+            )}
 
             {tenantId && order.status === AWAITING_MERCHANT_CHANGE && (
               <ChangeRequestPanel key={order.pending_modification?.requestedAt ?? order.id} tenantId={tenantId} order={order} items={items} onDecided={fetchOrder} />
@@ -304,6 +319,14 @@ export default function OrderDetailPage() {
           <div style={{ background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 16, padding: '24px 20px', position: 'sticky', top: 0 }}>
             {tenantId && SHIPPABLE_STATUSES.includes(order.status) && !order.delivery_tracking_code && !order.carrier_code_pending && (
               <ShipPanel tenantId={tenantId} order={order} onShipped={fetchOrder} />
+            )}
+
+            {/* Modular billing: Sellio's number writes only to AI-confirmed orders' customers; the merchant sends the others the link. */}
+            {tenantId && modular && order.confirm_channel !== 'ai' && TRACKING_SHARE_STATUSES.includes(order.status) && (
+              <div style={{ marginBottom: 20 }}>
+                <div style={{ fontSize: 13, fontWeight: 700, marginBottom: 8 }}>{tx('Lien de suivi pour le client')}</div>
+                <TrackingShare tenantId={tenantId} orderId={order.id} />
+              </div>
             )}
 
             {order.delivery_conflict && (

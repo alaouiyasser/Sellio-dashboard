@@ -9,7 +9,7 @@ export const ASSISTANT_PAGES = [
   'dashboard', 'orders', 'order', 'logs', 'stock', 'returns',
   'store', 'offers', 'coupons', 'avis',
   'analytics', 'profit', 'cash', 'forecast', 'ai-coach',
-  'integrations', 'livraison', 'blacklist', 'credits', 'settings',
+  'integrations', 'livraison', 'blacklist', 'credits', 'settings', 'billing',
 ] as const
 export type AssistantPage = (typeof ASSISTANT_PAGES)[number]
 
@@ -44,6 +44,7 @@ export const SUGGESTIONS: Record<AssistantPage, readonly [string, string, string
   blacklist: ['Comment bloquer un client ?', 'Que se passe-t-il pour ses commandes ?', 'Comment débloquer un numéro ?'],
   credits: ['Pourquoi 5 DH ont été pris ?', 'Comment recharger ?', 'Combien de livraisons il me reste ?'],
   settings: ['Comment activer les notifications ?', 'Comment changer la langue ?', 'Comment passer en mode sombre ?'],
+  billing: ['Comment recharger un solde ?', 'Pourquoi une commande attend le solde IA ?', 'Comment changer de formule ?'],
 }
 export const DEFAULT_SUGGESTIONS = SUGGESTIONS.dashboard
 

@@ -19,6 +19,8 @@ import { presetPeriod, ordersInPeriod, spanDays, type Period } from '@/lib/perio
 import { tx, intlLocale } from '@/lib/i18n'
 import { PLAN_LABEL, PLAN_PRICE_DH, parsePlan, type Plan } from '@/lib/store-api'
 import { fmtDate, maParts, maMidnight } from '@/lib/tz'
+import { useBilling } from '@/components/billing/useBilling'
+import { PLAN_NAME } from '@/lib/billing'
 
 const OLIVE = 'var(--brand)'
 const COLORS = ['var(--success)', 'var(--destructive)', 'var(--warning)', 'var(--brand)']
@@ -33,6 +35,7 @@ export default function OverviewPage() {
   const [orders, setOrders] = useState<any[]>([])
   const [companyName, setCompanyName] = useState('')
   const [plan, setPlan] = useState<Plan | null>(null)
+  const { state: billing, modular } = useBilling()
 
   // Separate query: an account whose tenants.plan column is missing still loads the page.
   useEffect(() => {
@@ -123,7 +126,19 @@ export default function OverviewPage() {
 
         <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 10, marginBottom: 16 }}>
           <PeriodFilter value={period} onChange={setPeriod} />
-          {plan && (
+          {modular && (
+            <a href="/billing" style={{
+              display: 'inline-flex', alignItems: 'center', padding: '7px 12px', borderRadius: 999, textDecoration: 'none',
+              border: '1px solid color-mix(in srgb, var(--brand) 30%, var(--border))', background: 'color-mix(in srgb, var(--brand) 6%, var(--card))',
+              fontSize: 12.5, color: 'var(--text)',
+            }}>
+              <span>
+                {modular.subscription && <strong style={{ color: 'var(--brand)' }}>{tx(PLAN_NAME[modular.subscription.plan])} · </strong>}
+                {tx('{0} confirmations IA', [modular.wallets.aiConfirmationsLeft])} · {tx('{0} actions', [modular.wallets.actions.toLocaleString(intlLocale())])}
+              </span>
+            </a>
+          )}
+          {plan && billing?.model === 'legacy' && (
             <a href={plan === 'demarrage' ? '/store' : '/credits'} style={{
               display: 'inline-flex', alignItems: 'center', padding: '7px 12px', borderRadius: 999, textDecoration: 'none',
               border: '1px solid color-mix(in srgb, var(--brand) 30%, var(--border))', background: 'color-mix(in srgb, var(--brand) 6%, var(--card))',

@@ -13,12 +13,12 @@ const locales = ['en', 'ar', 'es'].map((l) => [l, JSON.parse(read(`../messages/u
 
 test('same page list as the API guide (Sellio apps/api/src/modules/assistant/guide.ts GUIDE_PAGES)', () => {
   assert.deepEqual([...A.ASSISTANT_PAGES], ['dashboard', 'orders', 'order', 'logs', 'stock', 'returns', 'store', 'offers', 'coupons', 'avis',
-    'analytics', 'profit', 'cash', 'forecast', 'ai-coach', 'integrations', 'livraison', 'blacklist', 'credits', 'settings'])
+    'analytics', 'profit', 'cash', 'forecast', 'ai-coach', 'integrations', 'livraison', 'blacklist', 'credits', 'settings', 'billing'])
 })
 
 test('every menu page has its guide and its questions', () => {
   const hrefs = [...shell.slice(shell.indexOf('const groups'), shell.indexOf('\n  ]\n', shell.indexOf('const groups'))).matchAll(/href: '([^']+)'/g)].map((m) => m[1])
-  assert.equal(hrefs.length, 19)
+  assert.equal(hrefs.length, 20) // « Crédits » or « Facturation », one shown
   for (const h of hrefs) {
     const key = A.pageKeyOf(h)
     assert.ok(key, `${h} has no assistant guide: add it to ASSISTANT_PAGES and the API guide`)

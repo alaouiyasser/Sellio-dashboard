@@ -18,8 +18,9 @@ test('groups in order: daily work, Boutique, Chiffres, Réglages', () => {
 
 test('every page appears once and exists', () => {
   const hrefs = [...shell.slice(shell.indexOf('const groups'), shell.indexOf('\n  ]\n', shell.indexOf('const groups'))).matchAll(/href: '([^']+)'/g)].map((m) => m[1])
-  assert.equal(hrefs.length, 19)
-  assert.equal(new Set(hrefs).size, 19)
+  assert.equal(hrefs.length, 20) // « Crédits » (legacy billing) or « Facturation » (modular), one shown
+  assert.equal(new Set(hrefs).size, 20)
+  assert.match(shell, /modular \? \{ href: '\/billing', icon: Wallet, label: tx\('Facturation'\) \} : \{ href: '\/credits'/)
   for (const h of hrefs) assert.ok(existsSync(new URL(`../src/app/(dashboard)${h}/page.tsx`, import.meta.url)), h)
 })
 
