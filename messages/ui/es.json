@@ -2316,5 +2316,16 @@
  "Frais Sellio sur cette commande": "Comisiones de Sellio en este pedido",
  "action(s)": "acción(es)",
  "Reportée": "Aplazada",
- "Connectez votre société de livraison.": "Conecte su empresa de transporte."
+ "Connectez votre société de livraison.": "Conecte su empresa de transporte.",
+ "Synchro du stock": "Sincronización del stock",
+ "Approuvez à nouveau Sellio sur {0} pour l’accès au stock. Ensuite, Sellio met à jour votre stock quand une quantité change, quand une commande est annulée et quand un retour est reçu.": "Vuelva a aprobar Sellio en {0} para el acceso al stock. Después, Sellio actualiza su stock cuando cambia una cantidad, cuando se cancela un pedido y cuando se recibe una devolución.",
+ "Activer la synchro du stock": "Activar la sincronización del stock",
+ "Synchro du stock active": "Sincronización del stock activa",
+ "{0} mise(s) à jour du stock non envoyée(s) ces 30 derniers jours : vérifiez ces articles sur {1}.": "{0} actualización(es) de stock no enviada(s) en los últimos 30 días: revise estos artículos en {1}.",
+ "Contrôle de nuit du {0} : à vérifier sur {1}": "Control nocturno del {0}: revisar en {1}",
+ "Variante {0}": "Variante {0}",
+ "Stock négatif : {0}": "Stock negativo: {0}",
+ "Mise à jour du stock en retard": "Actualización de stock con retraso",
+ "Adresse de la boutique Shopify inconnue : reconnectez-la depuis « Modifier ».": "Dirección de la tienda Shopify desconocida: vuelva a conectarla desde «Modificar».",
+ "Connexion impossible": "No se pudo conectar"
 }
