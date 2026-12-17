@@ -37,6 +37,7 @@ export default function RechargeDialog({ prices, initialKind, kinds = WALLET_KIN
   const gives = kind === 'actions' ? tx('{0} actions', [actionsFor(n, prices.actionPriceDh)])
     : kind === 'ai_confirmation' ? tx('{0} confirmations IA', [confirmationsLeft(n, prices.aiConfirmationPriceDh)])
     : null
+  const ribLink = support ? waLink(support, tx('Bonjour, je veux le RIB de Sellio pour recharger mon solde')) : null
 
   async function send() {
     const err = rechargeError({ kind, amount: n, transferRef: ref }, prices)
@@ -77,7 +78,7 @@ export default function RechargeDialog({ prices, initialKind, kinds = WALLET_KIN
           </div>
           <div style={{ fontSize: 12, padding: 10, borderRadius: 10, background: 'var(--bg)', border: '1px solid var(--border)', marginBottom: 12 }}>
             {tx('Faites un virement au compte de Sellio, puis indiquez sa référence ci-dessous.')}{' '}
-            {support && <a href={waLink(support, tx('Bonjour, je veux le RIB de Sellio pour recharger mon solde'))} target="_blank" rel="noopener noreferrer" style={{ color: 'var(--brand)', fontWeight: 600 }}>{tx('Demander le RIB sur WhatsApp')}</a>}
+            {ribLink && <a href={ribLink} target="_blank" rel="noopener noreferrer" style={{ color: 'var(--brand)', fontWeight: 600 }}>{tx('Demander le RIB sur WhatsApp')}</a>}
           </div>
           <label style={{ fontSize: 12, color: 'var(--text-muted)' }}>{tx('Référence du virement')}</label>
           <input value={ref} onChange={(e) => setRef(e.target.value)} maxLength={100} style={{ ...field, marginTop: 4 }} />
