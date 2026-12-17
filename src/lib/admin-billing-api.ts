@@ -1,0 +1,54 @@
+// Founder console → modular billing routes of the Sellio API (/api/admin/billing/*, founder only).
+// The answers are { success, data } or { success: false, error: { code, message } }.
+import { authFetch } from './api-fetch'
+import { API_BASE } from './auth-client'
+import type { BillingOverview, BillingQueue, SettingHistory, SettingRow, TenantBilling, WalletKind, WelcomeOffer } from './admin-billing'
+
+export class AdminBillingError extends Error {
+  constructor(readonly status: number, readonly code: string, message: string) { super(message) }
+}
+
+async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
+  const res = await authFetch(`${API_BASE}/api/admin/billing${path}`, {
+    ...init,
+    headers: init.body ? { 'Content-Type': 'application/json' } : {},
+  })
+  const j = (await res.json().catch(() => ({}))) as any
+  if (!res.ok || j?.success === false) {
+    const e = j?.error
+    throw new AdminBillingError(res.status, String(e?.code ?? res.status), String(typeof e === 'string' ? e : e?.message ?? j?.message ?? `Erreur ${res.status}`))
+  }
+  return (j?.data ?? j) as T
+}
+const post = <T>(path: string, body?: unknown) => call<T>(path, { method: 'POST', ...(body === undefined ? {} : { body: JSON.stringify(body) }) })
+const id = (v: string) => encodeURIComponent(v)
+
+export const adminBillingApi = {
+  queue: () => call<BillingQueue>('/queue'),
+  validateRecharge: (r: string) => post<{ balanceAfter?: number }>(`/recharges/${id(r)}/validate`),
+  rejectRecharge: (r: string) => post<void>(`/recharges/${id(r)}/reject`),
+  activate: (s: string, months: number) => post<{ tenantId: string; periodEnd: string | null }>(`/subscriptions/${id(s)}/activate`, { months }),
+  rejectPayment: (s: string) => post<void>(`/subscriptions/${id(s)}/reject-payment`),
+  approveUpgrade: (s: string, months: number) => post<{ tenantId: string; plan: string; periodEnd: string | null }>(`/subscriptions/${id(s)}/upgrade/approve`, { months }),
+  rejectUpgrade: (s: string) => post<{ tenantId: string }>(`/subscriptions/${id(s)}/upgrade/reject`),
+  adjust: (tenant: string, body: { kind: WalletKind; amount: number; note: string; idem: string }) => post<{ balanceAfter: number }>(`/wallets/${id(tenant)}/adjust`, body),
+  tenant: (tenant: string) => call<TenantBilling>(`/tenants/${id(tenant)}`),
+  offers: () => call<WelcomeOffer[]>('/welcome-offers'),
+  createOffer: (body: Record<string, unknown>) => post<WelcomeOffer>('/welcome-offers', body),
+  updateOffer: (o: string, body: Record<string, unknown>) => call<WelcomeOffer>(`/welcome-offers/${id(o)}`, { method: 'PUT', body: JSON.stringify(body) }),
+  grantOffer: (o: string, tenantId: string) => post<{ grantId: number }>(`/welcome-offers/${id(o)}/grant`, { tenantId }),
+  overview: (from: string, to: string) => call<BillingOverview>(`/overview?from=${id(from)}&to=${id(to)}`),
+  settings: () => call<{ settings: SettingRow[]; history: SettingHistory[] }>('/settings'),
+  setSetting: (key: string, value: unknown, confirm?: string) => call<void>('/settings', { method: 'PUT', body: JSON.stringify({ key, value, ...(confirm ? { confirm } : {}) }) }),
+}
+
+/** The billing switch, read once per console visit; null when the billing tables are not there yet. */
+let flag: Promise<boolean | null> | null = null
+export function modularEnabled(fresh = false): Promise<boolean | null> {
+  if (!flag || fresh) {
+    flag = adminBillingApi.settings()
+      .then((s) => s.settings.find((r) => r.key === 'modular_enabled')?.value === true)
+      .catch(() => { flag = null; return null })
+  }
+  return flag
+}
