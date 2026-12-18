@@ -51,6 +51,10 @@ export const billingApi = {
     call<{ id: string; status: string; units: number | null }>('/api/billing/recharges', {
       method: 'POST', body: JSON.stringify({ kind, amount_dh: amountDh, transfer_ref: transferRef.trim() }),
     }).finally(() => { statePromise = null }),
+  /** The cart: everything paid by ONE bank transfer, declared once with its reference. */
+  transfer: (body: { transfer_ref: string; lines: Array<{ kind: WalletKind; amount_dh: number }>; plan_months: number }) =>
+    call<{ id: string; status: string; total_dh: number | string }>('/api/billing/transfers', { method: 'POST', body: JSON.stringify(body) })
+      .finally(() => { statePromise = null }),
   choosePlan: (plan: Plan, confirm?: string) =>
     call<{ action: string }>('/api/billing/subscription', { method: 'POST', body: JSON.stringify({ plan, ...(confirm && { confirm }) }) })
       .finally(() => { statePromise = null }),

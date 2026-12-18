@@ -95,6 +95,51 @@ export function rechargeError(i: RechargeInput, prices: Prices | null): { msg: s
   return null
 }
 
+// ─── Cart: one transfer pays several things ──────────────────────────────────────────────────────
+
+/** A wallet line (amount typed, '' = not in the cart) and the months of the plan (0 = not in the cart). */
+export interface CartInput { amounts: Partial<Record<WalletKind, string>>; months: number; planPriceDh: number | null; transferRef: string }
+export interface CartLine { kind: WalletKind; amount_dh: number }
+const parseAmount = (v: unknown) => Number(String(v ?? '').trim().replace(',', '.'))
+
+/** The wallet lines in the cart, in the order of WALLET_KINDS (amounts typed, not yet checked). */
+export function cartLines(c: Pick<CartInput, 'amounts'>): CartLine[] {
+  return WALLET_KINDS.filter((k) => c.amounts[k] !== undefined).map((k) => ({ kind: k, amount_dh: parseAmount(c.amounts[k]) }))
+}
+/** The plan's months as one amount (price × months, rounded to the cent). */
+export function cartPlanAmount(c: Pick<CartInput, 'months' | 'planPriceDh'>): number {
+  return c.months > 0 && c.planPriceDh ? Math.round(c.planPriceDh * c.months * 100) / 100 : 0
+}
+/** What the merchant transfers: every line plus the plan, in cents so it adds up exactly. */
+export function cartTotal(c: Pick<CartInput, 'amounts' | 'months' | 'planPriceDh'>): number {
+  const cents = cartLines(c).reduce((s, l) => s + (Number.isFinite(l.amount_dh) && l.amount_dh > 0 ? Math.round(l.amount_dh * 100) : 0), 0)
+  return (cents + Math.round(cartPlanAmount(c) * 100)) / 100
+}
+/** The cart before the payment step (no reference yet): French message (for tx) and values, or null. */
+export function cartItemsError(c: Omit<CartInput, 'transferRef'>, prices: Prices | null): { msg: string; vars?: (string | number)[] } | null {
+  const lines = cartLines(c)
+  if (!lines.length && c.months <= 0) return { msg: 'Ajoutez au moins un élément au panier' }
+  if (!Number.isInteger(c.months) || c.months < 0 || c.months > 12) return { msg: 'Nombre de mois invalide (1 à 12)' }
+  if (c.months > 0 && !c.planPriceDh) return { msg: 'Votre formule n’a pas d’abonnement à payer' }
+  for (const l of lines) {
+    const err = rechargeError({ kind: l.kind, amount: l.amount_dh, transferRef: 'ok-ref' }, prices)
+    if (err) return err
+  }
+  return null
+}
+export function cartError(c: CartInput, prices: Prices | null): { msg: string; vars?: (string | number)[] } | null {
+  const err = cartItemsError(c, prices)
+  if (err) return err
+  const ref = c.transferRef.trim()
+  if (ref.length < 3) return { msg: 'Indiquez la référence du virement' }
+  if (ref.length > 100) return { msg: 'Référence trop longue (100 caractères au plus)' }
+  return null
+}
+/** The body of POST /api/billing/transfers. */
+export function cartPayload(c: CartInput): { transfer_ref: string; lines: CartLine[]; plan_months: number } {
+  return { transfer_ref: c.transferRef.trim(), lines: cartLines(c).map((l) => ({ kind: l.kind, amount_dh: Math.round(l.amount_dh * 100) / 100 })), plan_months: c.months }
+}
+
 // ─── Banner ──────────────────────────────────────────────────────────────────────────────────────
 
 export interface BannerLine { reason: BannerReason; text: string; vars: (string | number)[]; href: string; tone: 'danger' | 'warning' | 'info' }
@@ -106,9 +151,9 @@ export function bannerLines(b: Banner | null | undefined): BannerLine[] {
   for (const r of b.reasons) {
     if (r === 'plan_required') out.push({ reason: r, text: 'Choisissez votre formule pour continuer', vars: [], href: '/billing', tone: 'danger' })
     else if (r === 'plan_pending_activation') out.push({ reason: r, text: 'Formule choisie : en attente d’activation par l’équipe Sellio', vars: [], href: '/billing', tone: 'info' })
-    else if (r === 'subscription_expiring') out.push({ reason: r, text: s.daysLeft === 0 ? 'Votre abonnement se termine aujourd’hui' : 'Votre abonnement expire dans {0} jour(s)', vars: s.daysLeft ? [s.daysLeft] : [], href: '/billing', tone: 'warning' })
-    else if (r === 'subscription_grace') out.push({ reason: r, text: 'Abonnement expiré : renouvelez avant le {0} pour ne pas être bloqué', vars: [s.graceEnd ?? ''], href: '/billing', tone: 'danger' })
-    else if (r === 'subscription_blocked') out.push({ reason: r, text: 'Compte bloqué : renouvelez votre abonnement', vars: [], href: '/billing', tone: 'danger' })
+    else if (r === 'subscription_expiring') out.push({ reason: r, text: s.daysLeft === 0 ? 'Votre abonnement se termine aujourd’hui' : 'Votre abonnement expire dans {0} jour(s)', vars: s.daysLeft ? [s.daysLeft] : [], href: '/billing?pay=plan', tone: 'warning' })
+    else if (r === 'subscription_grace') out.push({ reason: r, text: 'Abonnement expiré : renouvelez avant le {0} pour ne pas être bloqué', vars: [s.graceEnd ?? ''], href: '/billing?pay=plan', tone: 'danger' })
+    else if (r === 'subscription_blocked') out.push({ reason: r, text: 'Compte bloqué : renouvelez votre abonnement', vars: [], href: '/billing?pay=plan', tone: 'danger' })
     else if (r === 'site_commission') out.push({ reason: r, text: '{0} commande(s) du site en attente : rechargez la commission', vars: [b.heldSiteOrders], href: '/billing?recharge=site_commission', tone: 'danger' })
     else if (r === 'ai_balance') out.push({ reason: r, text: '{0} commande(s) en attente — solde IA', vars: [b.aiWaitingOrders], href: '/billing?recharge=ai_confirmation', tone: 'warning' })
     else if (r === 'push_blocked') out.push({ reason: r, text: '{0} envoi(s) bloqué(s) : plus d’actions', vars: [b.pushBlockedOrders], href: '/billing?recharge=actions', tone: 'warning' })
