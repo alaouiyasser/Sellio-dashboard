@@ -7,6 +7,8 @@ import {
 } from 'lucide-react'
 import { adminApi, type MerchantDetail } from '@/lib/admin-api'
 import { ownerStoreUrl } from '@/lib/store-api'
+import { modularEnabled } from '@/lib/admin-billing-api'
+import MerchantBilling from '@/components/admin/billing/MerchantBilling'
 import {
   Card, Kpi, Bar, Badge, PeriodPicker, PageHead, Skeleton, ErrorBox, mad, int, pct, dateFr, ago, th, td, inputStyle, btn,
   FLAG_META, PURPOSE_LABEL, ORDER_STATUS,
@@ -17,6 +19,9 @@ const TX_LABEL: Record<string, string> = { order_delivered: 'Livraison facturée
 export default function AdminMerchantPage() {
   const { id } = useParams<{ id: string }>()
   const [days, setDays] = useState(30)
+  // Modular billing: its card replaces « Ajouter des crédits » (null: billing tables not deployed, legacy).
+  const [modular, setModular] = useState<boolean | null>(null)
+  useEffect(() => { modularEnabled().then(setModular) }, [])
   const [d, setD] = useState<MerchantDetail | null>(null)
   const [error, setError] = useState<string | null>(null)
 
@@ -88,8 +93,10 @@ export default function AdminMerchantPage() {
               )}
             </Card>
 
-            <GrantCredits id={m.id} onDone={load} />
+            {modular !== true && <GrantCredits id={m.id} onDone={load} />}
           </div>
+
+          {modular === true && <MerchantBilling tenantId={m.id} />}
 
           {(d.profile || d.journey) && (
             <div className="admin-grid-2">

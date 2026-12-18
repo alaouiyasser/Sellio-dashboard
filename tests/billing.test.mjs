@@ -34,6 +34,25 @@ test('recharge form: wallet, amount with 2 decimals, minimum, reference', () => 
   assert.equal(B.rechargeError({ ...ok, transferRef: 'x'.repeat(101) }, prices).msg, 'Référence trop longue (100 caractères au plus)')
 })
 
+test('cart: lines in wallet order, plan months priced, one exact total, checks before the payment step and with the reference', () => {
+  const c = { amounts: { actions: '50', ai_confirmation: '60,50' }, months: 2, planPriceDh: 50, transferRef: '' }
+  assert.deepEqual(B.cartLines(c), [{ kind: 'ai_confirmation', amount_dh: 60.5 }, { kind: 'actions', amount_dh: 50 }])
+  assert.equal(B.cartPlanAmount(c), 100)
+  assert.equal(B.cartTotal(c), 210.5)
+  assert.equal(B.cartTotal({ amounts: { actions: '0.1', ai_confirmation: '0.2' }, months: 0, planPriceDh: null }), 0.3)
+  assert.equal(B.cartTotal({ amounts: { actions: 'abc' }, months: 1, planPriceDh: 189 }), 189)
+  assert.equal(B.cartItemsError(c, prices), null)
+  assert.equal(B.cartError(c, prices).msg, 'Indiquez la référence du virement')
+  assert.equal(B.cartError({ ...c, transferRef: 'VIR-1' }, prices), null)
+  assert.equal(B.cartItemsError({ amounts: {}, months: 0, planPriceDh: 50 }, prices).msg, 'Ajoutez au moins un élément au panier')
+  assert.equal(B.cartItemsError({ amounts: {}, months: 13, planPriceDh: 50 }, prices).msg, 'Nombre de mois invalide (1 à 12)')
+  assert.equal(B.cartItemsError({ amounts: {}, months: 1, planPriceDh: null }, prices).msg, 'Votre formule n’a pas d’abonnement à payer')
+  assert.deepEqual(B.cartItemsError({ amounts: { actions: '40' }, months: 0, planPriceDh: null }, prices), { msg: 'Recharge minimum : {0} DH', vars: [50] })
+  assert.equal(B.cartItemsError({ amounts: { actions: '' }, months: 0, planPriceDh: null }, prices).msg, 'Indiquez le montant du virement')
+  assert.deepEqual(B.cartPayload({ ...c, transferRef: ' VIR-1 ' }),
+    { transfer_ref: 'VIR-1', lines: [{ kind: 'ai_confirmation', amount_dh: 60.5 }, { kind: 'actions', amount_dh: 50 }], plan_months: 2 })
+})
+
 test('a site merchant is never offered Essentiel at signup', () => {
   assert.deepEqual(B.plansOffered(false), ['site_pct', 'site_flat'])
   assert.deepEqual(B.plansOffered(true), ['essentiel', 'site_pct', 'site_flat'])
@@ -88,6 +107,7 @@ test('banner: every reason has a line, a link and the right recharge', () => {
   assert.equal(by.site_commission.href, '/billing?recharge=site_commission')
   assert.equal(by.ai_balance.href, '/billing?recharge=ai_confirmation')
   assert.equal(by.push_blocked.href, '/billing?recharge=actions')
+  for (const r of ['subscription_expiring', 'subscription_grace', 'subscription_blocked']) assert.equal(by[r].href, '/billing?pay=plan')
   assert.deepEqual(by.push_blocked.vars, [4])
   assert.equal(by.reconnect_app.href, '/integrations')
   assert.deepEqual(by.subscription_grace.vars, ['2026-12-20'])
@@ -167,3 +187,18 @@ test('every billing text is translated in en, es and ar with the same placeholde
 })
 
 export { billingKeys }
+
+test('bank accounts: RIB digits only, grouped 3-3-16-2 as banks print it; the founder form is checked', () => {
+  const rib = '1'.repeat(24)
+  assert.equal(B.ribDigits(' 111 111 1111111111111111 11 '), rib)
+  assert.equal(B.ribDigits('111-111.1111111111111111.11'), rib)
+  assert.equal(B.fmtRib(rib), '111 111 1111111111111111 11')
+  assert.equal(B.fmtRib('123'), '123')                                             // not 24 digits: shown as typed
+  assert.equal(B.bankAccountsError([]), null)
+  assert.equal(B.bankAccountsError([{ bank: 'A', holder: 'S', rib: B.fmtRib(rib) }]), null)
+  assert.equal(B.bankAccountsError([{ bank: '', holder: 'S', rib }]).msg, 'Compte {0} : nom de la banque requis.')
+  assert.equal(B.bankAccountsError([{ bank: 'A', holder: ' ', rib }]).msg, 'Compte {0} : titulaire requis.')
+  assert.deepEqual(B.bankAccountsError([{ bank: 'A', holder: 'S', rib }, { bank: 'B', holder: 'S', rib: '12' }]), { msg: 'Compte {0} : le RIB doit avoir 24 chiffres.', vars: [2] })
+  const three = [1, 2, 3].map(() => ({ bank: 'A', holder: 'S', rib }))
+  assert.equal(B.bankAccountsError(three).msg, 'Deux comptes au plus.')
+})

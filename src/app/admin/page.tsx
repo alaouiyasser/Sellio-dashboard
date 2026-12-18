@@ -11,6 +11,7 @@ import {
 } from 'lucide-react'
 import { adminApi, type Overview, type MerchantLine } from '@/lib/admin-api'
 import { fmtDate } from '@/lib/tz'
+import RevenueStreams from '@/components/admin/billing/RevenueStreams'
 import {
   Card, Kpi, Bar, Badge, PeriodPicker, PageHead, btn, Skeleton, ErrorBox, mad, int, pct,
   PURPOSE_LABEL, FLAG_META, EXPENSE_LABEL,
@@ -62,6 +63,7 @@ export default function AdminOverviewPage() {
       )}
 
       {data && <Body data={data} merchants={merchants ?? []} series={series} chart={chart} setChart={setChart} />}
+      {data && <RevenueStreams days={days} />}
     </div>
   )
 }

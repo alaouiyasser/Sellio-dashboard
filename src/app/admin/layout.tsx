@@ -3,7 +3,7 @@
 import { Suspense, useEffect, useState } from 'react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { LayoutDashboard, Store, Receipt, ArrowLeft, ShieldCheck, Lock, Menu, X, Sun, Moon, Calculator, Bot, UserCheck, BrainCircuit, Target, Filter, Headset } from 'lucide-react'
+import { LayoutDashboard, Store, Receipt, ArrowLeft, ShieldCheck, Lock, Menu, X, Sun, Moon, Calculator, Bot, UserCheck, BrainCircuit, Target, Filter, Headset, Wallet } from 'lucide-react'
 import { adminApi, AdminError } from '@/lib/admin-api'
 import { useTheme } from '@/components/layout/ThemeProvider'
 import { useIsMobile } from '@/hooks/useIsMobile'
@@ -19,6 +19,7 @@ const NAV = [
   { href: '/admin/funnel', label: 'Funnel /demarrer', icon: Filter },
   { href: '/admin/merchants', label: 'Marchands', icon: Store },
   { href: '/admin/stores', label: 'Liste d’appels', icon: UserCheck },
+  { href: '/admin/billing', label: 'Facturation', icon: Wallet },
   { href: '/admin/reclamations', label: 'Réclamations', icon: Headset },
   { href: '/admin/economics', label: 'Rentabilité', icon: Calculator },
   { href: '/admin/expenses', label: 'Coûts & dépenses', icon: Receipt },
