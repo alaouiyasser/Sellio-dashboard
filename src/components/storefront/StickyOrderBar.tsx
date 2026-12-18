@@ -59,7 +59,7 @@ export default function StickyOrderBar({ l, price, onOrder, disabled, suspended 
       transform: shown ? 'translateY(0)' : 'translateY(110%)', transition: 'transform .2s ease',
     }}>
       <div style={{ flex: 1, minWidth: 0 }}><Price l={l} v={price} size={17} /></div>
-      <button type="button" onClick={onOrder} disabled={disabled} style={btnStyle(l, { flexShrink: 0, padding: '12px 22px', boxShadow: 'none' })}>Commander</button>
+      <button type="button" onClick={onOrder} disabled={disabled} style={btnStyle(l, { flexShrink: 0, padding: '12px 22px', boxShadow: 'none' })}>{l.tr('Commander')}</button>
     </div>
   )
 }

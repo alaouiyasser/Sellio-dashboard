@@ -177,7 +177,7 @@ export default function Lightbox({ images, start, alt, accent, labels = LIGHTBOX
         @media (prefers-reduced-motion: reduce) { .sf-lb, .sf-lb-img { animation: none } .sf-lb button { transition: none } }
       `}</style>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, padding: 'calc(10px + env(safe-area-inset-top)) 12px 10px' }}>
-        <span aria-live="polite" style={{ fontSize: 14, opacity: 0.85, minWidth: 60 }}>{count > 1 ? `${index + 1} / ${count}` : ''}<span style={{ position: 'absolute', width: 1, height: 1, overflow: 'hidden', clip: 'rect(0 0 0 0)' }}>{counter}</span></span>
+        <span aria-live="polite" style={{ fontSize: 14, opacity: 0.85, minWidth: 60 }}>{count > 1 ? <span dir="ltr">{index + 1} / {count}</span> : ''}<span style={{ position: 'absolute', width: 1, height: 1, overflow: 'hidden', clip: 'rect(0 0 0 0)' }}>{counter}</span></span>
         <div style={{ display: 'flex', gap: 8 }}>
           <button type="button" aria-label={zoomed ? labels.zoomOut : labels.zoomIn} style={iconBtn()}
             onClick={() => setView((v) => (v.s > 1.01 ? IDENTITY : zoomAt(v, TAP_SCALE, { x: 0, y: 0 }, size())))}>

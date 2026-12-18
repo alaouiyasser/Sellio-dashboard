@@ -6,10 +6,11 @@
 //   <slug>.sellioagency.store host: buyers never have one), retry with the merchant's token to get
 //   the owner's preview (canViewStore → 'preview'). That request is `no-store`: a preview is never
 //   put in a shared cache, as the API's `private, no-store` asks.
-import { headers } from 'next/headers'
+import { cookies, headers } from 'next/headers'
 import { createServerSupabaseClient } from './supabase-server'
 import { STORE_HOST_HEADER } from './storefront-host'
 import type { ProductPageData, StorePageData } from './storefront'
+import { STORE_LANG_COOKIE, storeLangOf, type StoreLang } from './store-i18n'
 
 const API = (process.env.SELLIO_API_URL || 'https://sellio-production-ccf6.up.railway.app').replace(/\/+$/, '')
 const PUBLIC_MAX_AGE = 60
@@ -19,6 +20,11 @@ export class StorefrontUnavailable extends Error {}
 /** Links of the store pages: "" on <slug>.sellioagency.store, "/storefront/<slug>" on the dashboard host. */
 export async function storeBasePath(slug: string): Promise<string> {
   return (await headers()).get(STORE_HOST_HEADER) ? '' : `/storefront/${slug}`
+}
+
+/** The buyer's store language (sf_lang cookie, set by the store's language switcher); French when absent or unknown. */
+export async function storeLang(): Promise<StoreLang> {
+  try { return storeLangOf((await cookies()).get(STORE_LANG_COOKIE)?.value) } catch { return 'fr' }
 }
 
 async function ownerToken(): Promise<string | null> {

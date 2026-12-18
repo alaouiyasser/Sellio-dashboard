@@ -436,11 +436,12 @@ export function searchCities(cities: ShippingCity[], query: string, limit = 8): 
  * configured no delivery (fee 0, not free) shows no row, never « gratuite ».
  * `cityKnown` false: the fee may depend on the city not chosen yet.
  */
-export function deliveryRow(q: ShippingQuote | null, cityKnown: boolean): { label: string; value: string } | null {
+/** `fee`: the amount when the row shows one (the page formats it in the buyer's language), else null (`value` is a word). */
+export function deliveryRow(q: ShippingQuote | null, cityKnown: boolean): { label: string; value: string; fee: number | null } | null {
   if (!q) return null
-  if (q.includedShipping) return { label: 'Livraison', value: 'Incluse' }
-  if (q.freeShipping) return { label: 'Livraison', value: 'Gratuite' }
-  if (q.shippingFee > 0) return { label: 'Livraison', value: cityKnown ? fmtDh(q.shippingFee) : 'selon votre ville' }
+  if (q.includedShipping) return { label: 'Livraison', value: 'Incluse', fee: null }
+  if (q.freeShipping) return { label: 'Livraison', value: 'Gratuite', fee: null }
+  if (q.shippingFee > 0) return cityKnown ? { label: 'Livraison', value: fmtDh(q.shippingFee), fee: q.shippingFee } : { label: 'Livraison', value: 'selon votre ville', fee: null }
   return null
 }
 

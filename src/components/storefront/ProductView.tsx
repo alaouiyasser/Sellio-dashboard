@@ -8,7 +8,7 @@ import { Banknote, Clock, Expand, RotateCcw, ShoppingBag, Truck, X } from 'lucid
 import { colorOptionOf, galleryFor, isColorOption, swatchColors } from '@/lib/store-colors'
 import { priceView } from '@/lib/store-price'
 import {
-  countdownLeft, deliveryBadge, enabledSections, fmtDh, hasCart, hasDirectOrder, lineTotal, productBlocks, sizeGuideOf, sizeOptions, soldOutSizes, valueAvailable, variantFor, variantLabelOf,
+  countdownLeft, deliveryBadge, enabledSections, hasCart, hasDirectOrder, lineTotal, productBlocks, sizeGuideOf, sizeOptions, soldOutSizes, valueAvailable, variantFor, variantLabelOf,
   ORDER_LIMITS, type PageBlock, type PublicProduct, type PublicStore,
 } from '@/lib/storefront'
 import { addedToast, OrderForm, Qty, useCart } from './cart'
@@ -19,7 +19,8 @@ import { SIZE_GUIDE_SECTION_ID } from '@/lib/store-blocks'
 import { productEvent, track } from '@/lib/meta-pixel'
 import { tiktokProps, ttTrack } from '@/lib/tiktok-pixel'
 import RichDescription from './RichDescription'
-import Lightbox from './Lightbox'
+import Lightbox, { type LightboxLabels } from './Lightbox'
+import { useStoreLang } from './lang'
 import { hoverOrigin } from '@/lib/zoom'
 import { ProductReviews, RatingLine } from './Reviews'
 import type { PublicReview } from '@/lib/store-reviews'
@@ -34,7 +35,8 @@ export default function ProductView({ store, product: p, base, preview, reviews,
   /** « Vous aimerez aussi » (boutique only), from the API; absent = nothing. */
   related?: PublicProduct[]
 }) {
-  const l = lookOf(store, base)
+  const { lang } = useStoreLang()
+  const l = lookOf(store, base, lang)
   const cart = useCart()
   const defs = useMemo(() => (p.option_defs ?? []).filter((d) => d.values.length > 0), [p])
   // Pre-select the only value of an option, and the first in-stock variant's values otherwise.
@@ -84,10 +86,15 @@ export default function ProductView({ store, product: p, base, preview, reviews,
     faq: blocks.includes('faq'),
   })
 
-  const status = !p.variants.length ? 'Ce produit n’est pas disponible pour le moment.'
-    : missing.length ? `Choisissez : ${missing.join(', ').toLowerCase()}`
-      : !variant ? 'Cette combinaison n’est pas disponible.'
-        : soldOut ? 'En rupture de stock' : null
+  const status = !p.variants.length ? l.tr('Ce produit n’est pas disponible pour le moment.')
+    : missing.length ? l.tr('Choisissez : {0}', [missing.join(', ').toLowerCase()])
+      : !variant ? l.tr('Cette combinaison n’est pas disponible.')
+        : soldOut ? l.tr('En rupture de stock') : null
+  // Labels of the full-screen photo viewer, in the buyer's language.
+  const viewerLabels: LightboxLabels = {
+    close: l.tr('Fermer'), prev: l.tr('Photo précédente'), next: l.tr('Photo suivante'), zoomIn: l.tr('Zoomer'), zoomOut: l.tr('Dézoomer'),
+    photo: l.tr('Photo {0} sur {1}'),
+  }
 
   // Meta / TikTok pixels (no-op unless the merchant's pixels are loaded on this page): one ViewContent per product shown.
   useEffect(() => {
@@ -103,7 +110,7 @@ export default function ProductView({ store, product: p, base, preview, reviews,
       unitPrice: variant.price, image: variant.imageUrl ?? p.images?.[0] ?? null, quantity: qty, offers: p.bundle_offers ?? [],
     })
     if (ok && openCart) cart.setOpen(true)
-    else addedToast(ok, p.name, () => cart.setOpen(true))
+    else addedToast(l, ok, p.name, () => cart.setOpen(true))
     if (ok) {
       const params = { ...productEvent([p.id], lineTotal(variant.price, qty, p.bundle_offers), qty), content_name: p.name }
       track('AddToCart', params)
@@ -123,7 +130,7 @@ export default function ProductView({ store, product: p, base, preview, reviews,
       {images.length > 1 && (
         <div style={{ display: 'flex', gap: 8, marginTop: 10, overflowX: 'auto' }}>
           {images.map((u, i) => (
-            <button key={u} type="button" onClick={() => setPicked(u)} aria-label={`Photo ${i + 1}`} aria-pressed={u === mainImage}
+            <button key={u} type="button" onClick={() => setPicked(u)} aria-label={l.tr('Photo {0}', [i + 1])} aria-pressed={u === mainImage}
               style={{ width: 68, flexShrink: 0, padding: 0, border: 'none', background: 'none', cursor: 'pointer', borderRadius: l.t.imgRadius, outline: u === mainImage ? `2px solid ${l.s.accentUi}` : 'none', outlineOffset: 2 }}>
               <Img l={l} src={u} photo="thumb" />
             </button>
@@ -160,9 +167,9 @@ export default function ProductView({ store, product: p, base, preview, reviews,
                 const sw = color ? swatchColors(d, v) : null
                 return (
                   <button key={v} type="button" aria-pressed={sel} onClick={() => { setChosen((x) => ({ ...x, [d.name]: v })); setPicked(null); if (color) setColorPicked(true) }}
-                    title={avail ? v : `${v} (épuisé)`}
+                    title={avail ? v : l.tr('{0} (épuisé)', [v])}
                     style={{
-                      font: 'inherit', fontSize: 14, cursor: 'pointer', padding: color ? '6px 12px 6px 6px' : '8px 14px', display: 'inline-flex', alignItems: 'center', gap: 8,
+                      font: 'inherit', fontSize: 14, cursor: 'pointer', paddingBlock: color ? 6 : 8, paddingInlineStart: color ? 6 : 14, paddingInlineEnd: color ? 12 : 14, display: 'inline-flex', alignItems: 'center', gap: 8,
                       borderRadius: l.theme === 'elegance' ? 0 : Math.max(l.t.radius, 6), background: sel ? l.s.fill : 'transparent', color: sel ? l.s.onFill : 'inherit',
                       border: `1.5px solid ${sel ? l.s.fill : `${l.s.text}33`}`, opacity: avail ? 1 : 0.45, textDecoration: avail ? 'none' : 'line-through',
                     }}>
@@ -176,18 +183,18 @@ export default function ProductView({ store, product: p, base, preview, reviews,
       })}
       {(p.bundle_offers?.length ?? 0) > 0 && (
         <fieldset style={{ border: 'none', padding: 0, margin: 0 }}>
-          <legend style={{ fontWeight: 700, fontSize: 14, marginBottom: 8 }}>Offres</legend>
+          <legend style={{ fontWeight: 700, fontSize: 14, marginBottom: 8 }}>{l.tr('Offres')}</legend>
           <div style={{ display: 'grid', gap: 8 }}>
             {[(p.bundle_offers ?? []).find((o) => o.qty === 1) ?? { qty: 1, price: unit }, ...(p.bundle_offers ?? []).filter((o) => o.qty > 1)].map((o) => {
               const sel = qty === o.qty
               const save = Math.round((unit * o.qty - o.price) * 100) / 100
               return (
                 <button key={o.qty} type="button" aria-pressed={sel} onClick={() => setQty(o.qty)} style={{
-                  font: 'inherit', cursor: 'pointer', textAlign: 'left', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, padding: '12px 14px',
+                  font: 'inherit', cursor: 'pointer', textAlign: 'start', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, padding: '12px 14px',
                   borderRadius: Math.max(l.t.radius, 6), border: `2px solid ${sel ? l.s.accentUi : `${l.s.text}22`}`, background: sel ? l.c.secondary : 'transparent', color: sel ? l.s.textOnSecondary : 'inherit',
                 }}>
-                  <span><strong>{o.qty === 1 ? '1 pièce' : `${o.qty} pièces`}</strong>{o.qty > 1 && save > 0 && <span style={{ marginInlineStart: 8, fontSize: 13, color: sel ? l.s.accentOnSecondary : 'inherit', fontWeight: 700 }}>−{fmtDh(save)}</span>}</span>
-                  <strong>{fmtDh(o.price)}</strong>
+                  <span><strong>{l.tn('{0} pièces', o.qty)}</strong>{o.qty > 1 && save > 0 && <span style={{ marginInlineStart: 8, fontSize: 13, color: sel ? l.s.accentOnSecondary : 'inherit', fontWeight: 700 }}>−{l.money(save)}</span>}</span>
+                  <strong>{l.money(o.price)}</strong>
                 </button>
               )
             })}
@@ -195,9 +202,9 @@ export default function ProductView({ store, product: p, base, preview, reviews,
         </fieldset>
       )}
       <div style={{ display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap' }}>
-        <span style={{ fontWeight: 700, fontSize: 14 }}>Quantité</span>
+        <span style={{ fontWeight: 700, fontSize: 14 }}>{l.tr('Quantité')}</span>
         <Qty l={l} value={qty} onChange={(q) => setQty(Math.max(1, Math.min(ORDER_LIMITS.quantity, q)))} />
-        <span style={{ marginInlineStart: 'auto', fontWeight: 800, fontSize: 18 }}>{fmtDh(total)}</span>
+        <span style={{ marginInlineStart: 'auto', fontWeight: 800, fontSize: 18 }}>{l.money(total)}</span>
       </div>
       {status && <div role="status" style={{ fontSize: 14, fontWeight: 600, color: soldOut || !p.variants.length ? '#dc2626' : 'inherit', opacity: soldOut ? 1 : 0.8 }}>{status}</div>}
     </div>
@@ -206,19 +213,19 @@ export default function ProductView({ store, product: p, base, preview, reviews,
   // Boutique: « Commander maintenant » is the main button; the cart stays one tap away (outlined).
   const cartButton = withCart && (
     <button type="button" {...(!landing && { [CTA_ATTR]: '' })} onClick={() => addToCart()} disabled={!canBuy} style={ghostBtnStyle(l, { width: '100%' })}>
-      <ShoppingBag size={18} /> Ajouter au panier
+      <ShoppingBag size={18} /> {l.tr('Ajouter au panier')}
     </button>
   )
   const buyNowButton = (
     <button type="button" {...{ [CTA_ATTR]: '' }} onClick={openBuyNow} disabled={!canBuy} aria-expanded={buyNow.open && canBuy} aria-controls="acheter" style={btnStyle(l, { width: '100%' })}>
-      <Banknote size={18} /> Commander maintenant
+      <Banknote size={18} /> {l.tr('Commander maintenant')}
     </button>
   )
   const buyNowForm = buyNow.open && canBuy && (
     <div id="acheter" style={{ padding: 16, borderRadius: Math.max(l.t.radius, 6), background: l.c.secondary, color: l.s.textOnSecondary, scrollMarginTop: 90 }}>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, marginBottom: 12 }}>
-        <strong style={{ fontSize: 16 }}>Commander — paiement à la livraison</strong>
-        <button type="button" onClick={() => setBuyNow((b) => ({ ...b, open: false }))} aria-label="Fermer le formulaire"
+        <strong style={{ fontSize: 16 }}>{l.tr('Commander — paiement à la livraison')}</strong>
+        <button type="button" onClick={() => setBuyNow((b) => ({ ...b, open: false }))} aria-label={l.tr('Fermer le formulaire')}
           style={{ background: 'none', border: 'none', color: 'inherit', cursor: 'pointer', display: 'grid', placeItems: 'center', padding: 4 }}><X size={18} /></button>
       </div>
       <OrderForm l={l} preview={preview} lines={[{ variantId: variant!.id, quantity: qty }]} total={total} contentIds={[p.id]}
@@ -243,9 +250,9 @@ export default function ProductView({ store, product: p, base, preview, reviews,
                 <div>{title}</div>
                 {!landing && chooser}
                 {!landing && <div style={{ display: 'grid', gap: 10 }}>{buyNowButton}{cartButton}{buyNowForm}<BuyBoxTrust l={l} lines={trustLines} /></div>}
-                {landing && <a href="#commander" {...{ [CTA_ATTR]: '' }} style={btnStyle(l, { width: '100%' })}>Commander — paiement à la livraison</a>}
+                {landing && <a href="#commander" {...{ [CTA_ATTR]: '' }} style={btnStyle(l, { width: '100%' })}>{l.tr('Commander — paiement à la livraison')}</a>}
                 {description}
-                {p.reference && <div style={{ fontSize: 13, opacity: 0.6 }}>Réf. {p.reference}</div>}
+                {p.reference && <div style={{ fontSize: 13, opacity: 0.6 }}>{l.tr('Réf. {0}', [p.reference])}</div>}
               </div>
             </div>
           </Block>
@@ -257,7 +264,7 @@ export default function ProductView({ store, product: p, base, preview, reviews,
       }
       case 'order':
         return (
-          <Block key={b} l={l} id="commander" tinted narrow title="Commander">
+          <Block key={b} l={l} id="commander" tinted narrow title={l.tr('Commander')}>
             {landing && on.has('hero') && description && <div style={{ marginBottom: 20 }}>{description}</div>}
             <div style={{ display: 'grid', gap: 18 }}>
               {chooser}
@@ -280,7 +287,7 @@ export default function ProductView({ store, product: p, base, preview, reviews,
       case 'delivery': return <Delivery key={b} l={l} />
       case 'trust': return <Trust key={b} l={l} />
       case 'faq': return <Faq key={b} l={l} />
-      case 'related': return <ProductRow key={b} l={l} id="similaires" title="Vous aimerez aussi" products={related ?? []} />
+      case 'related': return <ProductRow key={b} l={l} id="similaires" title={l.tr('Vous aimerez aussi')} products={related ?? []} />
       case 'footer': return <Footer key={b} l={l} />
       default: return null
     }
@@ -297,7 +304,7 @@ export default function ProductView({ store, product: p, base, preview, reviews,
   return (
     <>
       {blocks.map(render)}
-      {viewer && <Lightbox images={viewer.list} start={viewer.at} alt={p.name} accent={l.s.accentUi} onClose={() => setViewer(null)} />}
+      {viewer && <Lightbox images={viewer.list} start={viewer.at} alt={p.name} accent={l.s.accentUi} labels={viewerLabels} dir={l.dir} onClose={() => setViewer(null)} />}
       <StickyOrderBar l={l} price={priceView(p, variant?.price)} onOrder={orderFromBar} disabled={barDisabled} suspended={!!cart?.open || (!landing && buyNow.open)} />
     </>
   )
@@ -311,7 +318,7 @@ function ZoomPhoto({ l, src, alt, onOpen }: { l: Look; src: string | null; alt: 
   const box = useRef<HTMLButtonElement>(null)
   if (!src) return <Img l={l} src={src} photo="main" alt={alt} />
   return (
-    <button ref={box} type="button" className="sf-zoom" aria-label={`Agrandir la photo : ${alt}`} aria-haspopup="dialog" onClick={onOpen}
+    <button ref={box} type="button" className="sf-zoom" aria-label={l.tr('Agrandir la photo : {0}', [alt])} aria-haspopup="dialog" onClick={onOpen}
       style={{ borderRadius: l.t.imgRadius }}
       onMouseMove={(e) => box.current?.style.setProperty('--sf-zo', hoverOrigin(e.clientX, e.clientY, e.currentTarget.getBoundingClientRect()))}>
       <Img l={l} src={src} photo="main" alt={alt} />
@@ -329,7 +336,7 @@ function LandingHero({ l, p, chosenPrice, image, hasReviews, onZoom }: { l: Look
     <section id="produit" style={{ background: bg, color: fg }}>
       <div className="sf-wrap sf-product" style={{ padding: t.heroPad, alignItems: 'center' }}>
         <ZoomPhoto l={l} src={image} alt={p.name} onOpen={onZoom} />
-        <div style={{ textAlign: theme === 'essentiel' ? 'left' : 'center' }}>
+        <div style={{ textAlign: theme === 'essentiel' ? 'start' : 'center' }}>
           <h1 style={{
             fontSize: `clamp(${Math.round(t.h1 * 0.7)}px, 5vw, ${t.h1}px)`, fontWeight: theme === 'elegance' ? 400 : 900, lineHeight: 1.1, margin: '0 0 14px',
             fontStyle: theme === 'elegance' ? 'italic' : 'normal', textTransform: theme === 'impact' ? 'uppercase' : 'none',
@@ -338,7 +345,7 @@ function LandingHero({ l, p, chosenPrice, image, hasReviews, onZoom }: { l: Look
           <div style={{ marginBottom: 12 }}><Price l={l} v={priceView(p, chosenPrice)} size={26} fg={fg} /></div>
           <DeliveryBadge l={l} p={p} color={fg} />
           <div style={{ marginBottom: 20 }}><Countdown l={l} endsAt={p.countdown_ends_at} color={fg} /></div>
-          <a href="#commander" {...{ [CTA_ATTR]: '' }} style={btnStyle(l)}>Commander — paiement à la livraison</a>
+          <a href="#commander" {...{ [CTA_ATTR]: '' }} style={btnStyle(l)}>{l.tr('Commander — paiement à la livraison')}</a>
         </div>
       </div>
     </section>
@@ -348,6 +355,8 @@ function LandingHero({ l, p, chosenPrice, image, hasReviews, onZoom }: { l: Look
 /** Short true lines under the order buttons (lib/store-buybox.ts); a link goes to where the page has the full text. */
 function BuyBoxTrust({ l, lines }: { l: Look; lines: BuyBoxLine[] }) {
   const icon = { cod: Banknote, delivery: Truck, returns: RotateCcw }
+  // Ours (cash on delivery, « see the conditions ») in the buyer's language; the merchant's own first lines as written.
+  const lineText = (x: BuyBoxLine) => (x.kind === 'cod' || (x.kind === 'returns' && x.href) ? l.tr(x.text) : x.text)
   return (
     <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'grid', gap: 7, fontSize: 13.5 }}>
       {lines.map((x) => {
@@ -355,7 +364,7 @@ function BuyBoxTrust({ l, lines }: { l: Look; lines: BuyBoxLine[] }) {
         return (
           <li key={x.kind} style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
             <Icon size={16} strokeWidth={1.8} style={{ flexShrink: 0, color: l.s.accent }} aria-hidden />
-            {x.href ? <a href={x.href} style={{ color: 'inherit', textDecoration: 'underline', textUnderlineOffset: 3 }}>{x.text}</a> : <span>{x.text}</span>}
+            {x.href ? <a href={x.href} style={{ color: 'inherit', textDecoration: 'underline', textUnderlineOffset: 3 }}>{lineText(x)}</a> : <span>{lineText(x)}</span>}
           </li>
         )
       })}
@@ -365,8 +374,9 @@ function BuyBoxTrust({ l, lines }: { l: Look; lines: BuyBoxLine[] }) {
 
 /** « Livraison gratuite » / « Livraison incluse » under the price, when the product has it (never a fee: it depends on the city). */
 function DeliveryBadge({ l, p, color }: { l: Look; p: PublicProduct; color?: string }) {
-  const text = deliveryBadge(p)
-  if (!text) return null
+  const badge = deliveryBadge(p)
+  if (!badge) return null
+  const text = l.tr(badge)
   return (
     <div style={{ margin: '-6px 0 12px' }}>
       <span style={{ display: 'inline-flex', alignItems: 'center', gap: 7, fontWeight: 600, fontSize: 14, color: color ?? l.s.accent }}><Truck size={16} /> {text}</span>
@@ -392,7 +402,7 @@ function Countdown({ l, endsAt, color }: { l: Look; endsAt: string | null; color
   const pad = (n: number) => String(n).padStart(2, '0')
   return (
     <div style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontWeight: 700, fontSize: 15, color: color ?? l.s.accent }}>
-      <Clock size={17} /> Offre valable encore {d > 0 ? `${d} j ` : ''}{pad(h)}:{pad(m)}:{pad(sec)}
+      <Clock size={17} /> {l.tr('Offre valable encore {0}', [`${d > 0 ? `${l.tn('{0} j', d)} ` : ''}${pad(h)}:${pad(m)}:${pad(sec)}`])}
     </div>
   )
 }

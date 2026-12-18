@@ -5,11 +5,14 @@
 import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
 import ThankYou from '@/components/storefront/ThankYou'
-import { loadStorePage, storeBasePath } from '@/lib/storefront-server'
+import { loadStorePage, storeBasePath, storeLang } from '@/lib/storefront-server'
+import { st } from '@/lib/store-i18n'
 
-export const metadata: Metadata = {
-  title: 'Merci pour votre commande',
-  robots: { index: false, follow: false },
+export async function generateMetadata(): Promise<Metadata> {
+  return {
+    title: st(await storeLang(), 'Merci pour votre commande'),
+    robots: { index: false, follow: false },
+  }
 }
 
 export default async function ThankYouPage({ params }: { params: Promise<{ slug: string }> }) {

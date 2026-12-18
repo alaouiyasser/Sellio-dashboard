@@ -4,14 +4,15 @@
 import { useSyncExternalStore } from 'react'
 import Link from 'next/link'
 import { CircleCheck } from 'lucide-react'
-import { enabledSections, fmtDh, type PublicStore } from '@/lib/storefront'
+import { enabledSections, type PublicStore } from '@/lib/storefront'
 import { parseSummary, summaryKey } from '@/lib/store-extras'
 import { Block, Footer, Img, btnStyle, homeHref, lookOf } from './kit'
+import { useStoreLang } from './lang'
 
 const noSubscribe = () => () => {}
 
 export default function ThankYou({ store, base }: { store: PublicStore; base: string }) {
-  const l = lookOf(store, base)
+  const l = lookOf(store, base, useStoreLang().lang)
   // The saved text (a string, stable between renders); null on the server and when nothing is saved.
   const raw = useSyncExternalStore(noSubscribe, () => { try { return sessionStorage.getItem(summaryKey(store.slug)) } catch { return null } }, () => null)
   const summary = parseSummary(raw, store.slug)
@@ -23,11 +24,11 @@ export default function ThankYou({ store, base }: { store: PublicStore; base: st
       <Block l={l} narrow>
         <div role="status" style={{ textAlign: 'center', padding: '8px 0 4px', lineHeight: 1.6 }}>
           <CircleCheck size={44} style={{ color: s.accentUi, margin: '0 auto 10px', display: 'block' }} />
-          <h1 style={{ fontSize: 26, fontWeight: 800, margin: '0 0 6px' }}>{summary ? 'Commande reçue, merci !' : 'Merci !'}</h1>
+          <h1 style={{ fontSize: 26, fontWeight: 800, margin: '0 0 6px' }}>{summary ? l.tr('Commande reçue, merci !') : l.tr('Merci !')}</h1>
           <p style={{ margin: 0, opacity: 0.8 }}>
             {summary
-              ? 'Nous vous écrivons sur WhatsApp pour confirmer votre commande.'
-              : 'Si vous venez de commander, nous vous écrivons sur WhatsApp pour confirmer votre commande.'}
+              ? l.tr('Nous vous écrivons sur WhatsApp pour confirmer votre commande.')
+              : l.tr('Si vous venez de commander, nous vous écrivons sur WhatsApp pour confirmer votre commande.')}
           </p>
         </div>
 
@@ -38,22 +39,22 @@ export default function ThankYou({ store, base }: { store: PublicStore; base: st
                 <div style={{ width: 56, flexShrink: 0 }}><Img l={l} src={x.image} photo="thumb" /></div>
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <div style={{ fontWeight: 600, overflowWrap: 'anywhere' }}>{x.name}</div>
-                  <div style={{ fontSize: 13, opacity: 0.75 }}>{[x.variant, `Quantité : ${x.quantity}`].filter(Boolean).join(' · ')}</div>
+                  <div style={{ fontSize: 13, opacity: 0.75 }}>{[x.variant, l.tr('Quantité : {0}', [x.quantity])].filter(Boolean).join(' · ')}</div>
                 </div>
-                <strong style={{ flexShrink: 0 }}>{fmtDh(x.total)}</strong>
+                <strong style={{ flexShrink: 0 }}>{l.money(x.total)}</strong>
               </div>
             ))}
             <dl style={{ margin: '12px 0 0', display: 'grid', gap: 4, fontSize: 14 }}>
-              {summary.subtotal !== null && <div style={row}><dt>Sous-total</dt><dd style={{ margin: 0 }}>{fmtDh(summary.subtotal)}</dd></div>}
-              {summary.couponCode && summary.discount != null && summary.discount > 0 && <div style={row}><dt>Code {summary.couponCode}</dt><dd style={{ margin: 0 }}>-{fmtDh(summary.discount)}</dd></div>}
-              {summary.shippingFee !== null && summary.shippingFee > 0 && <div style={row}><dt>Livraison{summary.city ? ` (${summary.city})` : ''}</dt><dd style={{ margin: 0 }}>{fmtDh(summary.shippingFee)}</dd></div>}
-              {summary.total !== null && <div style={{ ...row, fontWeight: 800, fontSize: 16 }}><dt>Total à payer à la livraison</dt><dd style={{ margin: 0 }}>{fmtDh(summary.total)}</dd></div>}
+              {summary.subtotal !== null && <div style={row}><dt>{l.tr('Sous-total')}</dt><dd style={{ margin: 0 }}>{l.money(summary.subtotal)}</dd></div>}
+              {summary.couponCode && summary.discount != null && summary.discount > 0 && <div style={row}><dt>{l.tr('Code {0}', [summary.couponCode])}</dt><dd style={{ margin: 0 }}>-{l.money(summary.discount)}</dd></div>}
+              {summary.shippingFee !== null && summary.shippingFee > 0 && <div style={row}><dt>{summary.city ? l.tr('Livraison ({0})', [summary.city]) : l.tr('Livraison')}</dt><dd style={{ margin: 0 }}>{l.money(summary.shippingFee)}</dd></div>}
+              {summary.total !== null && <div style={{ ...row, fontWeight: 800, fontSize: 16 }}><dt>{l.tr('Total à payer à la livraison')}</dt><dd style={{ margin: 0 }}>{l.money(summary.total)}</dd></div>}
             </dl>
           </div>
         )}
 
         <div style={{ textAlign: 'center', marginTop: 24 }}>
-          <Link href={homeHref(l)} style={btnStyle(l)}>Retour à la boutique</Link>
+          <Link href={homeHref(l)} style={btnStyle(l)}>{l.tr('Retour à la boutique')}</Link>
         </div>
       </Block>
       {enabledSections(store).has('footer') && <Footer l={l} />}

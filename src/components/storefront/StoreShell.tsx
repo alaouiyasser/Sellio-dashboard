@@ -1,5 +1,5 @@
 'use client'
-import type { ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { usePathname } from 'next/navigation'
 import { hasCart, showWhatsappButton, type PublicStore } from '@/lib/storefront'
 import { FONTS_HREF } from '@/lib/store-api'
@@ -14,10 +14,19 @@ import MetaPixel from './MetaPixel'
 import TikTokPixel from './TikTokPixel'
 import StoreVisitBeacon from './StoreVisitBeacon'
 import { shouldCountVisits, visitPrivacyText } from '@/lib/store-visits'
+import { storeLangCookie, type StoreLang } from '@/lib/store-i18n'
+import { StoreLangProvider, storeLangValue } from './lang'
 
-/** Frame of every store page: announcement, header (cart button on boutique / both), drawer, floating WhatsApp. */
-export default function StoreShell({ store, base, preview, metaPixelId, metaPixelIds, tiktokPixelIds, shipping, couponsEnabled = false, children }: {
-  store: PublicStore; base: string; preview: boolean; metaPixelId?: string | null
+/**
+ * Frame of every store page: announcement, header (language switcher, cart button on boutique / both), drawer,
+ * floating WhatsApp. Holds the buyer's language (FR / EN / AR): every store component reads it (useStoreLang), the
+ * switch is instant and saved in the sf_lang cookie for the server's next pages.
+ */
+export default function StoreShell({ store, base, preview, lang: initialLang = 'fr', metaPixelId, metaPixelIds, tiktokPixelIds, shipping, couponsEnabled = false, children }: {
+  store: PublicStore; base: string; preview: boolean
+  /** The sf_lang cookie as the layout read it (French when absent). */
+  lang?: StoreLang
+  metaPixelId?: string | null
   /** GET /s/<slug> → the merchant's pixels that are ON, one per ad account (absent = none ON) */
   metaPixelIds?: string[]; tiktokPixelIds?: string[]
   /** GET /s/<slug> → shipping: the merchant's city policy (cityRuleOf), for every COD form of the store */
@@ -26,7 +35,22 @@ export default function StoreShell({ store, base, preview, metaPixelId, metaPixe
   couponsEnabled?: boolean
   children: ReactNode
 }) {
-  const l = lookOf(store, base)
+  const [lang, setLangState] = useState<StoreLang>(initialLang)
+  const setLang = useCallback((next: StoreLang) => {
+    setLangState(next)
+    try { document.cookie = storeLangCookie(next) } catch { /* cookies off: the choice lasts for this page */ }
+  }, [])
+  const langValue = useMemo(() => storeLangValue(lang, setLang), [lang, setLang])
+  // The page's own language (<html lang>), for screen readers and the browser's translation offer: written on the next
+  // tick, so after the root LanguageProvider (a parent, whose effect runs after this one) has written the dashboard's;
+  // given back when the store frame goes away.
+  useEffect(() => {
+    const html = document.documentElement
+    const before = html.lang
+    const id = window.setTimeout(() => { html.lang = lang }, 0)
+    return () => { window.clearTimeout(id); html.lang = before }
+  }, [lang])
+  const l = lookOf(store, base, lang)
   const cart = hasCart(store)
   // base "" = served on <slug>.sellioagency.store (storeBasePath). No id → no pixel component, no script.
   // The review page (/avis/<token>, Lot C) carries a private token in its URL: no Meta or TikTok pixel there (its
@@ -37,25 +61,27 @@ export default function StoreShell({ store, base, preview, metaPixelId, metaPixe
   // Anonymous visits: buyers' pages on the store's own address only (never the dashboard host, never a preview).
   const countVisits = !reviewPage && shouldCountVisits({ preview, onStoreHost: base === '' })
   return (
+    <StoreLangProvider value={langValue}>
     <CityRuleProvider rule={cityRuleOf(shipping)}>
     <CouponProvider slug={store.slug} enabled={couponsEnabled} preview={preview}>
     <CartProvider slug={store.slug} enabled={cart}>
       <link rel="stylesheet" href={FONTS_HREF} />
       <StoreStyles l={l} />
-      <div className="sf-root" dir="ltr" lang="fr">
+      <div className="sf-root" dir={l.dir} lang={lang}>
         {metaIds.length > 0 && <MetaPixel pixelIds={metaIds} />}
         {tiktokIds.length > 0 && <TikTokPixel codes={tiktokIds} />}
         {countVisits && <StoreVisitBeacon slug={store.slug} />}
-        {preview && <PreviewBanner />}
+        {preview && <PreviewBanner l={l} />}
         <AnnouncementBar l={l} />
-        <Header l={l} cart={cart ? <CartButton l={l} /> : undefined} />
+        <Header l={l} cart={cart ? <CartButton l={l} /> : undefined} onLang={setLang} />
         <main>{children}</main>
-        {countVisits && <p style={{ margin: 0, padding: '10px 16px 18px', fontSize: 11, opacity: 0.55, textAlign: 'center' }}>{visitPrivacyText('fr')}</p>}
+        {countVisits && <p style={{ margin: 0, padding: '10px 16px 18px', fontSize: 11, opacity: 0.55, textAlign: 'center' }}>{visitPrivacyText(lang)}</p>}
         {cart && <CartDrawer l={l} preview={preview} />}
         {showWhatsappButton(store) && <WhatsappFloat l={l} />}
       </div>
     </CartProvider>
     </CouponProvider>
     </CityRuleProvider>
+    </StoreLangProvider>
   )
 }

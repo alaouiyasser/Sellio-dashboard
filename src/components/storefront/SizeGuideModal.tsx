@@ -1,7 +1,7 @@
 'use client'
 // « Guide des tailles » link next to the size option of a product page. When the « Guide des tailles »
 // section shows the table on the same page, the link scrolls to it; otherwise it opens the table in a
-// modal (bottom sheet on a phone, centred box on a computer). Buyer-facing text is French.
+// modal (bottom sheet on a phone, centred box on a computer). Buyer-facing text in the buyer's language (l.tr).
 import { useEffect, useId, useRef, useState, type CSSProperties, type MouseEvent } from 'react'
 import { Ruler, X } from 'lucide-react'
 import { SizeGuideTable, type Look, type SizeGuideTableData } from './kit'
@@ -17,7 +17,7 @@ export function SizeGuideLink({ l, data, scrollTo }: {
     font: 'inherit', fontSize: 13, fontWeight: 600, color: 'inherit', background: 'none', border: 'none', padding: '4px 0', cursor: 'pointer',
     display: 'inline-flex', alignItems: 'center', gap: 6, textDecoration: 'underline', textUnderlineOffset: 3, whiteSpace: 'nowrap',
   }
-  const label = <><Ruler size={15} aria-hidden /> Guide des tailles</>
+  const label = <><Ruler size={15} aria-hidden /> {l.tr('Guide des tailles')}</>
 
   if (scrollTo) {
     const go = (e: MouseEvent<HTMLAnchorElement>) => {
@@ -86,10 +86,10 @@ function SizeGuideModal({ l, data, onClose }: { l: Look; data: SizeGuideTableDat
       }}>
         <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12, padding: '18px 20px 12px', borderBottom: line }}>
           <div style={{ minWidth: 0 }}>
-            <h2 id={titleId} style={{ margin: 0, fontSize: 19, fontWeight: 800, lineHeight: 1.25 }}>Guide des tailles</h2>
-            <div style={{ fontSize: 13, opacity: 0.7, marginTop: 4 }}>{data.guide.name} · mesures en cm</div>
+            <h2 id={titleId} style={{ margin: 0, fontSize: 19, fontWeight: 800, lineHeight: 1.25 }}>{l.tr('Guide des tailles')}</h2>
+            <div style={{ fontSize: 13, opacity: 0.7, marginTop: 4 }}>{l.tr('{0} · mesures en cm', [data.guide.name])}</div>
           </div>
-          <button ref={closeBtn} type="button" onClick={onClose} aria-label="Fermer"
+          <button ref={closeBtn} type="button" onClick={onClose} aria-label={l.tr('Fermer')}
             style={{ background: 'none', border: 'none', color: 'inherit', cursor: 'pointer', padding: 6, margin: -6, flexShrink: 0 }}><X size={22} /></button>
         </div>
         <div style={{ overflowY: 'auto', padding: '14px 20px 22px' }}>
