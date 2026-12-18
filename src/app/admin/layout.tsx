@@ -1,6 +1,6 @@
 'use client'
 // Founder console — its own shell, reachable only by the founder account (the API answers 403 otherwise).
-import { useEffect, useState } from 'react'
+import { Suspense, useEffect, useState } from 'react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { LayoutDashboard, Store, Receipt, ArrowLeft, ShieldCheck, Lock, Menu, X, Sun, Moon, Calculator, Bot, UserCheck, BrainCircuit, Target, Filter, Headset } from 'lucide-react'
@@ -9,6 +9,7 @@ import { useTheme } from '@/components/layout/ThemeProvider'
 import { useIsMobile } from '@/hooks/useIsMobile'
 import { btn } from '@/components/admin/ui'
 import AdminBell from '@/components/admin/AdminBell'
+import NavProgress from '@/components/layout/NavProgress'
 
 const NAV = [
   { href: '/admin', label: "Vue d'ensemble", icon: LayoutDashboard },
@@ -68,6 +69,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
 
   return (
     <div style={{ minHeight: '100vh', background: 'var(--bg)' }}>
+      <Suspense fallback={null}><NavProgress /></Suspense>
       {isMobile && (
         <div style={{ position: 'sticky', top: 0, zIndex: 50, height: 56, display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0 16px', background: 'var(--card)', borderBottom: '1px solid var(--border)' }}>
           <button aria-label="Menu" onClick={() => setOpen(true)} style={{ background: 'none', border: 'none', color: 'var(--text)', cursor: 'pointer', display: 'grid' }}><Menu size={20} /></button>

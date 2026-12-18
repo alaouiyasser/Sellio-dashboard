@@ -25,6 +25,7 @@ import BillingGate from '@/components/billing/BillingGate'
 import { useBilling } from '@/components/billing/useBilling'
 import type { Wallets } from '@/lib/billing'
 import AssistantPanel from './AssistantPanel'
+import NavProgress from './NavProgress'
 
 type NavItem = { href: string; icon: LucideIcon; label: string; soon?: boolean; badge?: 'orders' | 'reviews' }
 
@@ -37,6 +38,13 @@ const TO_CONFIRM_STATUSES = ['needs_merchant_confirm', 'awaiting_merchant_change
 
 export default function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname()
+  // A short fade on each new page (globals.css .page-in), replayed without remounting the page.
+  const mainRef = useRef<HTMLElement>(null)
+  useEffect(() => {
+    const el = mainRef.current
+    if (!el) return
+    el.classList.remove('page-in'); void el.offsetWidth; el.classList.add('page-in')
+  }, [pathname])
   const router = useRouter()
   const { t } = useLang()
   const [open, setOpen] = useState(false)
@@ -212,6 +220,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
 
   return (
     <div style={{ minHeight: '100vh', background: 'var(--bg)' }}>
+      <Suspense fallback={null}><NavProgress /></Suspense>
       <TopBar
         onMenu={() => setOpen(true)} balance={modular ? null : balance} days={days} company={company} wallets={modular?.wallets ?? null}
         initials={initials} founder={founder} onLogout={logout}
@@ -251,7 +260,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
             </button>
           </div>
         </aside>
-        <main className="shell-main"><BillingGate><Suspense fallback={null}>{children}</Suspense></BillingGate></main>
+        <main ref={mainRef} className="shell-main"><BillingGate><Suspense fallback={null}>{children}</Suspense></BillingGate></main>
         <Suspense fallback={null}><AssistantPanel /></Suspense>
       </div>
     </div>

@@ -250,7 +250,7 @@ export default function ProductView({ store, product: p, base, preview, reviews,
                 <div>{title}</div>
                 {!landing && chooser}
                 {!landing && <div style={{ display: 'grid', gap: 10 }}>{buyNowButton}{cartButton}{buyNowForm}<BuyBoxTrust l={l} lines={trustLines} /></div>}
-                {landing && <a href="#commander" {...{ [CTA_ATTR]: '' }} style={btnStyle(l, { width: '100%' })}>{l.tr('Commander — paiement à la livraison')}</a>}
+                {landing && <a href="#commander" {...{ [CTA_ATTR]: '' }} data-sf-btn="" style={btnStyle(l, { width: '100%' })}>{l.tr('Commander — paiement à la livraison')}</a>}
                 {description}
                 {p.reference && <div style={{ fontSize: 13, opacity: 0.6 }}>{l.tr('Réf. {0}', [p.reference])}</div>}
               </div>
@@ -345,7 +345,7 @@ function LandingHero({ l, p, chosenPrice, image, hasReviews, onZoom }: { l: Look
           <div style={{ marginBottom: 12 }}><Price l={l} v={priceView(p, chosenPrice)} size={26} fg={fg} /></div>
           <DeliveryBadge l={l} p={p} color={fg} />
           <div style={{ marginBottom: 20 }}><Countdown l={l} endsAt={p.countdown_ends_at} color={fg} /></div>
-          <a href="#commander" {...{ [CTA_ATTR]: '' }} style={btnStyle(l)}>{l.tr('Commander — paiement à la livraison')}</a>
+          <a href="#commander" {...{ [CTA_ATTR]: '' }} data-sf-btn="" style={btnStyle(l)}>{l.tr('Commander — paiement à la livraison')}</a>
         </div>
       </div>
     </section>

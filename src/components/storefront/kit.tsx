@@ -342,7 +342,7 @@ export function Hero({ l, image }: { l: Look; image: string | null }) {
           fontStyle: theme === 'elegance' ? 'italic' : 'normal', textTransform: theme === 'impact' ? 'uppercase' : 'none',
         }}>{store.name}</h1>
         {store.city && <p style={{ margin: '0 0 22px', opacity: 0.85 }}>{l.tr('{0} · Paiement à la livraison', [store.city])}</p>}
-        <a href="#catalogue" style={btnStyle(l, { textShadow: 'none' })}>{l.tr('Commander — paiement à la livraison')}</a>
+        <a href="#catalogue" data-sf-btn="" style={btnStyle(l, { textShadow: 'none' })}>{l.tr('Commander — paiement à la livraison')}</a>
       </div>
     </section>
   )
@@ -696,6 +696,12 @@ export function StoreStyles({ l }: { l: Look }) {
       .sf-input[aria-invalid="true"] { border-color: #dc2626; }
       .sf-root a:focus-visible, .sf-root button:focus-visible, .sf-root summary:focus-visible { outline: 2px solid ${l.s.accentUi}; outline-offset: 2px; }
       .sf-root button:disabled { opacity: .55; cursor: not-allowed; }
+      /* Press feedback on every button and button-styled link (scale composes with their own transform), smooth hovers. */
+      .sf-root :where(button, a[href^="#"], a[data-sf-btn], [role="button"]) { transition: scale .12s ease, filter .15s ease, background-color .15s ease, border-color .15s ease, box-shadow .15s ease, opacity .15s ease; -webkit-tap-highlight-color: transparent; }
+      .sf-root :where(button:not(:disabled), [role="button"], a[data-sf-btn]):active { scale: .97; filter: brightness(.94); }
+      .sf-root :where(button:not(:disabled), a[data-sf-btn]):hover { filter: brightness(1.04); }
+      .sf-root :where(button)[aria-busy="true"] { cursor: progress; }
+      @media (prefers-reduced-motion: reduce) { .sf-root :where(button, [role="button"], a[data-sf-btn]):active { scale: none; } }
       /* Photo zoom (ProductView ZoomPhoto, Gallery): click opens the viewer; a mouse hover magnifies under the cursor. */
       .sf-zoom { position: relative; display: block; width: 100%; padding: 0; margin: 0; border: 0; background: none; cursor: zoom-in; overflow: hidden; -webkit-tap-highlight-color: transparent; }
       .sf-zoom img { transition: transform .35s cubic-bezier(.2,.7,.2,1); transform-origin: var(--sf-zo, 50% 50%); }

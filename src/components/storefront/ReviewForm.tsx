@@ -225,7 +225,7 @@ function Message({ l, title, text, ok }: { l: Look; title: string; text: string;
         {ok && <CheckCircle2 size={44} color="#16a34a" aria-hidden="true" />}
         <h1 style={{ fontSize: 22, fontWeight: 800, margin: 0 }}>{title}</h1>
         <p style={{ margin: 0, lineHeight: 1.6, opacity: 0.8, maxWidth: 460 }}>{text}</p>
-        <a href={homeHref(l)} style={btnStyle(l, { marginTop: 8 })}>{l.tr('Voir la boutique')}</a>
+        <a href={homeHref(l)} data-sf-btn="" style={btnStyle(l, { marginTop: 8 })}>{l.tr('Voir la boutique')}</a>
       </div>
     </Block>
   )

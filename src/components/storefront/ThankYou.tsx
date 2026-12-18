@@ -54,7 +54,7 @@ export default function ThankYou({ store, base }: { store: PublicStore; base: st
         )}
 
         <div style={{ textAlign: 'center', marginTop: 24 }}>
-          <Link href={homeHref(l)} style={btnStyle(l)}>{l.tr('Retour à la boutique')}</Link>
+          <Link href={homeHref(l)} data-sf-btn="" style={btnStyle(l)}>{l.tr('Retour à la boutique')}</Link>
         </div>
       </Block>
       {enabledSections(store).has('footer') && <Footer l={l} />}
