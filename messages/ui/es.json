@@ -2329,5 +2329,13 @@
  "{0} par commande de votre boutique": "{0} por pedido de su tienda",
  "Votre boutique Sellio, sans abonnement : une petite commission sur chaque commande reçue sur votre boutique.": "Su tienda Sellio sin suscripción: una pequeña comisión por cada pedido que recibe su tienda.",
  "Vos soldes prépayés": "Sus saldos prepagados",
- "Ils sont gardés tels quels. L’équipe Sellio vous contacte pour les rembourser ou les convertir.": "Se conservan tal cual. El equipo de Sellio le contactará para reembolsarlos o convertirlos."
+ "Ils sont gardés tels quels. L’équipe Sellio vous contacte pour les rembourser ou les convertir.": "Se conservan tal cual. El equipo de Sellio le contactará para reembolsarlos o convertirlos.",
+ "Virez {0} à l’un de ces comptes, puis indiquez la référence du virement ci-dessous.": "Transfiera {0} a una de estas cuentas y luego indique la referencia de la transferencia abajo.",
+ "Faites un virement à l’un de ces comptes, puis indiquez sa référence ci-dessous.": "Haga una transferencia a una de estas cuentas y luego indique su referencia abajo.",
+ "Copier le RIB": "Copiar el RIB",
+ "Copie impossible : recopiez le RIB à la main": "No se pudo copiar: escriba el RIB a mano",
+ "Deux comptes au plus.": "Dos cuentas como máximo.",
+ "Compte {0} : nom de la banque requis.": "Cuenta {0}: nombre del banco obligatorio.",
+ "Compte {0} : titulaire requis.": "Cuenta {0}: titular obligatorio.",
+ "Compte {0} : le RIB doit avoir 24 chiffres.": "Cuenta {0}: el RIB debe tener 24 dígitos."
 }

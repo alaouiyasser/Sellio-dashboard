@@ -2327,5 +2327,13 @@
  "{0} par commande de votre boutique": "{0} per order on your store",
  "Votre boutique Sellio, sans abonnement : une petite commission sur chaque commande reçue sur votre boutique.": "Your Sellio store with no subscription: a small commission on each order your store receives.",
  "Vos soldes prépayés": "Your prepaid balances",
- "Ils sont gardés tels quels. L’équipe Sellio vous contacte pour les rembourser ou les convertir.": "They are kept as they are. The Sellio team will contact you to refund or convert them."
+ "Ils sont gardés tels quels. L’équipe Sellio vous contacte pour les rembourser ou les convertir.": "They are kept as they are. The Sellio team will contact you to refund or convert them.",
+ "Virez {0} à l’un de ces comptes, puis indiquez la référence du virement ci-dessous.": "Transfer {0} to one of these accounts, then enter the transfer reference below.",
+ "Faites un virement à l’un de ces comptes, puis indiquez sa référence ci-dessous.": "Make a transfer to one of these accounts, then enter its reference below.",
+ "Copier le RIB": "Copy the RIB",
+ "Copie impossible : recopiez le RIB à la main": "Copy failed: type the RIB by hand",
+ "Deux comptes au plus.": "Two accounts at most.",
+ "Compte {0} : nom de la banque requis.": "Account {0}: bank name required.",
+ "Compte {0} : titulaire requis.": "Account {0}: holder required.",
+ "Compte {0} : le RIB doit avoir 24 chiffres.": "Account {0}: the RIB must have 24 digits."
 }

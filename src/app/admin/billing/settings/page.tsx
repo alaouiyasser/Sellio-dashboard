@@ -7,6 +7,7 @@ import { toast } from 'sonner'
 import { History, Loader2, Power, RefreshCw, Save, SlidersHorizontal } from 'lucide-react'
 import { Card, PageHead, Skeleton, ErrorBox, Badge, dateFr, th, td, btn, inputStyle } from '@/components/admin/ui'
 import BillingTabs from '@/components/admin/billing/BillingTabs'
+import BankAccountsCard from '@/components/admin/billing/BankAccountsCard'
 import { adminBillingApi, modularEnabled } from '@/lib/admin-billing-api'
 import { SETTINGS, settingFromForm, settingMeta, settingText, settingToForm, type SettingHistory, type SettingMeta, type SettingRow } from '@/lib/admin-billing'
 
@@ -44,7 +45,7 @@ export default function AdminBillingSettingsPage() {
 
   const on = stored('modular_enabled')?.value === true
   const flagMeta = settingMeta('modular_enabled')!
-  const unknown = (rows ?? []).filter((r) => !settingMeta(r.key))
+  const unknown = (rows ?? []).filter((r) => !settingMeta(r.key) && r.key !== 'bank_accounts')
 
   return (
     <div className="admin-page" style={{ padding: 28, display: 'flex', flexDirection: 'column', gap: 18, maxWidth: 1100 }}>
@@ -108,6 +109,8 @@ export default function AdminBillingSettingsPage() {
           </div>
         </Card>
       )}
+
+      {rows && <BankAccountsCard stored={stored('bank_accounts')} onSaved={load} />}
 
       {rows && (
         <Card title="Historique des changements" icon={History} pad={false}>

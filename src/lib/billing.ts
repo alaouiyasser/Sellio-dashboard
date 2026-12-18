@@ -58,6 +58,27 @@ export function confirmationsLeft(balance: unknown, price: unknown): number {
   return b > 0 && p > 0 ? Math.floor(b / p) : 0
 }
 
+// ─── Sellio's bank accounts (RIB) ──────────────────────────────────────────────────────────────────
+
+export interface BankAccount { bank: string; holder: string; rib: string }
+/** The RIB's digits only (spaces, dots and dashes typed by the founder are dropped). */
+export const ribDigits = (s: unknown) => (typeof s === 'string' ? s.replace(/[\s.-]/g, '') : '')
+/** « 000 000 0000000000000000 00 »: bank, city, account, key, as Moroccan banks print it. */
+export function fmtRib(rib: string): string {
+  const d = ribDigits(rib)
+  return d.length === 24 ? `${d.slice(0, 3)} ${d.slice(3, 6)} ${d.slice(6, 22)} ${d.slice(22)}` : d
+}
+/** French message (for tx) and its values for the founder's form, or null when the accounts can be saved. */
+export function bankAccountsError(list: BankAccount[]): { msg: string; vars?: (string | number)[] } | null {
+  if (list.length > 2) return { msg: 'Deux comptes au plus.' }
+  for (const [i, a] of list.entries()) {
+    if (!a.bank.trim() || a.bank.trim().length > 60) return { msg: 'Compte {0} : nom de la banque requis.', vars: [i + 1] }
+    if (!a.holder.trim() || a.holder.trim().length > 80) return { msg: 'Compte {0} : titulaire requis.', vars: [i + 1] }
+    if (!/^[0-9]{24}$/.test(ribDigits(a.rib))) return { msg: 'Compte {0} : le RIB doit avoir 24 chiffres.', vars: [i + 1] }
+  }
+  return null
+}
+
 // ─── Recharge ────────────────────────────────────────────────────────────────────────────────────
 
 export interface RechargeInput { kind: WalletKind; amount: number; transferRef: string }

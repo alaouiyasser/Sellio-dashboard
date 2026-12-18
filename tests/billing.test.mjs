@@ -167,3 +167,18 @@ test('every billing text is translated in en, es and ar with the same placeholde
 })
 
 export { billingKeys }
+
+test('bank accounts: RIB digits only, grouped 3-3-16-2 as banks print it; the founder form is checked', () => {
+  const rib = '1'.repeat(24)
+  assert.equal(B.ribDigits(' 111 111 1111111111111111 11 '), rib)
+  assert.equal(B.ribDigits('111-111.1111111111111111.11'), rib)
+  assert.equal(B.fmtRib(rib), '111 111 1111111111111111 11')
+  assert.equal(B.fmtRib('123'), '123')                                             // not 24 digits: shown as typed
+  assert.equal(B.bankAccountsError([]), null)
+  assert.equal(B.bankAccountsError([{ bank: 'A', holder: 'S', rib: B.fmtRib(rib) }]), null)
+  assert.equal(B.bankAccountsError([{ bank: '', holder: 'S', rib }]).msg, 'Compte {0} : nom de la banque requis.')
+  assert.equal(B.bankAccountsError([{ bank: 'A', holder: ' ', rib }]).msg, 'Compte {0} : titulaire requis.')
+  assert.deepEqual(B.bankAccountsError([{ bank: 'A', holder: 'S', rib }, { bank: 'B', holder: 'S', rib: '12' }]), { msg: 'Compte {0} : le RIB doit avoir 24 chiffres.', vars: [2] })
+  const three = [1, 2, 3].map(() => ({ bank: 'A', holder: 'S', rib }))
+  assert.equal(B.bankAccountsError(three).msg, 'Deux comptes au plus.')
+})

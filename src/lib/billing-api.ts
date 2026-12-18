@@ -2,7 +2,7 @@
 // Every call carries the merchant's token (authFetch); the tenant comes from it, never from the URL alone.
 import { authFetch } from './api-fetch'
 import { API_BASE } from './auth-client'
-import type { AiModeValue, BillingState, LedgerRow, ManualAction, Plan, Prices, Subscription, WalletKind } from './billing'
+import type { AiModeValue, BankAccount, BillingState, LedgerRow, ManualAction, Plan, Prices, Subscription, WalletKind } from './billing'
 
 export class BillingApiError extends Error {
   constructor(readonly status: number, readonly code: string, message: string) { super(message) }
@@ -38,6 +38,8 @@ export const billingApi = {
     pricesPromise ??= call<Prices>('/api/billing/prices').catch((e) => { pricesPromise = null; throw e })
     return pricesPromise
   },
+  /** Sellio's bank accounts for a transfer ([] while the founder has set none). */
+  bankAccounts: () => call<{ accounts: BankAccount[] }>('/api/billing/bank-accounts').then((r) => r.accounts ?? []),
   ledger: (o: { kind?: WalletKind | ''; cursor?: string | null; limit?: number } = {}) => {
     const q = new URLSearchParams()
     if (o.kind) q.set('kind', o.kind)
