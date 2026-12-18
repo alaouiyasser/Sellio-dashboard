@@ -3,14 +3,17 @@
 import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
 import ReviewForm from '@/components/storefront/ReviewForm'
-import { loadStorePage, storeBasePath } from '@/lib/storefront-server'
+import { loadStorePage, storeBasePath, storeLang } from '@/lib/storefront-server'
+import { st } from '@/lib/store-i18n'
 
 export const dynamic = 'force-dynamic'
 
-export const metadata: Metadata = {
-  title: 'Donner votre avis',
-  robots: { index: false, follow: false, nocache: true },
-  referrer: 'no-referrer',
+export async function generateMetadata(): Promise<Metadata> {
+  return {
+    title: st(await storeLang(), 'Donner votre avis'),
+    robots: { index: false, follow: false, nocache: true },
+    referrer: 'no-referrer',
+  }
 }
 
 export default async function ReviewPage({ params }: { params: Promise<{ slug: string; token: string }> }) {

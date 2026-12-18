@@ -78,11 +78,11 @@ export function sendVisit(slug: string, body: VisitBody, fetchImpl: typeof fetch
   } catch { /* never break the page */ }
 }
 
-/** The line under every counted store page. Pages are French today (lang="fr"); the others are ready. */
+/** The line under every counted store page, in the buyer's store language (StoreShell: fr / en / ar). */
 export const VISIT_PRIVACY_TEXT: Record<'fr' | 'en' | 'ar' | 'es', string> = {
   fr: 'Les visites de cette boutique sont comptées de façon anonyme, sans cookie.',
   en: 'Visits to this store are counted anonymously, without cookies.',
-  ar: 'الزيارات ديال هاد المتجر كتتحسب بلا ما نعرفو شكون، بلا كوكيز.',
+  ar: 'تُحتسب زيارات هذا المتجر بشكل مجهول، دون ملفات تعريف الارتباط (كوكيز).',
   es: 'Las visitas a esta tienda se cuentan de forma anónima, sin cookies.',
 }
 export const visitPrivacyText = (lang: string): string =>

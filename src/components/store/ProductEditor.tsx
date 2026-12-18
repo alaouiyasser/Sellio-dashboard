@@ -13,6 +13,7 @@ import {
 } from '@/lib/store-api'
 import { isSizeOption } from '@/lib/storefront'
 import { stockDrift } from '@/lib/stock'
+import { applyBasePrice, linkedKeys, shownPriceMismatch } from '@/lib/variant-price'
 import SizeGuideEditor from './SizeGuideEditor'
 import RichDescriptionEditor from './RichDescriptionEditor'
 import { docIsRich, docToPlain, docToTextarea, normalizeDoc, plainToDoc, type DescriptionDoc } from '@/lib/rich-description'
@@ -58,6 +59,8 @@ export default function ProductEditor({ productId, initialCategoryId = '', requi
   const fileRef = useRef<HTMLInputElement>(null)
   /** Stock of each line (comboKey) when the product was loaded: sent as stockBase. */
   const loadedStock = useRef<Record<string, number>>({})
+  // Lines that follow "Prix (DH)" while it is edited (taken on focus, lib/variant-price.ts).
+  const linked = useRef<string[] | null>(null)
 
   const [name, setName] = useState('')
   const [description, setDescription] = useState('')
@@ -122,6 +125,18 @@ export default function ProductEditor({ productId, initialCategoryId = '', requi
   const tooMany = combos.length > MAX_VARIANTS
   const rowOf = (k: string): Row => rows[k] ?? { sold: true, price, stock: '0', sku: '' }
   const setRow = (k: string, patch: Partial<Row>) => setRows((r) => ({ ...r, [k]: { ...rowOf(k), ...patch } }))
+  /** The store page shows the lines' prices: the lines at the product price follow it (AZN bug, Dec 18). */
+  function changePrice(next: string) {
+    const keys = linked.current ?? linkedKeys(rows, price)
+    linked.current = keys
+    setRows((r) => applyBasePrice(r, keys, next))
+    setPrice(next)
+  }
+  const mismatch = shownPriceMismatch(rows, price)
+  function alignLines() {
+    setRows((r) => { const o = { ...r }; for (const [k, x] of Object.entries(o)) if (x.sold) o[k] = { ...x, price: price.trim() }; return o })
+    toast.success(tx('Toutes les lignes sont à {0} DH', [price.trim()]))
+  }
 
   // Chips: the profile's suggestions + what the product already uses + custom options.
   const optionBlocks = useMemo(() => {
@@ -356,12 +371,22 @@ export default function ProductEditor({ productId, initialCategoryId = '', requi
         </div>
         <div>
           <span style={label}>{tx('Prix (DH)')}</span>
-          <input inputMode="decimal" value={price} onChange={(e) => setPrice(e.target.value)} style={input} />
+          <input inputMode="decimal" value={price} onChange={(e) => changePrice(e.target.value)}
+            onFocus={() => { linked.current = linkedKeys(rows, price) }} onBlur={() => { linked.current = null }} style={input} />
+          {options.length > 0 && <span style={{ ...muted, fontSize: 11, display: 'block', marginTop: 4 }}>{tx('Les lignes au même prix suivent ce prix.')}</span>}
         </div>
         <div>
           <span style={label}>{tx('Ancien prix barré (DH, facultatif)')}</span>
           <input inputMode="decimal" value={compareAt} onChange={(e) => setCompareAt(e.target.value)} style={input} />
         </div>
+        {mismatch !== null && (
+          <div role="alert" style={{ gridColumn: '1 / -1', display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 10, padding: '10px 12px', borderRadius: 10, border: '1px solid var(--warning)', background: 'color-mix(in srgb, var(--warning) 10%, transparent)' }}>
+            <span style={{ flex: 1, minWidth: 200, fontSize: 13, color: 'var(--text)' }}>
+              {tx('Le site affiche {0} DH : les lignes du tableau n’ont pas le prix du produit ({1} DH).', [mismatch, price.trim()])}
+            </span>
+            <button type="button" onClick={alignLines} style={{ ...btn('primary'), padding: '6px 12px' }}>{tx('Mettre toutes les lignes à {0} DH', [price.trim()])}</button>
+          </div>
+        )}
         <div style={{ gridColumn: '1 / -1' }}>
           <span style={label}>{tx('Offres de quantité (facultatif)')}</span>
           <p style={{ ...muted, marginTop: 0, marginBottom: 6, fontSize: 12 }}>{tx('Exemple : 2 pièces pour 349 DH. Le client choisit l’offre sur la page produit, le prix total s’applique à la commande.')}</p>

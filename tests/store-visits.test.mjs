@@ -71,7 +71,8 @@ test('StoreShell renders the beacon and the privacy line only when visits are co
   const src = readFileSync(new URL('../src/components/storefront/StoreShell.tsx', import.meta.url), 'utf8')
   assert.match(src, /shouldCountVisits\(\{ preview, onStoreHost: base === '' \}\)/)
   assert.match(src, /\{countVisits && <StoreVisitBeacon slug=\{store\.slug\} \/>\}/)
-  assert.match(src, /\{countVisits && <p[^>]*>\{visitPrivacyText\('fr'\)\}<\/p>\}/)
+  // In the buyer's store language (FR / EN / AR switcher).
+  assert.match(src, /\{countVisits && <p[^>]*>\{visitPrivacyText\(lang\)\}<\/p>\}/)
 })
 
 test('« Voir ma boutique » links of an online store carry the owner flag; « Copier le lien » does not', () => {

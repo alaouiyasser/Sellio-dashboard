@@ -8,7 +8,7 @@ import { Loader2, Minus, Plus, ShoppingBag, TicketPercent, Trash2, Truck, X } fr
 import { toast } from 'sonner'
 import { API_BASE } from '@/lib/auth-client'
 import {
-  ORDER_LIMITS, checkOrder, couponDiscount, deliveryRow, fmtDh, lineTotal, payableTotal,
+  ORDER_LIMITS, checkOrder, couponDiscount, deliveryRow, lineTotal, payableTotal,
   type BundleOffer, type OrderForm as OrderFormValues, type OrderLine, type ShippingQuote,
 } from '@/lib/storefront'
 import { Img, btnStyle, type Look } from './kit'
@@ -18,6 +18,7 @@ import { orderAttribution, productEvent, track } from '@/lib/meta-pixel'
 import { couponToSend, normalizeCode, type QuoteCoupon } from '@/lib/coupons'
 import { useCoupon } from './coupon'
 import { tiktokAttribution, tiktokProps, ttTrack } from '@/lib/tiktok-pixel'
+import { rich } from './lang'
 
 export interface CartLine {
   /** productId: absent from carts saved before the Meta pixel (only used for its content_ids). */
@@ -90,11 +91,11 @@ export function CartButton({ l }: { l: Look }) {
   const cart = useCart()
   if (!cart) return null
   return (
-    <button type="button" onClick={() => cart.setOpen(true)} aria-label={`Panier (${cart.count})`}
+    <button type="button" onClick={() => cart.setOpen(true)} aria-label={l.tr('Panier ({0})', [cart.count])}
       style={{ position: 'relative', background: 'none', border: 'none', color: 'inherit', cursor: 'pointer', padding: 8, display: 'grid', placeItems: 'center' }}>
       <ShoppingBag size={24} />
       {cart.count > 0 && (
-        <span style={{ position: 'absolute', top: 0, right: 0, minWidth: 18, height: 18, borderRadius: 999, background: l.c.button, color: l.s.onButton, fontSize: 11, fontWeight: 800, display: 'grid', placeItems: 'center', padding: '0 4px', border: `2px solid ${l.c.background}` }}>{cart.count}</span>
+        <span style={{ position: 'absolute', top: 0, insetInlineEnd: 0, minWidth: 18, height: 18, borderRadius: 999, background: l.c.button, color: l.s.onButton, fontSize: 11, fontWeight: 800, display: 'grid', placeItems: 'center', padding: '0 4px', border: `2px solid ${l.c.background}` }}>{cart.count}</span>
       )}
     </button>
   )
@@ -114,15 +115,16 @@ export function CartDrawer({ l, preview }: { l: Look; preview: boolean }) {
   if (!cart || !cart.open) return null
   const { c, s } = l
   return (
-    <div role="dialog" aria-modal="true" aria-label="Votre panier" style={{ position: 'fixed', inset: 0, zIndex: 50, display: 'flex', justifyContent: 'flex-end' }}>
+    // flex-end: the drawer comes from the inline end (the right in French and English, the left in Arabic).
+    <div role="dialog" aria-modal="true" aria-label={l.tr('Votre panier')} style={{ position: 'fixed', inset: 0, zIndex: 50, display: 'flex', justifyContent: 'flex-end' }}>
       <div onClick={() => cart.setOpen(false)} style={{ position: 'absolute', inset: 0, background: 'rgba(0,0,0,.45)' }} />
-      <div style={{ position: 'relative', width: 'min(440px, 100%)', height: '100%', overflowY: 'auto', background: c.background, color: s.text, padding: 20, boxShadow: '-10px 0 30px rgba(0,0,0,.2)' }}>
+      <div style={{ position: 'relative', width: 'min(440px, 100%)', height: '100%', overflowY: 'auto', background: c.background, color: s.text, padding: 20, boxShadow: `${l.dir === 'rtl' ? 10 : -10}px 0 30px rgba(0,0,0,.2)` }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16 }}>
-          <strong style={{ fontSize: 20 }}>Votre panier</strong>
-          <button type="button" onClick={() => cart.setOpen(false)} aria-label="Fermer" style={{ background: 'none', border: 'none', color: 'inherit', cursor: 'pointer', padding: 6 }}><X size={22} /></button>
+          <strong style={{ fontSize: 20 }}>{l.tr('Votre panier')}</strong>
+          <button type="button" onClick={() => cart.setOpen(false)} aria-label={l.tr('Fermer')} style={{ background: 'none', border: 'none', color: 'inherit', cursor: 'pointer', padding: 6 }}><X size={22} /></button>
         </div>
         {cart.lines.length === 0 ? (
-          <p style={{ opacity: 0.7, textAlign: 'center', padding: '40px 0' }}>Votre panier est vide.</p>
+          <p style={{ opacity: 0.7, textAlign: 'center', padding: '40px 0' }}>{l.tr('Votre panier est vide.')}</p>
         ) : (
           <>
             {cart.lines.map((line) => (
@@ -133,14 +135,14 @@ export function CartDrawer({ l, preview }: { l: Look; preview: boolean }) {
                   {line.variantLabel && <div style={{ fontSize: 13, opacity: 0.7 }}>{line.variantLabel}</div>}
                   <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: 8 }}>
                     <Qty l={l} value={line.quantity} onChange={(q) => cart.setQty(line.variantId, q)} />
-                    <span style={{ fontWeight: 700 }}>{fmtDh(lineTotal(line.unitPrice, line.quantity, line.offers))}</span>
+                    <span style={{ fontWeight: 700 }}>{l.money(lineTotal(line.unitPrice, line.quantity, line.offers))}</span>
                   </div>
                 </div>
-                <button type="button" onClick={() => cart.remove(line.variantId)} aria-label={`Retirer ${line.name}`} style={{ alignSelf: 'flex-start', background: 'none', border: 'none', color: 'inherit', opacity: 0.6, cursor: 'pointer', padding: 4 }}><Trash2 size={17} /></button>
+                <button type="button" onClick={() => cart.remove(line.variantId)} aria-label={l.tr('Retirer {0}', [line.name])} style={{ alignSelf: 'flex-start', background: 'none', border: 'none', color: 'inherit', opacity: 0.6, cursor: 'pointer', padding: 4 }}><Trash2 size={17} /></button>
               </div>
             ))}
             <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 800, fontSize: 18, margin: '16px 0 20px' }}>
-              <span>Sous-total</span><span>{fmtDh(cart.total)}</span>
+              <span>{l.tr('Sous-total')}</span><span>{l.money(cart.total)}</span>
             </div>
             <OrderForm l={l} preview={preview} lines={cart.lines.map((x) => ({ variantId: x.variantId, quantity: x.quantity }))}
               total={cart.total} onDone={() => { cart.clear(); cart.setOpen(false) }} contentIds={cart.lines.map((x) => x.productId ?? '')}
@@ -156,9 +158,9 @@ export function Qty({ l, value, onChange, max = ORDER_LIMITS.quantity }: { l: Lo
   const b = { background: 'none', border: 'none', color: 'inherit', cursor: 'pointer', padding: '6px 10px', display: 'grid', placeItems: 'center' } as const
   return (
     <div style={{ display: 'inline-flex', alignItems: 'center', border: `1.5px solid ${l.s.text}33`, borderRadius: Math.max(l.t.radius, 4) }}>
-      <button type="button" style={b} onClick={() => onChange(value - 1)} disabled={value <= 1} aria-label="Moins"><Minus size={15} /></button>
+      <button type="button" style={b} onClick={() => onChange(value - 1)} disabled={value <= 1} aria-label={l.tr('Diminuer la quantité')}><Minus size={15} /></button>
       <span aria-live="polite" style={{ minWidth: 24, textAlign: 'center', fontWeight: 700 }}>{value}</span>
-      <button type="button" style={b} onClick={() => onChange(value + 1)} disabled={value >= max} aria-label="Plus"><Plus size={15} /></button>
+      <button type="button" style={b} onClick={() => onChange(value + 1)} disabled={value >= max} aria-label={l.tr('Augmenter la quantité')}><Plus size={15} /></button>
     </div>
   )
 }
@@ -172,6 +174,7 @@ const quoteUrl = (slug: string) => storeUrl(slug, 'shipping-quote')
 
 type FieldKey = 'name' | 'phone' | 'city' | 'address'
 // The city has its own field (CityField): picked in the list of cities, never prefilled with the store's own.
+// label / placeholder: French keys, shown through l.tr().
 const FIELDS: Array<{ key: Exclude<FieldKey, 'city'>; label: string; type: string; autoComplete: string; placeholder: string; inputMode?: 'tel' | 'text' }> = [
   { key: 'name', label: 'Nom complet', type: 'text', autoComplete: 'name', placeholder: 'Votre nom' },
   { key: 'phone', label: 'Téléphone', type: 'tel', autoComplete: 'tel', placeholder: '06 12 34 56 78', inputMode: 'tel' },
@@ -200,9 +203,9 @@ function FreeShippingBar({ l, threshold, subtotal, free }: { l: Look; threshold:
     <div aria-live="polite" style={{ display: 'grid', gap: 7, padding: '11px 13px', borderRadius: Math.max(l.t.radius, 6), background: l.c.secondary, color: l.s.textOnSecondary, fontSize: 13.5 }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontWeight: 600 }}>
         <Truck size={17} style={{ color: l.s.accentOnSecondary, flexShrink: 0 }} />
-        <span>{reached ? 'Livraison gratuite' : <>Plus que <strong>{fmtDh(p.left)}</strong> pour la livraison gratuite</>}</span>
+        <span>{reached ? l.tr('Livraison gratuite') : rich(l.lang, 'Plus que {0} pour la livraison gratuite', [<strong key="left">{l.money(p.left)}</strong>])}</span>
       </div>
-      <div role="progressbar" aria-label="Livraison gratuite" aria-valuemin={0} aria-valuemax={100} aria-valuenow={reached ? 100 : p.pct}
+      <div role="progressbar" aria-label={l.tr('Livraison gratuite')} aria-valuemin={0} aria-valuemax={100} aria-valuenow={reached ? 100 : p.pct}
         style={{ height: 6, borderRadius: 999, background: `${l.s.textOnSecondary}22`, overflow: 'hidden' }}>
         <div style={{ width: `${reached ? 100 : p.pct}%`, height: '100%', borderRadius: 999, background: l.s.accentOnSecondary, transition: 'width .3s ease' }} />
       </div>
@@ -281,7 +284,7 @@ export function OrderForm({ l, preview, lines, total, onDone, slug, contentIds =
     }
     // Zones only: a city of the list, or nothing (the API refuses the same, 422 city).
     if (cityRule && !city.key) {
-      setErrors({ city: city.text.trim().length >= 2 ? CITY_NOT_DELIVERED : 'Choisissez votre ville dans la liste' })
+      setErrors({ city: city.text.trim().length >= 2 ? CITY_NOT_DELIVERED : 'Choisissez votre ville dans la liste' })   // French: shown through l.api()
       return
     }
     setErrors({})
@@ -332,11 +335,14 @@ export function OrderForm({ l, preview, lines, total, onDone, slug, contentIds =
     } finally { setBusy(false) }
   }
 
-  const err = (k: FieldKey) => errors[k]
+  // Errors are kept as the API / checkOrder word them (French) and shown in the buyer's language.
+  const err = (k: FieldKey) => (errors[k] ? l.api(errors[k]) : undefined)
   const field = (f: { key: Exclude<FieldKey, 'city'>; label: string; type: string; autoComplete: string; placeholder: string; inputMode?: 'tel' | 'text' }) => (
     <label key={f.key} style={{ display: 'grid', gap: 5, fontSize: 14, fontWeight: 600 }}>
-      {f.label}
-      <input className="sf-input" name={f.key} type={f.type} inputMode={f.inputMode} autoComplete={f.autoComplete} placeholder={f.placeholder}
+      {l.tr(f.label)}
+      {/* A phone number reads left to right in every language (« 06 12 34 56 78 »), aligned like the other fields. */}
+      <input className="sf-input" name={f.key} type={f.type} inputMode={f.inputMode} autoComplete={f.autoComplete} placeholder={l.tr(f.placeholder)}
+        {...(f.type === 'tel' && { dir: 'ltr', style: { textAlign: l.dir === 'rtl' ? 'right' : 'left' } })}
         value={v[f.key]} onChange={(e) => { setV((x) => ({ ...x, [f.key]: e.target.value })); if (errors[f.key]) setErrors((x) => ({ ...x, [f.key]: undefined })) }}
         aria-invalid={!!err(f.key)} aria-describedby={err(f.key) ? `sf-err-${f.key}` : undefined} maxLength={f.key === 'address' ? 200 : 80} required />
       {err(f.key) && <span id={`sf-err-${f.key}`} style={{ color: '#dc2626', fontWeight: 500, fontSize: 13 }}>{err(f.key)}</span>}
@@ -348,7 +354,7 @@ export function OrderForm({ l, preview, lines, total, onDone, slug, contentIds =
       {quote && freeItemsLeft(quote) !== null && (
         <p aria-live="polite" style={{ display: 'flex', alignItems: 'center', gap: 8, margin: 0, padding: '9px 13px', borderRadius: Math.max(l.t.radius, 6), background: l.c.secondary, color: l.s.textOnSecondary, fontSize: 13.5, fontWeight: 600 }}>
           <Truck size={17} style={{ color: l.s.accentOnSecondary, flexShrink: 0 }} />
-          {freeItemsLeft(quote) === 1 ? 'Ajoutez encore 1 produit pour la livraison gratuite' : `Ajoutez encore ${freeItemsLeft(quote)} produits pour la livraison gratuite`}
+          {l.tn('Ajoutez encore {0} produits pour la livraison gratuite', freeItemsLeft(quote)!)}
         </p>
       )}
       {FIELDS.map(field)}
@@ -360,23 +366,23 @@ export function OrderForm({ l, preview, lines, total, onDone, slug, contentIds =
           onApply={(c) => { coupon.apply(c); setErrors((x) => ({ ...x, coupon: undefined })) }} />
       )}
       <Honeypot value={hp} onChange={setHp} />
-      {errors.items && <div role="alert" style={{ color: '#dc2626', fontSize: 14 }}>{errors.items}</div>}
-      {errors.form && <div role="alert" style={{ color: '#dc2626', fontSize: 14 }}>{errors.form}</div>}
+      {errors.items && <div role="alert" style={{ color: '#dc2626', fontSize: 14 }}>{l.api(errors.items)}</div>}
+      {errors.form && <div role="alert" style={{ color: '#dc2626', fontSize: 14 }}>{l.api(errors.form)}</div>}
       {(row || discount > 0) && (
         <dl aria-live="polite" style={{ margin: '4px 0 0', display: 'grid', gap: 4, fontSize: 14 }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between' }}><dt>Sous-total</dt><dd style={{ margin: 0 }}>{fmtDh(quote?.subtotal ?? total)}</dd></div>
+          <div style={{ display: 'flex', justifyContent: 'space-between' }}><dt>{l.tr('Sous-total')}</dt><dd style={{ margin: 0 }}>{l.money(quote?.subtotal ?? total)}</dd></div>
           {discount > 0 && quote?.coupon?.ok && (
-            <div style={{ display: 'flex', justifyContent: 'space-between', color: '#15803d' }}><dt>Code {quote.coupon.code}</dt><dd style={{ margin: 0, fontWeight: 600 }}>-{fmtDh(discount)}</dd></div>
+            <div style={{ display: 'flex', justifyContent: 'space-between', color: '#15803d' }}><dt>{l.tr('Code {0}', [quote.coupon.code])}</dt><dd style={{ margin: 0, fontWeight: 600 }}>-{l.money(discount)}</dd></div>
           )}
-          {row && <div style={{ display: 'flex', justifyContent: 'space-between' }}><dt>{row.label}</dt><dd style={{ margin: 0, fontWeight: 600 }}>{row.value}</dd></div>}
-          <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 800, fontSize: 16 }}><dt>Total</dt><dd style={{ margin: 0 }}>{fmtDh(payable)}</dd></div>
+          {row && <div style={{ display: 'flex', justifyContent: 'space-between' }}><dt>{l.tr(row.label)}</dt><dd style={{ margin: 0, fontWeight: 600 }}>{row.fee !== null ? l.money(row.fee) : l.tr(row.value)}</dd></div>}
+          <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 800, fontSize: 16 }}><dt>{l.tr('Total')}</dt><dd style={{ margin: 0 }}>{l.money(payable)}</dd></div>
         </dl>
       )}
       <button type="submit" disabled={busy || preview || lines.length === 0} style={btnStyle(l, { width: '100%', marginTop: 4 })}>
         {busy && <Loader2 size={18} className="animate-spin" />}
-        {preview ? 'Commandes désactivées (aperçu)' : `Commander — ${fmtDh(payable)} à la livraison`}
+        {preview ? l.tr('Commandes désactivées (aperçu)') : l.tr('Commander — {0} à la livraison', [l.money(payable)])}
       </button>
-      <div style={{ fontSize: 12.5, opacity: 0.7, textAlign: 'center' }}>Paiement à la livraison. Confirmation sur WhatsApp.</div>
+      <div style={{ fontSize: 12.5, opacity: 0.7, textAlign: 'center' }}>{l.tr('Paiement à la livraison. Confirmation sur WhatsApp.')}</div>
     </form>
   )
 }
@@ -396,7 +402,7 @@ function CouponBox({ l, code, answer, checking, orderError, onApply }: {
   const refused = code && answer && !answer.ok ? answer : null
   const apply = () => {
     const c = normalizeCode(typed)
-    if (!c) { setLocal('Code promo invalide'); return }
+    if (!c) { setLocal('Code promo invalide'); return }   // French: shown through l.api()
     setLocal(null)
     onApply(c)
   }
@@ -412,35 +418,38 @@ function CouponBox({ l, code, answer, checking, orderError, onApply }: {
           <span style={{ minWidth: 0 }}>
             <strong style={{ letterSpacing: 0.4 }}>{code}</strong>
             <span style={{ display: 'block', fontSize: 12.5, opacity: 0.8 }}>
-              {checking ? 'Vérification du code…'
-                : applied ? (applied.discount > 0 ? `Code appliqué : -${fmtDh(applied.discount)}${applied.freeShipping ? ' et livraison offerte' : ''}` : applied.freeShipping ? 'Code appliqué : livraison offerte' : 'Code appliqué')
-                : 'Le code sera vérifié avec votre commande'}
+              {checking ? l.tr('Vérification du code…')
+                : applied ? (applied.discount > 0
+                  ? l.tr(applied.freeShipping ? 'Code appliqué : -{0} et livraison offerte' : 'Code appliqué : -{0}', [l.money(applied.discount)])
+                  : l.tr(applied.freeShipping ? 'Code appliqué : livraison offerte' : 'Code appliqué'))
+                : l.tr('Le code sera vérifié avec votre commande')}
             </span>
           </span>
         </span>
-        <button type="button" onClick={remove} style={linkBtn}>Retirer</button>
+        <button type="button" onClick={remove} style={linkBtn}>{l.tr('Retirer')}</button>
       </div>
     )
   }
   if (!open && !refused && !orderError) {
-    return <button type="button" onClick={() => setOpen(true)} style={{ ...linkBtn, justifySelf: 'start', display: 'inline-flex', alignItems: 'center', gap: 6 }}><TicketPercent size={15} />Vous avez un code promo ?</button>
+    return <button type="button" onClick={() => setOpen(true)} style={{ ...linkBtn, justifySelf: 'start', display: 'inline-flex', alignItems: 'center', gap: 6 }}><TicketPercent size={15} />{l.tr('Vous avez un code promo ?')}</button>
   }
-  const message = local ?? refused?.message ?? orderError ?? null
+  const raw = local ?? refused?.message ?? orderError ?? null
+  const message = raw ? l.api(raw) : null
   return (
     <div style={box}>
-      <label htmlFor="sf-coupon" style={{ fontWeight: 600 }}>Code promo</label>
+      <label htmlFor="sf-coupon" style={{ fontWeight: 600 }}>{l.tr('Code promo')}</label>
       <div style={{ display: 'flex', gap: 8 }}>
         <input id="sf-coupon" className="sf-input" value={typed} autoComplete="off" autoCapitalize="characters" spellCheck={false} maxLength={40}
-          placeholder="Votre code" aria-invalid={!!message} aria-describedby={message ? 'sf-err-coupon' : undefined}
+          placeholder={l.tr('Votre code')} aria-invalid={!!message} aria-describedby={message ? 'sf-err-coupon' : undefined}
           onChange={(e) => { setTyped(e.target.value); setLocal(null) }}
           onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); apply() } }}
           style={{ textTransform: 'uppercase', flex: 1, minWidth: 0 }} />
-        <button type="button" onClick={apply} disabled={!typed.trim()} style={btnStyle(l, { flexShrink: 0, padding: '0 18px' })}>Appliquer</button>
+        <button type="button" onClick={apply} disabled={!typed.trim()} style={btnStyle(l, { flexShrink: 0, padding: '0 18px' })}>{l.tr('Appliquer')}</button>
       </div>
       {message && (
         <span id="sf-err-coupon" role="alert" style={{ color: '#dc2626', fontWeight: 500, fontSize: 13 }}>
-          {refused && !local ? `${code} : ` : ''}{message}{refused?.minSubtotal && !local ? ` (${fmtDh(refused.minSubtotal)} de produits)` : ''}
-          {refused && !local && <> · <button type="button" onClick={remove} style={{ ...linkBtn, fontSize: 13, color: '#dc2626' }}>Retirer</button></>}
+          {refused && !local ? l.tr('{0} : {1}', [code ?? '', message]) : message}{refused?.minSubtotal && !local ? ` ${l.tr('({0} de produits)', [l.money(refused.minSubtotal)])}` : ''}
+          {refused && !local && <> · <button type="button" onClick={remove} style={{ ...linkBtn, fontSize: 13, color: '#dc2626' }}>{l.tr('Retirer')}</button></>}
         </span>
       )}
     </div>
@@ -461,12 +470,13 @@ function Honeypot({ value, onChange }: { value: string; onChange: (v: string) =>
     <input type="text" name="sf_x7q" value={value} onChange={(e) => onChange(e.target.value)}
       readOnly={locked} onFocus={() => setLocked(false)} tabIndex={-1} autoComplete="off" aria-hidden
       data-lpignore="true" data-1p-ignore="true" data-bwignore="true" data-form-type="other"
-      style={{ position: 'absolute', left: -10000, width: 1, height: 1, opacity: 0 }} />
+      // inline-start: off screen on the side that never adds a scrollbar (left in French / English, right in Arabic).
+      style={{ position: 'absolute', insetInlineStart: -10000, width: 1, height: 1, opacity: 0 }} />
   )
 }
 
-/** Toast after « Ajouter au panier ». */
-export function addedToast(ok: boolean, name: string, openCart: () => void) {
-  if (!ok) { toast.error(`${ORDER_LIMITS.quantity} articles maximum par produit et ${ORDER_LIMITS.lines} produits au maximum`); return }
-  toast.success(`${name} ajouté au panier`, { action: { label: 'Voir le panier', onClick: openCart } })
+/** Toast after « Ajouter au panier », in the buyer's language. */
+export function addedToast(l: Look, ok: boolean, name: string, openCart: () => void) {
+  if (!ok) { toast.error(l.tr('{0} articles maximum par produit et {1} produits au maximum', [ORDER_LIMITS.quantity, ORDER_LIMITS.lines])); return }
+  toast.success(l.tr('{0} ajouté au panier', [name]), { action: { label: l.tr('Voir le panier'), onClick: openCart } })
 }

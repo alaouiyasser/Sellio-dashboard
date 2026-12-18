@@ -18,6 +18,7 @@ export function CityRuleProvider({ rule, children }: { rule: CityRule | null; ch
 }
 export const useCityRule = () => useContext(RuleCtx)
 
+/** French (the API's own wording, with its period): shown through l.tr() / l.api(). */
 export const CITY_NOT_DELIVERED = 'La livraison n’est pas disponible dans votre ville.'
 
 /** The zones as list entries: the full list's entry (Arabic name, spellings) when loaded, else the zone's name. */
@@ -87,11 +88,11 @@ export function CityField({ l, value, onChange, error, errorId }: {
   if (free) {
     return (
       <label style={{ display: 'grid', gap: 5, fontSize: 14, fontWeight: 600 }}>
-        Ville
-        <input className="sf-input" name="city" type="text" autoComplete="address-level2" placeholder="Votre ville" maxLength={60} required
+        {l.tr('Ville')}
+        <input className="sf-input" name="city" type="text" autoComplete="address-level2" placeholder={l.tr('Votre ville')} maxLength={60} required
           value={value.text} onChange={(e) => onChange({ key: null, text: e.target.value, free: true })}
           aria-invalid={!!error} aria-describedby={error ? errorId : undefined} />
-        {!failed && <button type="button" style={{ ...linkBtn, justifySelf: 'start' }} onClick={() => onChange({ key: null, text: '', free: false })}>Choisir ma ville dans la liste</button>}
+        {!failed && <button type="button" style={{ ...linkBtn, justifySelf: 'start' }} onClick={() => onChange({ key: null, text: '', free: false })}>{l.tr('Choisir ma ville dans la liste')}</button>}
         {error && <span id={errorId} style={{ color: '#dc2626', fontWeight: 500, fontSize: 13 }}>{error}</span>}
       </label>
     )
@@ -99,12 +100,12 @@ export function CityField({ l, value, onChange, error, errorId }: {
 
   const showList = open && !!list && !value.key && (!rule || results.length > 0)
   const notDelivered = !!rule && !value.key && value.text.trim().length >= 2 && results.length === 0
-  const wa = rule ? waLink(l.store.whatsapp, `Bonjour ${l.store.name}, livrez-vous à ${value.text.trim()} ?`) : null
+  const wa = rule ? waLink(l.store.whatsapp, l.tr('Bonjour {0}, livrez-vous à {1} ?', [l.store.name, value.text.trim()])) : null
   return (
     <div ref={box} style={{ display: 'grid', gap: 5, fontSize: 14, fontWeight: 600, position: 'relative' }}>
-      <label htmlFor={`${listId}-in`}>Ville</label>
+      <label htmlFor={`${listId}-in`}>{l.tr('Ville')}</label>
       <input id={`${listId}-in`} className="sf-input" name="city" type="text" role="combobox" aria-expanded={showList} aria-controls={listId} aria-autocomplete="list"
-        autoComplete="off" placeholder={list ? (rule ? 'Choisissez votre ville' : 'Tapez le nom de votre ville') : 'Chargement des villes…'} maxLength={60} required
+        autoComplete="off" placeholder={l.tr(list ? (rule ? 'Choisissez votre ville' : 'Tapez le nom de votre ville') : 'Chargement des villes…')} maxLength={60} required
         value={value.text}
         onChange={(e) => { onChange({ key: null, text: e.target.value, free: false }); setOpen(true); setActive(0) }}
         onFocus={() => setOpen(true)}
@@ -119,7 +120,7 @@ export function CityField({ l, value, onChange, error, errorId }: {
         }}
         aria-invalid={!!error} aria-describedby={error ? errorId : undefined} />
       {value.key && (
-        <span style={hint}>Ville choisie dans la liste. <button type="button" style={linkBtn} onClick={() => { onChange(EMPTY_CITY); setOpen(true) }}>Changer</button></span>
+        <span style={hint}>{l.tr('Ville choisie dans la liste.')} <button type="button" style={linkBtn} onClick={() => { onChange(EMPTY_CITY); setOpen(true) }}>{l.tr('Changer')}</button></span>
       )}
       {showList && (
         <ul id={listId} role="listbox" style={{
@@ -129,20 +130,23 @@ export function CityField({ l, value, onChange, error, errorId }: {
           {results.map((c, i) => (
             <li key={c.key} role="option" aria-selected={i === active} onMouseDown={(e) => { e.preventDefault(); pick(c) }} onMouseEnter={() => setActive(i)}
               style={{ padding: '10px 12px', cursor: 'pointer', fontWeight: 500, borderRadius: 6, background: i === active ? `${l.s.accentUi}22` : 'transparent' }}>
-              {c.name}{c.ar && <span style={{ opacity: 0.6, marginInlineStart: 8 }} dir="rtl">{c.ar}</span>}
+              {/* Arabic store: the Arabic name first, the usual (Latin) name beside it. */}
+              {l.lang === 'ar' && c.ar
+                ? <>{c.ar}<span style={{ opacity: 0.6, marginInlineStart: 8 }} dir="ltr">{c.name}</span></>
+                : <>{c.name}{c.ar && <span style={{ opacity: 0.6, marginInlineStart: 8 }} dir="rtl">{c.ar}</span>}</>}
             </li>
           ))}
-          {value.text.trim() && results.length === 0 && !rule && <li role="presentation" style={{ padding: '10px 12px', opacity: 0.7, fontWeight: 400 }}>Aucune ville ne correspond.</li>}
+          {value.text.trim() && results.length === 0 && !rule && <li role="presentation" style={{ padding: '10px 12px', opacity: 0.7, fontWeight: 400 }}>{l.tr('Aucune ville ne correspond.')}</li>}
           {!rule && <li role="option" aria-selected={active === results.length} onMouseDown={(e) => { e.preventDefault(); notListed() }} onMouseEnter={() => setActive(results.length)}
             style={{ padding: '10px 12px', cursor: 'pointer', fontWeight: 600, borderTop: results.length ? `1px solid ${l.s.text}1a` : 'none', borderRadius: 6, background: active === results.length ? `${l.s.accentUi}22` : 'transparent' }}>
-            Ma ville n’est pas listée
+            {l.tr('Ma ville n’est pas listée')}
           </li>}
         </ul>
       )}
       {notDelivered && (
         <div role="alert" style={{ fontSize: 13.5, fontWeight: 500, lineHeight: 1.5, padding: '10px 12px', borderRadius: Math.max(l.t.radius, 6), border: `1px solid ${l.s.text}26` }}>
-          <strong>{CITY_NOT_DELIVERED}</strong>
-          {wa && <> <a href={wa} target="_blank" rel="noopener noreferrer" style={{ color: 'inherit', textDecoration: 'underline' }}>Écrivez-nous sur WhatsApp</a></>}
+          <strong>{l.tr(CITY_NOT_DELIVERED)}</strong>
+          {wa && <> <a href={wa} target="_blank" rel="noopener noreferrer" style={{ color: 'inherit', textDecoration: 'underline' }}>{l.tr('Écrivez-nous sur WhatsApp')}</a></>}
         </div>
       )}
       {error && <span id={errorId} style={{ color: '#dc2626', fontWeight: 500, fontSize: 13 }}>{error}</span>}

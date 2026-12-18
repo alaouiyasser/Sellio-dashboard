@@ -1,8 +1,9 @@
 'use client'
 
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'next/navigation'
-import { Search, AlertTriangle, ChevronLeft, ChevronRight, MessageCircle, Phone } from 'lucide-react'
+import { Search, AlertTriangle, ChevronLeft, ChevronRight, MessageCircle, Phone, Archive } from 'lucide-react'
+import { toast } from 'sonner'
 import { useIsMobile } from '@/hooks/useIsMobile'
 import { waLink } from '@/lib/storefront'
 import { shipFailed } from '@/lib/shipping-api'
@@ -12,6 +13,7 @@ import { useLang } from '@/components/layout/LanguageProvider'
 import CarrierExportImport from '@/components/orders/CarrierExportImport'
 import ShipAllBar from '@/components/orders/ShipAllBar'
 import StartChecklist from '@/components/onboarding/StartChecklist'
+import { BulkBar, ConfirmDeleteDialog, archiveWithUndo, deleteWithUndo, type ApplyPatch } from '@/components/orders/OrderActions'
 import PeriodFilter from '@/components/common/PeriodFilter'
 import { usePagePeriod } from '@/hooks/usePagePeriod'
 import { orderCity, statusLabel, groupOf, customerName, productsLine, STATUS_GROUPS, byRecall } from '@/lib/order-view'
@@ -19,6 +21,7 @@ import { presetPeriod, ordersInPeriod, TEST_SOURCE, type Period } from '@/lib/pe
 import { tx, intlLocale } from '@/lib/i18n'
 import { fmtDate, fmtTime, fmtDateTime } from '@/lib/tz'
 import { displayOrderRef, orderRefMatches } from '@/lib/order-ref'
+import { MAX_BULK, archiveReady, isArchived, isDeleted, keepSelected, ordersOfView, pageSelection, patchRows, splitDeletable, type OrdersView } from '@/lib/order-archive'
 
 const PER_PAGE = 20
 const GROUPS: { key: string; label: () => string }[] = [
@@ -33,14 +36,25 @@ const GROUPS: { key: string; label: () => string }[] = [
   { key: 'blocked', label: () => tx('Bloquées') },
 ]
 
+/** Search box: name, phone (3+ digits), products, city, order number. */
+function matchesSearch(o: any, q: string): boolean { // eslint-disable-line @typescript-eslint/no-explicit-any
+  if (!q) return true
+  const digits = q.replace(/\D/g, '')
+  return customerName(o).toLowerCase().includes(q)
+    || (digits.length >= 3 && String(o.customer_phone ?? '').replace(/\D/g, '').includes(digits))
+    || productsLine(o).toLowerCase().includes(q)
+    || orderCity(o).toLowerCase().includes(q)
+    || orderRefMatches(o, q)
+}
+
 export default function OrdersPage() {
   const supabase = createClient()
   const { t, locale } = useLang()
   const isMobile = useIsMobile()
-  const [orders, setOrders] = useState<any[]>([])
-  const [alerts, setAlerts] = useState<any[]>([])
+  const [orders, setOrders] = useState<any[]>([]) // eslint-disable-line @typescript-eslint/no-explicit-any
+  const [alerts, setAlerts] = useState<any[]>([]) // eslint-disable-line @typescript-eslint/no-explicit-any
   // Elite tracking is webhook-only: parcels with no news for 72 h, or whose code was not read (own query: new columns).
-  const [carrierWatch, setCarrierWatch] = useState<any[]>([])
+  const [carrierWatch, setCarrierWatch] = useState<any[]>([]) // eslint-disable-line @typescript-eslint/no-explicit-any
   const [loading, setLoading] = useState(true)
   const [search, setSearch] = useState('')
   const [group, setGroup] = useState('all')
@@ -49,16 +63,22 @@ export default function OrdersPage() {
   const [tenantId, setTenantId] = useState<string | null>(null)
   const [loadTick, setLoadTick] = useState(0)
   const [shipErrorOnly, setShipErrorOnly] = useState(false)
+  // Archive / delete (docs/sql/2026-12-18-orders-archive.sql): « Archivées » view, selection, bulk actions with undo.
+  const [view, setView] = useState<OrdersView>('active')
+  const [selected, setSelected] = useState<Set<string>>(() => new Set())
+  const [busy, setBusy] = useState<'archive' | 'delete' | null>(null)
+  const [confirmDelete, setConfirmDelete] = useState(false)
+  const clearSelection = () => setSelected(new Set())
 
   // Global search in the top bar (AppShell) lands here as ?q=: it fills the search box.
   const urlQuery = useSearchParams().get('q') ?? ''
   const [appliedQuery, setAppliedQuery] = useState('')
-  if (urlQuery !== appliedQuery) { setAppliedQuery(urlQuery); setSearch(urlQuery); setPage(1) }
+  if (urlQuery !== appliedQuery) { setAppliedQuery(urlQuery); setSearch(urlQuery); setPage(1); setSelected(new Set()) }
 
   useEffect(() => {
     if (!periodReady) return
     fetchOrders(period)
-    let channel: any = null
+    let channel: any = null // eslint-disable-line @typescript-eslint/no-explicit-any
     supabase.auth.getUser().then(({ data: { user } }) => {
       if (!user) return
       channel = supabase.channel('orders-realtime')
@@ -90,37 +110,90 @@ export default function OrdersPage() {
     setLoading(false)
   }
 
+  // The SQL ran: rows carry archived_at / deleted_at. Before it, no new action shows and the list reads as before.
+  const ready = useMemo(() => orders.some(archiveReady), [orders])
+  // Deleted orders never show; archived ones only under « Archivées » (and in the « non envoyées » filter).
+  const active = useMemo(() => ordersOfView(orders, 'active'), [orders])
+  const archived = useMemo(() => ordersOfView(orders, 'archived'), [orders])
+  const notDeleted = useMemo(() => orders.filter((o) => !isDeleted(o)), [orders])
+
   const counts = useMemo(() => {
-    const c: Record<string, number> = { all: orders.length }
-    for (const o of orders) { const g = groupOf(o.status); c[g] = (c[g] ?? 0) + 1 }
+    const c: Record<string, number> = { all: active.length }
+    for (const o of active) { const g = groupOf(o.status); c[g] = (c[g] ?? 0) + 1 }
     return c
-  }, [orders])
+  }, [active])
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase()
-    const digits = q.replace(/\D/g, '')
-    return orders.filter((o) => {
+    const base = shipErrorOnly ? notDeleted : view === 'archived' ? archived : active
+    return base.filter((o) => {
       if (shipErrorOnly) { if (!shipFailed(o)) return false }
-      else if (group !== 'all' && !(STATUS_GROUPS[group] ?? []).includes(o.status)) return false
-      if (!q) return true
-      return customerName(o).toLowerCase().includes(q)
-        || (digits.length >= 3 && String(o.customer_phone ?? '').replace(/\D/g, '').includes(digits))
-        || productsLine(o).toLowerCase().includes(q)
-        || orderCity(o).toLowerCase().includes(q)
-        || orderRefMatches(o, q)
+      else if (view === 'active' && group !== 'all' && !(STATUS_GROUPS[group] ?? []).includes(o.status)) return false
+      return matchesSearch(o, q)
     })
-  }, [orders, group, search, shipErrorOnly])
+  }, [active, archived, notDeleted, view, group, search, shipErrorOnly])
+
+  // A search in the main list also tells how many archived orders match (the top bar search lands here).
+  const archivedMatches = useMemo(() => {
+    const q = search.trim().toLowerCase()
+    return q && view === 'active' && !shipErrorOnly ? archived.filter((o) => matchesSearch(o, q)).length : 0
+  }, [archived, search, view, shipErrorOnly])
 
   const paginated = filtered.slice((page - 1) * PER_PAGE, page * PER_PAGE)
   const totalPages = Math.max(1, Math.ceil(filtered.length / PER_PAGE))
-  const notShipped = alerts.filter((o) => shipFailed(o))
-  const needsConfirm = alerts.filter((o) => o.status === 'needs_merchant_confirm')
-  const toChange = alerts.filter((o) => o.status === 'awaiting_merchant_change')
-  const toCall = byRecall(alerts.filter((o) => STATUS_GROUPS.to_call!.includes(o.status)))
+  // After an archive or a delete the last page may be gone: show the last one left.
+  if (page > totalPages) setPage(totalPages)
+
+  // Selection: only ids of the current list count (a refresh or an action may have taken some out).
+  const sel = useMemo(() => keepSelected(selected, filtered), [selected, filtered])
+  const selectedRows = useMemo(() => filtered.filter((o) => sel.has(o.id)), [filtered, sel])
+  const del = useMemo(() => splitDeletable(selectedRows), [selectedRows])
+  const pageIds = paginated.map((o) => o.id as string)
+  const pageSel = pageSelection(sel, pageIds)
+
+  const tooMany = () => toast.info(tx('{0} commandes maximum par action', [MAX_BULK]))
+  const toggle = (orderId: string) => {
+    const next = new Set(sel)
+    if (next.has(orderId)) next.delete(orderId)
+    else if (next.size >= MAX_BULK) return tooMany()
+    else next.add(orderId)
+    setSelected(next)
+  }
+  const togglePage = () => {
+    const next = new Set(sel)
+    if (pageSel === 'all') for (const i of pageIds) next.delete(i)
+    else for (const i of pageIds) { if (next.size >= MAX_BULK) { tooMany(); break } next.add(i) }
+    setSelected(next)
+  }
+  const selectAll = () => setSelected(new Set(filtered.slice(0, MAX_BULK).map((o) => o.id as string)))
+
+  const applyPatch: ApplyPatch = (ids, patch) => {
+    setOrders((rows) => patchRows(rows, ids, patch))
+    setAlerts((rows) => patchRows(rows, ids, patch))
+  }
+  async function bulkArchive() {
+    setBusy('archive')
+    if (await archiveWithUndo([...sel], view !== 'archived', applyPatch)) clearSelection()
+    setBusy(null)
+  }
+  async function bulkDelete() {
+    setBusy('delete')
+    const done = await deleteWithUndo(del.deletable.map((o) => o.id as string), applyPatch)
+    setBusy(null)
+    if (done) { clearSelection(); setConfirmDelete(false) }
+  }
+  const showView = (v: OrdersView, g = group) => { setView(v); setGroup(g); setPage(1); clearSelection() }
+
+  // Orders to act on stay in the banners even archived (archiving is a view); deleted ones never show.
+  const todo = alerts.filter((o) => !isDeleted(o))
+  const notShipped = todo.filter((o) => shipFailed(o))
+  const needsConfirm = todo.filter((o) => o.status === 'needs_merchant_confirm')
+  const toChange = todo.filter((o) => o.status === 'awaiting_merchant_change')
+  const toCall = byRecall(todo.filter((o) => STATUS_GROUPS.to_call!.includes(o.status)))
   const th: React.CSSProperties = { padding: '11px 16px', textAlign: 'start', fontSize: 11, fontWeight: 600, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.5px', whiteSpace: 'nowrap' }
   const td: React.CSSProperties = { padding: '12px 16px', fontSize: 13, color: 'var(--text)' }
 
-  const banner = (tone: string, title: string, sub: string, list: any[], cta: string, extra: (o: any) => string) => (
+  const banner = (tone: string, title: string, sub: string, list: any[], cta: string, extra: (o: any) => string) => ( // eslint-disable-line @typescript-eslint/no-explicit-any
     <div style={{ marginBottom: 16, background: `color-mix(in srgb, ${tone} 8%, transparent)`, border: `1px solid color-mix(in srgb, ${tone} 30%, transparent)`, borderRadius: 14, padding: 16 }}>
       <div style={{ fontSize: 14, fontWeight: 700, color: tone, marginBottom: 4, display: 'flex', alignItems: 'center', gap: 6 }}><AlertTriangle size={16} strokeWidth={1.8} />{title}</div>
       <div style={{ fontSize: 12, color: 'var(--text-muted)', marginBottom: 10 }}>{sub}</div>
@@ -141,13 +214,13 @@ export default function OrdersPage() {
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
-      <PageHeader title={t('orders.title')} subtitle={tx('{0} commandes sur la période', [orders.length])} />
+      <PageHeader title={t('orders.title')} subtitle={tx('{0} commandes sur la période', [notDeleted.length])} />
       <div style={{ flex: 1, overflow: 'auto', padding: isMobile ? 12 : 24 }}>
         <StartChecklist where="orders" />
 
         {tenantId && (
           <ShipAllBar tenantId={tenantId} refreshKey={loadTick} errorFilterOn={shipErrorOnly}
-            onToggleErrorFilter={() => { setShipErrorOnly((v) => !v); setPage(1) }} onSent={() => fetchOrders(period, true)} />
+            onToggleErrorFilter={() => { setShipErrorOnly((v) => !v); setPage(1); clearSelection() }} onSent={() => fetchOrders(period, true)} />
         )}
 
         {toChange.length > 0 && banner('var(--warning)',
@@ -173,43 +246,86 @@ export default function OrdersPage() {
           tx("Le client n'a pas répondu. Confirmez le statut de livraison (Livré / Retourné / Refusé)."),
           needsConfirm, tx("Confirmer →"), () => '')}
 
-        <div style={{ marginBottom: 14 }}><PeriodFilter value={period} onChange={(p) => { setPeriod(p); setPage(1) }} /></div>
+        <div style={{ marginBottom: 14 }}><PeriodFilter value={period} onChange={(p) => { setPeriod(p); setPage(1); clearSelection() }} /></div>
 
         <div style={{ display: 'flex', gap: 12, marginBottom: 16, flexWrap: 'wrap', alignItems: 'center' }}>
           <div style={{ position: 'relative', minWidth: isMobile ? 0 : 260, flex: isMobile ? '1 1 100%' : '0 1 340px' }}>
             <Search size={15} color="var(--text-muted)" style={{ position: 'absolute', insetInlineStart: 12, top: '50%', transform: 'translateY(-50%)' }} />
-            <input placeholder={tx('Nom, téléphone, produit, ville, n° de commande')} value={search} onChange={(e) => { setSearch(e.target.value); setPage(1) }}
+            <input placeholder={tx('Nom, téléphone, produit, ville, n° de commande')} value={search} onChange={(e) => { setSearch(e.target.value); setPage(1); clearSelection() }}
               style={{ padding: '9px 14px', paddingInlineStart: 36, borderRadius: 10, border: '1px solid var(--border)', background: 'var(--card)', color: 'var(--text)', fontSize: 13, outline: 'none', width: '100%' }} />
           </div>
           <div className="filters-row" style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
             {GROUPS.map((g) => {
-              const on = group === g.key
+              const on = view === 'active' && group === g.key
               return (
-                <button key={g.key} onClick={() => { setGroup(g.key); setPage(1) }} aria-pressed={on} style={{
+                <button key={g.key} onClick={() => showView('active', g.key)} aria-pressed={on} style={{
                   padding: '7px 12px', borderRadius: 8, border: `1px solid ${on ? 'var(--brand)' : 'var(--border)'}`,
                   background: on ? 'var(--brand)' : 'var(--card)', color: on ? '#fff' : 'var(--text-muted)', fontSize: 12, fontWeight: 600, cursor: 'pointer',
                 }}>{g.label()} <span style={{ opacity: 0.75, fontWeight: 500 }}>{counts[g.key] ?? 0}</span></button>
               )
             })}
+            {ready && (() => {
+              const on = view === 'archived'
+              return (
+                <button onClick={() => showView('archived')} aria-pressed={on} style={{
+                  display: 'inline-flex', alignItems: 'center', gap: 5, padding: '7px 12px', borderRadius: 8, marginInlineStart: 4,
+                  border: `1px dashed ${on ? 'var(--brand)' : 'var(--border)'}`, background: on ? 'var(--brand)' : 'var(--card)',
+                  color: on ? '#fff' : 'var(--text-muted)', fontSize: 12, fontWeight: 600, cursor: 'pointer',
+                }}><Archive size={13} />{tx('Archivées')} <span style={{ opacity: 0.75, fontWeight: 500 }}>{archived.length}</span></button>
+              )
+            })()}
           </div>
         </div>
+
+        {view === 'archived' && !shipErrorOnly && (
+          <div style={{ fontSize: 12.5, color: 'var(--text-muted)', marginBottom: 12 }}>
+            {tx('Les commandes archivées sont seulement rangées : elles comptent toujours dans vos statistiques, encaissements et factures, et Sellio continue de les suivre.')}
+          </div>
+        )}
+        {archivedMatches > 0 && (
+          <div style={{ fontSize: 12.5, color: 'var(--text-muted)', marginBottom: 12, display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+            <Archive size={13} />
+            {archivedMatches === 1 ? tx('1 commande archivée correspond aussi à la recherche.') : tx('{0} commandes archivées correspondent aussi à la recherche.', [archivedMatches])}
+            <button type="button" onClick={() => showView('archived')} style={{ background: 'none', border: 'none', padding: 0, color: 'var(--brand)', fontWeight: 600, cursor: 'pointer', fontSize: 12.5 }}>{tx('Voir les archives')}</button>
+          </div>
+        )}
+
+        {ready && sel.size > 0 && (
+          <BulkBar count={sel.size} total={Math.min(filtered.length, MAX_BULK)} view={shipErrorOnly ? 'active' : view} busy={busy}
+            deletableCount={del.deletable.length} deleteReason={del.reason}
+            onArchive={bulkArchive} onDelete={() => setConfirmDelete(true)} onSelectAll={selectAll} onClear={clearSelection} compact={isMobile} />
+        )}
+        {confirmDelete && del.deletable.length > 0 && (
+          <ConfirmDeleteDialog count={del.deletable.length} keptCount={del.kept.length} keptReason={del.reason} busy={busy === 'delete'}
+            onConfirm={bulkDelete} onClose={() => setConfirmDelete(false)} />
+        )}
 
         <CarrierExportImport />
 
         <div style={{ background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 16, overflow: 'hidden' }}>
           {isMobile ? (
             // Phone: one card per order (no sideways scrolling), call and WhatsApp the client in one tap.
+            <>
+            {ready && !loading && paginated.length > 0 && (
+              <div style={{ padding: '10px 14px', borderBottom: '1px solid var(--border)', display: 'flex', alignItems: 'center', gap: 10 }}>
+                <SelectBox state={pageSel} onChange={togglePage} label={tx('Sélectionner les commandes de cette page')} />
+                <span style={{ fontSize: 12.5, color: 'var(--text-muted)' }}>{tx('Sélectionner la page')}</span>
+              </div>
+            )}
             <div role="list">
               {loading ? (
                 <div style={{ padding: 40, textAlign: 'center', color: 'var(--text-muted)' }}>{tx("Chargement...")}</div>
               ) : paginated.length === 0 ? (
-                <div style={{ padding: 40, textAlign: 'center', color: 'var(--text-muted)', fontSize: 13 }}>{tx("Aucune commande sur cette période.")}</div>
-              ) : paginated.map((o, i) => <OrderCard key={o.id} o={o} locale={locale} first={i === 0} />)}
+                <div style={{ padding: 40, textAlign: 'center', color: 'var(--text-muted)', fontSize: 13 }}>{view === 'archived' && !shipErrorOnly ? tx('Aucune commande archivée sur cette période.') : tx("Aucune commande sur cette période.")}</div>
+              ) : paginated.map((o, i) => <OrderCard key={o.id} o={o} locale={locale} first={i === 0}
+                  selectable={ready} checked={sel.has(o.id)} onToggle={() => toggle(o.id)} />)}
             </div>
+            </>
           ) : (
           <div className="table-scroll"><table style={{ width: '100%', borderCollapse: 'collapse', minWidth: 760 }}>
             <thead>
               <tr style={{ background: 'var(--sidebar)' }}>
+                {ready && <th style={{ ...th, width: 44, paddingInlineEnd: 0 }}><SelectBox state={pageSel} onChange={togglePage} label={tx('Sélectionner les commandes de cette page')} /></th>}
                 <th style={th}>{tx('Commande')}</th><th style={th}>{tx('Client')}</th><th style={th}>{tx('Produit')}</th>
                 <th style={th} className="hide-on-mobile">{t('table.city')}</th><th style={th}>{t('table.amount')}</th><th style={th}>{t('table.status')}</th>
                 <th style={th} className="hide-on-mobile">{tx('Date')}</th>
@@ -217,15 +333,21 @@ export default function OrdersPage() {
             </thead>
             <tbody>
               {loading ? (
-                <tr><td colSpan={7} style={{ padding: 40, textAlign: 'center', color: 'var(--text-muted)' }}>{tx("Chargement...")}</td></tr>
+                <tr><td colSpan={ready ? 8 : 7} style={{ padding: 40, textAlign: 'center', color: 'var(--text-muted)' }}>{tx("Chargement...")}</td></tr>
               ) : paginated.length === 0 ? (
-                <tr><td colSpan={7} style={{ padding: 40, textAlign: 'center', color: 'var(--text-muted)', fontSize: 13 }}>{tx("Aucune commande sur cette période.")}</td></tr>
+                <tr><td colSpan={ready ? 8 : 7} style={{ padding: 40, textAlign: 'center', color: 'var(--text-muted)', fontSize: 13 }}>{view === 'archived' && !shipErrorOnly ? tx('Aucune commande archivée sur cette période.') : tx("Aucune commande sur cette période.")}</td></tr>
               ) : paginated.map((o) => {
                 const s = statusLabel(o.status, locale)
                 const name = customerName(o)
+                const checked = sel.has(o.id)
                 return (
-                  <tr key={o.id} style={{ borderTop: '1px solid var(--border)', cursor: 'pointer' }} onClick={() => window.location.href = `/orders/${o.id}`}>
-                    <td style={{ ...td, fontSize: 12, color: 'var(--brand)', fontWeight: 600, whiteSpace: 'nowrap' }}>#{displayOrderRef(o.external_id, o.id)}{o.source === TEST_SOURCE && <span style={{ marginLeft: 6, fontSize: 10, fontWeight: 700, padding: '1px 6px', borderRadius: 6, background: 'var(--border)', color: 'var(--text-muted)' }}>{tx("Test")}</span>}</td>
+                  <tr key={o.id} style={{ borderTop: '1px solid var(--border)', cursor: 'pointer', background: checked ? 'color-mix(in srgb, var(--brand) 6%, transparent)' : undefined }} onClick={() => window.location.href = `/orders/${o.id}`}>
+                    {ready && (
+                      <td style={{ ...td, paddingInlineEnd: 0, width: 44 }} onClick={(e) => e.stopPropagation()}>
+                        <SelectBox state={checked ? 'all' : 'none'} onChange={() => toggle(o.id)} label={tx('Sélectionner la commande {0}', [displayOrderRef(o.external_id, o.id)])} />
+                      </td>
+                    )}
+                    <td style={{ ...td, fontSize: 12, color: 'var(--brand)', fontWeight: 600, whiteSpace: 'nowrap' }}>#{displayOrderRef(o.external_id, o.id)}{o.source === TEST_SOURCE && <span style={{ marginLeft: 6, fontSize: 10, fontWeight: 700, padding: '1px 6px', borderRadius: 6, background: 'var(--border)', color: 'var(--text-muted)' }}>{tx("Test")}</span>}{isArchived(o) && <ArchivedTag />}</td>
                     <td style={td}>
                       <div style={{ fontWeight: 600 }}>{name || o.customer_phone || '—'}</div>
                       {name && <div style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>{o.customer_phone}</div>}
@@ -263,7 +385,7 @@ export default function OrdersPage() {
 }
 
 /** Phone layout of one order: ref, status, client, product, city · amount · date, call / WhatsApp buttons. */
-function OrderCard({ o, locale, first }: { o: any; locale: string; first: boolean }) { // eslint-disable-line @typescript-eslint/no-explicit-any
+function OrderCard({ o, locale, first, selectable, checked, onToggle }: { o: any; locale: string; first: boolean; selectable: boolean; checked: boolean; onToggle: () => void }) { // eslint-disable-line @typescript-eslint/no-explicit-any
   const s = statusLabel(o.status, locale)
   const name = customerName(o)
   const phone = String(o.customer_phone ?? '').trim()
@@ -274,13 +396,21 @@ function OrderCard({ o, locale, first }: { o: any; locale: string; first: boolea
     border: '1px solid var(--border)', color: 'var(--text)', fontSize: 13, fontWeight: 600, textDecoration: 'none', background: 'var(--bg)',
   }
   return (
-    <div role="listitem" style={{ padding: 14, borderTop: first ? 'none' : '1px solid var(--border)' }}>
+    <div role="listitem" style={{ padding: 14, borderTop: first ? 'none' : '1px solid var(--border)', display: 'flex', gap: 10, alignItems: 'flex-start',
+      background: checked ? 'color-mix(in srgb, var(--brand) 6%, transparent)' : undefined }}>
+      {selectable && (
+        <div style={{ paddingTop: 1 }}>
+          <SelectBox state={checked ? 'all' : 'none'} onChange={onToggle} label={tx('Sélectionner la commande {0}', [displayOrderRef(o.external_id, o.id)])} />
+        </div>
+      )}
+      <div style={{ flex: 1, minWidth: 0 }}>
       <div role="link" tabIndex={0} onClick={open} onKeyDown={(e) => { if (e.key === 'Enter') open() }} style={{ cursor: 'pointer' }}
         aria-label={tx('Ouvrir la commande {0}', [displayOrderRef(o.external_id, o.id)])}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
           <span style={{ fontSize: 12, color: 'var(--brand)', fontWeight: 700, whiteSpace: 'nowrap' }}>
             #{displayOrderRef(o.external_id, o.id)}
             {o.source === TEST_SOURCE && <span style={{ marginInlineStart: 6, fontSize: 10, fontWeight: 700, padding: '1px 6px', borderRadius: 6, background: 'var(--border)', color: 'var(--text-muted)' }}>{tx("Test")}</span>}
+            {isArchived(o) && <ArchivedTag />}
           </span>
           <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, padding: '3px 9px', borderRadius: 6, background: s.bg, color: s.color, fontSize: 11.5, fontWeight: 600, whiteSpace: 'nowrap' }}>
             <span style={{ width: 5, height: 5, borderRadius: '50%', background: s.color }} />{tx(s.label)}
@@ -300,6 +430,27 @@ function OrderCard({ o, locale, first }: { o: any; locale: string; first: boolea
           {wa && <a href={wa} target="_blank" rel="noopener noreferrer" style={action}><MessageCircle size={14} /> {tx('WhatsApp')}</a>}
         </div>
       )}
+      </div>
     </div>
+  )
+}
+
+/** Checkbox of a row or of a page ('some' shows the dash). 44 px tap area for phones. */
+function SelectBox({ state, onChange, label }: { state: 'all' | 'some' | 'none'; onChange: () => void; label: string }) {
+  const ref = useRef<HTMLInputElement>(null)
+  useEffect(() => { if (ref.current) ref.current.indeterminate = state === 'some' }, [state])
+  return (
+    <label style={{ display: 'inline-grid', placeItems: 'center', width: 44, height: 44, margin: -13, cursor: 'pointer' }} onClick={(e) => e.stopPropagation()}>
+      <input ref={ref} type="checkbox" checked={state === 'all'} onChange={onChange} aria-label={label}
+        style={{ width: 18, height: 18, accentColor: 'var(--brand)', cursor: 'pointer' }} />
+    </label>
+  )
+}
+
+function ArchivedTag() {
+  return (
+    <span style={{ marginInlineStart: 6, display: 'inline-flex', alignItems: 'center', gap: 3, fontSize: 10, fontWeight: 700, padding: '1px 6px', borderRadius: 6, background: 'var(--border)', color: 'var(--text-muted)', verticalAlign: 'middle' }}>
+      <Archive size={10} />{tx('Archivée')}
+    </span>
   )
 }

@@ -16,6 +16,8 @@ import { useBilling } from '@/components/billing/useBilling'
 import { canDecide } from '@/lib/billing'
 import CarrierInfo from '@/components/orders/CarrierInfo'
 import ChangeRequestPanel from '@/components/orders/ChangeRequestPanel'
+import { OrderArchivePanel, type ApplyPatch } from '@/components/orders/OrderActions'
+import { archiveReady } from '@/lib/order-archive'
 import { AWAITING_MERCHANT_CHANGE, SOURCE_LABEL } from '@/lib/order-change-api'
 import { shipFailed, SHIPPABLE_STATUSES, carrierName, carrierTracked } from '@/lib/shipping-api'
 import {
@@ -63,7 +65,7 @@ function deliveryStatusToStep(ds: string | null): number {
   return -1
 }
 
-function buildTimeline(order: any) {
+function buildTimeline(order: any) { // eslint-disable-line @typescript-eslint/no-explicit-any
   const isCanceled = order.status === 'canceled' || order.status === 'cancelled'
   const isReturned = !!order.returned_at
   const deliveryStep = deliveryStatusToStep(order.delivery_status)
@@ -98,7 +100,7 @@ function buildTimeline(order: any) {
   return steps
 }
 
-function parseItems(items: any): any[] {
+function parseItems(items: any): any[] { // eslint-disable-line @typescript-eslint/no-explicit-any
   if (Array.isArray(items)) return items
   if (typeof items === 'string') { try { return JSON.parse(items) } catch { return [] } }
   return []
@@ -116,7 +118,7 @@ export default function OrderDetailPage() {
   const isMobile = useIsMobile()
   const router  = useRouter()
   const supabase = createClient()
-  const [order,   setOrder]   = useState<any>(null)
+  const [order,   setOrder]   = useState<any>(null) // eslint-disable-line @typescript-eslint/no-explicit-any
   const [loading, setLoading] = useState(true)
   const [actionLoading, setActionLoading] = useState<string | null>(null)
   const [tenantId, setTenantId] = useState<string | null>(null)
@@ -156,7 +158,8 @@ export default function OrderDetailPage() {
     const { data: o } = await supabase
       .from('orders').select('*')
       .eq('id', id).eq('tenant_id', user.id).single()
-    setOrder(o)
+    // A deleted order (orders.deleted_at) is gone for the merchant: « Introuvable », like any unknown id.
+    setOrder(o && !o.deleted_at ? o : null)
     setLoading(false)
   }
 
@@ -176,6 +179,7 @@ export default function OrderDetailPage() {
     </div>
   )
 
+  const applyPatch: ApplyPatch = (ids, patch) => setOrder((o: any) => (o && ids.includes(o.id) ? { ...o, ...patch } : o)) // eslint-disable-line @typescript-eslint/no-explicit-any
   const s        = STATUS_CONFIG[order.status] ?? STATUS_CONFIG['pending']
   const timeline = buildTimeline(order)
   const items    = parseItems(order.items)
@@ -249,6 +253,11 @@ export default function OrderDetailPage() {
                   </span>
                 )}
               </div>
+
+              {/* Archive / delete with undo, once docs/sql/2026-12-18-orders-archive.sql has run. */}
+              {archiveReady(order) && (
+                <OrderArchivePanel order={order} apply={applyPatch} onDeleted={() => router.push('/orders')} />
+              )}
             </div>
 
             <div style={{ background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 16, padding: 24 }}>
@@ -292,7 +301,7 @@ export default function OrderDetailPage() {
             {items.length > 0 && (
               <div style={{ background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 16, padding: 24 }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 7, fontSize: 13, fontWeight: 700, marginBottom: 16, color: 'var(--text)' }}><Package size={15} strokeWidth={2.2} color="var(--brand)" /> {tx("Produits commandés")}</div>
-                {items.map((item: any, i: number) => (
+                {items.map((item: any, i: number) => ( // eslint-disable-line @typescript-eslint/no-explicit-any
                   <div key={i} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '12px 0', borderBottom: i < items.length - 1 ? '1px solid var(--border)' : 'none' }}>
                     <div>
                       <div style={{ fontSize: 13, fontWeight: 600 }}>{item.productName ?? item.title ?? item.name ?? '—'}</div>

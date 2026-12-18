@@ -17,13 +17,14 @@ import {
 import ProductView from './ProductView'
 import { HomeReviews } from './Reviews'
 import { BLOCK_TITLES } from '@/lib/store-blocks'
+import { useStoreLang } from './lang'
 
 export default function StoreHome({ data, base }: { data: StorePageData; base: string }) {
   const { store, products, preview } = data
-  const l = lookOf(store, base)
+  const l = lookOf(store, base, useStoreLang().lang)
   if (siteTypeOf(store) === 'landing') {
     const first = byMerchantOrder(products)[0]
-    if (!first) return <Empty l={l} text="Le produit de cette page arrive bientôt." />
+    if (!first) return <Empty l={l} text={l.tr('Le produit de cette page arrive bientôt.')} />
     return <ProductView store={store} product={first} base={base} preview={preview} reviews={data.firstProductReviews} />
   }
   return <BoutiqueHome data={data} l={l} />
@@ -57,8 +58,8 @@ function BoutiqueHome({ data, l }: { data: StorePageData; l: Look }) {
       case 'hero': return <Hero key={b} l={l} image={heroImage} />
       case 'vehicle_search': return vehicleFacets ? <VehicleSearch key={b} l={l} facets={vehicleFacets} f={f} setF={setF} /> : null
       case 'categories': return <CategoryTiles key={b} l={l} categories={tops} selected={f.categoryId ?? null} onSelect={pickCategory} />
-      case 'featured': return <ProductRow key={b} l={l} id="selection" title={BLOCK_TITLES.featured} products={featured} />
-      case 'new_arrivals': return <ProductRow key={b} l={l} id="nouveautes" title={BLOCK_TITLES.new_arrivals} products={fresh} />
+      case 'featured': return <ProductRow key={b} l={l} id="selection" title={l.tr(BLOCK_TITLES.featured)} products={featured} />
+      case 'new_arrivals': return <ProductRow key={b} l={l} id="nouveautes" title={l.tr(BLOCK_TITLES.new_arrivals)} products={fresh} />
       case 'catalog': return <Catalog key={b} l={l} data={data} f={f} setF={setF} facets={facets} shown={shown} tops={tops} />
       case 'banners': return <Banners key={b} l={l} categories={tops} onSelect={pickCategory} />
       case 'reviews': return <HomeReviews key={b} l={l} reviews={data.reviews} />
@@ -111,16 +112,16 @@ function Catalog({ l, data, f, setF, facets, shown, tops }: {
   )
 
   return (
-    <Block l={l} id="catalogue" title="Nos produits">
+    <Block l={l} id="catalogue" title={l.tr('Nos produits')}>
       {data.products.length > 1 && (
         <div role="search" style={{ position: 'relative', marginBottom: 14 }}>
-          <Search size={18} aria-hidden style={{ position: 'absolute', left: 14, top: '50%', transform: 'translateY(-50%)', opacity: 0.55, pointerEvents: 'none' }} />
-          <input className="sf-input" type="text" inputMode="search" enterKeyHint="search" aria-label="Rechercher un produit" placeholder="Rechercher un produit"
+          <Search size={18} aria-hidden style={{ position: 'absolute', insetInlineStart: 14, top: '50%', transform: 'translateY(-50%)', opacity: 0.55, pointerEvents: 'none' }} />
+          <input className="sf-input" type="text" inputMode="search" enterKeyHint="search" aria-label={l.tr('Rechercher un produit')} placeholder={l.tr('Rechercher un produit')}
             value={f.query ?? ''} maxLength={60} onChange={(e) => setF((x) => ({ ...x, query: e.target.value }))}
-            style={{ paddingLeft: 42, paddingRight: f.query ? 42 : 14 }} />
+            style={{ paddingInlineStart: 42, paddingInlineEnd: f.query ? 42 : 14 }} />
           {f.query && (
-            <button type="button" onClick={() => setF((x) => ({ ...x, query: null }))} aria-label="Effacer la recherche"
-              style={{ position: 'absolute', right: 6, top: '50%', transform: 'translateY(-50%)', background: 'none', border: 'none', color: 'inherit', cursor: 'pointer', padding: 8, display: 'grid', placeItems: 'center' }}>
+            <button type="button" onClick={() => setF((x) => ({ ...x, query: null }))} aria-label={l.tr('Effacer la recherche')}
+              style={{ position: 'absolute', insetInlineEnd: 6, top: '50%', transform: 'translateY(-50%)', background: 'none', border: 'none', color: 'inherit', cursor: 'pointer', padding: 8, display: 'grid', placeItems: 'center' }}>
               <X size={16} />
             </button>
           )}
@@ -128,11 +129,11 @@ function Catalog({ l, data, f, setF, facets, shown, tops }: {
       )}
       {(tops.length > 0 || hasFacets) && (
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 18, alignItems: 'center' }}>
-          {tops.length > 0 && <button type="button" style={chip(!f.categoryId)} onClick={() => setF((x) => ({ ...x, categoryId: null }))}>Tout</button>}
+          {tops.length > 0 && <button type="button" style={chip(!f.categoryId)} onClick={() => setF((x) => ({ ...x, categoryId: null }))}>{l.tr('Tout')}</button>}
           {tops.map((c) => <button key={c.id} type="button" style={chip(f.categoryId === c.id)} aria-pressed={f.categoryId === c.id} onClick={() => setF((x) => ({ ...x, categoryId: x.categoryId === c.id ? null : c.id }))}>{c.name}</button>)}
           {hasFacets && (
             <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} style={{ ...ghostBtnStyle(l, { padding: '7px 14px', fontSize: 13 }), marginInlineStart: 'auto' }}>
-              <SlidersHorizontal size={15} /> Filtres{active ? ` (${active})` : ''}
+              <SlidersHorizontal size={15} /> {active ? l.tr('Filtres ({0})', [active]) : l.tr('Filtres')}
             </button>
           )}
         </div>
@@ -141,27 +142,27 @@ function Catalog({ l, data, f, setF, facets, shown, tops }: {
         <div style={{ padding: 18, borderRadius: l.t.radius, background: l.c.secondary, color: l.s.textOnSecondary, marginBottom: 20 }}>
           {facets.price && (
             <label style={{ display: 'grid', gap: 6, fontWeight: 700, fontSize: 14, marginBottom: 14 }}>
-              Prix maximum : {Math.round(f.priceMax ?? facets.price.max)} DH
+              {l.tr('Prix maximum : {0}', [l.money(Math.round(f.priceMax ?? facets.price.max))])}
               <input type="range" min={facets.price.min} max={facets.price.max} step={1} value={f.priceMax ?? facets.price.max}
                 onChange={(e) => setF((x) => ({ ...x, priceMax: Number(e.target.value) >= facets.price!.max ? null : Number(e.target.value) }))}
                 style={{ accentColor: l.s.accentUi }} />
             </label>
           )}
-          {chips('Taille / pointure', facets.size, 'size')}
-          {chips('Couleur', facets.color, 'color')}
-          {chips('Homme / femme', facets.gender, 'gender')}
-          {chips('Famille olfactive', facets.family, 'family')}
-          {chips('Marque', facets.brand, 'brand')}
+          {chips(l.tr('Taille / pointure'), facets.size, 'size')}
+          {chips(l.tr('Couleur'), facets.color, 'color')}
+          {chips(l.tr('Homme / femme'), facets.gender, 'gender')}
+          {chips(l.tr('Famille olfactive'), facets.family, 'family')}
+          {chips(l.tr('Marque'), facets.brand, 'brand')}
           {facets.vehicle && <VehicleSelects l={l} facets={facets.vehicle} f={f} setF={setF} />}
-          {active > 0 && <button type="button" onClick={() => setF((x) => ({ query: x.query }))} style={ghostBtnStyle(l, { padding: '7px 14px', fontSize: 13, color: l.s.textOnSecondary, border: `1.5px solid ${l.s.textOnSecondary}` })}><X size={14} /> Effacer les filtres</button>}
+          {active > 0 && <button type="button" onClick={() => setF((x) => ({ query: x.query }))} style={ghostBtnStyle(l, { padding: '7px 14px', fontSize: 13, color: l.s.textOnSecondary, border: `1.5px solid ${l.s.textOnSecondary}` })}><X size={14} /> {l.tr('Effacer les filtres')}</button>}
         </div>
       )}
       {shown.length > 0 ? (
         <div className="sf-grid">{shown.map((p) => <ProductCard key={p.id} l={l} p={p} />)}</div>
       ) : (
         <div style={{ textAlign: 'center', padding: 40, opacity: 0.7, border: `1px dashed ${l.s.text}44`, borderRadius: l.t.radius }}>
-          {!data.products.length ? 'Les produits arrivent bientôt.'
-            : f.query?.trim() ? `Aucun produit ne correspond à « ${f.query.trim()} ».` : 'Aucun produit ne correspond à ces filtres.'}
+          {!data.products.length ? l.tr('Les produits arrivent bientôt.')
+            : f.query?.trim() ? l.tr('Aucun produit ne correspond à « {0} ».', [f.query.trim()]) : l.tr('Aucun produit ne correspond à ces filtres.')}
         </div>
       )}
     </Block>
@@ -177,14 +178,14 @@ function VehicleSelects({ l, facets, f, setF }: { l: Look; facets: VehicleFacets
   const sel: CSSProperties = { padding: '12px 10px', font: 'inherit', fontSize: 15, borderRadius: Math.max(l.t.radius, 4), border: `1.5px solid ${l.s.text}33`, background: l.c.background, color: l.s.text, width: '100%' }
   return (
     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: 8 }}>
-      <select aria-label="Marque" style={sel} value={f.make ?? ''} onChange={(e) => setF((x) => ({ ...x, make: e.target.value || null, model: null }))}>
-        <option value="">Marque</option>{facets.makes.map((m) => <option key={m} value={m}>{m}</option>)}
+      <select aria-label={l.tr('Marque::véhicule')} style={sel} value={f.make ?? ''} onChange={(e) => setF((x) => ({ ...x, make: e.target.value || null, model: null }))}>
+        <option value="">{l.tr('Marque::véhicule')}</option>{facets.makes.map((m) => <option key={m} value={m}>{m}</option>)}
       </select>
-      <select aria-label="Modèle" style={sel} value={f.model ?? ''} disabled={!f.make} onChange={(e) => setF((x) => ({ ...x, model: e.target.value || null }))}>
-        <option value="">Modèle</option>{models.map((m) => <option key={m} value={m}>{m}</option>)}
+      <select aria-label={l.tr('Modèle')} style={sel} value={f.model ?? ''} disabled={!f.make} onChange={(e) => setF((x) => ({ ...x, model: e.target.value || null }))}>
+        <option value="">{l.tr('Modèle')}</option>{models.map((m) => <option key={m} value={m}>{m}</option>)}
       </select>
-      <select aria-label="Année" style={sel} value={f.year ?? ''} disabled={!facets.years.length} onChange={(e) => setF((x) => ({ ...x, year: e.target.value ? Number(e.target.value) : null }))}>
-        <option value="">Année</option>{facets.years.map((y) => <option key={y} value={y}>{y}</option>)}
+      <select aria-label={l.tr('Année')} style={sel} value={f.year ?? ''} disabled={!facets.years.length} onChange={(e) => setF((x) => ({ ...x, year: e.target.value ? Number(e.target.value) : null }))}>
+        <option value="">{l.tr('Année')}</option>{facets.years.map((y) => <option key={y} value={y}>{y}</option>)}
       </select>
     </div>
   )
@@ -194,10 +195,10 @@ function VehicleSearch({ l, facets, f, setF }: { l: Look; facets: VehicleFacets;
   return (
     <Block l={l} id="vehicule">
       <div style={{ padding: 20, borderRadius: l.t.radius, background: l.c.secondary, color: l.s.textOnSecondary }}>
-        <div style={{ fontWeight: 800, fontSize: 17, marginBottom: 12 }}>Trouvez la pièce de votre voiture</div>
+        <div style={{ fontWeight: 800, fontSize: 17, marginBottom: 12 }}>{l.tr('Trouvez la pièce de votre voiture')}</div>
         <VehicleSelects l={l} facets={facets} f={f} setF={setF} />
         {(f.make || f.model || f.year) && (
-          <a href="#catalogue" style={{ display: 'inline-block', marginTop: 12, color: l.s.accentOnSecondary, fontWeight: 700 }}>Voir les pièces compatibles</a>
+          <a href="#catalogue" style={{ display: 'inline-block', marginTop: 12, color: l.s.accentOnSecondary, fontWeight: 700 }}>{l.tr('Voir les pièces compatibles')}</a>
         )}
       </div>
     </Block>

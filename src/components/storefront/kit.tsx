@@ -2,7 +2,8 @@
 // (components/store/PhonePreview.tsx) at web-page size. Only the merchant's real data is shown:
 // generic blocks (benefits, how to use, size guide…) say what is true of every Sellio store
 // (cash on delivery, WhatsApp confirmation), never something about a given product.
-// Buyer-facing text is French (the merchant's texts are too), not the dashboard language.
+// Buyer-facing text follows the buyer's language (French, English, Arabic: lib/store-i18n.ts, through l.t); the
+// merchant's own texts are shown as written. Not the dashboard language.
 import Link from 'next/link'
 import type { CSSProperties, ReactNode } from 'react'
 import { Banknote, CircleCheck, House, ImageIcon, MapPin, MessageCircle, PackageCheck, Ruler, Sparkles, Truck } from 'lucide-react'
@@ -16,10 +17,11 @@ import { colorOptionOf, swatchColors } from '@/lib/store-colors'
 import { announcementHref, announcementOf, socialLinks, socialOf, type SocialNetwork } from '@/lib/store-extras'
 import Swatch from './Swatch'
 import Stars from './Stars'
-import { fmtRating, ratingOf, reviewsCountLabel } from '@/lib/store-reviews'
+import { ratingOf } from '@/lib/store-reviews'
+import { STORE_LANGS, STORE_LANG_LABELS, arabicFontStack, dirOf, fmtMoney, fmtRatingIn, st, stApi, stn, type StoreLang } from '@/lib/store-i18n'
 import { BLOCK_TITLES, SIZE_GUIDE_SECTION_ID, benefitItems, howToUseTips, sizeGuideHelp, sizeGuideIntro } from '@/lib/store-blocks'
 import {
-  colorsOf, fmtDh, profileIdOf, sizeGuideRowIndex, themeOf, waLink,
+  colorsOf, profileIdOf, sizeGuideRowIndex, themeOf, waLink,
   type PublicCategory, type PublicProduct, type PublicSizeGuide, type PublicStore,
 } from '@/lib/storefront'
 
@@ -31,11 +33,30 @@ export interface Look {
   store: PublicStore; c: Colors; s: SafeColors; t: ThemeTokens; theme: ThemeId; font: string; base: string; hero: HeroSetting
   /** How product photos are framed (stores.image_display, lib/store-photos.ts): whole photo by default. */
   photos: ImageDisplay
+  /** The buyer's language (StoreShell, components/storefront/lang.tsx) and its direction. */
+  lang: StoreLang; dir: 'ltr' | 'rtl'
+  /** UI text in the buyer's language (key: the French text, lib/store-i18n.ts). Never for the merchant's own texts. */
+  tr: (fr: string, vars?: ReadonlyArray<string | number>) => string
+  /** Count-dependent UI text (STORE_PLURALS). */
+  tn: (fr: string, n: number, vars?: ReadonlyArray<string | number>) => string
+  /** A French message from the Sellio API, translated when known. */
+  api: (msg: string | null | undefined) => string
+  /** An amount: "199 DH" / "199 درهم". */
+  money: (n: number) => string
 }
-export const lookOf = (store: PublicStore, base: string): Look => {
+/** `lang`: the buyer's language (useStoreLang().lang); French by default (the dashboard's wizard preview). */
+export const lookOf = (store: PublicStore, base: string, lang: StoreLang = 'fr'): Look => {
   const theme = themeOf(store)
   const c = colorsOf(store)
-  return { store, c, s: resolveColors(c), t: WEB_THEME[theme], theme, font: fontCss(store.font), base, hero: heroOf(store.hero), photos: imageDisplayOf(store.image_display) }
+  const font = fontCss(store.font)
+  return {
+    store, c, s: resolveColors(c), t: WEB_THEME[theme], theme, font: lang === 'ar' ? arabicFontStack(font) : font, base, hero: heroOf(store.hero), photos: imageDisplayOf(store.image_display),
+    lang, dir: dirOf(lang),
+    tr: (fr, vars) => st(lang, fr, vars),
+    tn: (fr, n, vars) => stn(lang, fr, n, vars),
+    api: (msg) => stApi(lang, msg),
+    money: (n) => fmtMoney(lang, n),
+  }
 }
 export const homeHref = (l: Look) => l.base || '/'
 export const productHref = (l: Look, p: { slug: string }) => `${l.base}/products/${p.slug}`
@@ -47,7 +68,7 @@ export function btnStyle(l: Look, extra?: CSSProperties): CSSProperties {
   return {
     display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 8, cursor: 'pointer',
     background: c.button, color: s.onButton, fontWeight: t.btnWeight, fontSize: t.btnSize, fontFamily: 'inherit',
-    padding: t.btnPad, borderRadius: t.radius, textTransform: t.upper ? 'uppercase' : 'none', letterSpacing: t.upper ? 0.6 : 0,
+    padding: t.btnPad, borderRadius: t.radius, textTransform: t.upper ? 'uppercase' : 'none', letterSpacing: t.upper && l.lang !== 'ar' ? 0.6 : 0,
     boxShadow: theme === 'impact' ? `0 8px 22px ${c.button}55` : 'none',
     border: theme === 'elegance' ? `1px solid ${s.text}` : s.buttonEdge ? `1.5px solid ${s.buttonEdge}` : 'none', textDecoration: 'none', lineHeight: 1.2, maxWidth: '100%', textAlign: 'center', ...extra,
   }
@@ -85,10 +106,11 @@ export function Block({ l, id, title, children, tinted, narrow, style }: { l: Lo
     </section>
   )
 }
+// Arabic: no letter spacing (it breaks the joined letters) and no slanted italic.
 export const h2Style = (l: Look): CSSProperties => ({
   fontSize: l.theme === 'impact' ? 26 : 22, fontWeight: l.theme === 'elegance' ? 400 : 800, margin: '0 0 18px',
-  textTransform: l.theme === 'impact' ? 'uppercase' : 'none', letterSpacing: l.theme === 'elegance' ? 1.5 : 0,
-  fontStyle: l.theme === 'elegance' ? 'italic' : 'normal', textAlign: l.theme === 'elegance' ? 'center' : 'left',
+  textTransform: l.theme === 'impact' ? 'uppercase' : 'none', letterSpacing: l.theme === 'elegance' && l.lang !== 'ar' ? 1.5 : 0,
+  fontStyle: l.theme === 'elegance' && l.lang !== 'ar' ? 'italic' : 'normal', textAlign: l.theme === 'elegance' ? 'center' : 'start',
 })
 
 /**
@@ -103,12 +125,12 @@ export function Price({ l, v, size = 16, on = 'background', fg }: { l: Look; v: 
   return (
     <span style={{ display: 'inline-flex', alignItems: 'baseline', flexWrap: 'wrap', gap: '2px 8px', fontWeight: 800, fontSize: size, color: accent }}>
       <span>
-        {v.from && <span style={{ fontWeight: 400, fontSize: size * 0.75, color: text }}>À partir de </span>}
-        {fmtDh(v.price)}
+        {v.from && <span style={{ fontWeight: 400, fontSize: size * 0.75, color: text }}>{l.tr('À partir de')} </span>}
+        {l.money(v.price)}
       </span>
-      {v.compareAt !== null && <s style={{ opacity: 0.7, fontWeight: 400, fontSize: size * 0.8, color: text }}>{fmtDh(v.compareAt)}</s>}
+      {v.compareAt !== null && <s style={{ opacity: 0.7, fontWeight: 400, fontSize: size * 0.8, color: text }}>{l.money(v.compareAt)}</s>}
       {v.percentOff !== null && (
-        <span style={{ alignSelf: 'center', fontSize: Math.max(11, size * 0.7), fontWeight: 800, lineHeight: 1, padding: '4px 7px', borderRadius: l.theme === 'elegance' ? 0 : 999, background: badge, color: fg ? onColor(fg) : l.s.onBadge }}>
+        <span dir="ltr" style={{ alignSelf: 'center', fontSize: Math.max(11, size * 0.7), fontWeight: 800, lineHeight: 1, padding: '4px 7px', borderRadius: l.theme === 'elegance' ? 0 : 999, background: badge, color: fg ? onColor(fg) : l.s.onBadge }}>
           -{v.percentOff}%
         </span>
       )}
@@ -130,12 +152,12 @@ export function ProductCard({ l, p }: { l: Look; p: PublicProduct }) {
       display: 'block', color: 'inherit', textDecoration: 'none', borderRadius: l.t.radius,
       background: l.theme === 'essentiel' ? l.c.background : 'transparent',
       border: l.theme === 'essentiel' ? `1px solid ${l.c.secondary}` : 'none', padding: l.theme === 'essentiel' ? 8 : 0,
-      textAlign: l.theme === 'elegance' ? 'center' : 'left', position: 'relative',
+      textAlign: l.theme === 'elegance' ? 'center' : 'start', position: 'relative',
     }}>
       <Img l={l} src={p.images?.[0]} photo="card" alt={p.name} />
-      {soldOut && <span style={{ position: 'absolute', top: 12, left: 12, fontSize: 11, fontWeight: 700, padding: '4px 8px', borderRadius: 999, background: l.s.text, color: l.s.onText }}>Épuisé</span>}
+      {soldOut && <span style={{ position: 'absolute', top: 12, insetInlineStart: 12, fontSize: 11, fontWeight: 700, padding: '4px 8px', borderRadius: 999, background: l.s.text, color: l.s.onText }}>{l.tr('Épuisé')}</span>}
       <div style={{ fontSize: 14, fontWeight: l.theme === 'elegance' ? 400 : 600, marginTop: 10, lineHeight: 1.3, overflow: 'hidden', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical' }}>{p.name}</div>
-      <CardRating p={p} center={l.theme === 'elegance'} />
+      <CardRating l={l} p={p} center={l.theme === 'elegance'} />
       <div style={{ marginTop: 4 }}><Price l={l} v={view} size={15} /></div>
       <CardSwatches l={l} p={p} />
     </Link>
@@ -143,11 +165,11 @@ export function ProductCard({ l, p }: { l: Look; p: PublicProduct }) {
 }
 
 /** Stars + count of the published reviews on a card (Lot C). Nothing without a review. */
-function CardRating({ p, center }: { p: PublicProduct; center: boolean }) {
+function CardRating({ l, p, center }: { l: Look; p: PublicProduct; center: boolean }) {
   const r = ratingOf(p.rating)
   if (!r) return null
   return (
-    <div aria-label={`Note ${fmtRating(r.avg)} sur 5, ${reviewsCountLabel(r.count)}`} style={{ display: 'flex', alignItems: 'center', gap: 5, marginTop: 4, fontSize: 12, justifyContent: center ? 'center' : 'flex-start' }}>
+    <div aria-label={l.tr('Note {0} sur 5, {1}', [fmtRatingIn(l.lang, r.avg), l.tn('{0} avis', r.count)])} style={{ display: 'flex', alignItems: 'center', gap: 5, marginTop: 4, fontSize: 12, justifyContent: center ? 'center' : 'flex-start' }}>
       <Stars value={r.avg} size={13} label="" />
       <span style={{ opacity: 0.7 }}>({r.count})</span>
     </div>
@@ -161,7 +183,7 @@ function CardSwatches({ l, p }: { l: Look; p: PublicProduct }) {
   const bg = l.c.background
   const shown = def.values.slice(0, 5), more = def.values.length - shown.length
   return (
-    <div aria-label={`${def.values.length} couleurs : ${def.values.join(', ')}`} title={def.values.join(', ')} style={{
+    <div aria-label={l.tn('{0} couleurs : {1}', def.values.length, [def.values.length, def.values.join(', ')])} title={def.values.join(', ')} style={{
       display: 'flex', alignItems: 'center', gap: 5, marginTop: 6, justifyContent: l.theme === 'elegance' ? 'center' : 'flex-start',
     }}>
       {shown.map((v) => <Swatch key={v} colors={swatchColors(def, v)} size={14} bg={bg} />)}
@@ -181,25 +203,62 @@ export function ProductRow({ l, id, title, products }: { l: Look; id: string; ti
 
 // ─── Header / footer / floating WhatsApp ─────────────────────────────────────
 
-export function Header({ l, cart }: { l: Look; cart?: ReactNode }) {
+/**
+ * Store header. `onLang`: the language switcher (FR · EN · ع), next to the cart; on « elegance » (centred name) it sits
+ * on the other side of the name, so the name stays centred.
+ */
+export function Header({ l, cart, onLang }: { l: Look; cart?: ReactNode; onLang?: (lang: StoreLang) => void }) {
   const { c, s, theme, store } = l
   const bg = theme === 'impact' ? c.primary : c.background
   const fg = theme === 'impact' ? s.onPrimary : s.text
+  const elegance = theme === 'elegance'
+  const switcher = onLang && <LangSwitcher l={l} fg={fg} bg={bg} onChange={onLang} />
   return (
-    <header style={{ position: 'sticky', top: 0, zIndex: 30, background: bg, color: fg, borderBottom: theme === 'essentiel' ? `1px solid ${c.secondary}` : theme === 'elegance' ? `1px solid ${s.text}22` : 'none' }}>
-      <div className="sf-wrap" style={{ display: 'flex', alignItems: 'center', justifyContent: theme === 'elegance' ? 'center' : 'space-between', gap: 12, minHeight: 64, position: 'relative' }}>
-        <Link href={homeHref(l)} style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0, color: 'inherit', textDecoration: 'none' }}>
+    <header style={{ position: 'sticky', top: 0, zIndex: 30, background: bg, color: fg, borderBottom: theme === 'essentiel' ? `1px solid ${c.secondary}` : elegance ? `1px solid ${s.text}22` : 'none' }}>
+      <div className="sf-wrap" style={{ display: 'flex', alignItems: 'center', justifyContent: elegance ? 'center' : 'space-between', gap: 12, minHeight: 64, position: 'relative' }}>
+        {elegance && switcher && <div style={{ position: 'absolute', insetInlineStart: 20, top: '50%', transform: 'translateY(-50%)' }}>{switcher}</div>}
+        <Link href={homeHref(l)} style={{
+          display: 'flex', alignItems: 'center', gap: 10, minWidth: 0, color: 'inherit', textDecoration: 'none',
+          // Elegance: room for the switcher and the cart on both sides of the centred name.
+          ...(elegance && (switcher || cart) ? { maxWidth: 'calc(100% - 216px)' } : {}),
+        }}>
           {/* eslint-disable-next-line @next/next/no-img-element */}
           {store.logo_url && <img src={store.logo_url} alt="" style={{ width: 36, height: 36, borderRadius: 8, objectFit: 'cover' }} />}
           <span style={{
-            fontWeight: theme === 'elegance' ? 400 : 800, fontSize: theme === 'elegance' ? 22 : 19,
-            letterSpacing: theme === 'elegance' ? 3 : 0, textTransform: theme === 'elegance' ? 'uppercase' : 'none',
+            fontWeight: elegance ? 400 : 800, fontSize: elegance ? 22 : 19,
+            letterSpacing: elegance && l.lang !== 'ar' ? 3 : 0, textTransform: elegance ? 'uppercase' : 'none',
             whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis',
           }}>{store.name}</span>
         </Link>
-        {cart && <div style={theme === 'elegance' ? { position: 'absolute', right: 20 } : undefined}>{cart}</div>}
+        {elegance
+          ? cart && <div style={{ position: 'absolute', insetInlineEnd: 20, top: '50%', transform: 'translateY(-50%)' }}>{cart}</div>
+          : (switcher || cart) && <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>{switcher}{cart}</div>}
       </div>
     </header>
+  )
+}
+
+/**
+ * FR · EN · ع: one toggle button per language (aria-pressed), in the header's own colours (fg is the header's
+ * contrast-safe text colour on bg): the chosen one is filled with fg, the others are fg on bg.
+ */
+export function LangSwitcher({ l, fg, bg, onChange }: { l: Look; fg: string; bg: string; onChange: (lang: StoreLang) => void }) {
+  return (
+    <div role="group" aria-label={l.tr('Langue')} style={{ display: 'inline-flex', alignItems: 'center', gap: 2, padding: 2, borderRadius: 999, border: `1px solid ${fg}40` }}>
+      {STORE_LANGS.map((x) => {
+        const on = x === l.lang
+        return (
+          <button key={x} type="button" lang={x} aria-pressed={on} aria-label={`${STORE_LANG_LABELS[x].name} (${STORE_LANG_LABELS[x].short})`} title={STORE_LANG_LABELS[x].name}
+            onClick={() => { if (!on) onChange(x) }}
+            style={{
+              minWidth: 30, height: 28, padding: '0 7px', borderRadius: 999, border: 'none', cursor: on ? 'default' : 'pointer',
+              font: 'inherit', fontFamily: x === 'ar' ? "'Cairo', 'Noto Sans Arabic', system-ui, sans-serif" : 'inherit',
+              fontSize: x === 'ar' ? 14 : 12, fontWeight: 700, lineHeight: 1, letterSpacing: 0, textTransform: 'none',
+              background: on ? fg : 'transparent', color: on ? bg : fg, display: 'inline-grid', placeItems: 'center',
+            }}>{STORE_LANG_LABELS[x].short}</button>
+        )
+      })}
+    </div>
   )
 }
 
@@ -212,18 +271,18 @@ export function Footer({ l }: { l: Look }) {
       <div className="sf-wrap">
         <div style={{ fontWeight: 700, fontSize: 16 }}>{store.name}</div>
         {store.city && <div style={{ opacity: 0.75, display: 'inline-flex', alignItems: 'center', gap: 5 }}><MapPin size={14} strokeWidth={1.8} />{store.city}</div>}
-        {wa && <div><a href={wa} target="_blank" rel="noopener noreferrer" style={{ color: 'inherit' }}>Nous écrire sur WhatsApp</a></div>}
+        {wa && <div><a href={wa} target="_blank" rel="noopener noreferrer" style={{ color: 'inherit' }}>{l.tr('Nous écrire sur WhatsApp')}</a></div>}
         {social.length > 0 && (
           <div style={{ display: 'flex', justifyContent: 'center', flexWrap: 'wrap', gap: 10, marginTop: 12 }}>
             {social.map((x) => (
-              <a key={x.network} href={x.url} target="_blank" rel="noopener noreferrer me" aria-label={`${store.name} sur ${x.label}`} title={x.label}
+              <a key={x.network} href={x.url} target="_blank" rel="noopener noreferrer me" aria-label={l.tr('{0} sur {1}', [store.name, x.label])} title={x.label}
                 style={{ width: 40, height: 40, borderRadius: 999, display: 'grid', placeItems: 'center', color: 'inherit', border: `1.5px solid ${l.s.textOnSecondary}55` }}>
                 <SocialIcon network={x.network} />
               </a>
             ))}
           </div>
         )}
-        <div style={{ opacity: 0.6, fontSize: 12, marginTop: 10 }}>Paiement à la livraison · © {new Date().getFullYear()} {store.name}</div>
+        <div style={{ opacity: 0.6, fontSize: 12, marginTop: 10 }}>{l.tr('Paiement à la livraison')} · © {new Date().getFullYear()} {store.name}</div>
       </div>
     </footer>
   )
@@ -244,12 +303,12 @@ function SocialIcon({ network }: { network: SocialNetwork }) {
 }
 
 export function WhatsappFloat({ l }: { l: Look }) {
-  const href = waLink(l.store.whatsapp, `Bonjour ${l.store.name}, `)
+  const href = waLink(l.store.whatsapp, l.tr('Bonjour {0}, ', [l.store.name]))
   if (!href) return null
   return (
     // .sf-wa: moved up above the mobile order bar while it shows (StoreStyles, StickyOrderBar).
-    <a className="sf-wa" href={href} target="_blank" rel="noopener noreferrer" aria-label="Nous écrire sur WhatsApp" style={{
-      position: 'fixed', right: 18, bottom: 18, zIndex: 40, width: 56, height: 56, borderRadius: 999, background: '#25d366', color: '#fff',
+    <a className="sf-wa" href={href} target="_blank" rel="noopener noreferrer" aria-label={l.tr('Nous écrire sur WhatsApp')} style={{
+      position: 'fixed', insetInlineEnd: 18, bottom: 18, zIndex: 40, width: 56, height: 56, borderRadius: 999, background: '#25d366', color: '#fff',
       display: 'grid', placeItems: 'center', boxShadow: '0 6px 18px rgba(0,0,0,.25)',
     }}><MessageCircle size={28} /></a>
   )
@@ -275,15 +334,15 @@ export function Hero({ l, image }: { l: Look; image: string | null }) {
       {o && <div aria-hidden style={{ position: 'absolute', inset: 0, background: o.layer }} />}
       {o?.scrim && <div aria-hidden style={{ position: 'absolute', inset: 0, background: o.scrim }} />}
       <div className="sf-wrap" style={{
-        position: 'relative', width: '100%', padding: t.heroPad, textAlign: theme === 'essentiel' ? 'left' : 'center', maxWidth: theme === 'elegance' ? 900 : undefined,
+        position: 'relative', width: '100%', padding: t.heroPad, textAlign: theme === 'essentiel' ? 'start' : 'center', maxWidth: theme === 'elegance' ? 900 : undefined,
         textShadow: o?.shadow,
       }}>
         <h1 style={{
           fontSize: `clamp(${Math.round(t.h1 * 0.7)}px, 6vw, ${t.h1}px)`, fontWeight: theme === 'elegance' ? 400 : 900, lineHeight: 1.1, margin: '0 0 14px',
           fontStyle: theme === 'elegance' ? 'italic' : 'normal', textTransform: theme === 'impact' ? 'uppercase' : 'none',
         }}>{store.name}</h1>
-        {store.city && <p style={{ margin: '0 0 22px', opacity: 0.85 }}>{store.city} · Paiement à la livraison</p>}
-        <a href="#catalogue" style={btnStyle(l, { textShadow: 'none' })}>Commander — paiement à la livraison</a>
+        {store.city && <p style={{ margin: '0 0 22px', opacity: 0.85 }}>{l.tr('{0} · Paiement à la livraison', [store.city])}</p>}
+        <a href="#catalogue" data-sf-btn="" style={btnStyle(l, { textShadow: 'none' })}>{l.tr('Commander — paiement à la livraison')}</a>
       </div>
     </section>
   )
@@ -295,7 +354,7 @@ export function CategoryTiles({ l, categories, selected, onSelect }: { l: Look; 
   if (!categories.length) return null
   const { c, theme, t } = l
   return (
-    <Block l={l} id="categories" title="Catégories">
+    <Block l={l} id="categories" title={l.tr('Catégories')}>
       <div style={{ display: 'flex', gap: 18, overflowX: 'auto', paddingBottom: 6 }}>
         {categories.map((cat) => (
           <button key={cat.id} type="button" onClick={() => onSelect(selected === cat.id ? null : cat.id)} aria-pressed={selected === cat.id}
@@ -325,9 +384,9 @@ export function Banners({ l, categories, onSelect }: { l: Look; categories: Publ
     <Block l={l} id="bannieres">
       <div className="sf-banners">
         {withPhoto.map((cat) => (
-          <button key={cat.id} type="button" onClick={() => onSelect(cat.id)} style={{ position: 'relative', border: 'none', padding: 0, cursor: 'pointer', background: 'none', textAlign: 'left', font: 'inherit' }}>
+          <button key={cat.id} type="button" onClick={() => onSelect(cat.id)} style={{ position: 'relative', border: 'none', padding: 0, cursor: 'pointer', background: 'none', textAlign: 'start', font: 'inherit' }}>
             <Img l={l} src={cat.image_url} ratio="16 / 7" alt={cat.name} />
-            <span style={{ position: 'absolute', left: 16, bottom: 16, ...btnStyle(l, { padding: '10px 16px', fontSize: 13 }) }}>{cat.name}</span>
+            <span style={{ position: 'absolute', insetInlineStart: 16, bottom: 16, ...btnStyle(l, { padding: '10px 16px', fontSize: 13 }) }}>{cat.name}</span>
           </button>
         ))}
       </div>
@@ -354,18 +413,22 @@ function Cards({ l, items }: { l: Look; items: Array<{ icon: ReactNode; title: s
 /** « Avantages »: what the buyer gets with this store (cash on delivery, WhatsApp check, delivery). */
 const BENEFIT_ICON = { cod: <Banknote size={24} />, whatsapp: <CircleCheck size={24} />, delivery: <House size={24} /> }
 export function Benefits({ l }: { l: Look }) {
-  const items = benefitItems(l.store.delivery_text).map((b) => ({ icon: BENEFIT_ICON[b.key], title: b.title, text: b.text }))
-  return <Block l={l} id="avantages" title={BLOCK_TITLES.benefits} tinted><Cards l={l} items={items} /></Block>
+  // The merchant's own delivery text (benefitItems puts it in the third card) is shown as written.
+  const own = l.store.delivery_text?.trim()
+  const items = benefitItems(l.store.delivery_text).map((b) => ({
+    icon: BENEFIT_ICON[b.key], title: l.tr(b.title), text: b.key === 'delivery' && own ? b.text : l.tr(b.text),
+  }))
+  return <Block l={l} id="avantages" title={l.tr(BLOCK_TITLES.benefits)} tinted><Cards l={l} items={items} /></Block>
 }
 
 export function HowItWorks({ l }: { l: Look }) {
   const steps = [
-    { n: 1, title: 'Vous commandez en 30 secondes', text: 'Nom, téléphone, ville et adresse : c’est tout.' },
-    { n: 2, title: 'Nous confirmons sur WhatsApp', text: 'Vous recevez un message pour valider la commande.' },
-    { n: 3, title: 'Vous payez à la livraison', text: 'Le livreur vous remet le colis, vous payez à ce moment-là.' },
+    { n: 1, title: l.tr('Vous commandez en 30 secondes'), text: l.tr('Nom, téléphone, ville et adresse : c’est tout.') },
+    { n: 2, title: l.tr('Nous confirmons sur WhatsApp'), text: l.tr('Vous recevez un message pour valider la commande.') },
+    { n: 3, title: l.tr('Vous payez à la livraison'), text: l.tr('Le livreur vous remet le colis, vous payez à ce moment-là.') },
   ]
   return (
-    <Block l={l} id="comment-ca-marche" title="Comment ça marche">
+    <Block l={l} id="comment-ca-marche" title={l.tr('Comment ça marche')}>
       <div className="sf-cards">
         {steps.map((s) => (
           <div key={s.n} style={{ display: 'flex', gap: 14, alignItems: 'flex-start' }}>
@@ -392,11 +455,11 @@ export function SizeGuideTable({ l, data }: { l: Look; data: SizeGuideTableData 
   const current = sizeGuideRowIndex(guide, chosen)
   const line = `1px solid ${s.text}1f`
   const cell: CSSProperties = { padding: '10px 12px', borderBottom: line, textAlign: 'center', whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }
-  const sticky: CSSProperties = { position: 'sticky', left: 0, zIndex: 1, textAlign: 'left', fontWeight: 700 }
+  const sticky: CSSProperties = { position: 'sticky', insetInlineStart: 0, zIndex: 1, textAlign: 'start', fontWeight: 700 }
   return (
     <div>
-      {current >= 0 && <p style={{ margin: '0 0 10px', fontSize: 13, opacity: 0.8 }}>La ligne surlignée correspond à la taille choisie ({guide.rows[current].size}).</p>}
-      <div tabIndex={0} role="region" aria-label="Tableau des tailles, défilement horizontal" style={{ overflowX: 'auto', border: line, borderRadius: Math.max(l.t.radius, 6) }}>
+      {current >= 0 && <p style={{ margin: '0 0 10px', fontSize: 13, opacity: 0.8 }}>{l.tr('La ligne surlignée correspond à la taille choisie ({0}).', [guide.rows[current].size])}</p>}
+      <div tabIndex={0} role="region" aria-label={l.tr('Tableau des tailles, défilement horizontal')} style={{ overflowX: 'auto', border: line, borderRadius: Math.max(l.t.radius, 6) }}>
         <table style={{ borderCollapse: 'separate', borderSpacing: 0, width: '100%', fontSize: 14 }}>
           <thead>
             <tr>
@@ -414,7 +477,7 @@ export function SizeGuideTable({ l, data }: { l: Look; data: SizeGuideTableData 
                 <tr key={r.size} aria-current={on ? 'true' : undefined} style={{ background: bg, color: fg, fontWeight: on ? 700 : 400 }}>
                   <th scope="row" style={{ ...cell, ...sticky, background: bg, color: fg }}>
                     {r.size}
-                    {out && <span style={{ marginInlineStart: 6, fontSize: 11, fontWeight: 600, opacity: 0.75, textTransform: 'lowercase' }}>épuisé</span>}
+                    {out && <span style={{ marginInlineStart: 6, fontSize: 11, fontWeight: 600, opacity: 0.75, textTransform: 'lowercase' }}>{l.tr('épuisé')}</span>}
                   </th>
                   {guide.columns.map((col) => <td key={col.key} style={{ ...cell, opacity: out && !on ? 0.6 : 1 }}>{r.values?.[col.key] ?? '–'}</td>)}
                 </tr>
@@ -425,11 +488,11 @@ export function SizeGuideTable({ l, data }: { l: Look; data: SizeGuideTableData 
       </div>
       {(guide.how_to_measure || guide.image_url) && (
         <div style={{ marginTop: 18 }}>
-          <h3 style={{ margin: '0 0 8px', fontSize: 15, fontWeight: 700 }}>Comment mesurer</h3>
+          <h3 style={{ margin: '0 0 8px', fontSize: 15, fontWeight: 700 }}>{l.tr('Comment mesurer')}</h3>
           {guide.how_to_measure && <p style={{ margin: 0, lineHeight: 1.6, whiteSpace: 'pre-line', fontSize: 14, opacity: 0.9 }}>{guide.how_to_measure}</p>}
           {guide.image_url && (
             // eslint-disable-next-line @next/next/no-img-element
-            <img src={guide.image_url} alt="Comment prendre les mesures" loading="lazy"
+            <img src={guide.image_url} alt={l.tr('Comment prendre les mesures')} loading="lazy"
               style={{ display: 'block', width: '100%', maxWidth: 420, height: 'auto', marginTop: 12, borderRadius: l.t.imgRadius, background: c.secondary }} />
           )}
         </div>
@@ -446,30 +509,30 @@ export function SizeGuideTable({ l, data }: { l: Look; data: SizeGuideTableData 
 export function SizeGuide({ l, sizes, table }: {
   l: Look; sizes?: Array<{ name: string; values: Array<{ value: string; available: boolean }> }>; table?: SizeGuideTableData
 }) {
-  const wa = waLink(l.store.whatsapp, 'Bonjour, j’ai une question sur les tailles : ')
+  const wa = waLink(l.store.whatsapp, l.tr('Bonjour, j’ai une question sur les tailles : '))
   if (table) {
     return (
       // scroll-margin: the « Guide des tailles » link scrolls here, below the sticky header (64 px).
-      <Block l={l} id={SIZE_GUIDE_SECTION_ID} style={{ scrollMarginTop: 72, outline: 'none' }} title={<span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}><Ruler size={20} />{BLOCK_TITLES.size_guide}</span>} narrow>
+      <Block l={l} id={SIZE_GUIDE_SECTION_ID} style={{ scrollMarginTop: 72, outline: 'none' }} title={<span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}><Ruler size={20} />{l.tr(BLOCK_TITLES.size_guide)}</span>} narrow>
         <p style={{ margin: '0 0 14px', lineHeight: 1.6 }}>
-          Toutes les mesures sont en cm.{' '}
+          {l.tr('Toutes les mesures sont en cm.')}{' '}
           {wa
-            ? <>Un doute entre deux tailles ? <a href={wa} target="_blank" rel="noopener noreferrer" style={{ color: l.s.accent, fontWeight: 700 }}>Écrivez-nous sur WhatsApp.</a></>
-            : 'Un doute ? Indiquez-le lors de la confirmation de votre commande.'}
+            ? <>{l.tr('Un doute entre deux tailles ?')} <a href={wa} target="_blank" rel="noopener noreferrer" style={{ color: l.s.accent, fontWeight: 700 }}>{l.tr('Écrivez-nous sur WhatsApp.')}</a></>
+            : l.tr('Un doute ? Indiquez-le lors de la confirmation de votre commande.')}
         </p>
         <SizeGuideTable l={l} data={table} />
       </Block>
     )
   }
   return (
-    <Block l={l} id={SIZE_GUIDE_SECTION_ID} title={<span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}><Ruler size={20} />{BLOCK_TITLES.size_guide}</span>} narrow>
+    <Block l={l} id={SIZE_GUIDE_SECTION_ID} title={<span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}><Ruler size={20} />{l.tr(BLOCK_TITLES.size_guide)}</span>} narrow>
       <p style={{ margin: '0 0 12px', lineHeight: 1.6 }}>
-        {sizeGuideIntro(profileIdOf(l.store))}{' '}
-        {wa ? <a href={wa} target="_blank" rel="noopener noreferrer" style={{ color: l.s.accent, fontWeight: 700 }}>{sizeGuideHelp(true)}</a> : sizeGuideHelp(false)}
+        {l.tr(sizeGuideIntro(profileIdOf(l.store)))}{' '}
+        {wa ? <a href={wa} target="_blank" rel="noopener noreferrer" style={{ color: l.s.accent, fontWeight: 700 }}>{l.tr(sizeGuideHelp(true))}</a> : l.tr(sizeGuideHelp(false))}
       </p>
       {sizes?.map((o) => (
         <div key={o.name} style={{ marginTop: 10 }}>
-          <div style={{ fontWeight: 700, fontSize: 14, marginBottom: 6 }}>{o.name} : choix disponibles</div>
+          <div style={{ fontWeight: 700, fontSize: 14, marginBottom: 6 }}>{l.tr('{0} : choix disponibles', [o.name])}</div>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
             {o.values.map((v) => (
               <span key={v.value} style={{ fontSize: 13, padding: '5px 10px', borderRadius: l.t.radius, border: `1px solid ${l.s.text}33`, opacity: v.available ? 1 : 0.4, textDecoration: v.available ? 'none' : 'line-through' }}>{v.value}</span>
@@ -483,9 +546,9 @@ export function SizeGuide({ l, sizes, table }: {
 
 /** « Conseils d’utilisation »: general care advice by niche (the product's own advice is in its description). */
 export function HowToUse({ l }: { l: Look }) {
-  const tips = howToUseTips(profileIdOf(l.store), !!waLink(l.store.whatsapp))
+  const tips = howToUseTips(profileIdOf(l.store), !!waLink(l.store.whatsapp)).map((x) => l.tr(x))
   return (
-    <Block l={l} id="conseils" title={<span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}><Sparkles size={20} />{BLOCK_TITLES.how_to_use}</span>} narrow>
+    <Block l={l} id="conseils" title={<span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}><Sparkles size={20} />{l.tr(BLOCK_TITLES.how_to_use)}</span>} narrow>
       <ul style={{ margin: 0, paddingInlineStart: 20, lineHeight: 1.8 }}>{tips.map((x) => <li key={x}>{x}</li>)}</ul>
     </Block>
   )
@@ -493,9 +556,9 @@ export function HowToUse({ l }: { l: Look }) {
 
 export function Trust({ l }: { l: Look }) {
   const items = [
-    { icon: <Banknote size={18} strokeWidth={1.8} />, text: 'Paiement à la livraison' },
-    { icon: <CircleCheck size={18} strokeWidth={1.8} />, text: 'Confirmation sur WhatsApp' },
-    { icon: <PackageCheck size={18} strokeWidth={1.8} />, text: 'Rien à payer en ligne' },
+    { icon: <Banknote size={18} strokeWidth={1.8} />, text: l.tr('Paiement à la livraison') },
+    { icon: <CircleCheck size={18} strokeWidth={1.8} />, text: l.tr('Confirmation sur WhatsApp') },
+    { icon: <PackageCheck size={18} strokeWidth={1.8} />, text: l.tr('Rien à payer en ligne') },
   ]
   return (
     <section style={{ padding: '22px 0', borderTop: `1px solid ${l.s.text}14`, borderBottom: `1px solid ${l.s.text}14` }}>
@@ -510,14 +573,14 @@ export function Faq({ l }: { l: Look }) {
   const { store } = l
   const wa = waLink(store.whatsapp)
   const qa: Array<{ q: string; a: string }> = [
-    { q: 'Comment se passe la livraison ?', a: store.delivery_text?.trim() || 'Après votre commande, nous vous contactons sur WhatsApp pour confirmer l’adresse et la livraison.' },
-    { q: 'Comment payer ?', a: 'En espèces, à la livraison, quand vous recevez votre colis. Aucun paiement en ligne n’est demandé.' },
-    { q: 'Comment ma commande est-elle confirmée ?', a: 'Vous recevez un message WhatsApp au numéro indiqué dans le formulaire pour confirmer votre commande.' },
+    { q: l.tr('Comment se passe la livraison ?'), a: store.delivery_text?.trim() || l.tr('Après votre commande, nous vous contactons sur WhatsApp pour confirmer l’adresse et la livraison.') },
+    { q: l.tr('Comment payer ?'), a: l.tr('En espèces, à la livraison, quand vous recevez votre colis. Aucun paiement en ligne n’est demandé.') },
+    { q: l.tr('Comment ma commande est-elle confirmée ?'), a: l.tr('Vous recevez un message WhatsApp au numéro indiqué dans le formulaire pour confirmer votre commande.') },
   ]
-  if (store.return_text?.trim()) qa.push({ q: 'Puis-je retourner un produit ?', a: store.return_text.trim() })
-  else if (wa) qa.push({ q: 'Une autre question ?', a: 'Écrivez-nous sur WhatsApp, nous vous répondons.' })
+  if (store.return_text?.trim()) qa.push({ q: l.tr('Puis-je retourner un produit ?'), a: store.return_text.trim() })
+  else if (wa) qa.push({ q: l.tr('Une autre question ?'), a: l.tr('Écrivez-nous sur WhatsApp, nous vous répondons.') })
   return (
-    <Block l={l} id="faq" title="Questions fréquentes" narrow>
+    <Block l={l} id="faq" title={l.tr('Questions fréquentes')} narrow>
       {qa.map((x) => (
         <details key={x.q} style={{ borderBottom: `1px solid ${l.s.text}1f`, padding: '14px 0' }}>
           <summary style={{ cursor: 'pointer', fontWeight: 600, listStyle: 'revert' }}>{x.q}</summary>
@@ -534,7 +597,7 @@ export function Delivery({ l }: { l: Look }) {
   return (
     <Block l={l} id="livraison" narrow>
       <div style={{ padding: 20, borderRadius: l.t.radius, background: l.c.secondary, color: l.s.textOnSecondary, lineHeight: 1.6 }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontWeight: 700, marginBottom: 8 }}><Truck size={18} /> Livraison et retours</div>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontWeight: 700, marginBottom: 8 }}><Truck size={18} /> {l.tr('Livraison et retours')}</div>
         {store.delivery_text && <p style={{ margin: '0 0 8px', whiteSpace: 'pre-line' }}>{store.delivery_text}</p>}
         {store.return_text && <p style={{ margin: '0 0 8px', opacity: 0.85, whiteSpace: 'pre-line' }}>{store.return_text}</p>}
         {store.city && <div style={{ opacity: 0.75, display: 'flex', alignItems: 'center', gap: 6 }}><MapPin size={15} strokeWidth={1.8} />{store.city}</div>}
@@ -543,19 +606,27 @@ export function Delivery({ l }: { l: Look }) {
   )
 }
 
-export function Gallery({ l, images }: { l: Look; images: string[] }) {
+export function Gallery({ l, images, onOpen }: { l: Look; images: string[]; onOpen?: (index: number) => void }) {
   if (images.length < 2) return null
   return (
-    <Block l={l} id="galerie" title="Photos">
-      <div className="sf-gallery">{images.slice(0, 10).map((u) => <Img key={u} l={l} src={u} photo="card" />)}</div>
+    <Block l={l} id="galerie" title={l.tr('Photos')}>
+      <div className="sf-gallery">{images.slice(0, 10).map((u, i) => onOpen
+        ? <button key={u} type="button" className="sf-zoom sf-zoom-tile" aria-label={l.tr('Agrandir la photo {0}', [i + 1])} aria-haspopup="dialog" onClick={() => onOpen(i)} style={{ borderRadius: l.t.imgRadius }}>
+            <Img l={l} src={u} photo="card" />
+          </button>
+        : <Img key={u} l={l} src={u} photo="card" />)}</div>
     </Block>
   )
 }
 
-export function PreviewBanner() {
+export function PreviewBanner({ l }: { l: Look }) {
+  // « Aperçu » in bold: the start of the sentence, up to its colon, in every language.
+  const text = l.tr('Aperçu : seul vous voyez cette boutique tant qu’elle n’est pas en ligne. Les commandes y sont désactivées.')
+  const lead = l.tr('Aperçu')
+  const rest = text.startsWith(lead) ? text.slice(lead.length) : null
   return (
-    <div role="status" style={{ background: '#fef3c7', color: '#78350f', padding: '10px 16px', fontSize: 14, textAlign: 'center', fontFamily: 'system-ui, sans-serif' }}>
-      <strong>Aperçu</strong> : seul vous voyez cette boutique tant qu’elle n’est pas en ligne. Les commandes y sont désactivées.
+    <div role="status" style={{ background: '#fef3c7', color: '#78350f', padding: '10px 16px', fontSize: 14, textAlign: 'center', fontFamily: l.lang === 'ar' ? l.font : 'system-ui, sans-serif' }}>
+      {rest !== null ? <><strong>{lead}</strong>{rest}</> : text}
     </div>
   )
 }
@@ -578,7 +649,7 @@ export function AnnouncementBar({ l }: { l: Look }) {
   const link = announcementHref(a, l.base)
   const box: CSSProperties = { display: 'block', padding: '9px 16px', fontSize: 13.5, fontWeight: 600, lineHeight: 1.4, textAlign: 'center', color: fg, overflowWrap: 'anywhere' }
   return (
-    <div role="region" aria-label="Annonce" style={{ background: bg, color: fg }}>
+    <div role="region" aria-label={l.tr('Annonce')} style={{ background: bg, color: fg }}>
       {link
         ? link.external
           ? <a href={link.href} target="_blank" rel="noopener noreferrer" style={{ ...box, textDecoration: 'underline' }}>{a.text}</a>
@@ -625,6 +696,23 @@ export function StoreStyles({ l }: { l: Look }) {
       .sf-input[aria-invalid="true"] { border-color: #dc2626; }
       .sf-root a:focus-visible, .sf-root button:focus-visible, .sf-root summary:focus-visible { outline: 2px solid ${l.s.accentUi}; outline-offset: 2px; }
       .sf-root button:disabled { opacity: .55; cursor: not-allowed; }
+      /* Press feedback on every button and button-styled link (scale composes with their own transform), smooth hovers. */
+      .sf-root :where(button, a[href^="#"], a[data-sf-btn], [role="button"]) { transition: scale .12s ease, filter .15s ease, background-color .15s ease, border-color .15s ease, box-shadow .15s ease, opacity .15s ease; -webkit-tap-highlight-color: transparent; }
+      .sf-root :where(button:not(:disabled), [role="button"], a[data-sf-btn]):active { scale: .97; filter: brightness(.94); }
+      .sf-root :where(button:not(:disabled), a[data-sf-btn]):hover { filter: brightness(1.04); }
+      .sf-root :where(button)[aria-busy="true"] { cursor: progress; }
+      @media (prefers-reduced-motion: reduce) { .sf-root :where(button, [role="button"], a[data-sf-btn]):active { scale: none; } }
+      /* Photo zoom (ProductView ZoomPhoto, Gallery): click opens the viewer; a mouse hover magnifies under the cursor. */
+      .sf-zoom { position: relative; display: block; width: 100%; padding: 0; margin: 0; border: 0; background: none; cursor: zoom-in; overflow: hidden; -webkit-tap-highlight-color: transparent; }
+      .sf-zoom img { transition: transform .35s cubic-bezier(.2,.7,.2,1); transform-origin: var(--sf-zo, 50% 50%); }
+      .sf-zoom-hint { position: absolute; inset-inline-end: 10px; bottom: 10px; width: 34px; height: 34px; display: grid; place-items: center;
+        border-radius: 999px; background: rgba(255,255,255,.88); color: #111; box-shadow: 0 2px 10px rgba(0,0,0,.15); pointer-events: none; transition: opacity .2s ease; }
+      @media (hover: hover) and (pointer: fine) {
+        .sf-zoom:not(.sf-zoom-tile):hover img { transform: scale(1.9); }
+        .sf-zoom-tile:hover img { transform: scale(1.06); }
+        .sf-zoom:hover .sf-zoom-hint { opacity: 0; }
+      }
+      @media (prefers-reduced-motion: reduce) { .sf-zoom img { transition: none; } }
     `}</style>
   )
 }
