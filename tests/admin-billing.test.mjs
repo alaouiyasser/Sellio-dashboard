@@ -105,3 +105,22 @@ test('pages exist, menu entry, flag switch retyped, merchant page swaps the cred
   const api = read('../src/lib/admin-billing-api.ts')
   for (const r of ['/queue', '/recharges/', '/reject-payment', '/upgrade/approve', '/upgrade/reject', '/adjust', '/tenants/', '/welcome-offers', '/overview?from=', '/settings']) assert.ok(api.includes(r), r)
 })
+
+test('duplicateText: says what the other declaration of the same transfer paid for, and whether it went through', async () => {
+  const { duplicateText } = await import('../src/lib/admin-billing.ts')
+  const mad = (n) => `${n.toFixed(2)} DH`
+  assert.equal(duplicateText({ id: 'a', tenantId: 't', source: 'recharge', what: 'actions', status: 'validated', amountDh: 50, requestedAt: null }, mad), 'recharge Actions déjà validé(e), 50.00 DH')
+  assert.equal(duplicateText({ id: 'b', tenantId: 't', source: 'plan', what: 'essentiel', status: 'declared', amountDh: 50, requestedAt: null }, mad), 'paiement de la formule Essentiel en attente, 50.00 DH')
+  assert.equal(duplicateText({ id: 'c', tenantId: 't', source: 'plan_paid', what: 'site_flat', status: 'validated', amountDh: null, requestedAt: null }, mad), 'paiement de la formule Site forfait déjà validé(e)')
+  assert.equal(duplicateText({ id: 'd', tenantId: 't', source: 'transfer', what: 'cart', status: 'requested', amountDh: 210, requestedAt: null }, mad), 'panier (un virement, plusieurs lignes) en attente, 210.00 DH')
+})
+
+test('transferLines: each line of a cart, wallets first then the plan, actions with their count', async () => {
+  const { transferLines } = await import('../src/lib/admin-billing.ts')
+  const mad = (n) => `${n.toFixed(2)} DH`
+  assert.deepEqual(transferLines({
+    lines: [{ id: '1', kind: 'actions', amount_dh: '50.00', units: 250, status: 'requested' }, { id: '2', kind: 'ai_confirmation', amount_dh: 60, units: null, status: 'requested' }],
+    plan: 'essentiel', plan_months: 2, plan_amount_dh: '100.00',
+  }, mad), ['Confirmation IA : 60.00 DH', 'Actions : 50.00 DH (250 actions)', 'Formule Essentiel : 2 mois, 100.00 DH'])
+  assert.deepEqual(transferLines({ lines: [], plan: 'site_flat', plan_months: 1, plan_amount_dh: 189 }, mad), ['Formule Site forfait : 1 mois, 189.00 DH'])
+})

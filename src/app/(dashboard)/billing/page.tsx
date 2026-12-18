@@ -1,14 +1,14 @@
 'use client'
 // Facturation (modular billing, technical spec « Dashboard » → billing/page.tsx): the three wallets with
-// « Recharger », the plan (renew, switch), and every movement of the wallets. With the legacy billing the
+// « Recharger », the plan (renew, switch), and every movement of the wallets. Every payment goes through the
+// cart (RechargeDialog): one transfer for all that is in it. With the legacy billing the
 // merchant is sent to the credits page, which stays until the cleanup PR.
 import { useCallback, useEffect, useState } from 'react'
 import Link from 'next/link'
 import PageHeader from '@/components/layout/PageHeader'
 import { useBilling } from '@/components/billing/useBilling'
-import RechargeDialog, { WALLET_NAME } from '@/components/billing/RechargeDialog'
+import RechargeDialog, { WALLET_NAME, type CartPlan } from '@/components/billing/RechargeDialog'
 import PlanPicker, { planPrice } from '@/components/billing/PlanPicker'
-import { PaymentForm } from '@/components/billing/SubscriptionBlock'
 import { billingApi } from '@/lib/billing-api'
 import { fmtDh, ledgerAmount, ledgerLabel, PLAN_NAME, WALLET_KINDS, type LedgerRow, type WalletKind } from '@/lib/billing'
 import { tx, intlLocale } from '@/lib/i18n'
@@ -18,17 +18,21 @@ const STATE_TEXT: Record<string, string> = { none: 'Aucune formule', setup: 'En 
 
 export default function BillingPage() {
   const { state, modular, prices, reload } = useBilling()
-  const [recharge, setRecharge] = useState<WalletKind | null | undefined>(undefined)
+  // The cart, open with one wallet already in it, or the plan's months (undefined: closed).
+  const [recharge, setRecharge] = useState<{ kind: WalletKind | null; months: number } | undefined>(undefined)
   const [kind, setKind] = useState<WalletKind | ''>('')
   const [rows, setRows] = useState<LedgerRow[]>([])
   const [cursor, setCursor] = useState<string | null>(null)
   const [loading, setLoading] = useState(true)
   const loc = intlLocale()
 
-  // /billing?recharge=actions opens the dialog on that wallet (links of the banner and the alerts).
+  // /billing?recharge=actions opens the cart with that wallet in it (links of the banner and the alerts);
+  // /billing?pay=plan with a month of the plan (the plan's banners).
   useEffect(() => {
-    const k = new URLSearchParams(window.location.search).get('recharge')
-    if (k && (WALLET_KINDS as readonly string[]).includes(k)) setRecharge(k as WalletKind)
+    const q = new URLSearchParams(window.location.search)
+    const k = q.get('recharge')
+    if (k && (WALLET_KINDS as readonly string[]).includes(k)) setRecharge({ kind: k as WalletKind, months: 0 })
+    else if (q.get('pay') === 'plan') setRecharge({ kind: null, months: 1 })
   }, [])
 
   const load = useCallback(async (more: boolean) => {
@@ -44,6 +48,18 @@ export default function BillingPage() {
     <div style={{ padding: 24 }}>
       <PageHeader title={tx('Facturation')} />
       <p style={{ marginTop: 16 }}>{tx('Votre compte utilise encore les crédits.')} <Link href="/credits" style={{ color: 'var(--brand)', fontWeight: 600 }}>{tx('Voir mes crédits')}</Link></p>
+      {state.wallets && (
+        // Flag off again after the launch (rollback): the prepaid balances stay visible, nothing is taken from them.
+        <div style={{ marginTop: 16, padding: 16, borderRadius: 12, border: '1px solid var(--border)', background: 'var(--card)', textAlign: 'start' }}>
+          <div style={{ fontSize: 14, fontWeight: 700 }}>{tx('Vos soldes prépayés')}</div>
+          <div style={{ fontSize: 13, color: 'var(--text-muted)', marginTop: 4 }}>{tx('Ils sont gardés tels quels. L’équipe Sellio vous contacte pour les rembourser ou les convertir.')}</div>
+          <ul style={{ listStyle: 'none', margin: '10px 0 0', padding: 0, display: 'flex', flexDirection: 'column', gap: 6, fontSize: 13 }}>
+            <li>{tx(WALLET_NAME.ai_confirmation)} : <b>{fmtDh(state.wallets.ai_confirmation, loc)}</b></li>
+            <li>{tx(WALLET_NAME.actions)} : <b>{tx('{0} actions', [new Intl.NumberFormat(loc).format(state.wallets.actions)])}</b></li>
+            {state.wallets.site_commission !== 0 && <li>{tx(WALLET_NAME.site_commission)} : <b>{fmtDh(state.wallets.site_commission, loc)}</b></li>}
+          </ul>
+        </div>
+      )}
     </div>
   )
   if (!modular || !prices) return <div style={{ padding: 40, textAlign: 'center', color: 'var(--text-muted)' }}>{tx('Chargement...')}</div>
@@ -52,6 +68,10 @@ export default function BillingPage() {
   const sub = modular.banner.subscription
   const plan = modular.subscription?.plan ?? null
   const flat = plan === 'site_flat'
+  // Months of the plan can go in the cart: Essentiel and Site forfait, once activated, no transfer declared alone.
+  const subPrice = Number(modular.subscription?.price_dh ?? (plan === 'essentiel' ? prices.plans.essentiel : plan === 'site_flat' ? prices.plans.site_flat : 0))
+  const cartPlan: CartPlan | null = (plan === 'essentiel' || plan === 'site_flat') && sub.state !== 'setup' && !sub.paymentDeclared && subPrice > 0
+    ? { plan, priceDh: subPrice } : null
   const card: React.CSSProperties = { background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 16, padding: 20, textAlign: 'start' }
   const walletCards: { kind: WalletKind; main: string; second?: string; note?: string; show: boolean }[] = [
     { kind: 'ai_confirmation', main: tx('{0} confirmations', [w.aiConfirmationsLeft]), second: fmtDh(w.ai_confirmation, loc), show: true },
@@ -71,7 +91,7 @@ export default function BillingPage() {
               <div style={{ fontSize: 28, fontWeight: 800, marginTop: 6 }}>{c.main}</div>
               {c.second && <div style={{ fontSize: 13, color: 'var(--text-muted)' }}>{c.second}</div>}
               {c.note && <div style={{ fontSize: 12, color: 'var(--warning)', marginTop: 6 }}>{c.note}</div>}
-              <button onClick={() => setRecharge(c.kind)} style={{ marginTop: 14, height: 38, width: '100%', borderRadius: 10, border: 0, background: 'var(--brand)', color: '#fff', fontWeight: 700, cursor: 'pointer' }}>{tx('Recharger')}</button>
+              <button onClick={() => setRecharge({ kind: c.kind, months: 0 })} style={{ marginTop: 14, height: 38, width: '100%', borderRadius: 10, border: 0, background: 'var(--brand)', color: '#fff', fontWeight: 700, cursor: 'pointer' }}>{tx('Recharger')}</button>
             </div>
           ))}
         </div>
@@ -100,7 +120,10 @@ export default function BillingPage() {
               <div style={{ fontSize: 13, fontWeight: 600, marginBottom: 6 }}>{tx('Renouveler')}</div>
               {sub.paymentDeclared
                 ? <div style={{ fontSize: 13, color: 'var(--warning)' }}>{tx('Virement déclaré : en attente de validation par l’équipe Sellio.')}</div>
-                : <PaymentForm onDone={reload} cta={tx('Déclarer le virement')} />}
+                : cartPlan && (<>
+                  <div style={{ fontSize: 13, color: 'var(--text-muted)', marginBottom: 8 }}>{tx('Payez un ou plusieurs mois, seuls ou avec vos recharges, en un seul virement.')}</div>
+                  <button onClick={() => setRecharge({ kind: null, months: 1 })} style={{ height: 42, padding: '0 18px', borderRadius: 10, border: 0, background: 'var(--brand)', color: '#fff', fontWeight: 700, cursor: 'pointer' }}>{tx('Payer l’abonnement')}</button>
+                </>)}
             </div>
           )}
           <div style={{ marginTop: 18 }}>
@@ -151,7 +174,8 @@ export default function BillingPage() {
         </section>
       </div>
       {recharge !== undefined && (
-        <RechargeDialog prices={prices} initialKind={recharge} onClose={() => setRecharge(undefined)} onSent={reload} />
+        <RechargeDialog prices={prices} initialKind={recharge.kind} plan={cartPlan} initialMonths={recharge.months}
+          kinds={walletCards.filter((c) => c.show).map((c) => c.kind)} onClose={() => setRecharge(undefined)} onSent={reload} />
       )}
     </div>
   )

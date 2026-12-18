@@ -1,17 +1,18 @@
 'use client'
-// Founder billing queue (technical spec « Founder admin » → app/admin/billing/page.tsx): declared transfers for
-// the three balances, plans to activate or to renew, and Essentiel → Site requests. Each line shows the
+// Founder billing queue (technical spec « Founder admin » → app/admin/billing/page.tsx): carts (one transfer
+// paying several balances and months of the plan, validated in one click), declared transfers for one balance,
+// plans to activate or to renew, and Essentiel → Site requests. Each line shows the
 // transfer reference and the amount to check on the bank account before « Valider ».
 import { useCallback, useEffect, useState } from 'react'
 import Link from 'next/link'
 import { toast } from 'sonner'
-import { CheckCircle2, CreditCard, Loader2, RefreshCw, Wallet, XCircle, ArrowUpCircle } from 'lucide-react'
+import { CheckCircle2, CreditCard, Loader2, RefreshCw, Wallet, XCircle, ArrowUpCircle, ShoppingCart } from 'lucide-react'
 import { Card, PageHead, Skeleton, ErrorBox, Badge, dateFr, mad, int, th, td, btn, inputStyle } from '@/components/admin/ui'
 import BillingTabs from '@/components/admin/billing/BillingTabs'
 import { adminBillingApi } from '@/lib/admin-billing-api'
 import {
-  PLAN_LABEL, WALLET_LABEL, amountDue, defaultMonths, monthsError, subscriptionTask, tenantName,
-  type BillingQueue, type QueueRecharge, type QueueSubscription,
+  PLAN_LABEL, WALLET_LABEL, amountDue, duplicateText, defaultMonths, monthsError, subscriptionTask, tenantName, transferLines,
+  type BillingQueue, type QueueRecharge, type QueueSubscription, type QueueTransfer,
 } from '@/lib/admin-billing'
 
 export default function AdminBillingQueuePage() {
@@ -35,9 +36,23 @@ export default function AdminBillingQueuePage() {
     return raw === undefined ? defaultMonths(s.plan) : Number(raw)
   }
 
+  function validateTransfer(t: QueueTransfer) {
+    const dup = t.duplicateOf?.length
+      ? `\n\nATTENTION : cette référence est déjà déclarée ailleurs (${t.duplicateOf.map((d) => duplicateText(d, mad)).join(' ; ')}). Un virement se déclare une seule fois.`
+      : ''
+    if (!confirm(`Valider le virement de « ${tenantName(t)} » : ${mad(Number(t.total_dh), true)}, référence ${t.transfer_ref} ?\n\n${transferLines(t, mad, int).join('\n')}\n\nTout est crédité en une fois. Vérifiez d’abord ce montant et cette référence sur le compte.${dup}`)) return
+    run(t.id, () => adminBillingApi.validateTransfer(t.id), `Virement de « ${tenantName(t)} » validé : tout est crédité`)
+  }
+  function rejectTransfer(t: QueueTransfer) {
+    if (!confirm(`Le virement de « ${tenantName(t)} » (${mad(Number(t.total_dh), true)}, référence ${t.transfer_ref}) n’est pas arrivé ? Tout le panier est refusé, rien n’est crédité.`)) return
+    run(t.id, () => adminBillingApi.rejectTransfer(t.id), 'Virement refusé')
+  }
   function validateRecharge(r: QueueRecharge) {
     const what = r.kind === 'actions' ? `${int(r.units ?? 0)} actions (${mad(Number(r.amount_dh), true)})` : mad(Number(r.amount_dh), true)
-    if (!confirm(`Valider le virement de « ${tenantName(r)} » ? Référence ${r.transfer_ref ?? '—'}. Son solde ${WALLET_LABEL[r.kind]} reçoit ${what}. Vérifiez d’abord le virement sur le compte.`)) return
+    const dup = r.duplicateOf?.length
+      ? `\n\nATTENTION : cette référence est déjà déclarée ailleurs (${r.duplicateOf.map((d) => duplicateText(d, mad)).join(' ; ')}). Un virement paie une seule chose.`
+      : ''
+    if (!confirm(`Valider le virement de « ${tenantName(r)} » ? Référence ${r.transfer_ref ?? '—'}. Son solde ${WALLET_LABEL[r.kind]} reçoit ${what}. Vérifiez d’abord le virement sur le compte.${dup}`)) return
     run(r.id, () => adminBillingApi.validateRecharge(r.id), `Recharge de « ${tenantName(r)} » validée`)
   }
   function rejectRecharge(r: QueueRecharge) {
@@ -53,7 +68,10 @@ export default function AdminBillingQueuePage() {
       : m === 0 ? 'avec les seuls mois offerts par son offre de bienvenue (refusé s’il n’en a pas)'
       : `${m} mois payé(s), soit ${mad(amountDue(s, m), true)} (plus les mois offerts, s’il en a)`
     const task = subscriptionTask(s)
-    if (!confirm(`${task === 'payment' ? 'Valider le paiement' : 'Activer la formule'} ${PLAN_LABEL[s.plan]} de « ${tenantName(s)} » : ${paid} ?`)) return
+    const dup = task === 'payment' && s.duplicateOf?.length
+      ? `\n\nATTENTION : la référence ${s.payment_ref} est déjà déclarée ailleurs (${s.duplicateOf.map((d) => duplicateText(d, mad)).join(' ; ')}). Un virement paie une seule chose.`
+      : ''
+    if (!confirm(`${task === 'payment' ? 'Valider le paiement' : 'Activer la formule'} ${PLAN_LABEL[s.plan]} de « ${tenantName(s)} » : ${paid} ?${dup}`)) return
     run(s.id, () => adminBillingApi.activate(s.id, m), task === 'payment' ? 'Paiement validé' : 'Formule activée')
   }
   function rejectPayment(s: QueueSubscription) {
@@ -88,7 +106,8 @@ export default function AdminBillingQueuePage() {
     <Link href={`/admin/merchants/${t.tenant_id}`} style={{ color: 'var(--text)', fontWeight: 600, textDecoration: 'none' }}>{tenantName(t)}</Link>
   )
 
-  const total = q ? q.recharges.length + q.subscriptions.filter((s) => subscriptionTask(s)).length + q.upgrades.length : 0
+  const transfers = q?.transfers ?? []
+  const total = q ? transfers.length + q.recharges.length + q.subscriptions.filter((s) => subscriptionTask(s)).length + q.upgrades.length : 0
 
   return (
     <div className="admin-page" style={{ padding: 28, display: 'flex', flexDirection: 'column', gap: 18, maxWidth: 1400 }}>
@@ -98,6 +117,34 @@ export default function AdminBillingQueuePage() {
       {error && <ErrorBox message={error} onRetry={load} />}
       {!q && !error && <Skeleton h={220} />}
       {q && total === 0 && <Card><div style={{ fontSize: 13, color: 'var(--text-muted)' }}>Rien à valider pour le moment.</div></Card>}
+
+      {q && transfers.length > 0 && (
+        <Card title="Virements à vérifier" icon={ShoppingCart} hint="Un virement = un panier. Vérifiez sur le compte le montant total et la référence, puis « Valider » crédite chaque solde et prolonge la formule en une fois."
+          right={<Badge tone="warning">{transfers.length}</Badge>}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', gap: 12 }}>
+            {transfers.map((t) => (
+              <div key={t.id} style={{ border: '1px solid var(--border)', borderRadius: 12, padding: 14, display: 'flex', flexDirection: 'column', gap: 10 }}>
+                <div style={{ display: 'flex', alignItems: 'baseline', gap: 8 }}>
+                  <div style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' }}>{who(t)}</div>
+                  <div style={{ fontSize: 18, fontWeight: 800, whiteSpace: 'nowrap' }}>{mad(Number(t.total_dh), true)}</div>
+                </div>
+                <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
+                  Référence <span style={{ fontFamily: 'ui-monospace, monospace', color: 'var(--text)', fontWeight: 600 }}>{t.transfer_ref}</span> · {dateFr(t.requested_at, true)}
+                  {!!t.duplicateOf?.length && (
+                    <div style={{ marginTop: 4 }} title={t.duplicateOf.map((d) => duplicateText(d, mad)).join(' ; ')}>
+                      <Badge tone="destructive">{t.duplicateOf.some((d) => d.status === 'validated' || d.source === 'plan_paid') ? 'Référence déjà utilisée' : 'Référence en double'}</Badge>
+                    </div>
+                  )}
+                </div>
+                <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: 4, fontSize: 13 }}>
+                  {transferLines(t, mad, int).map((l) => <li key={l}>• {l}</li>)}
+                </ul>
+                <Btns k={t.id} ok={() => validateTransfer(t)} no={() => rejectTransfer(t)} okLabel="Valider tout" noLabel="Non reçu" />
+              </div>
+            ))}
+          </div>
+        </Card>
+      )}
 
       {q && q.recharges.length > 0 && (
         <Card title="Recharges déclarées" icon={Wallet} right={<Badge tone="warning">{q.recharges.length}</Badge>} pad={false}>
@@ -109,7 +156,14 @@ export default function AdminBillingQueuePage() {
                   <td style={td}>{who(r)}</td>
                   <td style={td}>{WALLET_LABEL[r.kind]}</td>
                   <td style={td}><b>{mad(Number(r.amount_dh), true)}</b>{r.kind === 'actions' && <span style={{ color: 'var(--text-muted)' }}> · {int(r.units ?? 0)} actions</span>}</td>
-                  <td style={{ ...td, fontFamily: 'ui-monospace, monospace' }}>{r.transfer_ref ?? '—'}</td>
+                  <td style={{ ...td, fontFamily: 'ui-monospace, monospace' }}>
+                    {r.transfer_ref ?? '—'}
+                    {!!r.duplicateOf?.length && (
+                      <div style={{ marginTop: 4, fontFamily: 'inherit' }} title={r.duplicateOf.map((d) => duplicateText(d, mad)).join(' ; ')}>
+                        <Badge tone="destructive">{r.duplicateOf.some((d) => d.status === 'validated' || d.source === 'plan_paid') ? 'Référence déjà utilisée' : 'Référence en double'}</Badge>
+                      </div>
+                    )}
+                  </td>
                   <td style={td}>{dateFr(r.requested_at, true)}</td>
                   <td style={td}><Btns k={r.id} ok={() => validateRecharge(r)} no={() => rejectRecharge(r)} okLabel="Valider" /></td>
                 </tr>
@@ -132,7 +186,14 @@ export default function AdminBillingQueuePage() {
                     <td style={td}>{who(s)}</td>
                     <td style={td}>{PLAN_LABEL[s.plan]} <span style={{ color: 'var(--text-muted)' }}>· {s.plan === 'site_pct' ? '—' : `${mad(Number(s.price_dh), true)} / mois`}</span></td>
                     <td style={td}><Badge tone={task === 'payment' ? 'brand' : 'warning'}>{task === 'payment' ? 'Paiement déclaré' : 'À activer'}</Badge></td>
-                    <td style={{ ...td, fontFamily: 'ui-monospace, monospace' }}>{s.payment_ref ?? '—'}</td>
+                    <td style={{ ...td, fontFamily: 'ui-monospace, monospace' }}>
+                      {s.payment_ref ?? '—'}
+                      {!!s.duplicateOf?.length && (
+                        <div style={{ marginTop: 4, fontFamily: 'inherit' }} title={s.duplicateOf.map((d) => duplicateText(d, mad)).join(' ; ')}>
+                          <Badge tone="destructive">Référence déjà déclarée</Badge>
+                        </div>
+                      )}
+                    </td>
                     <td style={td}>{s.plan === 'site_pct' ? 'Sans fin' : dateFr(s.period_end)}</td>
                     <td style={td}>{s.plan === 'site_pct' ? '0' : monthsInput(s, 1)}</td>
                     <td style={td}>{mad(amountDue(s, monthsOf(s)), true)}</td>

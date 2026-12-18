@@ -177,6 +177,8 @@ export default function OrderDetailPage() {
   )
 
   const s        = STATUS_CONFIG[order.status] ?? STATUS_CONFIG['pending']
+  // An order created under the modular billing keeps its buttons even if the flag is turned off again (rollback).
+  const billedModular = !!modular || order.billing_model === 'modular'
   const timeline = buildTimeline(order)
   const items    = parseItems(order.items)
   // Delivery fee frozen on a Sellio store order (API: orders.shipping_fee / shipping_quote); other sources have none.
@@ -203,10 +205,10 @@ export default function OrderDetailPage() {
 
           <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
 
-            {tenantId && modular && canDecide(order.status) && order.source !== 'test' && (
+            {tenantId && billedModular && canDecide(order.status) && order.source !== 'test' && (
               <ManualConfirm tenantId={tenantId} order={order} onDone={fetchOrder} />
             )}
-            {modular && <OrderBillingLog orderId={order.id} refreshKey={`${order.status}:${order.call_attempts ?? 0}`} />}
+            {billedModular && <OrderBillingLog orderId={order.id} refreshKey={`${order.status}:${order.call_attempts ?? 0}`} />}
 
             {tenantId && order.status === AWAITING_MERCHANT_CHANGE && (
               <ChangeRequestPanel key={order.pending_modification?.requestedAt ?? order.id} tenantId={tenantId} order={order} items={items} onDecided={fetchOrder} />
@@ -324,7 +326,7 @@ export default function OrderDetailPage() {
             )}
 
             {/* Modular billing: Sellio's number writes only to AI-confirmed orders' customers; the merchant sends the others the link. */}
-            {tenantId && modular && order.confirm_channel !== 'ai' && TRACKING_SHARE_STATUSES.includes(order.status) && (
+            {tenantId && billedModular && order.confirm_channel !== 'ai' && TRACKING_SHARE_STATUSES.includes(order.status) && (
               <div style={{ marginBottom: 20 }}>
                 <div style={{ fontSize: 13, fontWeight: 700, marginBottom: 8 }}>{tx('Lien de suivi pour le client')}</div>
                 <TrackingShare tenantId={tenantId} orderId={order.id} />

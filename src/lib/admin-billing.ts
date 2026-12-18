@@ -9,13 +9,43 @@ type TenantRef = { name: string | null; company_name: string | null } | null
 export interface QueueRecharge {
   id: string; tenant_id: string; kind: WalletKind; amount_dh: number | string; units: number | null
   transfer_ref: string | null; requested_at: string; tenants: TenantRef
+  /** Other declarations (any merchant: recharges not rejected, plan payments) with the same transfer reference. */
+  duplicateOf?: DuplicateRef[]
+}
+/** A declaration that reuses a transfer reference: a wallet recharge, a plan payment waiting, or one already validated. */
+export interface DuplicateRef { id: string; tenantId: string; source?: 'recharge' | 'plan' | 'plan_paid' | 'transfer'; what?: string; status: string; amountDh: number | null; requestedAt: string | null }
+/** « recharge Actions déjà créditée, 50,00 DH » — what the other declaration of the same transfer was for. */
+export function duplicateText(d: DuplicateRef, mad: (n: number, dh?: boolean) => string): string {
+  const what = d.source === 'transfer' ? 'panier (un virement, plusieurs lignes)'
+    : d.source === 'plan' || d.source === 'plan_paid'
+    ? `paiement de la formule ${PLAN_LABEL[d.what as Plan] ?? d.what ?? ''}`.trim()
+    : `recharge ${WALLET_LABEL[d.what as WalletKind] ?? ''}`.trim()
+  const state = d.source === 'plan_paid' || d.status === 'validated' ? 'déjà validé(e)' : 'en attente'
+  return `${what} ${state}${d.amountDh != null ? `, ${mad(d.amountDh, true)}` : ''}`
 }
 export interface QueueSubscription {
   id: string; tenant_id: string; plan: Plan; status: 'pending_activation' | 'pending_payment' | 'active' | 'canceled'
   period_start: string | null; period_end: string | null; price_dh: number | string; pending_plan: Plan | null
   pending_from: string | null; payment_ref: string | null; created_at: string; tenants: TenantRef
+  duplicateOf?: DuplicateRef[]
 }
-export interface BillingQueue { recharges: QueueRecharge[]; subscriptions: QueueSubscription[]; upgrades: QueueSubscription[] }
+/** A cart: one bank transfer declared once, paying several wallets and/or months of the plan. */
+export interface QueueTransfer {
+  id: string; tenant_id: string; transfer_ref: string; total_dh: number | string; plan: Plan | null; plan_months: number | null
+  plan_amount_dh: number | string | null; requested_at: string; tenants: TenantRef
+  lines: Array<{ id: string; kind: WalletKind; amount_dh: number | string; units: number | null; status: string }>
+  duplicateOf?: DuplicateRef[]
+}
+/** The cart's lines as the founder reads them, in the order of the wallets then the plan: « Actions : 50,00 DH (250 actions) ». */
+export function transferLines(t: Pick<QueueTransfer, 'lines' | 'plan' | 'plan_months' | 'plan_amount_dh'>, mad: (n: number, dh?: boolean) => string,
+  int: (n: number) => string = (n) => String(n)): string[] {
+  const order: WalletKind[] = ['ai_confirmation', 'actions', 'site_commission']
+  const out = [...t.lines].sort((a, b) => order.indexOf(a.kind) - order.indexOf(b.kind)).map((l) =>
+    `${WALLET_LABEL[l.kind] ?? l.kind} : ${mad(Number(l.amount_dh), true)}${l.kind === 'actions' && l.units != null ? ` (${int(l.units)} actions)` : ''}`)
+  if (t.plan && t.plan_months) out.push(`Formule ${PLAN_LABEL[t.plan] ?? t.plan} : ${t.plan_months} mois, ${mad(Number(t.plan_amount_dh ?? 0), true)}`)
+  return out
+}
+export interface BillingQueue { recharges: QueueRecharge[]; subscriptions: QueueSubscription[]; upgrades: QueueSubscription[]; transfers?: QueueTransfer[] }
 export interface SettingRow { key: string; value: unknown; updated_at: string | null; updated_by: string | null }
 export interface SettingHistory { id: number; key: string; old_value: unknown; new_value: unknown; changed_by: string | null; changed_at: string }
 export interface WelcomeOffer {

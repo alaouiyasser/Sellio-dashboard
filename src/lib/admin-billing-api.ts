@@ -25,6 +25,8 @@ const id = (v: string) => encodeURIComponent(v)
 
 export const adminBillingApi = {
   queue: () => call<BillingQueue>('/queue'),
+  validateTransfer: (t: string) => post<{ tenantId: string; kinds: WalletKind[]; planMonths: number | null; already: boolean }>(`/transfers/${id(t)}/validate`),
+  rejectTransfer: (t: string) => post<void>(`/transfers/${id(t)}/reject`),
   validateRecharge: (r: string) => post<{ balanceAfter?: number }>(`/recharges/${id(r)}/validate`),
   rejectRecharge: (r: string) => post<void>(`/recharges/${id(r)}/reject`),
   activate: (s: string, months: number) => post<{ tenantId: string; periodEnd: string | null }>(`/subscriptions/${id(s)}/activate`, { months }),
