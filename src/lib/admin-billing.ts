@@ -9,13 +9,24 @@ type TenantRef = { name: string | null; company_name: string | null } | null
 export interface QueueRecharge {
   id: string; tenant_id: string; kind: WalletKind; amount_dh: number | string; units: number | null
   transfer_ref: string | null; requested_at: string; tenants: TenantRef
-  /** Other recharges (any merchant, not rejected) declared with the same transfer reference. */
-  duplicateOf?: Array<{ id: string; tenantId: string; status: string; amountDh: number; requestedAt: string }>
+  /** Other declarations (any merchant: recharges not rejected, plan payments) with the same transfer reference. */
+  duplicateOf?: DuplicateRef[]
+}
+/** A declaration that reuses a transfer reference: a wallet recharge, a plan payment waiting, or one already validated. */
+export interface DuplicateRef { id: string; tenantId: string; source?: 'recharge' | 'plan' | 'plan_paid'; what?: string; status: string; amountDh: number | null; requestedAt: string | null }
+/** « recharge Actions déjà créditée, 50,00 DH » — what the other declaration of the same transfer was for. */
+export function duplicateText(d: DuplicateRef, mad: (n: number, dh?: boolean) => string): string {
+  const what = d.source === 'plan' || d.source === 'plan_paid'
+    ? `paiement de la formule ${PLAN_LABEL[d.what as Plan] ?? d.what ?? ''}`.trim()
+    : `recharge ${WALLET_LABEL[d.what as WalletKind] ?? ''}`.trim()
+  const state = d.source === 'plan_paid' || d.status === 'validated' ? 'déjà validé(e)' : 'en attente'
+  return `${what} ${state}${d.amountDh != null ? `, ${mad(d.amountDh, true)}` : ''}`
 }
 export interface QueueSubscription {
   id: string; tenant_id: string; plan: Plan; status: 'pending_activation' | 'pending_payment' | 'active' | 'canceled'
   period_start: string | null; period_end: string | null; price_dh: number | string; pending_plan: Plan | null
   pending_from: string | null; payment_ref: string | null; created_at: string; tenants: TenantRef
+  duplicateOf?: DuplicateRef[]
 }
 export interface BillingQueue { recharges: QueueRecharge[]; subscriptions: QueueSubscription[]; upgrades: QueueSubscription[] }
 export interface SettingRow { key: string; value: unknown; updated_at: string | null; updated_by: string | null }

@@ -10,7 +10,7 @@ import { Card, PageHead, Skeleton, ErrorBox, Badge, dateFr, mad, int, th, td, bt
 import BillingTabs from '@/components/admin/billing/BillingTabs'
 import { adminBillingApi } from '@/lib/admin-billing-api'
 import {
-  PLAN_LABEL, WALLET_LABEL, amountDue, defaultMonths, monthsError, subscriptionTask, tenantName,
+  PLAN_LABEL, WALLET_LABEL, amountDue, duplicateText, defaultMonths, monthsError, subscriptionTask, tenantName,
   type BillingQueue, type QueueRecharge, type QueueSubscription,
 } from '@/lib/admin-billing'
 
@@ -38,7 +38,7 @@ export default function AdminBillingQueuePage() {
   function validateRecharge(r: QueueRecharge) {
     const what = r.kind === 'actions' ? `${int(r.units ?? 0)} actions (${mad(Number(r.amount_dh), true)})` : mad(Number(r.amount_dh), true)
     const dup = r.duplicateOf?.length
-      ? `\n\nATTENTION : cette référence est déjà déclarée ${r.duplicateOf.length} autre(s) fois (${r.duplicateOf.map((d) => `${d.status === 'validated' ? 'déjà créditée' : 'en attente'}, ${mad(d.amountDh, true)}`).join(' ; ')}). Un même virement ne se crédite qu’une fois.`
+      ? `\n\nATTENTION : cette référence est déjà déclarée ailleurs (${r.duplicateOf.map((d) => duplicateText(d, mad)).join(' ; ')}). Un virement paie une seule chose.`
       : ''
     if (!confirm(`Valider le virement de « ${tenantName(r)} » ? Référence ${r.transfer_ref ?? '—'}. Son solde ${WALLET_LABEL[r.kind]} reçoit ${what}. Vérifiez d’abord le virement sur le compte.${dup}`)) return
     run(r.id, () => adminBillingApi.validateRecharge(r.id), `Recharge de « ${tenantName(r)} » validée`)
@@ -56,7 +56,10 @@ export default function AdminBillingQueuePage() {
       : m === 0 ? 'avec les seuls mois offerts par son offre de bienvenue (refusé s’il n’en a pas)'
       : `${m} mois payé(s), soit ${mad(amountDue(s, m), true)} (plus les mois offerts, s’il en a)`
     const task = subscriptionTask(s)
-    if (!confirm(`${task === 'payment' ? 'Valider le paiement' : 'Activer la formule'} ${PLAN_LABEL[s.plan]} de « ${tenantName(s)} » : ${paid} ?`)) return
+    const dup = task === 'payment' && s.duplicateOf?.length
+      ? `\n\nATTENTION : la référence ${s.payment_ref} est déjà déclarée ailleurs (${s.duplicateOf.map((d) => duplicateText(d, mad)).join(' ; ')}). Un virement paie une seule chose.`
+      : ''
+    if (!confirm(`${task === 'payment' ? 'Valider le paiement' : 'Activer la formule'} ${PLAN_LABEL[s.plan]} de « ${tenantName(s)} » : ${paid} ?${dup}`)) return
     run(s.id, () => adminBillingApi.activate(s.id, m), task === 'payment' ? 'Paiement validé' : 'Formule activée')
   }
   function rejectPayment(s: QueueSubscription) {
@@ -115,8 +118,8 @@ export default function AdminBillingQueuePage() {
                   <td style={{ ...td, fontFamily: 'ui-monospace, monospace' }}>
                     {r.transfer_ref ?? '—'}
                     {!!r.duplicateOf?.length && (
-                      <div style={{ marginTop: 4, fontFamily: 'inherit' }} title="Même référence déjà déclarée : vérifiez qu’il s’agit bien d’un autre virement.">
-                        <Badge tone="destructive">{r.duplicateOf.some((d) => d.status === 'validated') ? 'Référence déjà créditée' : 'Référence en double'}</Badge>
+                      <div style={{ marginTop: 4, fontFamily: 'inherit' }} title={r.duplicateOf.map((d) => duplicateText(d, mad)).join(' ; ')}>
+                        <Badge tone="destructive">{r.duplicateOf.some((d) => d.status === 'validated' || d.source === 'plan_paid') ? 'Référence déjà utilisée' : 'Référence en double'}</Badge>
                       </div>
                     )}
                   </td>
@@ -142,7 +145,14 @@ export default function AdminBillingQueuePage() {
                     <td style={td}>{who(s)}</td>
                     <td style={td}>{PLAN_LABEL[s.plan]} <span style={{ color: 'var(--text-muted)' }}>· {s.plan === 'site_pct' ? '—' : `${mad(Number(s.price_dh), true)} / mois`}</span></td>
                     <td style={td}><Badge tone={task === 'payment' ? 'brand' : 'warning'}>{task === 'payment' ? 'Paiement déclaré' : 'À activer'}</Badge></td>
-                    <td style={{ ...td, fontFamily: 'ui-monospace, monospace' }}>{s.payment_ref ?? '—'}</td>
+                    <td style={{ ...td, fontFamily: 'ui-monospace, monospace' }}>
+                      {s.payment_ref ?? '—'}
+                      {!!s.duplicateOf?.length && (
+                        <div style={{ marginTop: 4, fontFamily: 'inherit' }} title={s.duplicateOf.map((d) => duplicateText(d, mad)).join(' ; ')}>
+                          <Badge tone="destructive">Référence déjà déclarée</Badge>
+                        </div>
+                      )}
+                    </td>
                     <td style={td}>{s.plan === 'site_pct' ? 'Sans fin' : dateFr(s.period_end)}</td>
                     <td style={td}>{s.plan === 'site_pct' ? '0' : monthsInput(s, 1)}</td>
                     <td style={td}>{mad(amountDue(s, monthsOf(s)), true)}</td>

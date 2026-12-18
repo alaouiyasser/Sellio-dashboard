@@ -105,3 +105,11 @@ test('pages exist, menu entry, flag switch retyped, merchant page swaps the cred
   const api = read('../src/lib/admin-billing-api.ts')
   for (const r of ['/queue', '/recharges/', '/reject-payment', '/upgrade/approve', '/upgrade/reject', '/adjust', '/tenants/', '/welcome-offers', '/overview?from=', '/settings']) assert.ok(api.includes(r), r)
 })
+
+test('duplicateText: says what the other declaration of the same transfer paid for, and whether it went through', async () => {
+  const { duplicateText } = await import('../src/lib/admin-billing.ts')
+  const mad = (n) => `${n.toFixed(2)} DH`
+  assert.equal(duplicateText({ id: 'a', tenantId: 't', source: 'recharge', what: 'actions', status: 'validated', amountDh: 50, requestedAt: null }, mad), 'recharge Actions déjà validé(e), 50.00 DH')
+  assert.equal(duplicateText({ id: 'b', tenantId: 't', source: 'plan', what: 'essentiel', status: 'declared', amountDh: 50, requestedAt: null }, mad), 'paiement de la formule Essentiel en attente, 50.00 DH')
+  assert.equal(duplicateText({ id: 'c', tenantId: 't', source: 'plan_paid', what: 'site_flat', status: 'validated', amountDh: null, requestedAt: null }, mad), 'paiement de la formule Site forfait déjà validé(e)')
+})
