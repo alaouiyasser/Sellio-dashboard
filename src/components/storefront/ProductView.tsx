@@ -3,8 +3,8 @@
 // buttons) and « Ajouter au panier », then « Vous aimerez aussi ». Landing / both: the product's
 // landing (hero band, photos, then the COD form; « both » can also add to the cart).
 // Blocks and their order: productBlocks() in lib/storefront.ts.
-import { useEffect, useMemo, useState } from 'react'
-import { Banknote, Clock, RotateCcw, ShoppingBag, Truck, X } from 'lucide-react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { Banknote, Clock, Expand, RotateCcw, ShoppingBag, Truck, X } from 'lucide-react'
 import { colorOptionOf, galleryFor, isColorOption, swatchColors } from '@/lib/store-colors'
 import { priceView } from '@/lib/store-price'
 import {
@@ -19,6 +19,8 @@ import { SIZE_GUIDE_SECTION_ID } from '@/lib/store-blocks'
 import { productEvent, track } from '@/lib/meta-pixel'
 import { tiktokProps, ttTrack } from '@/lib/tiktok-pixel'
 import RichDescription from './RichDescription'
+import Lightbox from './Lightbox'
+import { hoverOrigin } from '@/lib/zoom'
 import { ProductReviews, RatingLine } from './Reviews'
 import type { PublicReview } from '@/lib/store-reviews'
 import { buyBoxLines, type BuyBoxLine } from '@/lib/store-buybox'
@@ -63,6 +65,9 @@ export default function ProductView({ store, product: p, base, preview, reviews,
   // The photo the buyer clicked, else the first one of the list.
   const [picked, setPicked] = useState<string | null>(null)
   const mainImage = (picked && images.includes(picked) ? picked : null) ?? images[0] ?? null
+  // Full-screen viewer (zoom): the list it was opened from and the photo to start on.
+  const [viewer, setViewer] = useState<{ list: string[]; at: number } | null>(null)
+  const openMain = () => { if (mainImage) setViewer({ list: images, at: Math.max(0, images.indexOf(mainImage)) }) }
 
   const blocks = productBlocks(store)
   const on = enabledSections(store)
@@ -114,7 +119,7 @@ export default function ProductView({ store, product: p, base, preview, reviews,
   // ─── Pieces ────────────────────────────────────────────────────────────────
   const photos = (
     <div>
-      <Img l={l} src={mainImage} photo="main" alt={p.name} />
+      <ZoomPhoto l={l} src={mainImage} alt={p.name} onOpen={openMain} />
       {images.length > 1 && (
         <div style={{ display: 'flex', gap: 8, marginTop: 10, overflowX: 'auto' }}>
           {images.map((u, i) => (
@@ -229,7 +234,7 @@ export default function ProductView({ store, product: p, base, preview, reviews,
   const render = (b: PageBlock) => {
     switch (b) {
       case 'product':
-        if (landing && on.has('hero')) return <LandingHero key={b} l={l} p={p} chosenPrice={variant?.price} image={mainImage} hasReviews={(reviews?.length ?? 0) > 0} />
+        if (landing && on.has('hero')) return <LandingHero key={b} l={l} p={p} chosenPrice={variant?.price} image={mainImage} hasReviews={(reviews?.length ?? 0) > 0} onZoom={openMain} />
         return (
           <Block key={b} l={l} id="produit">
             <div className="sf-product">
@@ -246,7 +251,10 @@ export default function ProductView({ store, product: p, base, preview, reviews,
           </Block>
         )
       // Same photo rule as the product photos, without the variant photo (as before).
-      case 'gallery': return <Gallery key={b} l={l} images={galleryFor(p.images, colorDef, chosenColor)} />
+      case 'gallery': {
+        const list = galleryFor(p.images, colorDef, chosenColor)
+        return <Gallery key={b} l={l} images={list} onOpen={(i) => setViewer({ list: list.slice(0, 10), at: i })} />
+      }
       case 'order':
         return (
           <Block key={b} l={l} id="commander" tinted narrow title="Commander">
@@ -289,20 +297,38 @@ export default function ProductView({ store, product: p, base, preview, reviews,
   return (
     <>
       {blocks.map(render)}
+      {viewer && <Lightbox images={viewer.list} start={viewer.at} alt={p.name} accent={l.s.accentUi} onClose={() => setViewer(null)} />}
       <StickyOrderBar l={l} price={priceView(p, variant?.price)} onOrder={orderFromBar} disabled={barDisabled} suspended={!!cart?.open || (!landing && buyNow.open)} />
     </>
   )
 }
 
+/**
+ * The big product photo: click / tap opens the full-screen viewer (zoom, swipe). With a mouse, hovering
+ * magnifies the photo under the cursor (CSS .sf-zoom in kit.tsx StoreStyles; never on touch screens).
+ */
+function ZoomPhoto({ l, src, alt, onOpen }: { l: Look; src: string | null; alt: string; onOpen: () => void }) {
+  const box = useRef<HTMLButtonElement>(null)
+  if (!src) return <Img l={l} src={src} photo="main" alt={alt} />
+  return (
+    <button ref={box} type="button" className="sf-zoom" aria-label={`Agrandir la photo : ${alt}`} aria-haspopup="dialog" onClick={onOpen}
+      style={{ borderRadius: l.t.imgRadius }}
+      onMouseMove={(e) => box.current?.style.setProperty('--sf-zo', hoverOrigin(e.clientX, e.clientY, e.currentTarget.getBoundingClientRect()))}>
+      <Img l={l} src={src} photo="main" alt={alt} />
+      <span className="sf-zoom-hint" aria-hidden><Expand size={16} /></span>
+    </button>
+  )
+}
+
 /** Landing hero band (theme look of the wizard preview): name, price, photo, « Commander ». */
-function LandingHero({ l, p, chosenPrice, image, hasReviews }: { l: Look; p: PublicProduct; chosenPrice?: number; image: string | null; hasReviews: boolean }) {
+function LandingHero({ l, p, chosenPrice, image, hasReviews, onZoom }: { l: Look; p: PublicProduct; chosenPrice?: number; image: string | null; hasReviews: boolean; onZoom: () => void }) {
   const { c, s, t, theme } = l
   const bg = theme === 'impact' ? c.primary : theme === 'essentiel' ? c.secondary : c.background
   const fg = theme === 'impact' ? s.onPrimary : theme === 'essentiel' ? s.textOnSecondary : s.text
   return (
     <section id="produit" style={{ background: bg, color: fg }}>
       <div className="sf-wrap sf-product" style={{ padding: t.heroPad, alignItems: 'center' }}>
-        <Img l={l} src={image} photo="main" alt={p.name} />
+        <ZoomPhoto l={l} src={image} alt={p.name} onOpen={onZoom} />
         <div style={{ textAlign: theme === 'essentiel' ? 'left' : 'center' }}>
           <h1 style={{
             fontSize: `clamp(${Math.round(t.h1 * 0.7)}px, 5vw, ${t.h1}px)`, fontWeight: theme === 'elegance' ? 400 : 900, lineHeight: 1.1, margin: '0 0 14px',

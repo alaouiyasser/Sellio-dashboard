@@ -543,11 +543,15 @@ export function Delivery({ l }: { l: Look }) {
   )
 }
 
-export function Gallery({ l, images }: { l: Look; images: string[] }) {
+export function Gallery({ l, images, onOpen }: { l: Look; images: string[]; onOpen?: (index: number) => void }) {
   if (images.length < 2) return null
   return (
     <Block l={l} id="galerie" title="Photos">
-      <div className="sf-gallery">{images.slice(0, 10).map((u) => <Img key={u} l={l} src={u} photo="card" />)}</div>
+      <div className="sf-gallery">{images.slice(0, 10).map((u, i) => onOpen
+        ? <button key={u} type="button" className="sf-zoom sf-zoom-tile" aria-label={`Agrandir la photo ${i + 1}`} aria-haspopup="dialog" onClick={() => onOpen(i)} style={{ borderRadius: l.t.imgRadius }}>
+            <Img l={l} src={u} photo="card" />
+          </button>
+        : <Img key={u} l={l} src={u} photo="card" />)}</div>
     </Block>
   )
 }
@@ -625,6 +629,17 @@ export function StoreStyles({ l }: { l: Look }) {
       .sf-input[aria-invalid="true"] { border-color: #dc2626; }
       .sf-root a:focus-visible, .sf-root button:focus-visible, .sf-root summary:focus-visible { outline: 2px solid ${l.s.accentUi}; outline-offset: 2px; }
       .sf-root button:disabled { opacity: .55; cursor: not-allowed; }
+      /* Photo zoom (ProductView ZoomPhoto, Gallery): click opens the viewer; a mouse hover magnifies under the cursor. */
+      .sf-zoom { position: relative; display: block; width: 100%; padding: 0; margin: 0; border: 0; background: none; cursor: zoom-in; overflow: hidden; -webkit-tap-highlight-color: transparent; }
+      .sf-zoom img { transition: transform .35s cubic-bezier(.2,.7,.2,1); transform-origin: var(--sf-zo, 50% 50%); }
+      .sf-zoom-hint { position: absolute; inset-inline-end: 10px; bottom: 10px; width: 34px; height: 34px; display: grid; place-items: center;
+        border-radius: 999px; background: rgba(255,255,255,.88); color: #111; box-shadow: 0 2px 10px rgba(0,0,0,.15); pointer-events: none; transition: opacity .2s ease; }
+      @media (hover: hover) and (pointer: fine) {
+        .sf-zoom:not(.sf-zoom-tile):hover img { transform: scale(1.9); }
+        .sf-zoom-tile:hover img { transform: scale(1.06); }
+        .sf-zoom:hover .sf-zoom-hint { opacity: 0; }
+      }
+      @media (prefers-reduced-motion: reduce) { .sf-zoom img { transition: none; } }
     `}</style>
   )
 }
