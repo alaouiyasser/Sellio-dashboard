@@ -48,16 +48,19 @@ export const PRESETS: { key: PresetKey; label: () => string }[] = [
 export const TEST_SOURCE = 'test'
 
 /** Orders of the tenant created in the period, all pages (Supabase returns 1 000 rows at most).
- *  Test orders are left out unless withTest (the orders list shows them, the KPIs never count them). */
-export async function ordersInPeriod(supabase: any, tenantId: string, p: Period, cols = '*', opts: { withTest?: boolean } = {}): Promise<any[]> {
-  const out: any[] = []
+ *  Test orders are left out unless withTest (the orders list shows them, the KPIs never count them).
+ *  Deleted orders are always left out; archived ones stay (archiving is only a view). */
+export async function ordersInPeriod(supabase: any, tenantId: string, p: Period, cols = '*', opts: { withTest?: boolean } = {}): Promise<any[]> { // eslint-disable-line @typescript-eslint/no-explicit-any
+  const out: any[] = [] // eslint-disable-line @typescript-eslint/no-explicit-any
   for (let i = 0; i < 50_000; i += 1000) {
     let q = supabase.from('orders').select(cols).eq('tenant_id', tenantId)
       .gte('created_at', p.from.toISOString()).lt('created_at', p.to.toISOString())
     if (!opts.withTest) q = q.neq('source', TEST_SOURCE)
     const { data, error } = await q.order('created_at', { ascending: false }).range(i, i + 999)
     if (error) throw new Error(error.message)
-    out.push(...(data ?? []))
+    // Orders the merchant deleted (orders.deleted_at, docs/sql/2026-12-18-orders-archive.sql) never show or count.
+    // Read with '*' only; before that SQL the column does not exist and nothing is left out.
+    out.push(...(data ?? []).filter((r: { deleted_at?: unknown } | null) => !r?.deleted_at))
     if (!data || data.length < 1000) break
   }
   return out
