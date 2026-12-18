@@ -30,6 +30,7 @@ import ShippingSettings from './ShippingSettings'
 import StoreVisitsCard from './StoreVisitsCard'
 import { CopyButton, btn, card, chip, choice, h2, input, label, muted } from './ui'
 import { contrastIssues, fixColors } from '@/lib/store-contrast'
+import { priceView } from '@/lib/store-price'
 import { HERO_MAX_OPACITY, heroImageOf, heroOf, type Hero } from '@/lib/store-hero'
 import { IMAGE_SHAPE_CHOICES, imageDisplayOf, photoFrame, type ImageDisplay } from '@/lib/store-photos'
 import { ANNOUNCEMENT_MAX, SOCIAL_LABELS, SOCIAL_NETWORKS, announcementLink, announcementOf, socialOf, socialUrlFromInput, type Announcement, type SocialNetwork } from '@/lib/store-extras'
@@ -775,6 +776,8 @@ function QuickCategory({ profile, onCreated, onMore }: { profile: StoreProfile; 
 function ProductRow({ p, onEdit, onRemove }: { p: Product; onEdit: () => void; onRemove: () => void }) {
   const vs = p.store_variants ?? []
   const stock = vs.reduce((n, v) => n + (Number(v.stock) || 0), 0)
+  // The price the store page shows (the lines' prices), not the editor's "Prix" field alone.
+  const shown = priceView({ price: Number(p.price), variants: vs.map((v) => ({ price: Number(v.price) })) })
   return (
     <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: 10, borderRadius: 12, border: '1px solid var(--border)', background: 'var(--bg)' }}>
       {p.images?.[0] ? <img src={p.images[0]} alt="" style={{ width: 48, height: 48, borderRadius: 10, objectFit: 'contain', background: 'var(--bg)' }} />
@@ -782,7 +785,7 @@ function ProductRow({ p, onEdit, onRemove }: { p: Product; onEdit: () => void; o
       <div style={{ flex: 1, minWidth: 0 }}>
         <div style={{ fontSize: 14, fontWeight: 600, color: 'var(--text)' }}>{p.name}</div>
         <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
-          {tx('{0} DH · {1} variantes · stock {2}', [Math.round(p.price), vs.length, stock])}
+          {shown.from && <>{tx('À partir de')} </>}{tx('{0} DH · {1} variantes · stock {2}', [Math.round(shown.price * 100) / 100, vs.length, stock])}
           {vs.length === 0 && <span style={{ color: 'var(--warning)' }}> · {tx('aucune variante : pas encore commandable')}</span>}
         </div>
       </div>
