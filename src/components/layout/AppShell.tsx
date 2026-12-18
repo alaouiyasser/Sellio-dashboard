@@ -52,7 +52,9 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   const [initials, setInitials] = useState('')
   const [founder, setFounder] = useState(false)
   // Modular billing: « Facturation » replaces « Crédits », and the top bar shows the wallets (AI first).
-  const { modular } = useBilling(pathname)
+  const { state: billingState, modular } = useBilling(pathname)
+  // Flag off again after the launch (rollback) while a prepaid balance is not 0: « Facturation » stays, read only.
+  const frozenWallets = billingState?.model === 'legacy' && !!billingState.wallets
 
   // 4 groups (Dec 2026 UX review: 19 flat items, « Ma boutique » was 11th). Daily work first, then the store.
   const groups: { title: string | null; items: NavItem[] }[] = [
@@ -80,7 +82,8 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
       { href: '/integrations', icon: ShoppingBag, label: tx('Intégrations') },
       { href: '/livraison', icon: Truck, label: tx('Livraison') },
       { href: '/blacklist', icon: UserX, label: tx('Clients bloqués') },
-      modular ? { href: '/billing', icon: Wallet, label: tx('Facturation') } : { href: '/credits', icon: Wallet, label: t('nav.credits') },
+      // Frozen balances: « Facturation » shows them and links to the credits.
+      modular || frozenWallets ? { href: '/billing', icon: Wallet, label: tx('Facturation') } : { href: '/credits', icon: Wallet, label: t('nav.credits') },
       { href: '/settings', icon: Settings, label: t('nav.settings') },
     ] },
   ]

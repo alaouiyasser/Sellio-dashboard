@@ -44,6 +44,18 @@ export default function BillingPage() {
     <div style={{ padding: 24 }}>
       <PageHeader title={tx('Facturation')} />
       <p style={{ marginTop: 16 }}>{tx('Votre compte utilise encore les crédits.')} <Link href="/credits" style={{ color: 'var(--brand)', fontWeight: 600 }}>{tx('Voir mes crédits')}</Link></p>
+      {state.wallets && (
+        // Flag off again after the launch (rollback): the prepaid balances stay visible, nothing is taken from them.
+        <div style={{ marginTop: 16, padding: 16, borderRadius: 12, border: '1px solid var(--border)', background: 'var(--card)', textAlign: 'start' }}>
+          <div style={{ fontSize: 14, fontWeight: 700 }}>{tx('Vos soldes prépayés')}</div>
+          <div style={{ fontSize: 13, color: 'var(--text-muted)', marginTop: 4 }}>{tx('Ils sont gardés tels quels. L’équipe Sellio vous contacte pour les rembourser ou les convertir.')}</div>
+          <ul style={{ listStyle: 'none', margin: '10px 0 0', padding: 0, display: 'flex', flexDirection: 'column', gap: 6, fontSize: 13 }}>
+            <li>{tx(WALLET_NAME.ai_confirmation)} : <b>{fmtDh(state.wallets.ai_confirmation, loc)}</b></li>
+            <li>{tx(WALLET_NAME.actions)} : <b>{tx('{0} actions', [new Intl.NumberFormat(loc).format(state.wallets.actions)])}</b></li>
+            {state.wallets.site_commission !== 0 && <li>{tx(WALLET_NAME.site_commission)} : <b>{fmtDh(state.wallets.site_commission, loc)}</b></li>}
+          </ul>
+        </div>
+      )}
     </div>
   )
   if (!modular || !prices) return <div style={{ padding: 40, textAlign: 'center', color: 'var(--text-muted)' }}>{tx('Chargement...')}</div>

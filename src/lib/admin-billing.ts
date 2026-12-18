@@ -9,6 +9,8 @@ type TenantRef = { name: string | null; company_name: string | null } | null
 export interface QueueRecharge {
   id: string; tenant_id: string; kind: WalletKind; amount_dh: number | string; units: number | null
   transfer_ref: string | null; requested_at: string; tenants: TenantRef
+  /** Other recharges (any merchant, not rejected) declared with the same transfer reference. */
+  duplicateOf?: Array<{ id: string; tenantId: string; status: string; amountDh: number; requestedAt: string }>
 }
 export interface QueueSubscription {
   id: string; tenant_id: string; plan: Plan; status: 'pending_activation' | 'pending_payment' | 'active' | 'canceled'

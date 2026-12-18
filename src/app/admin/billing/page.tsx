@@ -37,7 +37,10 @@ export default function AdminBillingQueuePage() {
 
   function validateRecharge(r: QueueRecharge) {
     const what = r.kind === 'actions' ? `${int(r.units ?? 0)} actions (${mad(Number(r.amount_dh), true)})` : mad(Number(r.amount_dh), true)
-    if (!confirm(`Valider le virement de « ${tenantName(r)} » ? Référence ${r.transfer_ref ?? '—'}. Son solde ${WALLET_LABEL[r.kind]} reçoit ${what}. Vérifiez d’abord le virement sur le compte.`)) return
+    const dup = r.duplicateOf?.length
+      ? `\n\nATTENTION : cette référence est déjà déclarée ${r.duplicateOf.length} autre(s) fois (${r.duplicateOf.map((d) => `${d.status === 'validated' ? 'déjà créditée' : 'en attente'}, ${mad(d.amountDh, true)}`).join(' ; ')}). Un même virement ne se crédite qu’une fois.`
+      : ''
+    if (!confirm(`Valider le virement de « ${tenantName(r)} » ? Référence ${r.transfer_ref ?? '—'}. Son solde ${WALLET_LABEL[r.kind]} reçoit ${what}. Vérifiez d’abord le virement sur le compte.${dup}`)) return
     run(r.id, () => adminBillingApi.validateRecharge(r.id), `Recharge de « ${tenantName(r)} » validée`)
   }
   function rejectRecharge(r: QueueRecharge) {
@@ -109,7 +112,14 @@ export default function AdminBillingQueuePage() {
                   <td style={td}>{who(r)}</td>
                   <td style={td}>{WALLET_LABEL[r.kind]}</td>
                   <td style={td}><b>{mad(Number(r.amount_dh), true)}</b>{r.kind === 'actions' && <span style={{ color: 'var(--text-muted)' }}> · {int(r.units ?? 0)} actions</span>}</td>
-                  <td style={{ ...td, fontFamily: 'ui-monospace, monospace' }}>{r.transfer_ref ?? '—'}</td>
+                  <td style={{ ...td, fontFamily: 'ui-monospace, monospace' }}>
+                    {r.transfer_ref ?? '—'}
+                    {!!r.duplicateOf?.length && (
+                      <div style={{ marginTop: 4, fontFamily: 'inherit' }} title="Même référence déjà déclarée : vérifiez qu’il s’agit bien d’un autre virement.">
+                        <Badge tone="destructive">{r.duplicateOf.some((d) => d.status === 'validated') ? 'Référence déjà créditée' : 'Référence en double'}</Badge>
+                      </div>
+                    )}
+                  </td>
                   <td style={td}>{dateFr(r.requested_at, true)}</td>
                   <td style={td}><Btns k={r.id} ok={() => validateRecharge(r)} no={() => rejectRecharge(r)} okLabel="Valider" /></td>
                 </tr>

@@ -35,7 +35,7 @@ export default function OverviewPage() {
   const [orders, setOrders] = useState<any[]>([])
   const [companyName, setCompanyName] = useState('')
   const [plan, setPlan] = useState<Plan | null>(null)
-  const { state: billing, modular } = useBilling()
+  const { modular } = useBilling()
 
   // Separate query: an account whose tenants.plan column is missing still loads the page.
   useEffect(() => {
@@ -138,7 +138,7 @@ export default function OverviewPage() {
               </span>
             </a>
           )}
-          {plan && billing?.model === 'legacy' && (
+          {plan && !modular && (
             <a href={plan === 'demarrage' ? '/store' : '/credits'} style={{
               display: 'inline-flex', alignItems: 'center', padding: '7px 12px', borderRadius: 999, textDecoration: 'none',
               border: '1px solid color-mix(in srgb, var(--brand) 30%, var(--border))', background: 'color-mix(in srgb, var(--brand) 6%, var(--card))',

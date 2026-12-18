@@ -23,7 +23,8 @@ export interface Banner {
   pendingPlanChange: { plan: Plan; from: string | null } | null
 }
 export type BillingState =
-  | { model: 'legacy' }
+  /** wallets: flag off again after the launch while a balance is not 0 (shown read only). */
+  | { model: 'legacy'; wallets?: Wallets }
   | { model: 'modular'; wallets: Wallets; state: PlanState; subscription: Subscription | null; banner: Banner; signupHasSite: boolean | null; siteWelcomeLeft: number }
 export interface Prices {
   plans: { essentiel: number; site_flat: number; site_pct_rate: number }
