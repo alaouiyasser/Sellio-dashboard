@@ -6,10 +6,13 @@ import { createClient } from '@/lib/supabase'
 import PageHeader from '@/components/layout/PageHeader'
 import StartChecklist from '@/components/onboarding/StartChecklist'
 import { useLang } from '@/components/layout/LanguageProvider'
-import OrdersChart from '@/components/charts/OrdersChart'
 import PeriodFilter from '@/components/common/PeriodFilter'
 import { usePagePeriod } from '@/hooks/usePagePeriod'
-import { PieChart, Pie, Cell, Tooltip, ResponsiveContainer } from 'recharts'
+import dynamic from 'next/dynamic'
+// recharts (~100 kB) in its own chunk: the figures show first, the charts right after, in a box of the same height.
+const chartBox = (h: number) => function ChartLoading() { return <div aria-hidden style={{ height: h, borderRadius: 10, background: 'color-mix(in srgb, var(--border) 35%, transparent)' }} /> }
+const OrdersChart = dynamic(() => import('@/components/charts/OrdersChart'), { ssr: false, loading: chartBox(200) })
+const StatusPie = dynamic(() => import('@/components/charts/StatusPie'), { ssr: false, loading: chartBox(160) })
 import {
   Package, CheckCircle2, Truck, TrendingUp, TrendingDown, Wallet,
   Calendar, Target, MapPin, Crown, Clock, ArrowRight,
@@ -21,6 +24,8 @@ import { PLAN_LABEL, PLAN_PRICE_DH, parsePlan, type Plan } from '@/lib/store-api
 import { fmtDate, maParts, maMidnight } from '@/lib/tz'
 import { useBilling } from '@/components/billing/useBilling'
 import { PLAN_NAME } from '@/lib/billing'
+import { sessionUser } from '@/lib/session-user'
+import CountUp from '@/components/common/CountUp'
 
 const OLIVE = 'var(--brand)'
 const COLORS = ['var(--success)', 'var(--destructive)', 'var(--warning)', 'var(--brand)']
@@ -39,7 +44,7 @@ export default function OverviewPage() {
 
   // Separate query: an account whose tenants.plan column is missing still loads the page.
   useEffect(() => {
-    supabase.auth.getUser().then(async ({ data: { user } }) => {
+    sessionUser(supabase).then(async ({ data: { user } }) => {
       if (!user) return
       const { data } = await supabase.from('tenants').select('plan').eq('id', user.id).maybeSingle()
       setPlan(parsePlan((data as { plan?: string } | null)?.plan) ?? 'croissance')
@@ -50,7 +55,7 @@ export default function OverviewPage() {
 
   async function fetchData(p: Period) {
     setLoading(true)
-    const { data: { user } } = await supabase.auth.getUser()
+    const { data: { user } } = await sessionUser(supabase)
     if (!user) return
     const [rows, { data: tenant }] = await Promise.all([
       ordersInPeriod(supabase, user.id, p).catch(() => []),
@@ -157,8 +162,8 @@ export default function OverviewPage() {
             { label: t('kpi.total'), value: s.total, accent: 'var(--brand)', valueColor: 'var(--text)', icon: Package, sub: tx('{0} en attente', [s.pending]) },
             { label: t('kpi.confirmed'), value: s.confirmed, accent: 'var(--success)', valueColor: 'var(--success)', icon: CheckCircle2, sub: tx('{0} % des commandes', [s.confirmRate]) },
             { label: t('kpi.delivered'), value: s.delivered, accent: 'var(--brand)', valueColor: 'var(--brand)', icon: Truck, sub: tx('{0} % des commandes', [s.deliveryRate]) },
-            { label: t('kpi.confirmRate'), value: `${s.confirmRate}%`, accent: 'var(--success)', valueColor: 'var(--success)', icon: TrendingUp },
-            { label: t('kpi.cancelRate'), value: `${s.cancelRate}%`, accent: 'var(--destructive)', valueColor: 'var(--destructive)', icon: TrendingDown, sub: tx('{0} annulées', [s.cancelled]) },
+            { label: t('kpi.confirmRate'), value: s.confirmRate, pct: true, accent: 'var(--success)', valueColor: 'var(--success)', icon: TrendingUp },
+            { label: t('kpi.cancelRate'), value: s.cancelRate, pct: true, accent: 'var(--destructive)', valueColor: 'var(--destructive)', icon: TrendingDown, sub: tx('{0} annulées', [s.cancelled]) },
           ].map((k, i) => {
             const Icon = k.icon
             return (
@@ -167,7 +172,10 @@ export default function OverviewPage() {
                   <Icon size={18} strokeWidth={2.2} />
                 </div>
                 <div style={{ fontSize: 11.5, color: 'var(--text-muted)', marginBottom: 6, fontWeight: 500 }}>{tx(k.label)}</div>
-                <div style={{ fontSize: 24, fontWeight: 800, color: k.valueColor, letterSpacing: '-0.5px' }}>{k.value}</div>
+                <div style={{ fontSize: 24, fontWeight: 800, color: k.valueColor, letterSpacing: '-0.5px' }}>
+                  <CountUp value={Number(k.value) || 0} decimals={Number.isInteger(Number(k.value)) ? 0 : 1}
+                    format={(n) => `${n.toLocaleString(intlLocale())}${'pct' in k && k.pct ? '%' : ''}`} />
+                </div>
                 {k.sub && <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 4 }}>{k.sub}</div>}
               </div>
             )
@@ -181,7 +189,7 @@ export default function OverviewPage() {
           <div>
             <div style={{ fontSize: 12, color: 'var(--brand-accent)', marginBottom: 4, fontWeight: 700, letterSpacing: '0.3px' }}>{t('kpi.revenue')}</div>
             <div style={{ fontSize: 36, fontWeight: 800, color: '#FFFFFF', letterSpacing: '-1px' }}>
-              {s.revenue.toLocaleString(intlLocale())} <span style={{ fontSize: 18, color: 'rgba(255,255,255,0.7)' }}>{tx("MAD")}</span>
+              <CountUp value={s.revenue} decimals={Number.isInteger(s.revenue) ? 0 : 2} format={(n) => n.toLocaleString(intlLocale())} /> <span style={{ fontSize: 18, color: 'rgba(255,255,255,0.7)' }}>{tx("MAD")}</span>
             </div>
             <div style={{ fontSize: 11, color: 'rgba(255,255,255,0.6)', marginTop: 4 }}>{s.delivered} {t('kpi.deliveredOrders')} · {t('kpi.clickToView')}</div>
           </div>
@@ -197,14 +205,7 @@ export default function OverviewPage() {
           </div>
           <div style={card}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 7, fontWeight: 600, fontSize: 14, color: 'var(--text)', marginBottom: 16 }}><Target size={16} strokeWidth={2.2} color="var(--brand)" /> {t('chart.statuses')}</div>
-            <ResponsiveContainer width="100%" height={160}>
-              <PieChart>
-                <Pie data={s.pie} cx="50%" cy="50%" innerRadius={45} outerRadius={70} dataKey="value" paddingAngle={3}>
-                  {s.pie.map((_, i) => <Cell key={i} fill={COLORS[i]} />)}
-                </Pie>
-                <Tooltip contentStyle={{ background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 8, fontSize: 12 }} />
-              </PieChart>
-            </ResponsiveContainer>
+            <StatusPie data={s.pie} colors={COLORS} />
             <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginTop: 8 }}>
               {s.pie.map((d, i) => (
                 <div key={i} style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11 }}>

@@ -26,6 +26,8 @@ import { useBilling } from '@/components/billing/useBilling'
 import type { Wallets } from '@/lib/billing'
 import AssistantPanel from './AssistantPanel'
 import NavProgress from './NavProgress'
+import PressFeedback from './PressFeedback'
+import { sessionUser } from '@/lib/session-user'
 
 type NavItem = { href: string; icon: LucideIcon; label: string; soon?: boolean; badge?: 'orders' | 'reviews' }
 
@@ -133,12 +135,16 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
       .catch(() => {})
   }, [pathname])
 
-  // Account, credits (balance and ≈ days left) and the "à confirmer" count, refreshed on each page.
+  // Account, credits (balance and ≈ days left) and the "à confirmer" count: on the first page, then at most
+  // every 30 s on page changes (it read 5 tables on every click and competed with the page's own data).
+  const accountLoadedAt = useRef(0)
   useEffect(() => {
+    if (Date.now() - accountLoadedAt.current < 30_000) return
+    accountLoadedAt.current = Date.now()
     const supabase = createClient()
-    let alive = true
+    let alive = true, done = false
     ;(async () => {
-      const { data: { user } } = await supabase.auth.getUser()
+      const { data: { user } } = await sessionUser(supabase)
       if (!user || !alive) return
       const since = new Date(Date.now() - 14 * 86_400_000).toISOString()
       // Customer reviews waiting for the merchant (Lot C; RLS « select own »). No table yet → no badge.
@@ -165,8 +171,10 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
       const source = name || (user.email && !user.email.endsWith('@phone.sellioagency.com') ? user.email.split('@')[0] : '')
       const parts = source.split(/[\s._-]+/).filter(Boolean)
       setInitials(((parts[0]?.[0] ?? '') + (parts[1]?.[0] ?? parts[0]?.[1] ?? '')).toUpperCase())
+      done = true
     })().catch(() => {})
-    return () => { alive = false }
+    // Left before it finished (fast clicks): the next page loads it again instead of waiting 30 s.
+    return () => { alive = false; if (!done) accountLoadedAt.current = 0 }
   }, [pathname])
 
   function isActive(href: string) {
@@ -224,6 +232,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   return (
     <div style={{ minHeight: '100vh', background: 'var(--bg)' }}>
       <Suspense fallback={null}><NavProgress /></Suspense>
+      <PressFeedback />
       <TopBar
         onMenu={() => setOpen(true)} balance={modular ? null : balance} days={days} company={company} wallets={modular?.wallets ?? null}
         initials={initials} founder={founder} onLogout={logout}

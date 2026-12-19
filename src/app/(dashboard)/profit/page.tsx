@@ -18,6 +18,7 @@ import { presetPeriod, periodQuery, type Period } from '@/lib/period'
 import { tx, intlLocale } from '@/lib/i18n'
 import { useBilling } from '@/components/billing/useBilling'
 import { fmtDate, dayOnly, maDay } from '@/lib/tz'
+import CountUp from '@/components/common/CountUp'
 
 const card: React.CSSProperties = { background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 16, padding: 20 }
 const input: React.CSSProperties = {
@@ -488,7 +489,7 @@ function ResultCard({ view, missingCost, noShipping, rate, isMobile }: {
   ]
   const cell = (v: number | null, r: (typeof rows)[number]) => (
     <td style={{ ...td, fontWeight: r.strong ? 800 : 500, color: r.strong ? signColor(v) : 'var(--text)', fontSize: r.strong ? 14.5 : 13.5 }}>
-      {v === null ? '—' : `${r.minus && v ? '− ' : ''}${dh(v)}`}
+      {v === null ? '—' : <CountUp value={v} format={(n) => `${r.minus && n ? '− ' : ''}${dh(n)}`} />}
     </td>
   )
   const nEst = net(estimate), bEst = beforeAds(estimate)
@@ -532,14 +533,14 @@ function ResultCard({ view, missingCost, noShipping, rate, isMobile }: {
 
       <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr 1fr' : 'repeat(4, 1fr)', gap: 8, marginTop: 14 }}>
         {[
-          { k: tx('Par commande livrée'), v: dh(perDelivered), c: signColor(perDelivered) },
-          { k: tx('Marge'), v: margin === null ? '—' : `${margin} %`, c: signColor(margin) },
-          { k: tx('Pub payée par commande'), v: dh(cpa), c: 'var(--text)' },
-          { k: tx('Pub max par commande'), v: dh(maxCpa), c: maxCpa !== null && maxCpa <= 0 ? 'var(--destructive)' : 'var(--text)' },
+          { k: tx('Par commande livrée'), n: perDelivered, f: dh, c: signColor(perDelivered) },
+          { k: tx('Marge'), n: margin, d: 1, f: (x: number) => `${x} %`, c: signColor(margin) },
+          { k: tx('Pub payée par commande'), n: cpa, f: dh, c: 'var(--text)' },
+          { k: tx('Pub max par commande'), n: maxCpa, f: dh, c: maxCpa !== null && maxCpa <= 0 ? 'var(--destructive)' : 'var(--text)' },
         ].map((x) => (
           <div key={x.k} style={{ padding: '10px 12px', borderRadius: 10, background: 'var(--bg)', border: '1px solid var(--border)' }}>
             <div style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>{x.k}</div>
-            <div style={{ fontSize: 17, fontWeight: 700, color: x.c }}>{x.v}</div>
+            <div style={{ fontSize: 17, fontWeight: 700, color: x.c }}>{x.n === null || !Number.isFinite(x.n) ? '—' : <CountUp value={x.n} decimals={x.d ?? 0} format={x.f} />}</div>
           </div>
         ))}
       </div>

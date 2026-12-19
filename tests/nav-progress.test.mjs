@@ -40,7 +40,7 @@ test('the bar is mounted in the merchant shell and the founder console, styled n
   assert.match(css, /\.nav-progress-bar/)
   assert.match(css, /#00e5ff/i)
   assert.match(css, /:active/)
-  assert.match(css, /scale: \.97/)
+  assert.match(css, /scale: \.96/)
   assert.match(css, /focus-visible/)
   const kit = readFileSync(new URL('../src/components/storefront/kit.tsx', import.meta.url), 'utf8')
   assert.match(kit, /sf-root :where\(button/); assert.match(kit, /data-sf-btn/)

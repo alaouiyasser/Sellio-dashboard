@@ -16,6 +16,7 @@ import {
   type Checklist, type ChecklistStep,
 } from '@/lib/checklist'
 import { CopyButton, btn, card } from '@/components/store/ui'
+import { sessionUser } from '@/lib/session-user'
 
 export default function StartChecklist({ where }: { where: 'dashboard' | 'orders' }) {
   useLang() // re-render on language change
@@ -26,7 +27,7 @@ export default function StartChecklist({ where }: { where: 'dashboard' | 'orders
 
   useEffect(() => {
     const ctrl = new AbortController()
-    Promise.all([fetchChecklist(ctrl.signal), createClient().auth.getUser()])
+    Promise.all([fetchChecklist(ctrl.signal), sessionUser(createClient())])
       .then(([c, { data }]) => {
         const id = data.user?.id ?? ''
         let raw: string | null = null

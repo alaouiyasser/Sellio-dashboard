@@ -6,6 +6,7 @@ import { createClient } from '@/lib/supabase'
 import { fetchIntegrations, exportOrders, importTracking, type IntegrationItem } from '@/lib/integrations-api'
 
 import { tx } from '@/lib/i18n'
+import { sessionUser } from '@/lib/session-user'
 export default function CarrierExportImport() {
   const supabase = createClient()
   const [tid, setTid] = useState<string | null>(null)
@@ -17,7 +18,7 @@ export default function CarrierExportImport() {
 
   useEffect(() => {
     let alive = true
-    supabase.auth.getUser().then(async ({ data: { user } }) => {
+    sessionUser(supabase).then(async ({ data: { user } }) => {
       if (!user || !alive) return
       setTid(user.id)
       try {

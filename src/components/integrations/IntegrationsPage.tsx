@@ -7,6 +7,7 @@ import WizardOnboarding from '@/components/onboarding/WizardOnboarding'
 import IntegrationsManager from '@/components/integrations/IntegrationsManager'
 import { toast } from 'sonner'
 import { tx } from '@/lib/i18n'
+import { sessionUser } from '@/lib/session-user'
 
 /** Shared by /integrations (Boutiques) and /livraison: the guided setup first, then the manager. */
 export default function IntegrationsPage({ scope }: { scope: 'stores' | 'carriers' }) {
@@ -21,7 +22,7 @@ export default function IntegrationsPage({ scope }: { scope: 'stores' | 'carrier
 
   useEffect(() => {
     const supabase = createClient()
-    supabase.auth.getUser().then(async ({ data }) => {
+    sessionUser(supabase).then(async ({ data }) => {
       if (!data.user) return
       const { data: tenant } = await supabase
         .from('tenants')

@@ -269,9 +269,10 @@ input:-webkit-autofill:focus {
 @media print { .assistant-fab, .assistant-panel { display: none !important; } }
 
 /* ── Page loading bar (components/layout/NavProgress.tsx): thin neon blue, glowing, with a light running through ── */
-.nav-progress { position: fixed; top: 0; left: 0; right: 0; height: 3px; z-index: 9999; pointer-events: none; opacity: 0; transition: opacity .3s ease .12s; }
-.nav-progress[data-phase="loading"], .nav-progress[data-phase="done"] { opacity: 1; transition-delay: 0s; }
-.nav-progress[data-phase="done"] { opacity: 0; transition: opacity .3s ease .15s; }
+.nav-progress { position: fixed; top: 0; left: 0; right: 0; height: 3px; z-index: 9999; pointer-events: none; opacity: 0; }
+/* Shown at once on a click (no fade-in: a fast page would end before it is visible), fades out when done. */
+.nav-progress[data-phase="loading"] { opacity: 1; transition: none; }
+.nav-progress[data-phase="done"] { opacity: 0; transition: opacity .35s ease .2s; }
 .nav-progress-bar {
   position: relative; height: 100%; transform-origin: 0 50%; overflow: visible;
   background: linear-gradient(90deg, #2d7bff 0%, #00e5ff 55%, #7df9ff 100%);
@@ -292,7 +293,14 @@ input:-webkit-autofill:focus {
   transition: scale .12s ease, filter .15s ease, background-color .15s ease, border-color .15s ease, box-shadow .15s ease, opacity .15s ease;
   -webkit-tap-highlight-color: transparent;
 }
-:where(button, [role="button"], input[type="submit"], input[type="button"]):not(:disabled):not([aria-disabled="true"]):active { scale: .97; filter: brightness(.95); }
+:where(button, [role="button"], input[type="submit"], input[type="button"]):not(:disabled):not([aria-disabled="true"]):active { scale: .96; filter: brightness(.94); }
+/* components/layout/PressFeedback.tsx: the pressed state (also on phones, where :active is unreliable) and a ripple
+   drawn in an overlay clipped to the button, so the button's own styles are never touched. */
+.press-on { scale: .96 !important; filter: brightness(.94) !important; transition: scale .09s ease-out, filter .09s ease-out !important; }
+.press-off { transition: scale .22s cubic-bezier(.2,.8,.2,1), filter .22s ease !important; }
+.press-ripple-box { position: fixed; pointer-events: none; overflow: hidden; z-index: 9998; }
+.press-ripple { position: absolute; border-radius: 999px; background: currentColor; opacity: .18; transform: scale(0); animation: press-ripple .5s cubic-bezier(.2,.8,.2,1) forwards; }
+@keyframes press-ripple { to { transform: scale(1); opacity: 0; } }
 :where(button, [role="button"], a, input, select, textarea, summary):focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
 :where(button, input[type="submit"], input[type="button"]):disabled { cursor: not-allowed; }
 :where(button)[aria-busy="true"] { cursor: progress; }
@@ -305,5 +313,7 @@ input:-webkit-autofill:focus {
 @media (prefers-reduced-motion: reduce) {
   .nav-progress-bar::after { animation: none; }
   :where(button, [role="button"]):active { scale: none; }
+  .press-on { scale: none !important; }
+  .press-ripple-box { display: none; }
   .page-in { animation: none; }
 }

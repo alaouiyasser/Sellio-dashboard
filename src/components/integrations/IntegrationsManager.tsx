@@ -24,6 +24,7 @@ import EliteWebhookCard from '@/components/integrations/EliteWebhookCard'
 import PixelListCard from '@/components/integrations/PixelListCard'
 
 import { tx } from '@/lib/i18n'
+import { sessionUser } from '@/lib/session-user'
 const card: React.CSSProperties = {
   background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 14, padding: 18,
 }
@@ -96,7 +97,7 @@ export default function IntegrationsManager({ scope = 'stores' }: { scope?: 'sto
 
   useEffect(() => {
     const supabase = createClient()
-    supabase.auth.getUser().then(async ({ data }) => {
+    sessionUser(supabase).then(async ({ data }) => {
       if (!data.user) return
       const { data: t } = await supabase.from('tenants').select('id').eq('id', data.user.id).single()
       if (t) { setTid(t.id); load(t.id) }

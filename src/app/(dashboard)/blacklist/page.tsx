@@ -10,6 +10,7 @@ import {
   type BlacklistEntry, type BlacklistSuggestion,
 } from '@/lib/blacklist-api'
 import { tx, intlLocale } from '@/lib/i18n'
+import { sessionUser } from '@/lib/session-user'
 
 const th: React.CSSProperties = { padding: '11px 16px', textAlign: 'start', fontSize: 11, fontWeight: 600, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.5px', whiteSpace: 'nowrap' }
 const td: React.CSSProperties = { padding: '12px 16px', fontSize: 13, color: 'var(--text)' }
@@ -41,7 +42,7 @@ export default function BlacklistPage() {
   }, [])
 
   useEffect(() => {
-    createClient().auth.getUser().then(({ data: { user } }) => {
+    sessionUser(createClient()).then(({ data: { user } }) => {
       if (!user) return
       setTid(user.id); load(user.id)
     })

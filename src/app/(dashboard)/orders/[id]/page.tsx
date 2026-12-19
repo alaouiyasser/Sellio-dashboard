@@ -30,6 +30,7 @@ import { tx } from '@/lib/i18n'
 import { couponsApi } from '@/lib/coupons-api'
 import type { OrderCoupon } from '@/lib/coupons'
 import { fmtDateTime } from '@/lib/tz'
+import { sessionUser } from '@/lib/session-user'
 const OLIVE = 'var(--brand)'
 /** Confirmed and later: the customer can follow the parcel. */
 const TRACKING_SHARE_STATUSES = ['confirmed', 'in_delivery', 'awaiting_delivery_check', 'needs_merchant_confirm', 'delivery_issue', 'delivered']
@@ -131,7 +132,7 @@ export default function OrderDetailPage() {
     if (!confirm(tx("Confirmer: {0} ?", [labels[action]]))) return
     setActionLoading(action)
     try {
-      const { data: { user } } = await supabase.auth.getUser()
+      const { data: { user } } = await sessionUser(supabase)
       if (!user) return
       const res = await authFetch(`${API_BASE}/api/orders/${user.id}/${id}/delivery-action`, {
         method: 'POST',
@@ -152,7 +153,7 @@ export default function OrderDetailPage() {
   useEffect(() => { fetchOrder() }, [id])
 
   async function fetchOrder() {
-    const { data: { user } } = await supabase.auth.getUser()
+    const { data: { user } } = await sessionUser(supabase)
     if (!user) return
     setTenantId(user.id)
     const { data: o } = await supabase

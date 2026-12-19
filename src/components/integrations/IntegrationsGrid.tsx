@@ -13,6 +13,7 @@ import { toast } from 'sonner'
 import { Check, Loader2, X, Trash2, Zap, Star, Power, MessageCircle } from 'lucide-react'
 
 import { tx } from '@/lib/i18n'
+import { sessionUser } from '@/lib/session-user'
 type Locale = 'fr' | 'en' | 'ar' | 'es'
 const STR: Record<Locale, Record<string, string>> = {
   fr: { title: 'Intégrations', subtitle: 'Connectez vos plateformes e-commerce, transporteurs et sources de leads.',
@@ -82,7 +83,7 @@ export default function IntegrationsGrid() {
 
   useEffect(() => {
     (async () => {
-      const { data: { user } } = await supabase.auth.getUser()
+      const { data: { user } } = await sessionUser(supabase)
       if (!user) { setLoading(false); return }
       setTid(user.id)
       await load(user.id)
