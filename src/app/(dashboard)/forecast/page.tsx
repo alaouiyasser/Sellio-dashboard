@@ -18,6 +18,9 @@ import { fmtDh } from '@/lib/storefront'
 import { dayOnly, fmtDate, fmtDateTime } from '@/lib/tz'
 import { tx, intlLocale } from '@/lib/i18n'
 import { useIsMobile } from '@/hooks/useIsMobile'
+import { useBilling } from '@/components/billing/useBilling'
+import { useStoreMode } from '@/components/billing/useStoreMode'
+import { storeHref } from '@/lib/store-mode'
 
 const card: React.CSSProperties = { background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 14 }
 const input: React.CSSProperties = { height: 36, padding: '0 12px', borderRadius: 10, border: '1px solid var(--border)', background: 'var(--bg)', color: 'var(--text)', fontSize: 13, outline: 'none' }
@@ -312,6 +315,9 @@ function ProductCard({ p }: { p: ProductForecast }) {
 // ─── Stock ─────────────────────────────────────────────────────────────────────────────────────
 
 function StockSection({ f, settings, isMobile }: { f: Forecast; settings: StockSettings; isMobile: boolean }) {
+  // Essentiel merchants have no Sellio store: « Voir ma boutique » opens their connected store.
+  const { state: billingState } = useBilling()
+  const { mode } = useStoreMode(billingState)
   const [filter, setFilter] = useState<StockFilter>('all')
   const [q, setQ] = useState('')
 
@@ -321,7 +327,7 @@ function StockSection({ f, settings, isMobile }: { f: Forecast; settings: StockS
         <SectionTitle title={tx('Stock : quand commander')} />
         <Empty icon={<Store size={22} strokeWidth={1.8} />} title={tx('Le stock se suit sur votre boutique Sellio')}
           text={tx('Sellio connaît le stock des produits de votre boutique Sellio. Pour YouCan ou Shopify, le stock reste géré sur leur plateforme.')}
-          action={<Link href="/store" style={{ ...primary, textDecoration: 'none' }}>{tx('Voir ma boutique')}</Link>} />
+          action={<Link href={storeHref(mode)} style={{ ...primary, textDecoration: 'none' }}>{tx('Voir ma boutique')}</Link>} />
       </section>
     )
   }
@@ -351,7 +357,7 @@ function StockSection({ f, settings, isMobile }: { f: Forecast; settings: StockS
 
       {s.items.length === 0
         ? <Empty icon={<PackageSearch size={22} strokeWidth={1.8} />} title={tx('Aucun article en vente')} text={tx('Ajoutez des produits à votre boutique Sellio pour suivre leur stock ici.')}
-            action={<Link href="/store" style={{ ...primary, textDecoration: 'none' }}>{tx('Voir ma boutique')}</Link>} />
+            action={<Link href={storeHref(mode)} style={{ ...primary, textDecoration: 'none' }}>{tx('Voir ma boutique')}</Link>} />
         : (
           <div style={{ ...card, overflow: 'hidden' }}>
             <div style={{ padding: '12px 14px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap', borderBottom: '1px solid var(--border)' }}>

@@ -7,7 +7,7 @@
 
 export const ASSISTANT_PAGES = [
   'dashboard', 'orders', 'order', 'logs', 'stock', 'returns',
-  'store', 'offers', 'coupons', 'avis',
+  'store', 'ma-boutique', 'offers', 'coupons', 'avis',
   'analytics', 'profit', 'cash', 'forecast', 'ai-coach',
   'integrations', 'livraison', 'blacklist', 'credits', 'settings', 'billing',
 ] as const
@@ -31,6 +31,7 @@ export const SUGGESTIONS: Record<AssistantPage, readonly [string, string, string
   stock: ['Comment corriger mon stock ?', 'Quand le stock baisse-t-il ?', 'Comment changer le seuil d’alerte ?'],
   returns: ['Que faire quand je reçois un retour ?', 'Comment scanner un colis retourné ?', 'Que veut dire « en retard » ?'],
   store: ['Comment mettre ma boutique en ligne ?', 'Comment ajouter un produit ?', 'Comment régler les frais de livraison ?'],
+  'ma-boutique': ['D’où viennent ces chiffres ?', 'Pourquoi je ne vois pas mes produits ?', 'Comment reconnecter ma boutique ?'],
   offers: ['Comment créer une offre ?', 'Quand l’offre est-elle envoyée au client ?', 'Pourquoi mon offre n’est pas envoyée ?'],
   coupons: ['Comment créer un code promo ?', 'Comment partager un code avec un influenceur ?', 'Pourquoi je ne peux pas supprimer un code ?'],
   avis: ['Comment publier un avis client ?', 'D’où viennent les avis clients ?', 'Que veut dire « Achat vérifié » ?'],

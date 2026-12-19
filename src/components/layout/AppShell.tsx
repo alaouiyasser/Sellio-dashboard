@@ -1,7 +1,8 @@
 'use client'
 
 // Dashboard shell (docs/REDESIGN.md §2): a 56px top bar (wordmark, global search ⌘K, credits
-// pill, bell, avatar) and a 232px left menu in 4 groups (daily work, Boutique, Chiffres, Réglages). On a phone the menu is a drawer.
+// pill, bell, avatar) and a 232px left menu in 4 groups (daily work, Boutique — « Mon site » for Essentiel —, Chiffres,
+// Réglages). On a phone the menu is a drawer.
 
 import { Fragment, Suspense, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { removePushOnLogout } from '@/lib/merchant-push'
@@ -24,6 +25,8 @@ import InstallAppButton from '@/components/pwa/InstallAppButton'
 import BillingGate from '@/components/billing/BillingGate'
 import { useBilling } from '@/components/billing/useBilling'
 import type { Wallets } from '@/lib/billing'
+import { useStoreMode } from '@/components/billing/useStoreMode'
+import { STORE_MODE_HINT_KEY, visibleInNav } from '@/lib/store-mode'
 import AssistantPanel from './AssistantPanel'
 import NavProgress from './NavProgress'
 import PressFeedback from './PressFeedback'
@@ -65,9 +68,13 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   const { state: billingState, modular } = useBilling(pathname)
   // Flag off again after the launch (rollback) while a prepaid balance is not 0: « Facturation » stays, read only.
   const frozenWallets = billingState?.model === 'legacy' && !!billingState.wallets
+  // Essentiel (own YouCan / Shopify / WooCommerce): no Sellio store pages, « Ma boutique » shows the connected store.
+  const { mode: storeMode } = useStoreMode(billingState)
+  const essentiel = storeMode === 'essentiel'
 
   // 4 groups (Dec 2026 UX review: 19 flat items, « Ma boutique » was 11th). Daily work first, then the store.
-  const groups: { title: string | null; items: NavItem[] }[] = [
+  // Each page is listed once; visibleInNav() drops the ones of the other store mode (lib/store-mode.ts).
+  const groups: { title: string | null; items: NavItem[] }[] = ([
     { title: null, items: [
       { href: '/dashboard', icon: LayoutGrid, label: t('nav.dashboard') },
       { href: '/orders', icon: Package, label: t('nav.orders'), badge: 'orders' },
@@ -75,7 +82,8 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
       { href: '/stock', icon: Boxes, label: tx('Stock') },
       { href: '/returns', icon: Undo2, label: tx('Retours') },
     ] },
-    { title: tx('Boutique'), items: [
+    { title: essentiel ? tx('Mon site') : tx('Boutique'), items: [
+      { href: '/ma-boutique', icon: Store, label: tx('Ma boutique') },
       { href: '/store', icon: Store, label: t('nav.store') },
       { href: '/offers', icon: Tag, label: t('nav.offers') },
       { href: '/coupons', icon: TicketPercent, label: tx('Codes promo') },
@@ -96,7 +104,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
       modular || frozenWallets ? { href: '/billing', icon: Wallet, label: tx('Facturation') } : { href: '/credits', icon: Wallet, label: t('nav.credits') },
       { href: '/settings', icon: Settings, label: t('nav.settings') },
     ] },
-  ]
+  ] as { title: string | null; items: NavItem[] }[]).map((g) => ({ ...g, items: g.items.filter((i) => visibleInNav(i.href, storeMode)) }))
 
   useEffect(() => {
     if (!open) return
@@ -193,7 +201,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
         credentials: 'include',
       })
     } catch { /* best-effort: the local logout still happens if the API fails */ }
-    try { sessionStorage.removeItem('sellio_founder'); sessionStorage.removeItem(GATE_OK_KEY) } catch {}
+    try { sessionStorage.removeItem('sellio_founder'); sessionStorage.removeItem(GATE_OK_KEY); localStorage.removeItem(STORE_MODE_HINT_KEY) } catch {}
     await supabase.auth.signOut()
     router.push('/login')
   }
