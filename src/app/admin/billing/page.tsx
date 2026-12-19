@@ -78,6 +78,10 @@ export default function AdminBillingQueuePage() {
     if (!confirm(`Le virement de « ${tenantName(s)} » (référence ${s.payment_ref}) n’est pas arrivé ? La déclaration est effacée, la formule ne change pas.`)) return
     run(s.id, () => adminBillingApi.rejectPayment(s.id), 'Déclaration effacée')
   }
+  function cancelChoice(s: QueueSubscription) {
+    if (!confirm(`Annuler le choix ${PLAN_LABEL[s.plan]} de « ${tenantName(s)} » ? Rien n’a été payé : il choisit à nouveau sa formule dans « Facturation » (il reçoit une notification).`)) return
+    run(s.id, () => adminBillingApi.cancelChoice(s.id), `Choix de « ${tenantName(s)} » annulé`)
+  }
   function approveUpgrade(s: QueueSubscription) {
     const target = s.pending_plan
     if (!target) return
@@ -197,8 +201,9 @@ export default function AdminBillingQueuePage() {
                     <td style={td}>{s.plan === 'site_pct' ? 'Sans fin' : dateFr(s.period_end)}</td>
                     <td style={td}>{s.plan === 'site_pct' ? '0' : monthsInput(s, 1)}</td>
                     <td style={td}>{mad(amountDue(s, monthsOf(s)), true)}</td>
-                    <td style={td}><Btns k={s.id} ok={() => activate(s)} no={task === 'payment' ? () => rejectPayment(s) : undefined}
-                      okLabel={task === 'payment' ? 'Valider' : 'Activer'} noLabel="Non reçu" /></td>
+                    <td style={td}><Btns k={s.id} ok={() => activate(s)}
+                      no={task === 'payment' ? () => rejectPayment(s) : !s.payment_ref ? () => cancelChoice(s) : undefined}
+                      okLabel={task === 'payment' ? 'Valider' : 'Activer'} noLabel={task === 'payment' ? 'Non reçu' : 'Annuler le choix'} /></td>
                   </tr>
                 )
               })}</tbody>
@@ -208,7 +213,7 @@ export default function AdminBillingQueuePage() {
       )}
 
       {q && q.upgrades.length > 0 && (
-        <Card title="Demandes Essentiel → Site" icon={ArrowUpCircle} hint="Le marchand veut sa boutique Sellio. Validez après l’appel : la formule Site commence aujourd’hui. Pour Site forfait, indiquez les mois payés (0 : il déclarera le virement ensuite)."
+        <Card title="Demandes Essentiel → Site" icon={ArrowUpCircle} hint="Le marchand veut Site forfait (Site au pourcentage s’applique seul, sans validation). Validez après l’appel : la formule Site commence aujourd’hui. Indiquez les mois payés (0 : il déclarera le virement ensuite)."
           right={<Badge tone="warning">{q.upgrades.length}</Badge>} pad={false}>
           <div style={{ overflowX: 'auto' }}>
             <table style={{ width: '100%', borderCollapse: 'collapse' }}>

@@ -174,6 +174,126 @@ export function pctText(rate: unknown, locale = 'fr-MA'): string {
   return `${new Intl.NumberFormat(locale, { maximumFractionDigits: 2 }).format(num(rate) * 100)} %`
 }
 
+// ─── Changing or cancelling a plan (19 Dec 2026) ─────────────────────────────────────────────────
+// What a click on a plan does, said before it is sent: when it applies, what it costs, what is lost. The rules
+// are the API's (choosePlan, cancelPending); the API checks them again. Texts are French keys with their values.
+
+export interface Msg { msg: string; vars?: (string | number)[] }
+export interface PlanCtx {
+  state: PlanState; plan: Plan | null; pendingPlan?: Plan | null; periodEnd?: string | null
+  /** A plan transfer waits for the founder: the plan cannot change before it is validated or refused. */
+  paymentDeclared?: boolean
+  /** YYYY-MM-DD, Casablanca. */
+  today: string
+}
+/** Formats the values: money, a day, a rate. */
+export interface PlanFmt { dh: (n: number) => string; date: (day: string) => string; pct: (rate: number) => string }
+export type PlanChangeKind = 'choose' | 'replace_choice' | 'next_month' | 'essentiel_now' | 'site_pct_now' | 'request'
+export interface PlanChange {
+  kind: PlanChangeKind
+  /** The word the API wants for a change that applies at once and loses paid days. */
+  confirm: string | null
+  title: Msg; lines: Msg[]; cta: string
+  /** warning: applies at once and cannot be undone by a click. */
+  tone: 'brand' | 'warning'
+}
+
+/** The cost of a plan in one line. */
+export function planCostLine(p: Plan, prices: Pick<Prices, 'plans' | 'siteCommissionRate'>, f: PlanFmt): Msg {
+  if (p === 'site_pct') return { msg: 'Prix : {0} sur chaque commande de votre boutique Sellio (livraison non comprise), pris sur votre solde commission. Pas d’abonnement.', vars: [f.pct(prices.siteCommissionRate)] }
+  return { msg: 'Prix : {0} par mois, payé par virement.', vars: [f.dh(p === 'essentiel' ? prices.plans.essentiel : prices.plans.site_flat)] }
+}
+
+/** Why no plan change is possible now (a French key), or null. */
+export function planChangeBlocked(ctx: PlanCtx): string | null {
+  if (ctx.paymentDeclared && ctx.state !== 'none') return 'Un virement pour votre formule attend la validation de l’équipe Sellio : la formule ne peut pas changer avant.'
+  return null
+}
+
+/** What choosing `to` does from ctx, or null when nothing changes (the plan already chosen or asked for). */
+export function planChange(ctx: PlanCtx, to: Plan, prices: Pick<Prices, 'plans' | 'siteCommissionRate' | 'graceDays'>, f: PlanFmt): PlanChange | null {
+  const name = (p: Plan) => PLAN_NAME[p]
+  const cost = planCostLine(to, prices, f)
+  const paidUntil = ctx.periodEnd && ctx.periodEnd >= ctx.today ? ctx.periodEnd : null
+  if (!ctx.plan || ctx.state === 'none') {
+    return { kind: 'choose', confirm: null, tone: 'brand', cta: 'Choisir cette formule',
+      title: { msg: 'Choisir la formule {0} ?', vars: [name(to)] },
+      lines: [cost, { msg: 'Rien n’est payé maintenant : l’équipe Sellio vous appelle pour activer la formule.' }] }
+  }
+  if (to === ctx.plan || to === ctx.pendingPlan) return null
+  if (ctx.state === 'setup') {
+    return { kind: 'replace_choice', confirm: null, tone: 'brand', cta: 'Remplacer ma demande',
+      title: { msg: 'Remplacer {0} par {1} ?', vars: [name(ctx.plan), name(to)] },
+      lines: [cost, { msg: 'Votre demande {0} est annulée. Rien n’a été payé.', vars: [name(ctx.plan)] },
+        { msg: 'L’équipe Sellio vous appelle pour activer la nouvelle formule.' }] }
+  }
+  if (ctx.plan !== 'essentiel' && to === 'essentiel') {
+    const lines: Msg[] = [cost, { msg: 'L’Essentiel commence aujourd’hui.' }]
+    if (ctx.plan === 'site_flat' && paidUntil) lines.push({ msg: 'Les jours déjà payés de Site forfait (jusqu’au {0}) ne sont pas remboursés.', vars: [f.date(paidUntil)] })
+    lines.push({ msg: 'Votre boutique Sellio doit être hors ligne : l’Essentiel ne la publie pas.' })
+    lines.push(prices.graceDays > 0
+      ? { msg: 'Le premier mois est à payer : sans paiement, Sellio est bloqué après {0} jour(s) de grâce (vos commandes sont gardées).', vars: [prices.graceDays] }
+      : { msg: 'Le premier mois est à payer tout de suite : Sellio est bloqué jusqu’à la validation du virement (vos commandes sont gardées).' })
+    return { kind: 'essentiel_now', confirm: 'essentiel_now', tone: 'warning', cta: 'Passer à l’Essentiel', title: { msg: 'Passer à l’Essentiel maintenant ?' }, lines }
+  }
+  if (ctx.plan === 'essentiel' && to === 'site_pct') {
+    const lines: Msg[] = [cost, { msg: 'La formule commence tout de suite, sans attendre l’équipe Sellio : vous pouvez publier votre boutique Sellio.' }]
+    if (paidUntil) lines.push({ msg: 'Les jours d’Essentiel déjà payés (jusqu’au {0}) ne sont pas remboursés.', vars: [f.date(paidUntil)] })
+    lines.push({ msg: 'Rechargez votre solde commission : sans solde, les commandes de votre boutique attendent.' })
+    return { kind: 'site_pct_now', confirm: 'site_pct_now', tone: 'warning', cta: 'Passer à Site au pourcentage', title: { msg: 'Passer à Site au pourcentage maintenant ?' }, lines }
+  }
+  if (ctx.plan === 'essentiel') {
+    return { kind: 'request', confirm: null, tone: 'brand', cta: 'Envoyer la demande',
+      title: { msg: 'Demander la formule {0} ?', vars: [name(to)] },
+      lines: [cost, { msg: 'L’équipe Sellio vous appelle pour valider le changement. Vous restez en Essentiel jusque-là.' },
+        { msg: 'Les jours d’Essentiel déjà payés ne sont pas remboursés.' }] }
+  }
+  const lines: Msg[] = [cost, { msg: 'Vous gardez {0} jusqu’à la fin du mois.', vars: [name(ctx.plan)] }]
+  if (to === 'site_flat') lines.push({ msg: 'Le premier mois de Site forfait est à payer par virement.' })
+  return { kind: 'next_month', confirm: null, tone: 'brand', cta: 'Programmer le changement',
+    title: { msg: 'Passer à {0} le 1er du mois prochain ?', vars: [name(to)] }, lines }
+}
+
+/** « Annuler ma demande »: what it cancels, or null when nothing waits. */
+export function pendingCancel(ctx: PlanCtx): { title: Msg; lines: Msg[]; cta: string } | null {
+  if (ctx.state === 'setup' && ctx.plan) {
+    return { cta: 'Annuler ma demande', title: { msg: 'Annuler votre demande {0} ?', vars: [PLAN_NAME[ctx.plan]] },
+      lines: [{ msg: 'Rien n’a été payé et rien ne sera facturé.' }, { msg: 'Vous choisissez ensuite la formule qui vous convient.' }] }
+  }
+  if (ctx.plan && ctx.pendingPlan && ctx.state !== 'none' && ctx.state !== 'setup') {
+    return { cta: 'Annuler le changement', title: { msg: 'Annuler le passage à {0} ?', vars: [PLAN_NAME[ctx.pendingPlan]] },
+      lines: [{ msg: 'Vous gardez votre formule {0}.', vars: [PLAN_NAME[ctx.plan]] }] }
+  }
+  return null
+}
+
+/** The message after a plan call (choosePlan / cancelPending), by the API's action. */
+export function planActionText(action: string, plan: Plan, from: string | null | undefined, f: Pick<PlanFmt, 'date'>): Msg | null {
+  switch (action) {
+    case 'chosen': return { msg: 'Formule {0} choisie : l’équipe Sellio vous appelle pour l’activer.', vars: [PLAN_NAME[plan]] }
+    case 'pending_changed': return { msg: 'Demande remplacée par {0}. Rien n’a été payé.', vars: [PLAN_NAME[plan]] }
+    case 'choice_canceled': return { msg: 'Demande {0} annulée. Rien n’a été payé.', vars: [PLAN_NAME[plan]] }
+    case 'switch_requested': return from ? { msg: 'Passage à {0} prévu le {1}.', vars: [PLAN_NAME[plan], f.date(from)] } : { msg: 'Changement prévu le 1er du mois prochain.' }
+    case 'switch_cleared': return { msg: 'Changement annulé : vous gardez votre formule.' }
+    case 'upgrade_requested': return { msg: 'Demande envoyée : l’équipe Sellio vous appelle pour activer la formule Site.' }
+    case 'switched_to_essentiel': return { msg: 'Vous êtes maintenant en Essentiel.' }
+    case 'switched_to_site_pct': return { msg: 'Vous êtes maintenant en Site au pourcentage.' }
+    default: return null
+  }
+}
+
+/**
+ * The undo offered after a plan call, as the call that puts things back, or null: a change applied at once
+ * (Site ↔ Essentiel now) has none: going back is another change with its own confirmation.
+ */
+export function planUndo(action: string, plan: Plan, previous: Plan | null, currentPlan: Plan | null): { call: 'choose'; plan: Plan } | { call: 'cancel' } | null {
+  if (action === 'chosen' || action === 'switch_requested' || action === 'upgrade_requested') return { call: 'cancel' }
+  if ((action === 'pending_changed' || action === 'choice_canceled') && previous) return { call: 'choose', plan: previous }
+  // Asking again for a cleared request; not Essentiel → Site au pourcentage, which applies at once.
+  if (action === 'switch_cleared' && !(currentPlan === 'essentiel' && plan === 'site_pct')) return { call: 'choose', plan }
+  return null
+}
+
 // ─── Cost tag on paid buttons ────────────────────────────────────────────────────────────────────
 
 /** « 1 action » / « 12 actions » for n pushes at `perPush` actions each; enough: the balance covers it. */

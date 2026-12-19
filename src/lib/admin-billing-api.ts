@@ -31,6 +31,8 @@ export const adminBillingApi = {
   rejectRecharge: (r: string) => post<void>(`/recharges/${id(r)}/reject`),
   activate: (s: string, months: number) => post<{ tenantId: string; periodEnd: string | null }>(`/subscriptions/${id(s)}/activate`, { months }),
   rejectPayment: (s: string) => post<void>(`/subscriptions/${id(s)}/reject-payment`),
+  /** A choice not activated yet that the merchant got wrong: cancelled, the merchant chooses again (notified). */
+  cancelChoice: (s: string) => post<{ tenantId: string; plan: string }>(`/subscriptions/${id(s)}/cancel-choice`),
   approveUpgrade: (s: string, months: number) => post<{ tenantId: string; plan: string; periodEnd: string | null }>(`/subscriptions/${id(s)}/upgrade/approve`, { months }),
   rejectUpgrade: (s: string) => post<{ tenantId: string }>(`/subscriptions/${id(s)}/upgrade/reject`),
   adjust: (tenant: string, body: { kind: WalletKind; amount: number; note: string; idem: string }) => post<{ balanceAfter: number }>(`/wallets/${id(tenant)}/adjust`, body),
