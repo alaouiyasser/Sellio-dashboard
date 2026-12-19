@@ -54,7 +54,17 @@ async function leadEvent(r: unknown) {
   await sellioTrackLead(x.leadEventId, typeof x.pains === 'string' ? x.pains : undefined)
 }
 
-export default function IntegrationsManager({ scope = 'stores' }: { scope?: 'stores' | 'carriers' }) {
+export type IntegrationsScope = 'stores' | 'carriers' | 'pixels' | 'whatsapp'
+
+/** Connexions → Sites (stores), Livraison (carriers), Pixels (pixels); Agent IA embeds the WhatsApp number (whatsapp). */
+const HEADER: Record<IntegrationsScope, { title: string; subtitle: string }> = {
+  stores: { title: 'Sites', subtitle: 'Connectez votre site YouCan, Shopify ou WooCommerce : ses commandes arrivent dans Sellio.' },
+  carriers: { title: 'Livraison', subtitle: 'Connectez vos transporteurs pour expédier vos commandes.' },
+  pixels: { title: 'Pixels', subtitle: 'Mesurez vos publicités Meta et TikTok : Purchase est envoyé quand le client confirme sa commande sur WhatsApp.' },
+  whatsapp: { title: 'WhatsApp', subtitle: '' },
+}
+
+export default function IntegrationsManager({ scope = 'stores', embedded = false }: { scope?: IntegrationsScope; embedded?: boolean }) {
   const [tid, setTid] = useState<string | null>(null)
   const [items, setItems] = useState<IntegrationItem[]>([])
   const [loading, setLoading] = useState(true)
@@ -76,14 +86,14 @@ export default function IntegrationsManager({ scope = 'stores' }: { scope?: 'sto
     try {
       const list = await fetchIntegrations(tenantId)
       setItems(list)
-      // /integrations?connect=<slug> (delivery step after signup): open that carrier's form once.
+      // /livraison?connect=<slug> (delivery step after signup): open that carrier's form once.
       const want = new URLSearchParams(window.location.search).get('connect')
       if (want) {
         window.history.replaceState(null, '', window.location.pathname)
         const it = list.find((i) => i.slug === want && i.category === 'carrier' && !i.connection && i.status !== 'coming_soon')
         if (it) { setModal(it); setForm(initialFormValues(it)) }
       }
-      if ((await fetchWaMode()).provider !== 'cloud') try {
+      if (scope === 'whatsapp' && (await fetchWaMode()).provider !== 'cloud') try {
         const API = typeof window !== 'undefined' && window.location.hostname !== 'localhost' ? '' : 'http://localhost:3001'
         // Sync real Evolution state first (webhook-independent), then load
         try { await authFetch(`${API}/api/whatsapp/${tenantId}/instances/sync`, { method: 'POST' }) } catch {}
@@ -93,7 +103,7 @@ export default function IntegrationsManager({ scope = 'stores' }: { scope?: 'sto
       } catch {}
     } catch { toast.error(tx("Erreur de chargement")) }
     finally { setLoading(false) }
-  }, [])
+  }, [scope])
 
   useEffect(() => {
     const supabase = createClient()
@@ -249,13 +259,10 @@ export default function IntegrationsManager({ scope = 'stores' }: { scope?: 'sto
 
   return (
     <div>
-      <PageHeader
-        title={scope === 'carriers' ? tx("Livraison") : tx("Intégrations")}
-        subtitle={scope === 'carriers' ? tx("Connectez vos transporteurs pour expédier vos commandes.") : tx("Connectez votre boutique YouCan, Shopify ou WooCommerce.")}
-      />
-      <div style={{ padding: '20px 24px 64px', maxWidth: 900, margin: '0 auto' }}>
+      {!embedded && <PageHeader title={tx(HEADER[scope].title)} subtitle={tx(HEADER[scope].subtitle)} />}
+      <div style={embedded ? undefined : { padding: '20px 24px 64px', maxWidth: 900, margin: '0 auto' }}>
       {scope === 'carriers' && tid && <ShipModeCard tenantId={tid} />}
-      {scope === 'stores' ? (
+      {scope === 'stores' && (
         <ConnectedSection
           icon={Store}
           title={tx("Plateforme e-commerce")}
@@ -268,7 +275,8 @@ export default function IntegrationsManager({ scope = 'stores' }: { scope?: 'sto
           onRemove={remove}
           busy={busy}
         />
-      ) : (
+      )}
+      {scope === 'carriers' && (
         <ConnectedSection
           tenantId={tid}
           onReload={() => tid ? load(tid) : undefined}
@@ -285,8 +293,8 @@ export default function IntegrationsManager({ scope = 'stores' }: { scope?: 'sto
         />
       )}
 
-      {/* ─── WHATSAPP ─── */}
-      {scope === 'stores' && (waMode?.provider === 'cloud' ? (
+      {/* ─── WHATSAPP (Agent IA page) ─── */}
+      {scope === 'whatsapp' && (waMode?.provider === 'cloud' ? (
       <section style={{ marginBottom: 32 }}>
         <h2 style={{ ...sectionTitle, marginBottom: 12 }}>{tx("WhatsApp")}</h2>
         <OfficialNumberCard displayNumber={waMode.displayNumber} />
@@ -338,11 +346,11 @@ export default function IntegrationsManager({ scope = 'stores' }: { scope?: 'sto
       ))}
 
       {/* ─── META PIXEL (Sellio store: pixel + Conversions API) ─── */}
-      {scope === 'stores' && tid && <PixelListCard tenantId={tid} platform="meta" />}
-      {scope === 'stores' && tid && <PixelListCard tenantId={tid} platform="tiktok" />}
+      {scope === 'pixels' && tid && <PixelListCard tenantId={tid} platform="meta" />}
+      {scope === 'pixels' && tid && <PixelListCard tenantId={tid} platform="tiktok" />}
 
       {/* WhatsApp add-number modal */}
-      {scope === 'stores' && waModal && (
+      {scope === 'whatsapp' && waModal && (
         <div onClick={() => !waBusy && !waQr && setWaModal(false)} style={{ position: 'fixed', inset: 0, zIndex: 200, background: 'rgba(0,0,0,0.5)', display: 'grid', placeItems: 'center', padding: 16 }}>
           <div onClick={(e) => e.stopPropagation()} style={{ ...modalPanel, maxWidth: 400, padding: 22, textAlign: 'center' }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16 }}>

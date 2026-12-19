@@ -10,6 +10,7 @@ export const ASSISTANT_PAGES = [
   'store', 'ma-boutique', 'offers', 'coupons', 'avis',
   'analytics', 'profit', 'cash', 'forecast', 'ai-coach',
   'integrations', 'livraison', 'blacklist', 'credits', 'settings', 'billing',
+  'clients', 'agent-ia', 'pixels',
 ] as const
 export type AssistantPage = (typeof ASSISTANT_PAGES)[number]
 
@@ -40,12 +41,15 @@ export const SUGGESTIONS: Record<AssistantPage, readonly [string, string, string
   cash: ['Comment enregistrer un versement du transporteur ?', 'Combien le transporteur me doit ?', 'Comment changer le délai de retard ?'],
   forecast: ['Comment lire les prévisions ?', 'Quand dois-je recommander du stock ?', 'Pourquoi un chiffre est vide ?'],
   'ai-coach': ['Que contient le rapport AI Coach ?', 'Quand arrive le prochain rapport ?', 'Comment améliorer mes résultats ?'],
-  integrations: ['Comment connecter ma boutique YouCan ?', 'Comment connecter Shopify ?', 'Comment ajouter mon pixel TikTok ?'],
+  integrations: ['Comment connecter ma boutique YouCan ?', 'Comment connecter Shopify ?', 'Comment connecter WooCommerce ?'],
   livraison: ['Comment connecter mon transporteur ?', 'Quel mode d’envoi choisir ?', 'Pourquoi mes commandes attendent ?'],
   blacklist: ['Comment bloquer un client ?', 'Que se passe-t-il pour ses commandes ?', 'Comment débloquer un numéro ?'],
   credits: ['Pourquoi 5 DH ont été pris ?', 'Comment recharger ?', 'Combien de livraisons il me reste ?'],
   settings: ['Comment activer les notifications ?', 'Comment changer la langue ?', 'Comment passer en mode sombre ?'],
   billing: ['Comment recharger un solde ?', 'Pourquoi une commande attend le solde IA ?', 'Comment changer de formule ?'],
+  clients: ['Qui sont mes meilleurs clients ?', 'Que veut dire « à risque » ?', 'Comment bloquer un client ?'],
+  'agent-ia': ['Comment l’IA confirme mes commandes ?', 'Comment lire le taux de confirmation ?', 'Comment confirmer moi-même certaines commandes ?'],
+  pixels: ['Comment ajouter mon pixel Meta ?', 'Comment ajouter mon pixel TikTok ?', 'Quand le pixel envoie un achat ?'],
 }
 export const DEFAULT_SUGGESTIONS = SUGGESTIONS.dashboard
 

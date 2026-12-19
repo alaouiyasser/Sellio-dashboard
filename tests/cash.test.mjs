@@ -68,10 +68,10 @@ test('payment ids are UUIDs (same id sent twice records the payment once)', () =
   assert.notEqual(C.newPaymentId({}), C.newPaymentId({}))
 })
 
-test('nav: Encaissements after Rentabilité; the API module never sends a tenant id', () => {
+test('nav: Encaissements first in « Argent », then Rentabilité (founder’s order, 19 Dec); the API module never sends a tenant id', () => {
   const shell = readFileSync(new URL('../src/components/layout/AppShell.tsx', import.meta.url), 'utf8')
   assert.match(shell, /\{ href: '\/cash', icon: Banknote, label: tx\('Encaissements'\) \}/)
-  assert.ok(shell.indexOf("href: '/profit'") < shell.indexOf("href: '/cash'"))
+  assert.ok(shell.indexOf("href: '/cash'") < shell.indexOf("href: '/profit'"))
   const api = readFileSync(new URL('../src/lib/cash-api.ts', import.meta.url), 'utf8')
   assert.match(api, /\/api\/cod-cash/)
   assert.ok(!/tenant/i.test(api))

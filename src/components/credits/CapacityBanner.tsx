@@ -54,7 +54,7 @@ export default function CapacityBanner() {
       }}>
         <Truck size={16} strokeWidth={2} color={color} style={{ flexShrink: 0 }} aria-hidden />
         <span style={{ flex: 1, minWidth: 180, fontWeight: 600 }}>{message}</span>
-        {pathname !== '/integrations' && <Link href="/integrations" style={{ color: 'var(--brand)', fontWeight: 700, textDecoration: 'none', whiteSpace: 'nowrap' }}>{tx('Connecter une société de livraison')}</Link>}
+        {pathname !== '/livraison' && <Link href="/livraison" style={{ color: 'var(--brand)', fontWeight: 700, textDecoration: 'none', whiteSpace: 'nowrap' }}>{tx('Connecter une société de livraison')}</Link>}
       </div>
     )
   }

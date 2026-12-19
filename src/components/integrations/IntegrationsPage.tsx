@@ -9,15 +9,19 @@ import { toast } from 'sonner'
 import { tx } from '@/lib/i18n'
 import { sessionUser } from '@/lib/session-user'
 
-/** Shared by /integrations (Boutiques) and /livraison: the guided setup first, then the manager. */
+/** Shared by /integrations (Connexions → Sites) and /livraison: the guided setup first, then the manager. */
 export default function IntegrationsPage({ scope }: { scope: 'stores' | 'carriers' }) {
   const router = useRouter()
   const [tenantId, setTenantId] = useState<string | null>(null)
   const [done, setDone] = useState<boolean | null>(null)
 
-  // Old menu link: /integrations#livraison now lives at /livraison.
+  // Old links: /integrations#livraison now lives at /livraison, the pixels at /pixels, WhatsApp at /agent-ia.
   useEffect(() => {
-    if (scope === 'stores' && window.location.hash === '#livraison') router.replace('/livraison')
+    if (scope !== 'stores') return
+    const h = window.location.hash.toLowerCase()
+    if (h === '#livraison') router.replace('/livraison')
+    else if (h.includes('pixel') || h.includes('tiktok') || h.includes('meta')) router.replace('/pixels')
+    else if (h.includes('whatsapp')) router.replace('/agent-ia')
   }, [scope, router])
 
   useEffect(() => {

@@ -1,14 +1,13 @@
 import type { Metadata } from 'next'
-import { Inter, Poppins } from 'next/font/google'
+import { Inter } from 'next/font/google'
 import { ThemeProvider } from '@/components/layout/ThemeProvider'
 import { LanguageProvider } from '@/components/layout/LanguageProvider'
 import { Toaster } from '@/components/ui/sonner'
 import PwaRegister from '@/components/pwa/PwaRegister'
 import './globals.css'
 
-// Inter everywhere; Poppins 800 only for the SELLIO wordmark (components/layout/Wordmark.tsx).
+// Inter everywhere; the SELLIO logo is an SVG traced from the real logo (components/layout/Wordmark.tsx).
 const inter = Inter({ subsets: ['latin'], variable: '--font-inter', display: 'swap' })
-const poppins = Poppins({ subsets: ['latin'], weight: '800', variable: '--font-poppins', display: 'swap' })
 
 export const viewport = {
   width: 'device-width',
@@ -26,7 +25,7 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="fr" data-theme="light" className={`${inter.variable} ${poppins.variable}`} suppressHydrationWarning>
+    <html lang="fr" data-theme="light" className={inter.variable} suppressHydrationWarning>
       <body className={inter.className}>
         <ThemeProvider>
           <LanguageProvider>

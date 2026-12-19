@@ -60,7 +60,7 @@ export default function DeliverySetupPage() {
           <div className="rounded-xl border border-border p-4">
             <div className="mb-1 flex items-center gap-2 font-semibold text-foreground"><Plug className="h-4 w-4 text-brand" /> {tx('Je connecte moi-même')}</div>
             <p className="mb-3 text-xs text-muted-foreground">{tx('Collez la clé API de votre société de livraison (2 minutes).')}</p>
-            <button type="button" onClick={() => { window.location.href = `/integrations${choice ? `?connect=${encodeURIComponent(choice)}` : ''}` }} className={`${primaryBtn} w-full`}>
+            <button type="button" onClick={() => { window.location.href = `/livraison${choice ? `?connect=${encodeURIComponent(choice)}` : ''}` }} className={`${primaryBtn} w-full`}>
               <Truck className="h-4 w-4" /> {tx('Connecter ma société de livraison')}
             </button>
           </div>
