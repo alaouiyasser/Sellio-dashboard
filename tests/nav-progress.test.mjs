@@ -32,13 +32,13 @@ test('starts only for another dashboard page in this tab', () => {
   assert.equal(N.startsNavigation(click({ href: null }), here), false)
 })
 
-test('the bar is mounted in the merchant shell and the founder console, styled neon blue, and buttons react to a press', () => {
+test('the bar is mounted in the merchant shell and the founder console, styled in the Sellio brand blue, and buttons react to a press', () => {
   const shell = readFileSync(new URL('../src/components/layout/AppShell.tsx', import.meta.url), 'utf8')
   const admin = readFileSync(new URL('../src/app/admin/layout.tsx', import.meta.url), 'utf8')
   for (const src of [shell, admin]) assert.match(src, /<NavProgress \/>/)
   const css = readFileSync(new URL('../src/app/globals.css', import.meta.url), 'utf8')
   assert.match(css, /\.nav-progress-bar/)
-  assert.match(css, /#00e5ff/i)
+  assert.match(css, /--np-from: #1800AD/i); assert.doesNotMatch(css, /#00e5ff/i)
   assert.match(css, /:active/)
   assert.match(css, /scale: \.96/)
   assert.match(css, /focus-visible/)
