@@ -10,10 +10,10 @@ import { toast } from 'sonner'
 import WizardOnboarding from '@/components/onboarding/WizardOnboarding'
 import DevicesTab from '@/components/settings/DevicesTab'
 import NotificationsTab from '@/components/settings/NotificationsTab'
-import AiModeSettings from '@/components/billing/AiModeSettings'
+import Link from 'next/link'
 import {
   Building2, Plug, MessageCircle, RotateCcw, AlertTriangle,
-  Smartphone, Check, X, Plus, ShieldCheck, Sun, Moon, Bell,
+  Smartphone, Check, X, Plus, ShieldCheck, Sun, Moon, Bell, ChevronRight,
 } from 'lucide-react'
 
 import { tx } from '@/lib/i18n'
@@ -441,8 +441,16 @@ export default function SettingsPage() {
           )}
         </div>
 
-        {/* Modular billing only (renders nothing otherwise): which orders the AI confirms. */}
-        {activeTab === 'general' && <div style={{ maxWidth: 640, marginTop: 20 }}><AiModeSettings /></div>}
+        {/* « Confirmation par l’IA » and the WhatsApp number moved to the « Agent IA » page (19 Dec 2026). */}
+        {activeTab === 'general' && (
+          <Link href="/agent-ia" data-press style={{ maxWidth: 640, marginTop: 20, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, padding: '14px 18px', borderRadius: 16, border: '1px solid var(--border)', background: 'var(--card)', color: 'var(--text)', textDecoration: 'none' }}>
+            <span>
+              <span style={{ display: 'block', fontWeight: 700, fontSize: 14 }}>{tx('Confirmation par l’IA et numéro WhatsApp')}</span>
+              <span style={{ display: 'block', fontSize: 12.5, color: 'var(--text-muted)', marginTop: 2 }}>{tx('Ces réglages sont maintenant dans « Agent IA », avec ses résultats.')}</span>
+            </span>
+            <ChevronRight size={18} color="var(--brand)" className="rtl:rotate-180" aria-hidden style={{ flexShrink: 0 }} />
+          </Link>
+        )}
       </div>
     </div>
   )

@@ -9,6 +9,7 @@ import { createClient } from '@/lib/supabase'
 import { inputCls, primaryBtn } from '@/lib/auth-client'
 import { PasswordField } from '@/components/auth/PasswordField'
 import { useLang } from '@/components/layout/LanguageProvider'
+import Wordmark from '@/components/layout/Wordmark'
 import { tx, intlLocale } from '@/lib/i18n'
 import { sellioPageView, sellioSignupMeta, sellioTrackQualified, sellioTrackSignup } from '@/lib/sellio-pixel'
 import {
@@ -82,7 +83,7 @@ export default function DemarrerPage() {
   return (
     <div className="flex min-h-screen flex-col bg-background">
       <header className="flex items-center justify-between px-5 py-4">
-        <span className="text-xl font-extrabold tracking-tight text-brand">SELLIO</span>
+        <Wordmark size={20} />
         <div className="flex rounded-lg border border-border p-0.5 text-xs font-medium">
           <button type="button" onClick={() => setLocale('fr')} className={`rounded-md px-2.5 py-1 ${lang === 'fr' ? 'bg-brand text-brand-foreground' : 'text-muted-foreground'}`}>FR</button>
           <button type="button" onClick={() => setLocale('ar')} className={`rounded-md px-2.5 py-1 ${lang === 'ar' ? 'bg-brand text-brand-foreground' : 'text-muted-foreground'}`}>العربية</button>

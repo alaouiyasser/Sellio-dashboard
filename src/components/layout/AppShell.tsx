@@ -1,8 +1,8 @@
 'use client'
 
 // Dashboard shell (docs/REDESIGN.md §2): a 56px top bar (wordmark, global search ⌘K, credits
-// pill, bell, avatar) and a 232px left menu in 4 groups (daily work, Boutique — « Mon site » for Essentiel —, Chiffres,
-// Réglages). On a phone the menu is a drawer.
+// pill, bell, avatar) and a 232px left menu: Tableau de bord, Ventes, Clients, Agent IA, Boutique (« Mon site » for
+// Essentiel), Argent, Analyse, Connexions, Paramètres. On a phone the menu is a drawer.
 
 import { Fragment, Suspense, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { removePushOnLogout } from '@/lib/merchant-push'
@@ -11,7 +11,7 @@ import { usePathname, useRouter } from 'next/navigation'
 import {
   LayoutGrid, Package, Boxes, Undo2, MessageSquare, BarChart3, Coins, Banknote, Tag, TicketPercent, Store, Star, Bot,
   Truck, UserX, ShoppingBag, Wallet, Settings, Search, Menu, X, LogOut, ShieldCheck, ChevronDown,
-  TrendingUp, type LucideIcon } from 'lucide-react'
+  TrendingUp, Users, Sparkles, Radar, type LucideIcon } from 'lucide-react'
 import { API_BASE } from '@/lib/auth-client'
 import { adminApi } from '@/lib/admin-api'
 import { gateApi, GATE_OK_KEY } from '@/lib/onboarding-gate-api'
@@ -77,31 +77,44 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   const groups: { title: string | null; items: NavItem[] }[] = ([
     { title: null, items: [
       { href: '/dashboard', icon: LayoutGrid, label: t('nav.dashboard') },
+    ] },
+    { title: tx('Ventes'), items: [
       { href: '/orders', icon: Package, label: t('nav.orders'), badge: 'orders' },
       { href: '/logs', icon: MessageSquare, label: t('nav.messages') },
-      { href: '/stock', icon: Boxes, label: tx('Stock') },
       { href: '/returns', icon: Undo2, label: tx('Retours') },
+    ] },
+    { title: tx('Clients'), items: [
+      { href: '/clients', icon: Users, label: tx('Analyse clients') },
+      { href: '/avis', icon: Star, label: tx('Avis clients'), badge: 'reviews' },
+      { href: '/blacklist', icon: UserX, label: tx('Clients bloqués') },
+    ] },
+    { title: tx('Agent IA'), items: [
+      { href: '/agent-ia', icon: Sparkles, label: tx('Agent IA') },
     ] },
     { title: essentiel ? tx('Mon site') : tx('Boutique'), items: [
       { href: '/ma-boutique', icon: Store, label: tx('Ma boutique') },
       { href: '/store', icon: Store, label: t('nav.store') },
+      { href: '/stock', icon: Boxes, label: tx('Stock') },
       { href: '/offers', icon: Tag, label: t('nav.offers') },
       { href: '/coupons', icon: TicketPercent, label: tx('Codes promo') },
-      { href: '/avis', icon: Star, label: tx('Avis clients'), badge: 'reviews' },
     ] },
-    { title: tx('Chiffres'), items: [
-      { href: '/analytics', icon: BarChart3, label: t('nav.analytics') },
-      { href: '/profit', icon: Coins, label: t('nav.profit') },
+    { title: tx('Argent'), items: [
       { href: '/cash', icon: Banknote, label: tx('Encaissements') },
+      { href: '/profit', icon: Coins, label: t('nav.profit') },
+      // Frozen balances: « Facturation » shows them and links to the credits.
+      modular || frozenWallets ? { href: '/billing', icon: Wallet, label: tx('Facturation') } : { href: '/credits', icon: Wallet, label: t('nav.credits') },
+    ] },
+    { title: tx('Analyse'), items: [
+      { href: '/analytics', icon: BarChart3, label: t('nav.analytics') },
       { href: '/forecast', icon: TrendingUp, label: tx('Prévisions') },
       { href: '/ai-coach', icon: Bot, label: t('nav.aicoach') },
     ] },
-    { title: tx('Réglages'), items: [
-      { href: '/integrations', icon: ShoppingBag, label: tx('Intégrations') },
+    { title: tx('Connexions'), items: [
+      { href: '/integrations', icon: ShoppingBag, label: tx('Sites') },
+      { href: '/pixels', icon: Radar, label: tx('Pixels') },
       { href: '/livraison', icon: Truck, label: tx('Livraison') },
-      { href: '/blacklist', icon: UserX, label: tx('Clients bloqués') },
-      // Frozen balances: « Facturation » shows them and links to the credits.
-      modular || frozenWallets ? { href: '/billing', icon: Wallet, label: tx('Facturation') } : { href: '/credits', icon: Wallet, label: t('nav.credits') },
+    ] },
+    { title: null, items: [
       { href: '/settings', icon: Settings, label: t('nav.settings') },
     ] },
   ] as { title: string | null; items: NavItem[] }[]).map((g) => ({ ...g, items: g.items.filter((i) => visibleInNav(i.href, storeMode)) }))
@@ -256,8 +269,9 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
             <button onClick={() => setOpen(false)} aria-label={tx('Fermer le menu')} className="shell-icon-btn" style={iconBtn}><X {...ICON} /></button>
           </div>
           <nav style={{ flex: 1, overflowY: 'auto', padding: '12px 10px', display: 'flex', flexDirection: 'column', gap: 2 }}>
-            {groups.map((g) => (
-              <Fragment key={g.title ?? 'main'}>
+            {groups.filter((g) => g.items.length > 0).map((g, gi) => (
+              <Fragment key={g.title ?? `group-${gi}`}>
+                {!g.title && gi > 0 && <div aria-hidden style={{ height: 14 }} />}
                 {g.title && (
                   <div style={{ margin: '16px 10px 6px', fontSize: 11, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '.06em', color: 'var(--text-tertiary)' }}>
                     {g.title}
