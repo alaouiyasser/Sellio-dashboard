@@ -5,13 +5,14 @@ import { useRouter } from 'next/navigation'
 import WizardOnboarding from '@/components/onboarding/WizardOnboarding'
 
 import { tx } from '@/lib/i18n'
+import { sessionUser } from '@/lib/session-user'
 export default function OnboardingPage() {
   const [tenantId, setTenantId] = useState<string | null>(null)
   const router = useRouter()
 
   useEffect(() => {
     const supabase = createClient()
-    supabase.auth.getUser().then(async ({ data }) => {
+    sessionUser(supabase).then(async ({ data }) => {
       if (!data.user) { router.push('/login'); return }
       const { data: tenant } = await supabase
         .from('tenants')

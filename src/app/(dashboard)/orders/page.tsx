@@ -22,6 +22,7 @@ import { tx, intlLocale } from '@/lib/i18n'
 import { fmtDate, fmtTime, fmtDateTime } from '@/lib/tz'
 import { displayOrderRef, orderRefMatches } from '@/lib/order-ref'
 import { MAX_BULK, archiveReady, isArchived, isDeleted, keepSelected, ordersOfView, pageSelection, patchRows, splitDeletable, type OrdersView } from '@/lib/order-archive'
+import { sessionUser } from '@/lib/session-user'
 
 const PER_PAGE = 20
 const GROUPS: { key: string; label: () => string }[] = [
@@ -79,7 +80,7 @@ export default function OrdersPage() {
     if (!periodReady) return
     fetchOrders(period)
     let channel: any = null // eslint-disable-line @typescript-eslint/no-explicit-any
-    supabase.auth.getUser().then(({ data: { user } }) => {
+    sessionUser(supabase).then(({ data: { user } }) => {
       if (!user) return
       channel = supabase.channel('orders-realtime')
         .on('postgres_changes', { event: '*', schema: 'public', table: 'orders', filter: `tenant_id=eq.${user.id}` }, () => { fetchOrders(period, true) })
@@ -90,7 +91,7 @@ export default function OrdersPage() {
 
   async function fetchOrders(p: Period, silent = false) {
     if (!silent) setLoading(true)
-    const { data: { user } } = await supabase.auth.getUser()
+    const { data: { user } } = await sessionUser(supabase)
     if (!user) return
     setTenantId(user.id)
     // Orders to act on are shown whatever the period.

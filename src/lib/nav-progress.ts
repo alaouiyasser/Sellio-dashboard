@@ -1,6 +1,9 @@
 // The neon-blue bar at the top of the dashboard while a page loads (components/layout/NavProgress.tsx).
 // No imports: tested with `node --test` (tests/nav-progress.test.mjs).
 
+/** The bar stays at least this long once started, so a fast page change still shows it. */
+export const MIN_VISIBLE_MS = 350
+
 /** Where the bar goes next while the page is loading: fast at first, then ever slower, never past 90 %. */
 export function trickle(p: number): number {
   if (!(p >= 0)) return 0.08

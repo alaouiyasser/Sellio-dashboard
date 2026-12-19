@@ -108,13 +108,6 @@ export default function BillingPage() {
               {plan === 'site_pct' && modular.siteWelcomeLeft > 0 && <div style={{ fontSize: 13, color: 'var(--text-muted)', marginTop: 4 }}>{tx('{0} commande(s) de bienvenue sans commission', [modular.siteWelcomeLeft])}</div>}
             </div>
           )}
-          {modular.banner.pendingPlanChange && (
-            <div style={{ fontSize: 13, color: 'var(--warning)', marginTop: 8 }}>
-              {modular.banner.pendingPlanChange.from
-                ? tx('Passe en {0} le {1}', [tx(PLAN_NAME[modular.banner.pendingPlanChange.plan]), fmtDate(modular.banner.pendingPlanChange.from)])
-                : tx('Demande de passage en {0} : en attente de l’équipe Sellio', [tx(PLAN_NAME[modular.banner.pendingPlanChange.plan])])}
-            </div>
-          )}
           {(plan === 'essentiel' || plan === 'site_flat') && sub.state !== 'setup' && (
             <div style={{ marginTop: 14 }}>
               <div style={{ fontSize: 13, fontWeight: 600, marginBottom: 6 }}>{tx('Renouveler')}</div>
@@ -127,7 +120,10 @@ export default function BillingPage() {
             </div>
           )}
           <div style={{ marginTop: 18 }}>
-            <PlanPicker prices={prices} current={plan} pending={sub.state === 'setup'} signupHasSite={modular.signupHasSite} onDone={reload} />
+            {/* The plan, a choice waiting for activation or a planned change: change it or cancel it from here. */}
+            <PlanPicker prices={prices} current={plan} state={sub.state} pendingPlan={modular.banner.pendingPlanChange?.plan ?? null}
+              pendingFrom={modular.banner.pendingPlanChange?.from ?? null} periodEnd={sub.periodEnd} paymentDeclared={sub.paymentDeclared} nextChangeAt={sub.nextChangeAt ?? null}
+              signupHasSite={modular.signupHasSite} onDone={reload} />
           </div>
         </section>
 

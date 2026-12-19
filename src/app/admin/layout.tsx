@@ -10,6 +10,7 @@ import { useIsMobile } from '@/hooks/useIsMobile'
 import { btn } from '@/components/admin/ui'
 import AdminBell from '@/components/admin/AdminBell'
 import NavProgress from '@/components/layout/NavProgress'
+import PressFeedback from '@/components/layout/PressFeedback'
 
 const NAV = [
   { href: '/admin', label: "Vue d'ensemble", icon: LayoutDashboard },
@@ -71,6 +72,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   return (
     <div style={{ minHeight: '100vh', background: 'var(--bg)' }}>
       <Suspense fallback={null}><NavProgress /></Suspense>
+      <PressFeedback />
       {isMobile && (
         <div style={{ position: 'sticky', top: 0, zIndex: 50, height: 56, display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0 16px', background: 'var(--card)', borderBottom: '1px solid var(--border)' }}>
           <button aria-label="Menu" onClick={() => setOpen(true)} style={{ background: 'none', border: 'none', color: 'var(--text)', cursor: 'pointer', display: 'grid' }}><Menu size={20} /></button>

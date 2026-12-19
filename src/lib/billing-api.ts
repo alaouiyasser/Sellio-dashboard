@@ -55,8 +55,12 @@ export const billingApi = {
   transfer: (body: { transfer_ref: string; lines: Array<{ kind: WalletKind; amount_dh: number }>; plan_months: number }) =>
     call<{ id: string; status: string; total_dh: number | string }>('/api/billing/transfers', { method: 'POST', body: JSON.stringify(body) })
       .finally(() => { statePromise = null }),
-  choosePlan: (plan: Plan, confirm?: string) =>
-    call<{ action: string }>('/api/billing/subscription', { method: 'POST', body: JSON.stringify({ plan, ...(confirm && { confirm }) }) })
+  choosePlan: (plan: Plan, confirm?: string | null) =>
+    call<{ action: string; from?: string | null }>('/api/billing/subscription', { method: 'POST', body: JSON.stringify({ plan, ...(confirm && { confirm }) }) })
+      .finally(() => { statePromise = null }),
+  /** « Annuler ma demande »: a choice not activated yet, a planned switch or an Essentiel → Site request. */
+  cancelPendingPlan: () =>
+    call<{ action: 'choice_canceled' | 'switch_cleared'; plan: Plan }>('/api/billing/subscription/pending/cancel', { method: 'POST' })
       .finally(() => { statePromise = null }),
   declarePayment: (paymentRef: string) =>
     call<Subscription>('/api/billing/subscription', { method: 'POST', body: JSON.stringify({ payment_ref: paymentRef.trim() }) })

@@ -4,6 +4,8 @@ import { authFetch } from './api-fetch'
 import { API_BASE } from './auth-client'
 import type { BillingOverview, BillingQueue, SettingHistory, SettingRow, TenantBilling, WalletKind, WelcomeOffer } from './admin-billing'
 
+export interface PlanChangeInfo { plan: string | null; status: string | null; changedAt: string | null; nextChangeAt: string | null }
+
 export class AdminBillingError extends Error {
   constructor(readonly status: number, readonly code: string, message: string) { super(message) }
 }
@@ -31,10 +33,15 @@ export const adminBillingApi = {
   rejectRecharge: (r: string) => post<void>(`/recharges/${id(r)}/reject`),
   activate: (s: string, months: number) => post<{ tenantId: string; periodEnd: string | null }>(`/subscriptions/${id(s)}/activate`, { months }),
   rejectPayment: (s: string) => post<void>(`/subscriptions/${id(s)}/reject-payment`),
+  /** A choice not activated yet that the merchant got wrong: cancelled, the merchant chooses again (notified). */
+  cancelChoice: (s: string) => post<{ tenantId: string; plan: string }>(`/subscriptions/${id(s)}/cancel-choice`),
   approveUpgrade: (s: string, months: number) => post<{ tenantId: string; plan: string; periodEnd: string | null }>(`/subscriptions/${id(s)}/upgrade/approve`, { months }),
   rejectUpgrade: (s: string) => post<{ tenantId: string }>(`/subscriptions/${id(s)}/upgrade/reject`),
   adjust: (tenant: string, body: { kind: WalletKind; amount: number; note: string; idem: string }) => post<{ balanceAfter: number }>(`/wallets/${id(tenant)}/adjust`, body),
   tenant: (tenant: string) => call<TenantBilling>(`/tenants/${id(tenant)}`),
+  /** One formula change per 7 days: when this merchant last changed, and lifting it once. */
+  planChange: (tenant: string) => call<PlanChangeInfo>(`/tenants/${id(tenant)}/plan-change`),
+  allowPlanChange: (tenant: string) => post<PlanChangeInfo>(`/tenants/${id(tenant)}/plan-change/allow`),
   offers: () => call<WelcomeOffer[]>('/welcome-offers'),
   createOffer: (body: Record<string, unknown>) => post<WelcomeOffer>('/welcome-offers', body),
   updateOffer: (o: string, body: Record<string, unknown>) => call<WelcomeOffer>(`/welcome-offers/${id(o)}`, { method: 'PUT', body: JSON.stringify(body) }),

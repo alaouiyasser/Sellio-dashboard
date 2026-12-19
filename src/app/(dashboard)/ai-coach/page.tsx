@@ -8,6 +8,7 @@ import { useLang } from '@/components/layout/LanguageProvider'
 import { fetchCoachReport } from '@/lib/coach-api'
 import { Bot, Calendar, CalendarDays, ThumbsUp, AlertTriangle, Search, Target, Package, MapPin, Sun, Globe } from 'lucide-react'
 import { fmtDate } from '@/lib/tz'
+import { sessionUser } from '@/lib/session-user'
 
 type Priority = 'HIGH' | 'MEDIUM' | 'LOW'
 type Decision = 'scale' | 'keep' | 'fix' | 'stop'
@@ -119,7 +120,7 @@ export default function AICoachPage() {
   }, [key])
 
   async function fetchReports() {
-    const { data: { user } } = await supabase.auth.getUser()
+    const { data: { user } } = await sessionUser(supabase)
     if (!user) return
     const { data } = await supabase.from('ai_coach_reports').select('*')
       .eq('tenant_id', user.id).order('created_at', { ascending: false }).limit(12)

@@ -10,6 +10,7 @@ import { fmtDate } from '@/lib/tz'
 import { creditsApi, type CreditsBalance } from '@/lib/credits-api'
 import { supportWhatsapp } from '@/lib/support-whatsapp'
 import { waLink } from '@/lib/storefront'
+import { sessionUser } from '@/lib/session-user'
 const RECHARGE_MESSAGE = 'Bonjour, je veux recharger mes crédits Sellio'
 
 export default function CreditsPage() {
@@ -29,7 +30,7 @@ export default function CreditsPage() {
   }, [])
 
   async function fetchData() {
-    const { data: { user } } = await supabase.auth.getUser()
+    const { data: { user } } = await sessionUser(supabase)
     if (!user) return
     const [{ data: credits }, { data: txs }] = await Promise.all([
       supabase.from('credits').select('balance').eq('tenant_id', user.id).single(),

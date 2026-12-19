@@ -33,8 +33,11 @@ export default function MerchantBilling({ tenantId }: { tenantId: string }) {
   const [offerId, setOfferId] = useState('')
   const [busy, setBusy] = useState<string | null>(null)
 
+  // One formula change per 7 days: the date of the next allowed change (null = now or unknown).
+  const [nextChange, setNextChange] = useState<string | null>(null)
   const load = useCallback(() => {
     adminBillingApi.tenant(tenantId).then((r) => { setB(r); setMissing(false) }).catch(() => setMissing(true))
+    adminBillingApi.planChange(tenantId).then((r) => setNextChange(r.nextChangeAt)).catch(() => setNextChange(null))
     adminBillingApi.offers().then(setOffers).catch(() => setOffers([]))
   }, [tenantId])
   useEffect(load, [load])
@@ -87,6 +90,17 @@ export default function MerchantBilling({ tenantId }: { tenantId: string }) {
               <div><b>{PLAN_LABEL[sub.plan]}</b>{sub.plan !== 'site_pct' && <> · {mad(Number(sub.price_dh), true)} / mois</>} · {sub.plan === 'site_pct' ? 'sans fin' : `jusqu’au ${dateFr(sub.period_end)}`}</div>
               {sub.pending_plan && <div style={{ color: 'var(--warning)' }}>{sub.pending_from ? `Passe en ${PLAN_LABEL[sub.pending_plan]} le ${dateFr(sub.pending_from)}` : `Demande de passage en ${PLAN_LABEL[sub.pending_plan]} (file d’attente)`}</div>}
               {sub.payment_ref && <div style={{ color: 'var(--brand)' }}>Virement déclaré : {sub.payment_ref} (file d’attente)</div>}
+              {nextChange && (
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', color: 'var(--text-muted)' }}>
+                  <span>Prochain changement de formule possible le {dateFr(nextChange, true)} (une fois tous les 7 jours).</span>
+                  <button type="button" disabled={busy !== null} style={{ ...btn('ghost'), padding: '4px 10px', fontSize: 12 }} onClick={async () => {
+                    if (!confirm('Autoriser ce marchand à changer de formule maintenant ? La limite de 7 jours est levée une fois.')) return
+                    setBusy('cooldown')
+                    try { const r = await adminBillingApi.allowPlanChange(tenantId); setNextChange(r.nextChangeAt); toast.success('Le marchand peut changer de formule maintenant') }
+                    catch (err) { toast.error((err as Error).message) } finally { setBusy(null) }
+                  }}>{busy === 'cooldown' ? <Loader2 size={13} className="animate-spin" /> : null} Autoriser un changement maintenant</button>
+                </div>
+              )}
             </>
           ) : <div style={{ color: 'var(--text-muted)' }}>Aucune formule choisie.</div>}
         </div>

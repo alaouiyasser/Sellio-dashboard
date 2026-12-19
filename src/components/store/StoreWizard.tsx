@@ -34,6 +34,7 @@ import { priceView } from '@/lib/store-price'
 import { HERO_MAX_OPACITY, heroImageOf, heroOf, type Hero } from '@/lib/store-hero'
 import { IMAGE_SHAPE_CHOICES, imageDisplayOf, photoFrame, type ImageDisplay } from '@/lib/store-photos'
 import { ANNOUNCEMENT_MAX, SOCIAL_LABELS, SOCIAL_NETWORKS, announcementLink, announcementOf, socialOf, socialUrlFromInput, type Announcement, type SocialNetwork } from '@/lib/store-extras'
+import { sessionUser } from '@/lib/session-user'
 
 const CATEGORIES = 5, PRODUCTS = 6, SECTIONS_STEP = 7, MESSAGES = 8
 /**
@@ -119,7 +120,7 @@ export default function StoreWizard() {
     (async () => {
       try {
         const supabase = createClient()
-        const { data: { user } } = await supabase.auth.getUser()
+        const { data: { user } } = await sessionUser(supabase)
         const [s, tenant] = await Promise.all([
           storeApi.get(),
           user ? supabase.from('tenants').select('company_name, name').eq('id', user.id).maybeSingle().then((r) => r.data) : null,
