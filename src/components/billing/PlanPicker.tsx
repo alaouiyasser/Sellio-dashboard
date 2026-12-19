@@ -13,12 +13,12 @@ import { useState } from 'react'
 import { toast } from 'sonner'
 import { Check, Clock, Loader2 } from 'lucide-react'
 import {
-  fmtDh, pctText, plansOffered, planActionText, planChange, planChangeBlocked, pendingCancel, planUndo, PLAN_NAME,
+  fmtDh, pctText, plansOffered, planActionText, planChange, planChangeBlocked, planChangeCooldown, pendingCancel, planUndo, PLAN_NAME,
   type Msg, type Plan, type PlanCtx, type PlanFmt, type PlanState, type Prices,
 } from '@/lib/billing'
 import { billingApi, BillingApiError } from '@/lib/billing-api'
 import { tx, intlLocale } from '@/lib/i18n'
-import { dayOnly, fmtDate, maDay } from '@/lib/tz'
+import { dayOnly, fmtDate, fmtDateTime, maDay } from '@/lib/tz'
 import PlanChangeDialog, { txMsg } from './PlanChangeDialog'
 
 export function planPrice(p: Plan, prices: Prices, loc = intlLocale()): string {
@@ -36,18 +36,20 @@ type Pending = { kind: 'plan'; plan: Plan; title: Msg; lines: Msg[]; cta: string
 
 const errText = (e: unknown) => (e instanceof BillingApiError ? e.message : tx('Impossible pour le moment, réessayez'))
 
-export default function PlanPicker({ prices, current, state = 'none', pendingPlan = null, pendingFrom = null, periodEnd = null, paymentDeclared = false, signupHasSite, onDone }: {
+export default function PlanPicker({ prices, current, state = 'none', pendingPlan = null, pendingFrom = null, periodEnd = null, paymentDeclared = false, nextChangeAt = null, signupHasSite, onDone }: {
   prices: Prices; current: Plan | null; state?: PlanState; pendingPlan?: Plan | null; pendingFrom?: string | null
-  periodEnd?: string | null; paymentDeclared?: boolean; signupHasSite: boolean | null; onDone: () => void
+  periodEnd?: string | null; paymentDeclared?: boolean; nextChangeAt?: string | null; signupHasSite: boolean | null; onDone: () => void
 }) {
   const [dialog, setDialog] = useState<Pending | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const loc = intlLocale()
   const fmt: PlanFmt = { dh: (n) => fmtDh(n, loc), date: (d) => fmtDate(dayOnly(d)), pct: (r) => pctText(r, loc) }
-  const ctx: PlanCtx = { state: current ? state : 'none', plan: current, pendingPlan, periodEnd, paymentDeclared, today: maDay(new Date()) }
+  const ctx: PlanCtx = { state: current ? state : 'none', plan: current, pendingPlan, periodEnd, paymentDeclared, nextChangeAt, today: maDay(new Date()) }
   const setup = ctx.state === 'setup'
   const blocked = planChangeBlocked(ctx)
+  // One change per 7 days: the plan buttons wait until this moment (cancelling a request stays possible).
+  const lockedUntil = planChangeCooldown(ctx)
   const cancel = pendingCancel(ctx)
   // Every plan once activated; while choosing (none or a choice not activated yet), the plans offered at signup.
   const offered = plansOffered(signupHasSite)
@@ -120,13 +122,19 @@ export default function PlanPicker({ prices, current, state = 'none', pendingPla
         pendingFrom ? tx('Passe en {0} le {1}', [tx(PLAN_NAME[pendingPlan]), fmt.date(pendingFrom)])
           : tx('Demande de passage en {0} : en attente de l’équipe Sellio', [tx(PLAN_NAME[pendingPlan])]), null)}
       {blocked && <div role="status" style={{ fontSize: 13, color: 'var(--warning)', marginBottom: 12 }}>{tx(blocked)}</div>}
+      {!blocked && lockedUntil && (
+        <div role="status" style={{ display: 'flex', gap: 8, alignItems: 'flex-start', fontSize: 13, color: 'var(--text-muted)', marginBottom: 12, textAlign: 'start' }}>
+          <Clock size={16} color="var(--warning)" aria-hidden style={{ flexShrink: 0, marginTop: 1 }} />
+          <span><strong style={{ color: 'var(--text)' }}>{tx('Prochain changement de formule possible le {0} à {1}.', [fmtDate(lockedUntil, { day: '2-digit', month: 'long', year: 'numeric' }), fmtDateTime(lockedUntil, { hour: '2-digit', minute: '2-digit' })])}</strong>{' '}{tx('La formule ne change qu’une fois tous les 7 jours.')}</span>
+        </div>
+      )}
       {setup && !blocked && <div style={{ fontSize: 13, color: 'var(--text-muted)', marginBottom: 10, textAlign: 'start' }}>{tx('Vous vous êtes trompé de formule ? Choisissez la bonne, votre demande est remplacée.')}</div>}
 
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 12 }}>
         {plans.map((p) => {
           const mine = p === current
           const asked = p === pendingPlan
-          const change = !blocked ? planChange(ctx, p, prices, fmt) : null
+          const change = !blocked && !lockedUntil ? planChange(ctx, p, prices, fmt) : null
           const label = !current ? tx('Choisir') : setup ? tx('Choisir à la place') : tx('Changer pour cette formule')
           return (
             <div key={p} style={{ padding: 18, borderRadius: 16, background: 'var(--card)', textAlign: 'start',

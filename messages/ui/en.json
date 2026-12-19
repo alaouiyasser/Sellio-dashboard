@@ -689,6 +689,8 @@
  "Remise sur les unités ajoutées (%)": "Discount on added units (%)",
  "Remise à {0}": "Handed to {0}",
  "Remplir toutes les lignes cochées :": "Fill every ticked row:",
+ "Prochain changement de formule possible le {0} à {1}.": "Next plan change possible on {0} at {1}.",
+ "La formule ne change qu’une fois tous les 7 jours.": "Your plan can change once every 7 days.",
  "Le site affiche {0} DH : les lignes du tableau n’ont pas le prix du produit ({1} DH).": "Your site shows {0} DH: the table rows do not have the product price ({1} DH).",
  "Mettre toutes les lignes à {0} DH": "Set every row to {0} DH",
  "Toutes les lignes sont à {0} DH": "Every row is now {0} DH",

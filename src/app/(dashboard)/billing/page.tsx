@@ -122,7 +122,7 @@ export default function BillingPage() {
           <div style={{ marginTop: 18 }}>
             {/* The plan, a choice waiting for activation or a planned change: change it or cancel it from here. */}
             <PlanPicker prices={prices} current={plan} state={sub.state} pendingPlan={modular.banner.pendingPlanChange?.plan ?? null}
-              pendingFrom={modular.banner.pendingPlanChange?.from ?? null} periodEnd={sub.periodEnd} paymentDeclared={sub.paymentDeclared}
+              pendingFrom={modular.banner.pendingPlanChange?.from ?? null} periodEnd={sub.periodEnd} paymentDeclared={sub.paymentDeclared} nextChangeAt={sub.nextChangeAt ?? null}
               signupHasSite={modular.signupHasSite} onDone={reload} />
           </div>
         </section>

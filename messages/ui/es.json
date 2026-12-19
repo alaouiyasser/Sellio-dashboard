@@ -692,6 +692,8 @@
  "Remise sur les unités ajoutées (%)": "Descuento en las unidades añadidas (%)",
  "Remise à {0}": "Entregado a {0}",
  "Remplir toutes les lignes cochées :": "Rellenar todas las filas marcadas:",
+ "Prochain changement de formule possible le {0} à {1}.": "Próximo cambio de plan posible el {0} a las {1}.",
+ "La formule ne change qu’une fois tous les 7 jours.": "El plan solo puede cambiar una vez cada 7 días.",
  "Le site affiche {0} DH : les lignes du tableau n’ont pas le prix du produit ({1} DH).": "Su tienda muestra {0} DH: las filas de la tabla no tienen el precio del producto ({1} DH).",
  "Mettre toutes les lignes à {0} DH": "Poner todas las filas a {0} DH",
  "Toutes les lignes sont à {0} DH": "Todas las filas están a {0} DH",

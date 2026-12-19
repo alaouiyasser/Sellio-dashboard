@@ -19,7 +19,11 @@ export interface Subscription {
 export interface Banner {
   reasons: BannerReason[]; heldSiteOrders: number; aiWaitingOrders: number; pushBlockedOrders: number
   reconnectApps?: Array<'shopify' | 'youcan'>
-  subscription: { state: PlanState; plan: Plan | null; periodEnd: string | null; graceEnd: string | null; daysLeft: number | null; paymentDeclared: boolean }
+  subscription: {
+    state: PlanState; plan: Plan | null; periodEnd: string | null; graceEnd: string | null; daysLeft: number | null; paymentDeclared: boolean
+    /** One formula change per 7 days: when the next one is allowed (ISO), null = now. Absent from an older API. */
+    nextChangeAt?: string | null
+  }
   pendingPlanChange: { plan: Plan; from: string | null } | null
 }
 export type BillingState =
@@ -183,6 +187,8 @@ export interface PlanCtx {
   state: PlanState; plan: Plan | null; pendingPlan?: Plan | null; periodEnd?: string | null
   /** A plan transfer waits for the founder: the plan cannot change before it is validated or refused. */
   paymentDeclared?: boolean
+  /** One formula change per 7 days (ISO of the next allowed change, null = now). */
+  nextChangeAt?: string | null
   /** YYYY-MM-DD, Casablanca. */
   today: string
 }
@@ -202,6 +208,16 @@ export interface PlanChange {
 export function planCostLine(p: Plan, prices: Pick<Prices, 'plans' | 'siteCommissionRate'>, f: PlanFmt): Msg {
   if (p === 'site_pct') return { msg: 'Prix : {0} sur chaque commande de votre boutique Sellio (livraison non comprise), pris sur votre solde commission. Pas d’abonnement.', vars: [f.pct(prices.siteCommissionRate)] }
   return { msg: 'Prix : {0} par mois, payé par virement.', vars: [f.dh(p === 'essentiel' ? prices.plans.essentiel : prices.plans.site_flat)] }
+}
+
+/**
+ * One formula change per 7 days (founder's decision, 19 Dec 2026): the moment the next change is allowed (ISO) while an
+ * active formula changed less than 7 days ago, else null. A choice not activated yet is never limited.
+ */
+export function planChangeCooldown(ctx: Pick<PlanCtx, 'state' | 'nextChangeAt'>, now = Date.now()): string | null {
+  if (ctx.state === 'none' || ctx.state === 'setup' || !ctx.nextChangeAt) return null
+  const t = Date.parse(ctx.nextChangeAt)
+  return Number.isFinite(t) && t > now ? ctx.nextChangeAt : null
 }
 
 /** Why no plan change is possible now (a French key), or null. */

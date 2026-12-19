@@ -112,3 +112,25 @@ test('admin queue: a choice not activated yet (no transfer declared) can be canc
   assert.match(page, /!s\.payment_ref \? \(\) => cancelChoice\(s\)/)
   assert.match(readFileSync(new URL('../src/lib/admin-billing-api.ts', import.meta.url), 'utf8'), /\/subscriptions\/\$\{id\(s\)\}\/cancel-choice/)
 })
+
+test('7-day limit: the plan buttons wait until the next allowed change; a choice not activated yet is never limited', async () => {
+  const B = await import('../src/lib/billing.ts')
+  const now = Date.parse('2027-01-10T12:00:00Z')
+  const soon = '2027-01-15T09:30:00.000Z', past = '2027-01-09T09:30:00.000Z'
+  assert.equal(B.planChangeCooldown({ state: 'active', nextChangeAt: soon }, now), soon)
+  assert.equal(B.planChangeCooldown({ state: 'grace', nextChangeAt: soon }, now), soon)
+  assert.equal(B.planChangeCooldown({ state: 'active', nextChangeAt: past }, now), null)
+  assert.equal(B.planChangeCooldown({ state: 'active', nextChangeAt: null }, now), null)
+  assert.equal(B.planChangeCooldown({ state: 'active' }, now), null)
+  assert.equal(B.planChangeCooldown({ state: 'setup', nextChangeAt: soon }, now), null)
+  assert.equal(B.planChangeCooldown({ state: 'none', nextChangeAt: soon }, now), null)
+  const { readFileSync } = await import('node:fs')
+  const picker = readFileSync(new URL('../src/components/billing/PlanPicker.tsx', import.meta.url), 'utf8')
+  assert.match(picker, /planChangeCooldown\(ctx\)/)
+  assert.match(picker, /!blocked && !lockedUntil \? planChange/)
+  for (const lang of ['en', 'ar', 'es']) {
+    const d = JSON.parse(readFileSync(new URL(`../messages/ui/${lang}.json`, import.meta.url), 'utf8'))
+    assert.ok(d['Prochain changement de formule possible le {0} à {1}.'], lang)
+    assert.ok(d['La formule ne change qu’une fois tous les 7 jours.'], lang)
+  }
+})
