@@ -9,6 +9,8 @@ export interface TenantTeam {
   global: { freeSeats: number; seatPriceDh: number }
   override: { freeSeats: number | null; seatPriceDh: number | null }
   members: { id: string; name: string; status: string; seatFree: boolean; paidUntil: string | null; lastSeenAt: string | null }[]
+  /** Paid places bought in Facturation (absent before the SQL). */
+  seats?: Array<{ id: string; paidUntil: string; holder: string | null }>
 }
 
 export interface PlanChangeInfo { plan: string | null; status: string | null; changedAt: string | null; nextChangeAt: string | null }

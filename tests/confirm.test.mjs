@@ -139,3 +139,16 @@ test('every text of the app and the Équipe page exists in en, ar and es', () =>
     for (const k of keys) assert.ok(d[k], `${lang}: ${k}`)
   }
 })
+
+test('places: renewal picks the places ended or ending within a week, held ones first', () => {
+  const seats = [
+    { id: 'a', paid_until: '2027-03-01', member: null },
+    { id: 'b', paid_until: '2026-12-25', member: null },
+    { id: 'c', paid_until: '2026-12-20', member: { id: 'm', name: 'Sara' } },
+  ]
+  assert.deepEqual(C.seatsToRenew(seats, '2026-12-21').map((s) => s.id), ['c', 'b'])
+  assert.equal(C.BUY_SEAT_HREF, '/billing?team=1')
+  const page = readFileSync('src/app/(dashboard)/equipe/page.tsx', 'utf8')
+  assert.doesNotMatch(page, /solde actions|seatActions|actionsBalance/)   // never paid from the actions balance
+  assert.match(page, /href=\{BUY_SEAT_HREF\}/)
+})

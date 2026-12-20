@@ -3,14 +3,18 @@
 // store-commission credit, months of his plan), sees ONE total, makes ONE bank transfer and declares it once
 // with its reference. Two steps, mobile first: 1. the cart, 2. the payment (Sellio's accounts, the exact total,
 // the reference). The founder validates the whole transfer in the admin; until then « En attente de validation ».
+// Confirmatrice places (20 Dec 2026) are a cart line too: new places and places renewed, for 1 to 12 months,
+// never paid from a balance.
 // Sellio's bank details are not in the code: the founder types them in the admin (bank_accounts); with none
 // set, the merchant asks for them on the support WhatsApp.
 import { useEffect, useMemo, useState } from 'react'
 import { X, CheckCircle2, Copy, Check, Plus, Minus, Trash2, ArrowLeft } from 'lucide-react'
 import {
-  actionsFor, cartError, cartItemsError, cartLines, cartPayload, cartPlanAmount, cartTotal, confirmationsLeft, fmtDh, fmtRib,
-  PLAN_NAME, ribDigits, WALLET_KINDS, type BankAccount, type Plan, type Prices, type WalletKind,
+  actionsFor, cartError, cartItemsError, cartLines, cartPayload, cartPlanAmount, cartTeamAmount, cartTeamSeats, cartTotal, confirmationsLeft, fmtDh, fmtRib,
+  PLAN_NAME, ribDigits, WALLET_KINDS, type BankAccount, type CartTeam, type Plan, type Prices, type WalletKind,
 } from '@/lib/billing'
+import type { PaidSeat } from '@/lib/confirm-api'
+import { fmtDate } from '@/lib/tz'
 import { billingApi, BillingApiError } from '@/lib/billing-api'
 import { supportWhatsapp } from '@/lib/support-whatsapp'
 import { waLink } from '@/lib/storefront'
@@ -22,14 +26,21 @@ export const WALLET_NAME: Record<WalletKind, string> = {
 
 /** The plan the merchant can pay months of (Essentiel or Site forfait), at the price of his subscription. */
 export interface CartPlan { plan: Plan; priceDh: number }
+/** The merchant's places, to buy more or renew them: the price per place per month and the places he has. */
+export interface CartSeats { priceDh: number; seats: PaidSeat[] }
 
-export default function RechargeDialog({ prices, initialKind, kinds = WALLET_KINDS as WalletKind[], plan = null, initialMonths = 0, onClose, onSent }: {
+export default function RechargeDialog({ prices, initialKind, kinds = WALLET_KINDS as WalletKind[], plan = null, initialMonths = 0, seats = null, initialSeats = null, onClose, onSent }: {
   prices: Prices; initialKind?: WalletKind | null; kinds?: WalletKind[]; plan?: CartPlan | null; initialMonths?: number
+  seats?: CartSeats | null; initialSeats?: { newSeats: number; renewIds: string[] } | null
   onClose: () => void; onSent: () => void
 }) {
   const [amounts, setAmounts] = useState<Partial<Record<WalletKind, string>>>(() =>
     initialKind && kinds.includes(initialKind) ? { [initialKind]: String(prices.minRecharge[initialKind] ?? '') } : {})
   const [months, setMonths] = useState(plan ? Math.max(0, Math.min(12, initialMonths)) : 0)
+  // The places line (null: not in the cart).
+  const [team, setTeam] = useState<CartTeam | null>(() => seats && initialSeats && initialSeats.newSeats + initialSeats.renewIds.length > 0
+    ? { newSeats: initialSeats.newSeats, renewIds: initialSeats.renewIds, months: 1, seatPriceDh: seats.priceDh } : null)
+  const maxNew = seats ? Math.max(0, 50 - seats.seats.length) : 0
   const [step, setStep] = useState<'cart' | 'pay' | 'sent'>('cart')
   const [ref, setRef] = useState('')
   const [busy, setBusy] = useState(false)
@@ -52,11 +63,14 @@ export default function RechargeDialog({ prices, initialKind, kinds = WALLET_KIN
 
   const loc = intlLocale()
   const planPriceDh = plan?.priceDh ?? null
-  const cart = { amounts, months, planPriceDh }
+  const cart = { amounts, months, planPriceDh, team }
   const lines = cartLines(cart)
   const total = cartTotal(cart)
   const planAmount = cartPlanAmount(cart)
-  const empty = !lines.length && months === 0
+  const teamSeats = cartTeamSeats(team)
+  const teamAmount = cartTeamAmount(cart)
+  const empty = !lines.length && months === 0 && teamSeats === 0
+  const toggleRenew = (id: string) => setTeam((t) => t && ({ ...t, renewIds: t.renewIds.includes(id) ? t.renewIds.filter((x) => x !== id) : [...t.renewIds, id] }))
   const ribLink = support ? waLink(support, tx('Bonjour, je veux le RIB de Sellio pour payer par virement')) : null
   const notInCart = useMemo(() => kinds.filter((k) => amounts[k] === undefined), [kinds, amounts])
 
@@ -149,14 +163,59 @@ export default function RechargeDialog({ prices, initialKind, kinds = WALLET_KIN
                   </div>
                 </div>
               )}
+              {seats && team && (
+                <div style={row}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                    <div style={{ flex: 1, minWidth: 0 }}>
+                      <div style={{ fontWeight: 700, fontSize: 14 }}>{tx('Places confirmatrices')}</div>
+                      <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>{tx('{0} par place et par mois', [fmtDh(seats.priceDh, loc)])}</div>
+                    </div>
+                    <button onClick={() => setTeam(null)} aria-label={tx('Retirer du panier')} style={iconBtn}><Trash2 size={15} /></button>
+                  </div>
+                  {seats.seats.length > 0 && (
+                    <div style={{ marginTop: 10, display: 'flex', flexDirection: 'column', gap: 6 }}>
+                      <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>{tx('Renouveler')}</div>
+                      {seats.seats.map((p) => (
+                        <label key={p.id} style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, cursor: 'pointer', minHeight: 32 }}>
+                          <input type="checkbox" checked={team.renewIds.includes(p.id)} onChange={() => toggleRenew(p.id)} style={{ width: 18, height: 18, accentColor: 'var(--brand)' }} />
+                          <span style={{ flex: 1 }}>
+                            {p.member ? tx('Place de {0}', [p.member.name]) : tx('Place libre')}
+                            <span style={{ color: p.active ? 'var(--text-muted)' : 'var(--destructive)' }}> · {p.active ? tx('jusqu’au {0}', [fmtDate(p.paid_until)]) : tx('terminée le {0}', [fmtDate(p.paid_until)])}</span>
+                          </span>
+                        </label>
+                      ))}
+                    </div>
+                  )}
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 10 }}>
+                    <div style={{ flex: 1, fontSize: 13 }}>{tx('Nouvelles places')}</div>
+                    <button onClick={() => setTeam((t) => t && ({ ...t, newSeats: Math.max(0, t.newSeats - 1) }))} disabled={team.newSeats <= 0} aria-label={tx('Une place de moins')} style={{ ...iconBtn, opacity: team.newSeats <= 0 ? 0.4 : 1 }}><Minus size={15} /></button>
+                    <div style={{ minWidth: 28, textAlign: 'center', fontWeight: 700 }}>{team.newSeats}</div>
+                    <button onClick={() => setTeam((t) => t && ({ ...t, newSeats: Math.min(maxNew, t.newSeats + 1) }))} disabled={team.newSeats >= maxNew} aria-label={tx('Une place de plus')} style={{ ...iconBtn, opacity: team.newSeats >= maxNew ? 0.4 : 1 }}><Plus size={15} /></button>
+                  </div>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 10 }}>
+                    <button onClick={() => setTeam((t) => t && ({ ...t, months: Math.max(1, t.months - 1) }))} disabled={team.months <= 1} aria-label={tx('Un mois de moins')} style={{ ...iconBtn, opacity: team.months <= 1 ? 0.4 : 1 }}><Minus size={15} /></button>
+                    <div style={{ minWidth: 70, textAlign: 'center', fontWeight: 700 }}>{tx('{0} mois', [team.months])}</div>
+                    <button onClick={() => setTeam((t) => t && ({ ...t, months: Math.min(12, t.months + 1) }))} disabled={team.months >= 12} aria-label={tx('Un mois de plus')} style={{ ...iconBtn, opacity: team.months >= 12 ? 0.4 : 1 }}><Plus size={15} /></button>
+                    <div style={{ flex: 1, textAlign: 'end', fontWeight: 700 }}>{fmtDh(teamAmount, loc)}</div>
+                  </div>
+                  <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 6 }}>
+                    {teamSeats > 0 ? tx('{0} place(s) × {1} mois. Elles sont actives dès que l’équipe Sellio vérifie votre virement.', [teamSeats, team.months]) : tx('Choisissez au moins une place.')}
+                  </div>
+                </div>
+              )}
               {empty && <div style={{ fontSize: 13, color: 'var(--text-muted)', textAlign: 'center', padding: '8px 0' }}>{tx('Votre panier est vide : ajoutez ce que vous voulez payer.')}</div>}
-              {(notInCart.length > 0 || (plan && months === 0)) && (
+              {(notInCart.length > 0 || (plan && months === 0) || (seats && !team)) && (
                 <div>
                   <div style={{ fontSize: 12, color: 'var(--text-muted)', margin: '4px 0 6px' }}>{tx('Ajouter au panier')}</div>
                   <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
                     {plan && months === 0 && (
                       <button onClick={() => { setMonths(1); setError(null) }} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, minHeight: 38, padding: '0 12px', borderRadius: 999, border: '1px dashed var(--brand)', background: 'transparent', color: 'var(--brand)', fontWeight: 600, fontSize: 13, cursor: 'pointer' }}>
                         <Plus size={14} />{tx('Abonnement {0}', [tx(PLAN_NAME[plan.plan])])}
+                      </button>
+                    )}
+                    {seats && !team && (
+                      <button onClick={() => { setTeam({ newSeats: seats.seats.length ? 0 : 1, renewIds: [], months: 1, seatPriceDh: seats.priceDh }); setError(null) }} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, minHeight: 38, padding: '0 12px', borderRadius: 999, border: '1px dashed var(--brand)', background: 'transparent', color: 'var(--brand)', fontWeight: 600, fontSize: 13, cursor: 'pointer' }}>
+                        <Plus size={14} />{tx('Places confirmatrices')}
                       </button>
                     )}
                     {notInCart.map((k) => (
@@ -174,6 +233,7 @@ export default function RechargeDialog({ prices, initialKind, kinds = WALLET_KIN
                 <ul style={{ listStyle: 'none', margin: '8px 0 0', padding: 0, fontSize: 12, color: 'var(--text-muted)', display: 'flex', flexDirection: 'column', gap: 2 }}>
                   {lines.map((l) => <li key={l.kind}>{tx(WALLET_NAME[l.kind])} : {fmtDh(l.amount_dh, loc)}</li>)}
                   {plan && months > 0 && <li>{tx('Abonnement {0}', [tx(PLAN_NAME[plan.plan])])} ({tx('{0} mois', [months])}) : {fmtDh(planAmount, loc)}</li>}
+                  {team && teamSeats > 0 && <li>{tx('Places confirmatrices')} ({teamSeats} × {tx('{0} mois', [team.months])}) : {fmtDh(teamAmount, loc)}</li>}
                 </ul>
               </div>
               {accounts && accounts.length > 0 ? (

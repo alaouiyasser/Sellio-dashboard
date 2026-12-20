@@ -202,3 +202,17 @@ test('bank accounts: RIB digits only, grouped 3-3-16-2 as banks print it; the fo
   const three = [1, 2, 3].map(() => ({ bank: 'A', holder: 'S', rib }))
   assert.equal(B.bankAccountsError(three).msg, 'Deux comptes au plus.')
 })
+
+test('cart: confirmatrice places are a line of their own, priced per place and per month, sent without a price', () => {
+  const team = { newSeats: 2, renewIds: ['s1'], months: 3, seatPriceDh: 99 }
+  assert.equal(B.cartTeamSeats(team), 3)
+  assert.equal(B.cartTeamAmount({ team }), 891)                      // 99 × 3 places × 3 months
+  assert.equal(B.cartTotal({ amounts: { actions: '50' }, months: 0, planPriceDh: null, team }), 941)
+  assert.equal(B.cartItemsError({ amounts: {}, months: 0, planPriceDh: null, team }, null), null)
+  assert.deepEqual(B.cartItemsError({ amounts: {}, months: 0, planPriceDh: null, team: { ...team, newSeats: 0, renewIds: [] } }, null), { msg: 'Ajoutez au moins un élément au panier' })
+  const body = B.cartPayload({ amounts: {}, months: 0, planPriceDh: null, team, transferRef: ' VIR-9 ' })
+  assert.deepEqual(body, { transfer_ref: 'VIR-9', lines: [], plan_months: 0, team: { new_seats: 2, renew_seats: ['s1'], months: 3 } })
+  assert.equal('team' in B.cartPayload({ amounts: { actions: '50' }, months: 0, planPriceDh: null, transferRef: 'VIR-9' }), false)
+  // The places never take from a balance: no wallet line is added for them.
+  assert.deepEqual(body.lines, [])
+})

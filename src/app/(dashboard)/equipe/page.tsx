@@ -3,14 +3,17 @@
 // « Équipe »: the merchant's confirmatrices. Add one (name + phone), send her the invite link on WhatsApp, follow
 // her work (calls, confirmations, and what became of the orders she confirmed), pause her right to send parcels,
 // reset her password or remove her. The seat price comes from the API (founder admin), never from this page.
+// An extra confirmatrice needs a paid place, bought in Facturation with the other options (never from a balance).
 import { useCallback, useEffect, useState } from 'react'
-import { Copy, KeyRound, Loader2, MessageCircle, Smartphone, Trash2, UserPlus, X, RefreshCw, Power } from 'lucide-react'
+import Link from 'next/link'
+import { Copy, KeyRound, Loader2, MessageCircle, Smartphone, Trash2, UserPlus, X, RefreshCw, Power, ShoppingCart } from 'lucide-react'
 import { toast } from 'sonner'
 import PageHeader from '@/components/layout/PageHeader'
 import Badge from '@/components/confirm/Badge'
 import { tx } from '@/lib/i18n'
 import { teamApi, inviteLink, ApiError, type Member, type TeamOverview, type PersonStats } from '@/lib/confirm-api'
-import { MEMBER_STATUS, inviteText, seatSummary, visibleMembers, waHref } from '@/lib/confirm'
+import { BUY_SEAT_HREF, MEMBER_STATUS, inviteText, seatSummary, visibleMembers, waHref } from '@/lib/confirm'
+import { fmtDate } from '@/lib/tz'
 
 type Invite = { member: Member; token: string }
 const PERIODS = [{ days: 7, label: '7 jours' }, { days: 30, label: '30 jours' }, { days: 90, label: '90 jours' }] as const
@@ -63,11 +66,18 @@ export default function TeamPage() {
                 <p className="font-semibold">{tx('Prix')}</p>
                 {seat?.price == null
                   ? <p className="mt-1 text-sm">{tx('Les confirmatrices sont gratuites.')}</p>
-                  : <p className="mt-1 text-sm">{tx('{0} confirmatrice(s) gratuite(s), puis {1} DH par mois pour chaque confirmatrice en plus, pris sur votre solde actions ({2} actions).', [seat.free, seat.price, data.pricing.seatActions])}</p>}
-                <p className="mt-2 text-sm text-muted-foreground">
-                  {tx('Places gratuites restantes')} : <b>{data.seats.freeLeft}</b>
-                  {data.actionsBalance != null && <> · {tx('Solde actions')} : <b>{data.actionsBalance}</b></>}
-                </p>
+                  : <p className="mt-1 text-sm">{tx('{0} confirmatrice(s) gratuite(s), puis {1} DH par place et par mois pour chaque confirmatrice en plus. Les places se paient dans Facturation, avec vos autres options.', [seat.free, seat.price])}</p>}
+                {data.pricing.billed && (
+                  <>
+                    <p className="mt-2 text-sm text-muted-foreground">
+                      {tx('Places gratuites restantes')} : <b>{data.seats.freeLeft ?? 0}</b> · {tx('Places payées libres')} : <b>{data.seats.openPaid}</b>
+                    </p>
+                    {data.seats.pending.map((t) => (
+                      <p key={t.id} className="mt-2 rounded-lg bg-warning/15 p-2 text-sm">{tx('Paiement de {0} place(s) en attente de vérification par l’équipe Sellio.', [t.newSeats + t.renewSeats])}</p>
+                    ))}
+                    <Link href={BUY_SEAT_HREF} className="mt-3 inline-flex h-10 items-center gap-2 rounded-lg border border-border px-4 text-sm font-semibold"><ShoppingCart size={15} />{tx('Acheter une place')}</Link>
+                  </>
+                )}
               </div>
             </section>
 
@@ -107,8 +117,11 @@ function MemberRow({ m, onChanged, onInvite }: { m: Member; onChanged: () => voi
     <li className="flex flex-col gap-3 p-4 md:flex-row md:items-center md:justify-between">
       <div className="min-w-0">
         <p className="flex flex-wrap items-center gap-2 font-semibold">{m.display_name}<Badge tone={st.tone}>{tx(st.label)}</Badge>
-          {m.seat_free ? <Badge tone="muted">{tx('Gratuite')}</Badge> : m.paid_until && <Badge tone="muted">{tx('Payée jusqu’au {0}', [new Date(`${m.paid_until}T12:00:00`).toLocaleDateString()])}</Badge>}
+          {m.seat_free ? <Badge tone="muted">{tx('Gratuite')}</Badge> : m.paid_until && <Badge tone="muted">{tx('Place jusqu’au {0}', [fmtDate(m.paid_until)])}</Badge>}
         </p>
+        {m.status === 'suspended' && (
+          <p className="mt-1 text-sm text-destructive">{tx('Sa place n’est plus payée.')} <Link href={BUY_SEAT_HREF} className="font-semibold underline">{tx('Renouveler dans Facturation')}</Link></p>
+        )}
         <p className="mt-0.5 text-sm text-muted-foreground" dir="ltr">{m.phone}</p>
         {m.last_seen_at && <p className="text-xs text-muted-foreground">{tx('Vue le {0}', [new Date(m.last_seen_at).toLocaleString(undefined, { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })])}</p>}
         <label className="mt-2 inline-flex cursor-pointer items-center gap-2 text-sm">
@@ -123,7 +136,7 @@ function MemberRow({ m, onChanged, onInvite }: { m: Member; onChanged: () => voi
         {confirmDelete
           ? <span className="inline-flex items-center gap-2 rounded-lg bg-destructive/10 px-2 py-1 text-sm">
               {tx('Supprimer {0} ?', [m.display_name])}
-              <button type="button" disabled={busy === 'del'} onClick={() => run('del', async () => { const r = await teamApi.remove(m.id); if (r.refunded) toast.success(tx('Place remboursée sur votre solde actions')); return r }, 'Confirmatrice supprimée')} className="h-8 rounded-md bg-destructive px-3 font-semibold text-white">{tx('Oui, supprimer')}</button>
+              <button type="button" disabled={busy === 'del'} onClick={() => run('del', async () => { const r = await teamApi.remove(m.id); if (r.seatKept) toast.message(tx('Sa place reste à vous jusqu’à sa date de fin : vous pouvez la donner à une autre confirmatrice.')); return r }, 'Confirmatrice supprimée')} className="h-8 rounded-md bg-destructive px-3 font-semibold text-white">{tx('Oui, supprimer')}</button>
               <button type="button" onClick={() => setConfirmDelete(false)} className="h-8 rounded-md border border-border px-3">{tx('Non')}</button>
             </span>
           : <Action icon={<Trash2 size={15} />} label={tx('Supprimer')} danger onClick={() => setConfirmDelete(true)} />}
@@ -146,7 +159,9 @@ function AddDialog({ data, onClose, onAdded }: { data: TeamOverview; onClose: ()
   const [canShip, setCanShip] = useState(true)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const paid = !data.seats.nextIsFree
+  const free = !data.pricing.billed || (data.seats.freeLeft ?? 0) > 0
+  // The paid place she will take (the one paid the longest), when no free place is left.
+  const place = free ? null : [...data.seats.paid].filter((p) => p.active && !p.member).sort((a, b) => b.paid_until.localeCompare(a.paid_until))[0] ?? null
   async function submit(e: React.FormEvent) {
     e.preventDefault()
     if (busy) return
@@ -154,6 +169,14 @@ function AddDialog({ data, onClose, onAdded }: { data: TeamOverview; onClose: ()
     try { onAdded(await teamApi.add({ name, phone, canShip })) }
     catch (err) { setError(err instanceof ApiError ? tx(err.message) : tx('Ajout impossible, réessayez.')); setBusy(false) }
   }
+  if (!data.seats.canAdd) return (
+    <Modal title={tx('Ajouter une confirmatrice')} onClose={onClose}>
+      <p className="text-sm">{tx('Aucune place disponible. Achetez une place dans Facturation : elle se paie avec vos autres options, dans le même virement. Une fois votre virement vérifié par l’équipe Sellio, ajoutez votre confirmatrice ici.')}</p>
+      <p className="mt-2 text-sm text-muted-foreground">{tx('{0} DH par place et par mois, de 1 à 12 mois.', [data.pricing.seatPriceDh])}</p>
+      {data.seats.pending.length > 0 && <p className="mt-3 rounded-lg bg-warning/15 p-3 text-sm">{tx('Un paiement de places est déjà en attente de vérification.')}</p>}
+      <Link href={BUY_SEAT_HREF} className="mt-4 flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-brand font-semibold text-brand-foreground"><ShoppingCart size={16} />{tx('Acheter une place')}</Link>
+    </Modal>
+  )
   return (
     <Modal title={tx('Ajouter une confirmatrice')} onClose={onClose}>
       <form onSubmit={submit} className="space-y-3">
@@ -167,12 +190,12 @@ function AddDialog({ data, onClose, onAdded }: { data: TeamOverview; onClose: ()
           <input type="checkbox" checked={canShip} onChange={(e) => setCanShip(e.target.checked)} className="h-4 w-4 accent-[var(--brand)]" />
           {tx('Peut envoyer les commandes au livreur (1 action par colis)')}
         </label>
-        {paid
-          ? <p className="rounded-lg bg-warning/15 p-3 text-sm">{tx('Cette confirmatrice coûte {0} DH par mois ({1} actions), pris sur votre solde actions maintenant puis chaque mois.', [data.pricing.seatPriceDh, data.pricing.seatActions])}</p>
-          : <p className="rounded-lg bg-success/10 p-3 text-sm">{tx('Cette confirmatrice est gratuite.')}</p>}
+        {free
+          ? <p className="rounded-lg bg-success/10 p-3 text-sm">{tx('Cette confirmatrice est gratuite.')}</p>
+          : <p className="rounded-lg bg-muted p-3 text-sm">{place ? tx('Elle prend une de vos places payées (jusqu’au {0}). Rien n’est prélevé.', [fmtDate(place.paid_until)]) : tx('Elle prend une de vos places payées. Rien n’est prélevé.')}</p>}
         {error && <p role="alert" className="rounded-lg bg-destructive/10 p-3 text-sm text-destructive">{error}</p>}
         <button type="submit" disabled={busy} className="flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-brand font-semibold text-brand-foreground disabled:opacity-60">
-          {busy && <Loader2 size={16} className="animate-spin" />}{paid ? tx('Ajouter et payer {0} DH', [data.pricing.seatPriceDh]) : tx('Ajouter')}
+          {busy && <Loader2 size={16} className="animate-spin" />}{tx('Ajouter')}
         </button>
       </form>
     </Modal>

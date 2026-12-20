@@ -151,3 +151,19 @@ export function visibleMembers<T extends { status: string; created_at: string }>
   const rank: Record<string, number> = { active: 0, invited: 1, suspended: 2 }
   return list.filter((m) => m.status !== 'disabled').sort((a, b) => (rank[a.status] ?? 3) - (rank[b.status] ?? 3) || a.created_at.localeCompare(b.created_at))
 }
+
+/** Facturation: the cart opened on the places (Équipe « Acheter une place », the reminders). */
+export const BUY_SEAT_HREF = '/billing?team=1'
+
+/** Places worth renewing now: ended, or ending within `days` days (default 7). Held places first. */
+export function seatsToRenew<T extends { paid_until: string; member: unknown }>(seats: T[], today: string, days = 7): T[] {
+  const d = new Date(`${today}T00:00:00Z`)
+  d.setUTCDate(d.getUTCDate() + days)
+  const limit = d.toISOString().slice(0, 10)
+  return seats.filter((s) => s.paid_until <= limit).sort((a, b) => Number(!!b.member) - Number(!!a.member) || a.paid_until.localeCompare(b.paid_until))
+}
+
+/** Today in Casablanca (YYYY-MM-DD), the day the API counts places by. */
+export function casablancaToday(now = new Date()): string {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Casablanca', year: 'numeric', month: '2-digit', day: '2-digit' }).format(now)
+}

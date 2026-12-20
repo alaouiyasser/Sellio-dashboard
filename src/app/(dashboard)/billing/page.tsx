@@ -1,13 +1,15 @@
 'use client'
 // Facturation (modular billing, technical spec « Dashboard » → billing/page.tsx): the three wallets with
-// « Recharger », the plan (renew, switch), and every movement of the wallets. Every payment goes through the
+// « Recharger », the plan (renew, switch), the confirmatrice places (buy, renew), and every movement of the wallets. Every payment goes through the
 // cart (RechargeDialog): one transfer for all that is in it. With the legacy billing the
 // merchant is sent to the credits page, which stays until the cleanup PR.
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import PageHeader from '@/components/layout/PageHeader'
 import { useBilling } from '@/components/billing/useBilling'
-import RechargeDialog, { WALLET_NAME, type CartPlan } from '@/components/billing/RechargeDialog'
+import RechargeDialog, { WALLET_NAME, type CartPlan, type CartSeats } from '@/components/billing/RechargeDialog'
+import { teamApi, type TeamOverview } from '@/lib/confirm-api'
+import { casablancaToday, seatsToRenew } from '@/lib/confirm'
 import PlanPicker, { planPrice } from '@/components/billing/PlanPicker'
 import { billingApi } from '@/lib/billing-api'
 import { fmtDh, ledgerAmount, ledgerLabel, PLAN_NAME, WALLET_KINDS, type LedgerRow, type WalletKind } from '@/lib/billing'
@@ -19,7 +21,22 @@ const STATE_TEXT: Record<string, string> = { none: 'Aucune formule', setup: 'En 
 export default function BillingPage() {
   const { state, modular, prices, reload } = useBilling()
   // The cart, open with one wallet already in it, or the plan's months (undefined: closed).
-  const [recharge, setRecharge] = useState<{ kind: WalletKind | null; months: number } | undefined>(undefined)
+  const [recharge, setRecharge] = useState<{ kind: WalletKind | null; months: number; seats?: { newSeats: number; renewIds: string[] } } | undefined>(undefined)
+  // Confirmatrice places (null: not loaded, or the SQL has not run / places are free for this account).
+  const [team, setTeam] = useState<TeamOverview | null>(null)
+  // /billing?team=1 (Équipe « Acheter une place », the place reminders): once the places are known, the cart opens
+  // on them, with the places ended or ending soon ticked for renewal, else one new place. Once per visit.
+  const teamAsked = useRef(false)
+  const loadTeam = useCallback(async () => {
+    let t: TeamOverview | null = null
+    try { t = await teamApi.overview() } catch { t = null }
+    setTeam(t)
+    if (t?.pricing.billed && !teamAsked.current && new URLSearchParams(window.location.search).get('team') === '1') {
+      teamAsked.current = true
+      const renew = seatsToRenew(t.seats.paid, casablancaToday()).map((p) => p.id)
+      setRecharge({ kind: null, months: 0, seats: { newSeats: renew.length ? 0 : 1, renewIds: renew } })
+    }
+  }, [])
   const [kind, setKind] = useState<WalletKind | ''>('')
   const [rows, setRows] = useState<LedgerRow[]>([])
   const [cursor, setCursor] = useState<string | null>(null)
@@ -34,6 +51,7 @@ export default function BillingPage() {
     if (k && (WALLET_KINDS as readonly string[]).includes(k)) setRecharge({ kind: k as WalletKind, months: 0 })
     else if (q.get('pay') === 'plan') setRecharge({ kind: null, months: 1 })
   }, [])
+  useEffect(() => { if (modular) void loadTeam() }, [modular?.model]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const load = useCallback(async (more: boolean) => {
     setLoading(true)
@@ -73,6 +91,8 @@ export default function BillingPage() {
   const cartPlan: CartPlan | null = (plan === 'essentiel' || plan === 'site_flat') && sub.state !== 'setup' && !sub.paymentDeclared && subPrice > 0
     ? { plan, priceDh: subPrice } : null
   const card: React.CSSProperties = { background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 16, padding: 20, textAlign: 'start' }
+  const cartSeats: CartSeats | null = team?.pricing.billed ? { priceDh: team.pricing.seatPriceDh, seats: team.seats.paid } : null
+  const today = casablancaToday()
   const walletCards: { kind: WalletKind; main: string; second?: string; note?: string; show: boolean }[] = [
     { kind: 'ai_confirmation', main: tx('{0} confirmations', [w.aiConfirmationsLeft]), second: fmtDh(w.ai_confirmation, loc), show: true },
     { kind: 'actions', main: tx('{0} actions', [new Intl.NumberFormat(loc).format(w.actions)]), second: tx('{0} par action', [fmtDh(prices.actionPriceDh, loc)]), show: true },
@@ -127,6 +147,45 @@ export default function BillingPage() {
           </div>
         </section>
 
+        {cartSeats && team && (
+          <section style={card}>
+            <div style={{ display: 'flex', alignItems: 'baseline', gap: 10, flexWrap: 'wrap' }}>
+              <div style={{ fontWeight: 700, fontSize: 15, flex: 1 }}>{tx('Confirmatrices')}</div>
+              <Link href="/equipe" style={{ fontSize: 13, color: 'var(--brand)', fontWeight: 600 }}>{tx('Voir l’équipe')}</Link>
+            </div>
+            <div style={{ fontSize: 13, color: 'var(--text-muted)', marginTop: 4 }}>
+              {tx('{0} place(s) gratuite(s), puis {1} par place et par mois. Payées ici, avec vos autres options : jamais prises sur un solde.', [team.pricing.freeSeats, fmtDh(team.pricing.seatPriceDh, loc)])}
+            </div>
+            {team.seats.paid.length > 0 && (
+              <ul style={{ listStyle: 'none', margin: '12px 0 0', padding: 0, display: 'flex', flexDirection: 'column', gap: 6 }}>
+                {team.seats.paid.map((p) => {
+                  const soon = seatsToRenew([p], today).length > 0
+                  return (
+                    <li key={p.id} style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, padding: '8px 12px', borderRadius: 10, border: '1px solid var(--border)' }}>
+                      <span style={{ flex: 1 }}>{p.member ? tx('Place de {0}', [p.member.name]) : tx('Place libre')}</span>
+                      <span style={{ fontWeight: 600, color: !p.active ? 'var(--destructive)' : soon ? 'var(--warning)' : 'var(--text-muted)' }}>
+                        {p.active ? tx('jusqu’au {0}', [fmtDate(p.paid_until)]) : tx('terminée le {0}', [fmtDate(p.paid_until)])}
+                      </span>
+                    </li>
+                  )
+                })}
+              </ul>
+            )}
+            {team.seats.pending.map((t) => (
+              <div key={t.id} style={{ fontSize: 13, color: 'var(--warning)', marginTop: 10 }}>
+                {tx('Virement déclaré pour {0} place(s) ({1} mois, {2}) : en attente de validation par l’équipe Sellio.', [t.newSeats + t.renewSeats, t.months, fmtDh(t.amountDh, loc)])}
+              </div>
+            ))}
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 14 }}>
+              <button onClick={() => setRecharge({ kind: null, months: 0, seats: { newSeats: 1, renewIds: [] } })} style={{ height: 42, padding: '0 18px', borderRadius: 10, border: 0, background: 'var(--brand)', color: '#fff', fontWeight: 700, cursor: 'pointer' }}>{tx('Acheter des places')}</button>
+              {team.seats.paid.length > 0 && (
+                <button onClick={() => { const r = seatsToRenew(team.seats.paid, today).map((p) => p.id); setRecharge({ kind: null, months: 0, seats: { newSeats: 0, renewIds: r.length ? r : team.seats.paid.map((p) => p.id) } }) }}
+                  style={{ height: 42, padding: '0 18px', borderRadius: 10, border: '1px solid var(--border)', background: 'transparent', color: 'var(--text)', fontWeight: 700, cursor: 'pointer' }}>{tx('Renouveler des places')}</button>
+              )}
+            </div>
+          </section>
+        )}
+
         <section style={{ ...card, padding: 0, overflow: 'hidden' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '14px 20px', borderBottom: '1px solid var(--border)', flexWrap: 'wrap' }}>
             <div style={{ fontWeight: 700, fontSize: 14, flex: 1 }}>{tx('Mouvements')}</div>
@@ -171,7 +230,8 @@ export default function BillingPage() {
       </div>
       {recharge !== undefined && (
         <RechargeDialog prices={prices} initialKind={recharge.kind} plan={cartPlan} initialMonths={recharge.months}
-          kinds={walletCards.filter((c) => c.show).map((c) => c.kind)} onClose={() => setRecharge(undefined)} onSent={reload} />
+          seats={cartSeats} initialSeats={recharge.seats ?? null}
+          kinds={walletCards.filter((c) => c.show).map((c) => c.kind)} onClose={() => setRecharge(undefined)} onSent={() => { reload(); void loadTeam() }} />
       )}
     </div>
   )

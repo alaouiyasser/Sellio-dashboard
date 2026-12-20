@@ -46,14 +46,17 @@ export const confirmApi = {
 export type MemberStatus = 'invited' | 'active' | 'suspended' | 'disabled'
 export interface Member {
   id: string; user_id: string | null; display_name: string; phone: string; status: MemberStatus; can_ship: boolean
-  seat_free: boolean; paid_until: string | null; invite_expires_at: string | null; last_seen_at: string | null
+  seat_free: boolean; seat_id?: string | null; paid_until: string | null; invite_expires_at: string | null; last_seen_at: string | null
   activated_at: string | null; disabled_at: string | null; created_at: string
 }
+/** A paid place (bought in Facturation): its last paid day (inclusive) and who holds it. */
+export interface PaidSeat { id: string; paid_until: string; active: boolean; member: { id: string; name: string } | null }
+/** A transfer declared with places in it, not checked yet by Sellio. */
+export interface PendingSeats { id: string; newSeats: number; renewSeats: number; months: number; amountDh: number; requestedAt: string }
 export interface TeamOverview {
   members: Member[]
-  pricing: { freeSeats: number; seatPriceDh: number; seatActions: number; billed: boolean }
-  seats: { freeUsed: number; freeLeft: number; nextIsFree: boolean }
-  actionsBalance: number | null
+  pricing: { freeSeats: number; seatPriceDh: number; billed: boolean }
+  seats: { freeUsed: number; freeLeft: number | null; paid: PaidSeat[]; openPaid: number; canAdd: boolean; pending: PendingSeats[] }
 }
 export interface PersonStats { calls: number; confirmed: number; canceled: number; unreachable: number; postponed: number; confirmRate: number | null; delivered: number; returned: number; deliveryRate: number | null }
 
@@ -64,7 +67,7 @@ export const teamApi = {
   reinvite: (id: string) => post<{ member: Member; token: string }>(`/team/members/${id}/invite`),
   resetPassword: (id: string) => post<{ member: Member; token: string }>(`/team/members/${id}/password`),
   reactivate: (id: string) => post<Member>(`/team/members/${id}/reactivate`),
-  remove: (id: string) => call<{ refunded: boolean }>(`/team/members/${id}`, { method: 'DELETE' }),
+  remove: (id: string) => call<{ seatKept: boolean }>(`/team/members/${id}`, { method: 'DELETE' }),
   stats: (from: string, to: string) => call<Record<string, PersonStats>>(`/team/stats?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`),
 }
 

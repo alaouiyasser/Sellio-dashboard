@@ -56,7 +56,15 @@ export default function MerchantTeam({ tenantId }: { tenantId: string }) {
         </label>
         <button type="submit" disabled={busy} style={btn('ghost')}>{busy ? <Loader2 size={14} className="animate-spin" /> : <Save size={14} />} Enregistrer</button>
       </form>
-      <p style={{ fontSize: 12, color: 'var(--text-muted)', margin: '8px 0 0' }}>Vide = le réglage global. Le nouveau prix vaut pour les places ajoutées ou renouvelées ensuite.</p>
+      <p style={{ fontSize: 12, color: 'var(--text-muted)', margin: '8px 0 0' }}>Vide = le réglage global. Le nouveau prix vaut pour les places achetées ou renouvelées ensuite dans Facturation (jamais prises sur un solde).</p>
+      {(t.seats?.length ?? 0) > 0 && (
+        <div style={{ fontSize: 13, marginTop: 10 }}>
+          <b>Places payées : {t.seats!.length}</b>
+          <ul style={{ listStyle: 'none', padding: 0, margin: '6px 0 0', display: 'flex', flexDirection: 'column', gap: 4 }}>
+            {t.seats!.map((p) => <li key={p.id} style={{ color: 'var(--text-muted)' }}>{p.holder ?? 'Libre'} · jusqu’au {dateFr(p.paidUntil)}</li>)}
+          </ul>
+        </div>
+      )}
       {live.length > 0 && (
         <ul style={{ listStyle: 'none', padding: 0, margin: '12px 0 0', display: 'flex', flexDirection: 'column', gap: 6 }}>
           {live.map((m) => (
