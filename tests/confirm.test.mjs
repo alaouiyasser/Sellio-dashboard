@@ -204,3 +204,8 @@ test('Équipe has two branches: the team overview links each user to her own pag
   assert.match(person, /teamApi\.person\(key/)
   assert.match(read('../src/components/team/EquipeTabs.tsx'), /\/equipe\/performance/)
 })
+
+test('a user saved before the roles SQL (« confirmatrice ») shows as Confirmation', () => {
+  assert.equal(C.roleKey('confirmatrice'), 'confirmation')
+  assert.equal(C.roleKey('suivi'), 'suivi')
+})

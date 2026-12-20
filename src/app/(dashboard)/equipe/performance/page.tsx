@@ -12,7 +12,7 @@ import Badge from '@/components/confirm/Badge'
 import { PeriodSwitch, Section, Tile } from '@/components/team/PerfBits'
 import { tx } from '@/lib/i18n'
 import { teamApi, ApiError, type TeamPerformance, type PerfMetrics } from '@/lib/confirm-api'
-import { ROLE_LABEL, fmtDuration, fmtMinutes, pct, perfRange, type PerfPeriod } from '@/lib/confirm'
+import { ROLE_LABEL, fmtDuration, fmtMinutes, pct, perfRange, roleKey, type PerfPeriod } from '@/lib/confirm'
 
 /** The one line under a user's name: what her role is judged on. */
 function summary(m: PerfMetrics): string {
@@ -81,7 +81,7 @@ export default function TeamPerformancePage() {
                       <li key={u.key}>
                         <Link href={`/equipe/performance/${u.key}`} className="flex items-center gap-3 p-4 hover:bg-muted/50">
                           <div className="min-w-0 flex-1">
-                            <p className="flex flex-wrap items-center gap-2 font-semibold">{u.name}<Badge tone="brand">{tx(ROLE_LABEL[u.role] ?? u.role)}</Badge>
+                            <p className="flex flex-wrap items-center gap-2 font-semibold">{u.name}<Badge tone="brand">{tx(u.role === 'owner' ? ROLE_LABEL.owner : ROLE_LABEL[roleKey(u.role)])}</Badge>
                               {u.status === 'suspended' && <Badge tone="warning">{tx('Suspendue')}</Badge>}</p>
                             <p className="mt-0.5 truncate text-sm text-muted-foreground">{summary(u.metrics)}</p>
                           </div>

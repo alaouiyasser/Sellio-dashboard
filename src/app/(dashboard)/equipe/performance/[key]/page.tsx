@@ -12,7 +12,7 @@ import Badge from '@/components/confirm/Badge'
 import { PeriodSwitch, Section, Tile } from '@/components/team/PerfBits'
 import { tx, intlLocale } from '@/lib/i18n'
 import { teamApi, ApiError, type PersonPerformance } from '@/lib/confirm-api'
-import { ROLE_LABEL, PERMISSION_LABEL, fmtDuration, fmtMinutes, pct, perfRange, type PerfPeriod } from '@/lib/confirm'
+import { ROLE_LABEL, PERMISSION_LABEL, fmtDuration, fmtMinutes, pct, perfRange, roleKey, type PerfPeriod } from '@/lib/confirm'
 
 const OUTCOME_LABEL: Record<string, { label: string; tone: 'success' | 'danger' | 'warning' | 'muted' }> = {
   confirmed: { label: 'Confirmée', tone: 'success' },
@@ -60,7 +60,7 @@ export default function PersonPerformancePage() {
           <>
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
-                <p className="flex flex-wrap items-center gap-2 text-xl font-bold">{who.name}<Badge tone="brand">{tx(ROLE_LABEL[who.role] ?? who.role)}</Badge>
+                <p className="flex flex-wrap items-center gap-2 text-xl font-bold">{who.name}<Badge tone="brand">{tx(who.role === 'owner' ? ROLE_LABEL.owner : ROLE_LABEL[roleKey(who.role)])}</Badge>
                   {who.status === 'suspended' && <Badge tone="warning">{tx('Suspendue')}</Badge>}
                   {who.status === 'disabled' && <Badge tone="muted">{tx('Retirée')}</Badge>}</p>
                 {who.role !== 'owner' && (

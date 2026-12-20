@@ -13,7 +13,7 @@ import Badge from '@/components/confirm/Badge'
 import { tx } from '@/lib/i18n'
 import { teamApi, inviteLink, ApiError, type Member, type TeamOverview, type MemberInput } from '@/lib/confirm-api'
 import {
-  BUY_SEAT_HREF, MEMBER_STATUS, PERMISSION_KEYS, PERMISSION_LABEL, ROLE_DEFAULTS, ROLE_KEYS, ROLE_LABEL, inviteText, seatSummary, sortPerms,
+  BUY_SEAT_HREF, MEMBER_STATUS, PERMISSION_KEYS, PERMISSION_LABEL, ROLE_DEFAULTS, ROLE_KEYS, ROLE_LABEL, inviteText, roleKey, seatSummary, sortPerms,
   visibleMembers, waHref, type PermissionKey, type RoleKey,
 } from '@/lib/confirm'
 import EquipeTabs from '@/components/team/EquipeTabs'
@@ -130,7 +130,7 @@ function MemberRow({ m, onChanged, onInvite, onEdit }: { m: Member; onChanged: (
         <p className="mt-0.5 text-sm text-muted-foreground" dir="ltr">{m.phone}</p>
         {m.last_seen_at && <p className="text-xs text-muted-foreground">{tx('Vue le {0}', [new Date(m.last_seen_at).toLocaleString(undefined, { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })])}</p>}
         <p className="mt-2 flex flex-wrap items-center gap-1.5 text-sm">
-          <Badge tone="brand">{tx(ROLE_LABEL[m.role ?? 'confirmation'])}</Badge>
+          <Badge tone="brand">{tx(ROLE_LABEL[roleKey(m.role)])}</Badge>
           {m.order_share != null && m.order_share > 0 && <Badge tone="muted">{tx('{0} % des commandes', [m.order_share])}</Badge>}
         </p>
         <p className="mt-1 text-xs text-muted-foreground">{permsOf(m).map((p) => tx(PERMISSION_LABEL[p])).join(' · ')}</p>
@@ -248,7 +248,7 @@ function Modal({ title, onClose, children }: { title: string; onClose: () => voi
 
 type Access = { role: RoleKey; perms: PermissionKey[]; share: string }
 const permsOf = (m: Member): PermissionKey[] => (m.permissions?.length ? sortPerms(m.permissions) : m.can_ship ? ['confirm', 'edit_order', 'ship'] : ['confirm', 'edit_order'])
-const accessOf = (m: Member): Access => ({ role: m.role ?? 'confirmation', perms: permsOf(m), share: m.order_share != null ? String(m.order_share) : '' })
+const accessOf = (m: Member): Access => ({ role: roleKey(m.role), perms: permsOf(m), share: m.order_share != null ? String(m.order_share) : '' })
 function accessBody(a: Access): MemberInput {
   const share = a.perms.includes('confirm') && a.share.trim() !== '' ? Number(a.share) : null
   return { role: a.role, permissions: sortPerms(a.perms), share: share != null && Number.isFinite(share) ? Math.round(share) : null }

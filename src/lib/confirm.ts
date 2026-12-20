@@ -192,6 +192,8 @@ export const PERMISSION_LABEL: Record<PermissionKey, string> = {
 export const ROLE_DEFAULTS: Record<RoleKey, PermissionKey[]> = {
   confirmation: ['confirm', 'edit_order'], emballage: ['pack', 'returns'], suivi: ['follow'], retours: ['returns'],
 }
+/** A stored role as the dashboard shows it: the old « confirmatrice » (before the roles SQL) or anything unknown → confirmation. */
+export const roleKey = (r: unknown): RoleKey => ((ROLE_KEYS as readonly unknown[]).includes(r) ? (r as RoleKey) : 'confirmation')
 /** The tabs a user's permissions open, in the app's order (the merchant: all). */
 export function tabsFor(perms: readonly PermissionKey[]): AppTab[] {
   const t: AppTab[] = []
