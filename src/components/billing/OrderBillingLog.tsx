@@ -8,24 +8,36 @@ import { createClient } from '@/lib/supabase'
 import { ledgerAmount, ledgerLabel, type WalletKind } from '@/lib/billing'
 import { tx, intlLocale } from '@/lib/i18n'
 import { fmtDateTime } from '@/lib/tz'
+import { teamApi } from '@/lib/confirm-api'
 
-type Call = { id: number; outcome: 'confirmed' | 'canceled' | 'unreachable' | 'postponed'; recall_at: string | null; note: string | null; created_at: string }
+type Call = { id: number; outcome: 'confirmed' | 'canceled' | 'unreachable' | 'postponed'; recall_at: string | null; note: string | null; created_at: string; member_id?: string | null }
 type Fee = { id: number; kind: WalletKind; amount: number | string; reason: string; created_at: string }
 const OUTCOME: Record<Call['outcome'], string> = { confirmed: 'Confirmée', canceled: 'Annulée', unreachable: 'Injoignable', postponed: 'Reportée' }
 
 export default function OrderBillingLog({ orderId, refreshKey }: { orderId: string; refreshKey?: unknown }) {
   const [calls, setCalls] = useState<Call[]>([])
   const [fees, setFees] = useState<Fee[]>([])
+  const [names, setNames] = useState<Map<string, string>>(() => new Map())
   useEffect(() => {
     const db = createClient()
     let alive = true
+    // member_id (who called: a confirmatrice of « Équipe ») exists once docs/sql/2026-12-20-team-confirm.sql ran.
+    const callsOf = async () => {
+      const withMember = await db.from('order_calls').select('id, outcome, recall_at, note, created_at, member_id').eq('order_id', orderId).order('created_at', { ascending: false }).limit(50)
+      if (!withMember.error) return withMember
+      return db.from('order_calls').select('id, outcome, recall_at, note, created_at').eq('order_id', orderId).order('created_at', { ascending: false }).limit(50)
+    }
     Promise.all([
-      db.from('order_calls').select('id, outcome, recall_at, note, created_at').eq('order_id', orderId).order('created_at', { ascending: false }).limit(50),
+      callsOf(),
       db.from('wallet_ledger').select('id, kind, amount, reason, created_at').eq('order_id', orderId).order('id', { ascending: true }).limit(50),
     ]).then(([c, f]) => {
       if (!alive) return
-      setCalls((c.data as Call[] | null) ?? [])
+      const list = (c.data as Call[] | null) ?? []
+      setCalls(list)
       setFees((f.data as Fee[] | null) ?? [])
+      if (list.some((x) => x.member_id)) {
+        teamApi.overview().then((t) => { if (alive) setNames(new Map(t.members.map((m) => [m.id, m.display_name]))) }).catch(() => {})
+      }
     }).catch(() => {})
     return () => { alive = false }
   }, [orderId, refreshKey])
@@ -41,7 +53,7 @@ export default function OrderBillingLog({ orderId, refreshKey }: { orderId: stri
           <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontWeight: 700, fontSize: 14, marginBottom: 6 }}><Phone size={15} /> {tx('Appels')}</div>
           {calls.map((c) => (
             <div key={c.id} style={row}>
-              <span>{tx(OUTCOME[c.outcome])}{c.recall_at ? ` · ${tx('rappel {0}', [fmtDateTime(c.recall_at)])}` : ''}{c.note ? <span style={{ color: 'var(--text-muted)' }}> · {c.note}</span> : null}</span>
+              <span>{tx(OUTCOME[c.outcome])}{c.member_id ? ` ${tx('par {0}', [names.get(c.member_id) ?? tx('une confirmatrice')])}` : ''}{c.recall_at ? ` · ${tx('rappel {0}', [fmtDateTime(c.recall_at)])}` : ''}{c.note ? <span style={{ color: 'var(--text-muted)' }}> · {c.note}</span> : null}</span>
               <span style={{ color: 'var(--text-muted)', whiteSpace: 'nowrap' }}>{fmtDateTime(c.created_at)}</span>
             </div>
           ))}

@@ -2,7 +2,10 @@ import { createServerClient } from '@supabase/ssr'
 import { NextResponse, type NextRequest } from 'next/server'
 import { STORE_HOST_HEADER, storeSlugFromHost } from '@/lib/storefront-host'
 
-const PUBLIC_PREFIXES = ['/login', '/demarrer', '/auth', '/storefront']
+const PUBLIC_PREFIXES = ['/login', '/demarrer', '/auth', '/storefront', '/confirm/login', '/confirm/invite']
+
+/** The phone confirmation app « Sellio Confirm » (/confirm): its own login page, and the only place a confirmatrice goes. */
+const isConfirmApp = (path: string) => path === '/confirm' || path.startsWith('/confirm/')
 
 // The merchant must only ever see app.sellioagency.com. The old production address redirects there
 // (same path and query). Only that exact host: preview deployments (…-git-….vercel.app) stay reachable.
@@ -61,7 +64,16 @@ export async function proxy(request: NextRequest) {
   const isPublic = PUBLIC_PREFIXES.some((p) => path.startsWith(p))
 
   if (!user && !isPublic) {
-    return NextResponse.redirect(new URL('/login', request.url))
+    return NextResponse.redirect(new URL(isConfirmApp(path) ? '/confirm/login' : '/login', request.url))
+  }
+
+  // A confirmatrice's login (app_metadata set by the API, not editable by her) only ever sees the confirmation app.
+  const isMember = (user?.app_metadata as { sellio_member?: unknown } | undefined)?.sellio_member === true
+  if (user && isMember && (!isConfirmApp(path) || path.startsWith('/confirm/login'))) {
+    return NextResponse.redirect(new URL('/confirm', request.url))
+  }
+  if (user && !isMember && path.startsWith('/confirm/login')) {
+    return NextResponse.redirect(new URL('/confirm', request.url))
   }
 
   if (user && path === '/login') {
@@ -73,5 +85,5 @@ export async function proxy(request: NextRequest) {
 
 export const config = {
   // storefront-api: the store pages' POST /s/<slug>/orders (next.config.ts rewrite), on every host.
-  matcher: ['/((?!api|webhook|storefront-api|_next/static|_next/image|favicon.ico|manifest.webmanifest|sw.js|offline.html|icons/|apple-icon|icon.svg).*)'],
+  matcher: ['/((?!api|webhook|storefront-api|_next/static|_next/image|favicon.ico|manifest.webmanifest|sw.js|confirm-manifest.webmanifest|confirm-sw.js|offline.html|icons/|apple-icon|icon.svg).*)'],
 }

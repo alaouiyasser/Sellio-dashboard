@@ -10,7 +10,7 @@ export const ASSISTANT_PAGES = [
   'store', 'ma-boutique', 'offers', 'coupons', 'avis',
   'analytics', 'profit', 'cash', 'forecast', 'ai-coach',
   'integrations', 'livraison', 'blacklist', 'credits', 'settings', 'billing',
-  'clients', 'agent-ia', 'pixels',
+  'clients', 'agent-ia', 'pixels', 'equipe',
 ] as const
 export type AssistantPage = (typeof ASSISTANT_PAGES)[number]
 
@@ -50,6 +50,7 @@ export const SUGGESTIONS: Record<AssistantPage, readonly [string, string, string
   clients: ['Qui sont mes meilleurs clients ?', 'Que veut dire « à risque » ?', 'Comment bloquer un client ?'],
   'agent-ia': ['Comment l’IA confirme mes commandes ?', 'Comment lire le taux de confirmation ?', 'Comment confirmer moi-même certaines commandes ?'],
   pixels: ['Comment ajouter mon pixel Meta ?', 'Comment ajouter mon pixel TikTok ?', 'Quand le pixel envoie un achat ?'],
+  equipe: ['Comment ajouter une confirmatrice ?', 'Combien coûte une confirmatrice ?', 'Comment installer Sellio Confirm sur le téléphone ?'],
 }
 export const DEFAULT_SUGGESTIONS = SUGGESTIONS.dashboard
 

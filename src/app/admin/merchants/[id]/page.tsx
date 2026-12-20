@@ -9,6 +9,7 @@ import { adminApi, type MerchantDetail } from '@/lib/admin-api'
 import { ownerStoreUrl } from '@/lib/store-api'
 import { modularEnabled } from '@/lib/admin-billing-api'
 import MerchantBilling from '@/components/admin/billing/MerchantBilling'
+import MerchantTeam from '@/components/admin/billing/MerchantTeam'
 import {
   Card, Kpi, Bar, Badge, PeriodPicker, PageHead, Skeleton, ErrorBox, mad, int, pct, dateFr, ago, th, td, inputStyle, btn,
   FLAG_META, PURPOSE_LABEL, ORDER_STATUS,
@@ -97,6 +98,7 @@ export default function AdminMerchantPage() {
           </div>
 
           {modular === true && <MerchantBilling tenantId={m.id} />}
+          <MerchantTeam tenantId={m.id} />
 
           {(d.profile || d.journey) && (
             <div className="admin-grid-2">

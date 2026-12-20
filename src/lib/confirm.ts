@@ -1,0 +1,153 @@
+// « Sellio Confirm », the phone confirmation app (/confirm): pure helpers (tested in tests/confirm.test.mjs).
+// The API side is apps/api/src/modules/team (routes /api/confirm/* and /api/team/*).
+
+export type Outcome = 'confirm' | 'cancel' | 'unreachable' | 'postpone'
+
+export interface QueueCard {
+  id: string; ref: string | null; status: string; createdAt: string; recallAt: string | null; attempts: number
+  name: string; phone: string; city: string; products: string; total: number; currency: string
+  busyBy: string | null; mine: boolean
+}
+export interface DoneCard {
+  id: string; ref: string | null; outcome: 'confirmed' | 'canceled' | 'unreachable' | 'postponed'; at: string; status: string
+  name: string; phone: string; city: string; total: number; shipped: boolean; carrier: string | null
+}
+export interface DayStats { calls: number; confirmed: number; canceled: number; unreachable: number; postponed: number; confirmRate: number | null }
+export interface QueueData {
+  me: { name: string; isOwner: boolean; canShip: boolean; shop: string }
+  todo: QueueCard[]; recall: QueueCard[]; today: DayStats; done: DoneCard[]
+}
+export interface CustomerSummary {
+  previousOrders: number; delivered: number; returned: number; cancelled: number; deliveryRate: number | null; blocked: boolean
+  last: { at: string; status: string; total: number; products: string }[]
+}
+export interface OrderDetail extends QueueCard {
+  address: string; cityRaw: string
+  items: { name: string; quantity: number; price: number; variant: string | null }[]
+  shippingFee: number | null; source: string | null; decidable: boolean; shipped: boolean; carrier: string | null
+  calls: { outcome: string; note: string | null; recallAt: string | null; at: string; by: string }[]
+  customer: CustomerSummary | null
+}
+
+/** Seconds during which a decision can still be taken back before it is sent. */
+export const UNDO_MS = 5000
+/** The lock lasts 10 minutes on the API; renewed every 4 minutes while the call screen is open. */
+export const CLAIM_RENEW_MS = 4 * 60_000
+/** The queue is read again every 20 seconds while the app is open (and when it comes back to the front). */
+export const REFRESH_MS = 20_000
+
+/** tel: link with only digits and +. */
+export const telHref = (phone: string) => `tel:${String(phone ?? '').replace(/[^\d+]/g, '')}`
+
+/** Moroccan number for wa.me: 06… / 07… / +212… / 00212… → 2126…; anything else: its digits. Null when too short. */
+export function waNumber(phone: string): string | null {
+  let d = String(phone ?? '').replace(/\D/g, '')
+  if (d.startsWith('00')) d = d.slice(2)
+  if (/^0[5-7]\d{8}$/.test(d)) d = `212${d.slice(1)}`
+  return d.length >= 9 ? d : null
+}
+
+/** The greeting the confirmatrice sends on WhatsApp before calling (Darija, Latin letters, editable in WhatsApp). */
+export function waText(name: string, shop: string, products: string): string {
+  const who = name ? ` ${name.split(' ')[0]}` : ''
+  const from = shop ? ` mn ${shop}` : ''
+  const what = products ? ` 3la ${products}` : ''
+  return `Salam${who}, m3ak l'équipe${from}. Bghina nconfirmiw m3ak la commande dyalk${what}. Wach n9dro n3aytou lik daba?`
+}
+
+export function waHref(phone: string, text: string): string | null {
+  const n = waNumber(phone)
+  return n ? `https://wa.me/${n}?text=${encodeURIComponent(text)}` : null
+}
+
+/** Recall presets, from `now` (device time): in 1 h, in 3 h, this evening 19:00 (tomorrow when past 18:00), tomorrow 10:00. */
+export function recallPresets(now = new Date()): { key: 'h1' | 'h3' | 'evening' | 'tomorrow'; at: Date }[] {
+  const plus = (min: number) => new Date(now.getTime() + min * 60_000)
+  const at = (dayOffset: number, h: number) => { const d = new Date(now); d.setDate(d.getDate() + dayOffset); d.setHours(h, 0, 0, 0); return d }
+  const evening = now.getHours() >= 18 ? at(1, 19) : at(0, 19)
+  return [
+    { key: 'h1', at: plus(60) },
+    { key: 'h3', at: plus(180) },
+    { key: 'evening', at: evening },
+    { key: 'tomorrow', at: at(1, 10) },
+  ]
+}
+
+/** « Annuler » reasons (one tap); the French label is saved as the call's note. */
+export const CANCEL_REASONS = [
+  'Ne veut plus la commande',
+  'Prix trop cher',
+  'Commande en double',
+  'Commande par erreur',
+  'Faux numéro',
+  'Ville non livrée',
+] as const
+
+/** « 5 min », « 2 h », « 3 j » since a date (positive) — short, for the cards. */
+export function since(iso: string | null | undefined, now = Date.now()): string {
+  const t = iso ? Date.parse(iso) : NaN
+  if (!Number.isFinite(t)) return ''
+  const min = Math.max(0, Math.round((now - t) / 60_000))
+  if (min < 1) return '1 min'
+  if (min < 60) return `${min} min`
+  const h = Math.floor(min / 60)
+  if (h < 24) return `${h} h`
+  return `${Math.floor(h / 24)} j`
+}
+
+/** Customer badge tone: blocked or 2+ returns = danger; delivered before = good; first order = new. */
+export function customerTone(c: CustomerSummary | null): 'danger' | 'warning' | 'good' | 'new' {
+  if (!c || c.previousOrders === 0) return 'new'
+  if (c.blocked || c.returned >= 2) return 'danger'
+  if (c.returned > 0 && (c.deliveryRate ?? 100) < 50) return 'warning'
+  return c.delivered > 0 ? 'good' : 'warning'
+}
+
+/** The body of a decision for POST /api/confirm/orders/:id/decide. */
+export function decisionBody(action: Outcome, opts: { recallAt?: Date | null; note?: string | null } = {}) {
+  return {
+    action,
+    recallAt: opts.recallAt ? opts.recallAt.toISOString() : null,
+    note: opts.note ? String(opts.note).slice(0, 500) : null,
+  }
+}
+
+/** The next card after deciding one: the following one in the list, else the previous, else none. */
+export function nextAfter(list: { id: string }[], id: string): string | null {
+  const i = list.findIndex((c) => c.id === id)
+  if (i < 0) return list[0]?.id ?? null
+  return list[i + 1]?.id ?? list[i - 1]?.id ?? null
+}
+
+/** Money as « 349 DH » / « 99,50 DH ». */
+export function money(n: number, currency = 'MAD'): string {
+  const cur = !currency || currency === 'MAD' ? 'DH' : currency
+  const s = Number.isInteger(n) ? String(n) : n.toFixed(2).replace('.', ',')
+  return `${s} ${cur}`
+}
+
+// ─── Merchant « Équipe » page ─────────────────────────────────────────────────────────────────────────────────
+
+export const MEMBER_STATUS: Record<string, { label: string; tone: 'success' | 'brand' | 'warning' | 'muted' }> = {
+  active: { label: 'Active', tone: 'success' },
+  invited: { label: 'Invitation envoyée', tone: 'brand' },
+  suspended: { label: 'Suspendue', tone: 'warning' },
+  disabled: { label: 'Supprimée', tone: 'muted' },
+}
+
+/** The WhatsApp message the merchant sends with the invite link (Darija, Latin letters). */
+export function inviteText(name: string, shop: string, link: string): string {
+  const first = name.split(' ')[0] || name
+  return `Salam ${first}, hada lien dyal l'app Sellio Confirm${shop ? ` dyal ${shop}` : ''} bach tconfirmi les commandes mn tlifoun:\n${link}\nHlih, khtari mot de passe, w mn b3d dkhli b numéro dyalk. Lien kaykhdem 7 iyam, mrra wa7da.`
+}
+
+/** « 1 gratuite, puis 99 DH / mois » for the pricing line (the numbers come from the API). */
+export function seatSummary(p: { freeSeats: number; seatPriceDh: number; billed: boolean }): { free: number; price: number | null } {
+  return { free: p.freeSeats, price: p.billed && p.seatPriceDh > 0 ? p.seatPriceDh : null }
+}
+
+/** Members shown on the page: every one but the removed ones, active first, then invited, then suspended. */
+export function visibleMembers<T extends { status: string; created_at: string }>(list: T[]): T[] {
+  const rank: Record<string, number> = { active: 0, invited: 1, suspended: 2 }
+  return list.filter((m) => m.status !== 'disabled').sort((a, b) => (rank[a.status] ?? 3) - (rank[b.status] ?? 3) || a.created_at.localeCompare(b.created_at))
+}

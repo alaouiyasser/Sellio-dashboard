@@ -72,6 +72,8 @@ export async function disablePush(): Promise<void> {
 /** Language changed: the next pushes on this device follow it. Never throws. */
 export async function syncPushLang(lang: string): Promise<void> {
   try {
+    // The confirmation app (/confirm) has its own worker and subscription (lib/confirm-push.ts): never mix them.
+    if (location.pathname === '/confirm' || location.pathname.startsWith('/confirm/')) return
     if (!flag.get() || !supported() || Notification.permission !== 'granted') return
     const sub = await currentSubscription()
     if (sub) await api('/notifications/push/subscribe', { subscription: sub.toJSON(), lang })

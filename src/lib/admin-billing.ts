@@ -149,7 +149,7 @@ export function offerSummary(o: Pick<WelcomeOffer, 'actions' | 'ai_confirmation_
 type Field = { name: string; label: string }
 export interface SettingMeta {
   key: string; label: string; help: string
-  type: 'bool' | 'dh' | 'rate' | 'int' | 'floor' | 'object'
+  type: 'bool' | 'dh' | 'dh0' | 'rate' | 'int' | 'floor' | 'object'
   fields?: Field[]
 }
 /** Every key billing_setting_set accepts, in the order of the page. */
@@ -169,6 +169,8 @@ export const SETTINGS: SettingMeta[] = [
     fields: [{ name: 'actions', label: 'Actions' }, { name: 'ai_confirmation_count', label: 'Confirmations IA' }, { name: 'site_commission_dh', label: 'Commission (DH)' }] },
   { key: 'ai_max_replies', label: 'Réponses IA max par commande', type: 'int', help: 'Nombre de réponses de l’IA dans une conversation de confirmation.' },
   { key: 'ai_max_reminders', label: 'Relances IA max par commande', type: 'int', help: 'Relances envoyées si le client ne répond pas.' },
+  { key: 'team_free_seats', label: 'Confirmatrices gratuites par marchand', type: 'int', help: 'Nombre de confirmatrices sans frais (Sellio Confirm). Change aussi le site et le dashboard. Un marchand peut avoir son propre réglage (page du marchand).' },
+  { key: 'team_seat_price_dh', label: 'Prix d’une confirmatrice en plus (DH / mois)', type: 'dh0', help: 'Pris chaque mois sur le solde actions du marchand. 0 = gratuit. Change aussi le site et le dashboard.' },
   { key: 'modular_enabled', label: 'Facturation modulaire active', type: 'bool', help: 'Bascule de toute la facturation. Retapez « modular_enabled » pour confirmer.' },
 ]
 export const settingMeta = (key: string) => SETTINGS.find((s) => s.key === key) ?? null
@@ -205,7 +207,9 @@ export function settingFromForm(meta: SettingMeta, form: Record<string, string>)
     return { value: Math.round(x * 10_000) / 1_000_000 }
   }
   if (meta.type === 'dh') return x > 0 && twoDecimals(x) ? { value: x } : { error: 'Montant positif, deux décimales au plus.' }
+  if (meta.type === 'dh0') return x >= 0 && x <= 10000 && twoDecimals(x) ? { value: x } : { error: 'Montant entre 0 et 10 000, deux décimales au plus.' }
   if (meta.type === 'floor') return x >= -100 && x <= 0 && twoDecimals(x) ? { value: x } : { error: 'Entre −100 et 0.' }
+  if (meta.key === 'team_free_seats' && x > 50) return { error: '50 au plus.' }
   return Number.isInteger(x) && x >= 0 ? { value: x } : { error: 'Nombre entier positif ou 0.' }
 }
 

@@ -13,7 +13,7 @@ const at = (s) => { const i = menu.indexOf(s); assert.ok(i >= 0, s); return i }
 test('groups and pages in the founder’s order', () => {
   const order = [
     "href: '/dashboard'",
-    "title: tx('Ventes')", "href: '/orders'", "href: '/logs'", "href: '/returns'",
+    "title: tx('Ventes')", "href: '/orders'", "href: '/logs'", "href: '/returns'", "href: '/equipe'",
     "title: tx('Clients')", "href: '/clients'", "href: '/avis'", "href: '/blacklist'",
     "title: tx('Agent IA')", "href: '/agent-ia'",
     "title: essentiel ? tx('Mon site') : tx('Boutique')", "href: '/ma-boutique'", "href: '/store'", "href: '/stock'", "href: '/offers'", "href: '/coupons'",
@@ -30,8 +30,8 @@ test('groups and pages in the founder’s order', () => {
 
 test('every page appears once and exists', () => {
   const hrefs = [...menu.matchAll(/href: '([^']+)'/g)].map((m) => m[1])
-  assert.equal(hrefs.length, 24) // « Crédits » (legacy billing) or « Facturation » (modular), one shown; /ma-boutique (Essentiel) or /store
-  assert.equal(new Set(hrefs).size, 24)
+  assert.equal(hrefs.length, 25) // « Crédits » (legacy billing) or « Facturation » (modular), one shown; /ma-boutique (Essentiel) or /store
+  assert.equal(new Set(hrefs).size, 25)
   assert.match(shell, /modular \|\| frozenWallets \? \{ href: '\/billing', icon: Wallet, label: tx\('Facturation'\) \} : \{ href: '\/credits'/)
   for (const h of hrefs) assert.ok(existsSync(new URL(`../src/app/(dashboard)${h}/page.tsx`, import.meta.url)), h)
 })
@@ -39,6 +39,6 @@ test('every page appears once and exists', () => {
 test('group and page names exist in en, ar and es', () => {
   for (const lang of ['en', 'ar', 'es']) {
     const d = JSON.parse(read(`../messages/ui/${lang}.json`))
-    for (const k of ['Ventes', 'Clients', 'Agent IA', 'Boutique', 'Mon site', 'Argent', 'Analyse', 'Connexions', 'Analyse clients', 'Sites', 'Pixels']) assert.ok(d[k], `${lang}: ${k}`)
+    for (const k of ['Ventes', 'Clients', 'Agent IA', 'Boutique', 'Mon site', 'Argent', 'Analyse', 'Connexions', 'Analyse clients', 'Sites', 'Pixels', 'Équipe']) assert.ok(d[k], `${lang}: ${k}`)
   }
 })

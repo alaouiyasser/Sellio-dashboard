@@ -11,7 +11,7 @@ import { usePathname, useRouter } from 'next/navigation'
 import {
   LayoutGrid, Package, Boxes, Undo2, MessageSquare, BarChart3, Coins, Banknote, Tag, TicketPercent, Store, Star, Bot,
   Truck, UserX, ShoppingBag, Wallet, Settings, Search, Menu, X, LogOut, ShieldCheck, ChevronDown,
-  TrendingUp, Users, Sparkles, Radar, type LucideIcon } from 'lucide-react'
+  TrendingUp, Users, Sparkles, Radar, Headset, type LucideIcon } from 'lucide-react'
 import { API_BASE } from '@/lib/auth-client'
 import { adminApi } from '@/lib/admin-api'
 import { gateApi, GATE_OK_KEY } from '@/lib/onboarding-gate-api'
@@ -82,6 +82,8 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
       { href: '/orders', icon: Package, label: t('nav.orders'), badge: 'orders' },
       { href: '/logs', icon: MessageSquare, label: t('nav.messages') },
       { href: '/returns', icon: Undo2, label: tx('Retours') },
+      // Confirmatrices and the phone app « Sellio Confirm » (20 Dec 2026).
+      { href: '/equipe', icon: Headset, label: tx('Équipe') },
     ] },
     { title: tx('Clients'), items: [
       { href: '/clients', icon: Users, label: tx('Analyse clients') },
