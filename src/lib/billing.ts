@@ -101,9 +101,21 @@ export function rechargeError(i: RechargeInput, prices: Prices | null): { msg: s
 
 // ─── Cart: one transfer pays several things ──────────────────────────────────────────────────────
 
-/** A wallet line (amount typed, '' = not in the cart) and the months of the plan (0 = not in the cart). */
-export interface CartInput { amounts: Partial<Record<WalletKind, string>>; months: number; planPriceDh: number | null; transferRef: string }
+/**
+ * Confirmatrice places (founder, 20 Dec 2026): new places and places renewed, for the same months, at the
+ * merchant's price per place per month. Never paid from a balance; the API prices the line again.
+ */
+export interface CartTeam { newSeats: number; renewIds: string[]; months: number; seatPriceDh: number }
+/** A wallet line (amount typed, '' = not in the cart), the months of the plan (0 = not in the cart), the places. */
+export interface CartInput { amounts: Partial<Record<WalletKind, string>>; months: number; planPriceDh: number | null; transferRef: string; team?: CartTeam | null }
 export interface CartLine { kind: WalletKind; amount_dh: number }
+/** How many places the line pays (new + renewed). */
+export const cartTeamSeats = (t: CartTeam | null | undefined) => (t ? t.newSeats + t.renewIds.length : 0)
+/** The places as one amount: price × places × months, rounded to the cent. */
+export function cartTeamAmount(c: Pick<CartInput, 'team'>): number {
+  const t = c.team
+  return t && cartTeamSeats(t) > 0 && t.months > 0 ? Math.round(t.seatPriceDh * cartTeamSeats(t) * t.months * 100) / 100 : 0
+}
 const parseAmount = (v: unknown) => Number(String(v ?? '').trim().replace(',', '.'))
 
 /** The wallet lines in the cart, in the order of WALLET_KINDS (amounts typed, not yet checked). */
@@ -115,15 +127,18 @@ export function cartPlanAmount(c: Pick<CartInput, 'months' | 'planPriceDh'>): nu
   return c.months > 0 && c.planPriceDh ? Math.round(c.planPriceDh * c.months * 100) / 100 : 0
 }
 /** What the merchant transfers: every line plus the plan, in cents so it adds up exactly. */
-export function cartTotal(c: Pick<CartInput, 'amounts' | 'months' | 'planPriceDh'>): number {
+export function cartTotal(c: Pick<CartInput, 'amounts' | 'months' | 'planPriceDh' | 'team'>): number {
   const cents = cartLines(c).reduce((s, l) => s + (Number.isFinite(l.amount_dh) && l.amount_dh > 0 ? Math.round(l.amount_dh * 100) : 0), 0)
-  return (cents + Math.round(cartPlanAmount(c) * 100)) / 100
+  return (cents + Math.round(cartPlanAmount(c) * 100) + Math.round(cartTeamAmount(c) * 100)) / 100
 }
 /** The cart before the payment step (no reference yet): French message (for tx) and values, or null. */
 export function cartItemsError(c: Omit<CartInput, 'transferRef'>, prices: Prices | null): { msg: string; vars?: (string | number)[] } | null {
   const lines = cartLines(c)
-  if (!lines.length && c.months <= 0) return { msg: 'Ajoutez au moins un élément au panier' }
+  const seats = cartTeamSeats(c.team)
+  if (!lines.length && c.months <= 0 && !seats) return { msg: 'Ajoutez au moins un élément au panier' }
   if (!Number.isInteger(c.months) || c.months < 0 || c.months > 12) return { msg: 'Nombre de mois invalide (1 à 12)' }
+  if (c.team && (!Number.isInteger(c.team.newSeats) || c.team.newSeats < 0 || c.team.newSeats > 50)) return { msg: 'Nombre de places invalide (0 à 50)' }
+  if (c.team && seats > 0 && (!Number.isInteger(c.team.months) || c.team.months < 1 || c.team.months > 12)) return { msg: 'Nombre de mois invalide (1 à 12)' }
   if (c.months > 0 && !c.planPriceDh) return { msg: 'Votre formule n’a pas d’abonnement à payer' }
   for (const l of lines) {
     const err = rechargeError({ kind: l.kind, amount: l.amount_dh, transferRef: 'ok-ref' }, prices)
@@ -139,9 +154,12 @@ export function cartError(c: CartInput, prices: Prices | null): { msg: string; v
   if (ref.length > 100) return { msg: 'Référence trop longue (100 caractères au plus)' }
   return null
 }
-/** The body of POST /api/billing/transfers. */
-export function cartPayload(c: CartInput): { transfer_ref: string; lines: CartLine[]; plan_months: number } {
-  return { transfer_ref: c.transferRef.trim(), lines: cartLines(c).map((l) => ({ kind: l.kind, amount_dh: Math.round(l.amount_dh * 100) / 100 })), plan_months: c.months }
+/** The body of POST /api/billing/transfers. The places carry no price: the API computes it. */
+export function cartPayload(c: CartInput): { transfer_ref: string; lines: CartLine[]; plan_months: number; team?: { new_seats: number; renew_seats: string[]; months: number } } {
+  return {
+    transfer_ref: c.transferRef.trim(), lines: cartLines(c).map((l) => ({ kind: l.kind, amount_dh: Math.round(l.amount_dh * 100) / 100 })), plan_months: c.months,
+    ...(c.team && cartTeamSeats(c.team) > 0 && { team: { new_seats: c.team.newSeats, renew_seats: [...c.team.renewIds], months: c.team.months } }),
+  }
 }
 
 // ─── Banner ──────────────────────────────────────────────────────────────────────────────────────

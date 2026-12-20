@@ -33,16 +33,23 @@ export interface QueueSubscription {
 export interface QueueTransfer {
   id: string; tenant_id: string; transfer_ref: string; total_dh: number | string; plan: Plan | null; plan_months: number | null
   plan_amount_dh: number | string | null; requested_at: string; tenants: TenantRef
+  // Confirmatrice places (20 Dec 2026): created or extended when the transfer is validated.
+  team_new_seats?: number | null; team_renew_seats?: string[] | null; team_months?: number | null; team_amount_dh?: number | string | null
   lines: Array<{ id: string; kind: WalletKind; amount_dh: number | string; units: number | null; status: string }>
   duplicateOf?: DuplicateRef[]
 }
-/** The cart's lines as the founder reads them, in the order of the wallets then the plan: « Actions : 50,00 DH (250 actions) ». */
-export function transferLines(t: Pick<QueueTransfer, 'lines' | 'plan' | 'plan_months' | 'plan_amount_dh'>, mad: (n: number, dh?: boolean) => string,
+/** The cart's lines as the founder reads them, in the order of the wallets, the plan, then the places: « Actions : 50,00 DH (250 actions) ». */
+export function transferLines(t: Pick<QueueTransfer, 'lines' | 'plan' | 'plan_months' | 'plan_amount_dh' | 'team_new_seats' | 'team_renew_seats' | 'team_months' | 'team_amount_dh'>, mad: (n: number, dh?: boolean) => string,
   int: (n: number) => string = (n) => String(n)): string[] {
   const order: WalletKind[] = ['ai_confirmation', 'actions', 'site_commission']
   const out = [...t.lines].sort((a, b) => order.indexOf(a.kind) - order.indexOf(b.kind)).map((l) =>
     `${WALLET_LABEL[l.kind] ?? l.kind} : ${mad(Number(l.amount_dh), true)}${l.kind === 'actions' && l.units != null ? ` (${int(l.units)} actions)` : ''}`)
   if (t.plan && t.plan_months) out.push(`Formule ${PLAN_LABEL[t.plan] ?? t.plan} : ${t.plan_months} mois, ${mad(Number(t.plan_amount_dh ?? 0), true)}`)
+  if (t.team_months) {
+    const fresh = Number(t.team_new_seats ?? 0), renew = (t.team_renew_seats ?? []).length
+    const what = [fresh ? `${fresh} nouvelle(s)` : '', renew ? `${renew} renouvelée(s)` : ''].filter(Boolean).join(' + ')
+    out.push(`Places confirmatrices : ${what}, ${t.team_months} mois, ${mad(Number(t.team_amount_dh ?? 0), true)}`)
+  }
   return out
 }
 export interface BillingQueue { recharges: QueueRecharge[]; subscriptions: QueueSubscription[]; upgrades: QueueSubscription[]; transfers?: QueueTransfer[] }
@@ -170,7 +177,7 @@ export const SETTINGS: SettingMeta[] = [
   { key: 'ai_max_replies', label: 'Réponses IA max par commande', type: 'int', help: 'Nombre de réponses de l’IA dans une conversation de confirmation.' },
   { key: 'ai_max_reminders', label: 'Relances IA max par commande', type: 'int', help: 'Relances envoyées si le client ne répond pas.' },
   { key: 'team_free_seats', label: 'Confirmatrices gratuites par marchand', type: 'int', help: 'Nombre de confirmatrices sans frais (Sellio Confirm). Change aussi le site et le dashboard. Un marchand peut avoir son propre réglage (page du marchand).' },
-  { key: 'team_seat_price_dh', label: 'Prix d’une confirmatrice en plus (DH / mois)', type: 'dh0', help: 'Pris chaque mois sur le solde actions du marchand. 0 = gratuit. Change aussi le site et le dashboard.' },
+  { key: 'team_seat_price_dh', label: 'Prix d’une confirmatrice en plus (DH / mois)', type: 'dh0', help: 'Prix d’une place par mois, payée dans Facturation avec les autres options (jamais prise sur un solde). 0 = gratuit. Change aussi le site et le dashboard.' },
   { key: 'modular_enabled', label: 'Facturation modulaire active', type: 'bool', help: 'Bascule de toute la facturation. Retapez « modular_enabled » pour confirmer.' },
 ]
 export const settingMeta = (key: string) => SETTINGS.find((s) => s.key === key) ?? null
