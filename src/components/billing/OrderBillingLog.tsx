@@ -14,7 +14,8 @@ type Call = { id: number; outcome: 'confirmed' | 'canceled' | 'unreachable' | 'p
 type Fee = { id: number; kind: WalletKind; amount: number | string; reason: string; created_at: string }
 const OUTCOME: Record<Call['outcome'], string> = { confirmed: 'Confirmée', canceled: 'Annulée', unreachable: 'Injoignable', postponed: 'Reportée' }
 
-export default function OrderBillingLog({ orderId, refreshKey }: { orderId: string; refreshKey?: unknown }) {
+/** part: 'calls' (who called and when, near the top of the order page), 'fees' (Sellio's fees, at the bottom), or both. */
+export default function OrderBillingLog({ orderId, refreshKey, part = 'all' }: { orderId: string; refreshKey?: unknown; part?: 'calls' | 'fees' | 'all' }) {
   const [calls, setCalls] = useState<Call[]>([])
   const [fees, setFees] = useState<Fee[]>([])
   const [names, setNames] = useState<Map<string, string>>(() => new Map())
@@ -42,13 +43,15 @@ export default function OrderBillingLog({ orderId, refreshKey }: { orderId: stri
     return () => { alive = false }
   }, [orderId, refreshKey])
 
-  if (!calls.length && !fees.length) return null
+  const showCalls = part !== 'fees' && calls.length > 0
+  const showFees = part !== 'calls' && fees.length > 0
+  if (!showCalls && !showFees) return null
   const loc = intlLocale()
   const box: React.CSSProperties = { background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 16, padding: 16, textAlign: 'start' }
   const row: React.CSSProperties = { display: 'flex', justifyContent: 'space-between', gap: 10, fontSize: 13, padding: '6px 0', borderTop: '1px solid var(--border)' }
   return (
     <>
-      {calls.length > 0 && (
+      {showCalls && (
         <div style={box}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontWeight: 700, fontSize: 14, marginBottom: 6 }}><Phone size={15} /> {tx('Appels')}</div>
           {calls.map((c) => (
@@ -59,7 +62,7 @@ export default function OrderBillingLog({ orderId, refreshKey }: { orderId: stri
           ))}
         </div>
       )}
-      {fees.length > 0 && (
+      {showFees && (
         <div style={box}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontWeight: 700, fontSize: 14, marginBottom: 6 }}><Receipt size={15} /> {tx('Frais Sellio sur cette commande')}</div>
           {fees.map((f) => (

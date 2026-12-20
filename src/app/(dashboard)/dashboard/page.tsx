@@ -12,23 +12,34 @@ import dynamic from 'next/dynamic'
 // recharts (~100 kB) in its own chunk: the figures show first, the charts right after, in a box of the same height.
 const chartBox = (h: number) => function ChartLoading() { return <div aria-hidden style={{ height: h, borderRadius: 10, background: 'color-mix(in srgb, var(--border) 35%, transparent)' }} /> }
 const OrdersChart = dynamic(() => import('@/components/charts/OrdersChart'), { ssr: false, loading: chartBox(200) })
-const StatusPie = dynamic(() => import('@/components/charts/StatusPie'), { ssr: false, loading: chartBox(160) })
 import {
-  Package, CheckCircle2, Truck, TrendingUp, TrendingDown, Wallet,
-  Calendar, Target, MapPin, Crown, Clock, ArrowRight,
+  Package, CheckCircle2, Truck, Wallet, Calendar, MapPin, Clock, ArrowRight, ArrowUp, ArrowDown,
+  PhoneCall, PencilLine, Send, ClipboardCheck, AlertTriangle, Users,
 } from 'lucide-react'
-import { orderCity, orderItems, itemName, statusLabel, isConfirmed, groupOf, customerName, productsLine } from '@/lib/order-view'
-import { presetPeriod, ordersInPeriod, spanDays, type Period } from '@/lib/period'
+import Link from 'next/link'
+import { TODO, TODO_ORDER, TODO_STATUSES, todoCounts, kpisOf, changeOf, previousPeriod, type TodoKey, type DashOrder } from '@/lib/dashboard-view'
+import { orderCity, orderItems, itemName, statusLabel, customerName, productsLine } from '@/lib/order-view'
+import { ordersInPeriod, spanDays, type Period } from '@/lib/period'
 import { tx, intlLocale } from '@/lib/i18n'
-import { PLAN_LABEL, PLAN_PRICE_DH, parsePlan, type Plan } from '@/lib/store-api'
 import { fmtDate, maParts, maMidnight } from '@/lib/tz'
-import { useBilling } from '@/components/billing/useBilling'
-import { PLAN_NAME } from '@/lib/billing'
 import { sessionUser } from '@/lib/session-user'
 import CountUp from '@/components/common/CountUp'
 
 const OLIVE = 'var(--brand)'
-const COLORS = ['var(--success)', 'var(--destructive)', 'var(--warning)', 'var(--brand)']
+const TODO_ICON: Record<TodoKey, typeof PhoneCall> = { toCall: PhoneCall, changes: PencilLine, toShip: Send, toSettle: ClipboardCheck, late: AlertTriangle }
+const TONE: Record<string, string> = { warning: 'var(--warning)', danger: 'var(--destructive)', brand: 'var(--brand)' }
+
+/** ↑ 12 % / ↓ 3 pts against the previous period; nothing when there is nothing to compare. */
+function Change({ value, unit, invert = false }: { value: number | null; unit: '%' | 'pts'; invert?: boolean }) {
+  if (value == null || value === 0) return null
+  const good = invert ? value < 0 : value > 0
+  return (
+    <span title={tx('Par rapport à la période précédente')} style={{ display: 'inline-flex', alignItems: 'center', gap: 2, fontSize: 11.5, fontWeight: 650, color: good ? 'var(--success)' : 'var(--destructive)' }}>
+      {value > 0 ? <ArrowUp size={12} /> : <ArrowDown size={12} />}
+      {Math.abs(value).toLocaleString(intlLocale(), { maximumFractionDigits: 1 })}{unit === '%' ? ' %' : ` ${tx('pts')}`}
+    </span>
+  )
+}
 
 export default function OverviewPage() {
   const supabase = createClient()
@@ -38,73 +49,60 @@ export default function OverviewPage() {
   const [loading, setLoading] = useState(true)
   const [period, setPeriod, periodReady] = usePagePeriod('dashboard')
   const [orders, setOrders] = useState<any[]>([])
+  const [previous, setPrevious] = useState<DashOrder[] | null>(null)
+  const [open, setOpen] = useState<DashOrder[] | null>(null)
   const [companyName, setCompanyName] = useState('')
-  const [plan, setPlan] = useState<Plan | null>(null)
-  const { modular } = useBilling()
 
-  // Separate query: an account whose tenants.plan column is missing still loads the page.
+  useEffect(() => { if (periodReady) fetchData(period) }, [period, periodReady])
+
+  // « À faire maintenant » does not depend on the period: every open order that waits on the merchant.
   useEffect(() => {
     sessionUser(supabase).then(async ({ data: { user } }) => {
       if (!user) return
-      const { data } = await supabase.from('tenants').select('plan').eq('id', user.id).maybeSingle()
-      setPlan(parsePlan((data as { plan?: string } | null)?.plan) ?? 'croissance')
+      const base = 'status, delivery_tracking_code, carrier_code_pending, out_for_delivery_at'
+      const read = (cols: string) => supabase.from('orders').select(cols).eq('tenant_id', user.id).neq('source', 'test')
+        .in('status', [...TODO_STATUSES]).limit(5000)
+      // archived_at / deleted_at exist once docs/sql/2026-12-18-orders-archive.sql ran; before that, read without them.
+      let r = await read(`${base}, archived_at, deleted_at`)
+      if (r.error) r = await read(base)
+      const rows = ((r.data ?? []) as unknown as Array<DashOrder & { archived_at?: string | null; deleted_at?: string | null }>)
+      setOpen(rows.filter((o) => !o.archived_at && !o.deleted_at))
     })
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
-
-  useEffect(() => { if (periodReady) fetchData(period) }, [period, periodReady])
 
   async function fetchData(p: Period) {
     setLoading(true)
     const { data: { user } } = await sessionUser(supabase)
     if (!user) return
-    const [rows, { data: tenant }] = await Promise.all([
+    const prev = previousPeriod(p)
+    const [rows, before, { data: tenant }] = await Promise.all([
       ordersInPeriod(supabase, user.id, p).catch(() => []),
+      ordersInPeriod(supabase, user.id, { key: 'custom', ...prev }, 'status, confirmed_at, total_price, deleted_at').catch(() => null),
       supabase.from('tenants').select('company_name').eq('id', user.id).single(),
     ])
     if (tenant?.company_name) setCompanyName(tenant.company_name)
     setOrders(rows)
+    setPrevious(before)
     setLoading(false)
   }
 
   const s = useMemo(() => {
-    const total = orders.length
-    const confirmed = orders.filter(isConfirmed).length
-    const cancelled = orders.filter((o) => groupOf(o.status) === 'cancelled').length
-    const delivered = orders.filter((o) => o.status === 'delivered').length
-    const pending = orders.filter((o) => groupOf(o.status) === 'pending').length
-    const revenue = orders.filter((o) => o.status === 'delivered').reduce((sum, o) => sum + (Number(o.total_price) || 0), 0)
-
+    const k = kpisOf(orders)
     const cities: Record<string, number> = {}
     orders.forEach((o) => { const c = orderCity(o); if (c) cities[c] = (cities[c] ?? 0) + 1 })
     const products: Record<string, number> = {}
     orders.filter((o) => o.status === 'delivered').forEach((o) => orderItems(o).forEach((it: any) => {
       const n = itemName(it); products[n] = (products[n] ?? 0) + (Number(it.quantity) || 1)
     }))
-    const clients: Record<string, { name: string; phone: string; orders: number; revenue: number }> = {}
-    orders.filter((o) => String(o.customer_phone ?? '').replace(/\D/g, '').length >= 9).forEach((o) => {
-      const k = String(o.customer_phone).replace(/\D/g, '').slice(-9)
-      const c = clients[k] ?? (clients[k] = { name: customerName(o), phone: o.customer_phone, orders: 0, revenue: 0 })
-      if (!c.name) c.name = customerName(o)
-      c.orders++
-      if (o.status === 'delivered') c.revenue += Number(o.total_price) || 0
-    })
     return {
-      total, confirmed, cancelled, delivered, pending, revenue,
-      confirmRate: total ? Math.round((confirmed / total) * 100) : 0,
-      cancelRate: total ? Math.round((cancelled / total) * 100) : 0,
-      deliveryRate: total ? Math.round((delivered / total) * 100) : 0,
+      ...k,
       topCities: Object.entries(cities).map(([name, value]) => ({ name, value })).sort((a, b) => b.value - a.value).slice(0, 5),
       topProducts: Object.entries(products).map(([name, value]) => ({ name, value })).sort((a, b) => b.value - a.value).slice(0, 5),
-      topClients: Object.values(clients).sort((a, b) => b.revenue - a.revenue || b.orders - a.orders).slice(0, 5),
-      pie: [
-        { name: t('status.confirmed'), value: confirmed },
-        { name: t('status.cancelled'), value: cancelled },
-        { name: t('status.pending'), value: pending },
-        { name: t('status.delivered'), value: delivered },
-      ],
       recent: orders.slice(0, 6),
     }
   }, [orders, locale])
+  const before = useMemo(() => (previous ? kpisOf(previous) : null), [previous])
+  const todo = useMemo(() => (open ? todoCounts(open) : null), [open])
 
   // One point per hour for a single day, per day up to 3 months, per month beyond.
   const chart = useMemo(() => {
@@ -123,100 +121,94 @@ export default function OverviewPage() {
 
   const card: React.CSSProperties = { background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 16, padding: 20 }
 
+  const todoKeys = todo ? TODO_ORDER.filter((k) => todo[k] > 0) : []
+  const nf = (n: number) => n.toLocaleString(intlLocale())
+  const pctf = (n: number) => `${n.toLocaleString(intlLocale(), { maximumFractionDigits: 1 })} %`
+  const kpiCards = [
+    { label: tx('Commandes'), icon: Package, accent: 'var(--brand)', value: s.total, fmt: nf, sub: tx('{0} confirmées · {1} annulées', [nf(s.confirmed), nf(s.cancelled)]),
+      change: <Change value={changeOf(s.total, before?.total ?? null, 'amount')} unit="%" /> },
+    { label: tx('Taux de confirmation'), icon: CheckCircle2, accent: 'var(--success)', value: s.confirmRate, fmt: pctf, sub: tx('Commandes confirmées par le client'),
+      change: <Change value={changeOf(s.confirmRate, before?.confirmRate ?? null, 'rate')} unit="pts" /> },
+    { label: tx('Taux de livraison'), icon: Truck, accent: 'var(--brand)', value: s.deliveryRate, fmt: pctf, sub: tx('{0} livrées · {1} retournées', [nf(s.delivered), nf(s.returned)]),
+      change: <Change value={changeOf(s.deliveryRate, before?.deliveryRate ?? null, 'rate')} unit="pts" /> },
+    { label: tx('Chiffre d’affaires livré'), icon: Wallet, accent: 'var(--brand)', value: s.revenue, fmt: (n: number) => `${nf(Math.round(n))} ${tx('MAD')}`, sub: tx('Commandes livrées sur la période'),
+      change: <Change value={changeOf(s.revenue, before?.revenue ?? null, 'amount')} unit="%" />, strong: true },
+  ]
+
   return (
     <div style={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
-      <PageHeader title={t('nav.dashboard')} subtitle={companyName || tx('Vue d’ensemble de votre activité')} />
-      <div style={{ flex: 1, overflow: 'auto', overflowX: 'hidden', padding: isMobile ? 12 : 24 }}>
+      <PageHeader title={t('nav.dashboard')} subtitle={companyName || tx('Vue d’ensemble de votre activité')} end={<PeriodFilter value={period} onChange={setPeriod} />} />
+      <div style={{ flex: 1, overflow: 'auto', overflowX: 'hidden', padding: isMobile ? 12 : '16px 24px 24px' }}>
         <StartChecklist where="dashboard" />
 
-        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 10, marginBottom: 16 }}>
-          <PeriodFilter value={period} onChange={setPeriod} />
-          {modular && (
-            <a href="/billing" style={{
-              display: 'inline-flex', alignItems: 'center', padding: '7px 12px', borderRadius: 999, textDecoration: 'none',
-              border: '1px solid color-mix(in srgb, var(--brand) 30%, var(--border))', background: 'color-mix(in srgb, var(--brand) 6%, var(--card))',
-              fontSize: 12.5, color: 'var(--text)',
-            }}>
-              <span>
-                {modular.subscription && <strong style={{ color: 'var(--brand)' }}>{tx(PLAN_NAME[modular.subscription.plan])} · </strong>}
-                {tx('{0} confirmations IA', [modular.wallets.aiConfirmationsLeft])} · {tx('{0} actions', [modular.wallets.actions.toLocaleString(intlLocale())])}
-              </span>
-            </a>
-          )}
-          {plan && !modular && (
-            <a href={plan === 'demarrage' ? '/store' : '/credits'} style={{
-              display: 'inline-flex', alignItems: 'center', padding: '7px 12px', borderRadius: 999, textDecoration: 'none',
-              border: '1px solid color-mix(in srgb, var(--brand) 30%, var(--border))', background: 'color-mix(in srgb, var(--brand) 6%, var(--card))',
-              fontSize: 12.5, color: 'var(--text)',
-            }}>
-              <span><strong style={{ color: 'var(--brand)' }}>{tx(PLAN_LABEL[plan])}</strong>{tx(' : {0} DH par commande livrée', [PLAN_PRICE_DH])}</span>
-            </a>
-          )}
-        </div>
+        {/* What waits on the merchant right now (whatever the period): one tile per kind, opening those orders. */}
+        {todo && (
+          <section aria-label={tx('À faire maintenant')} style={{ marginBottom: 16 }}>
+            <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--text)', marginBottom: 8 }}>{tx('À faire maintenant')}</div>
+            {todoKeys.length === 0 ? (
+              <div style={{ ...card, padding: '12px 16px', display: 'flex', alignItems: 'center', gap: 8, fontSize: 13.5, color: 'var(--text-muted)' }}>
+                <CheckCircle2 size={17} color="var(--success)" /> {tx('Rien ne vous attend : toutes vos commandes avancent.')}
+              </div>
+            ) : (
+              <div style={{ display: 'grid', gridTemplateColumns: isMobile ? 'repeat(2, 1fr)' : `repeat(${Math.min(todoKeys.length, 5)}, minmax(0, 1fr))`, gap: 10 }}>
+                {todoKeys.map((k) => {
+                  const Icon = TODO_ICON[k]
+                  const tone = TONE[TODO[k].tone]!
+                  return (
+                    <Link key={k} href={TODO[k].href} data-press title={tx(TODO[k].hint)} style={{
+                      display: 'flex', alignItems: 'center', gap: 12, padding: '12px 14px', borderRadius: 14, textDecoration: 'none', color: 'var(--text)',
+                      background: `color-mix(in srgb, ${tone} 7%, var(--card))`, border: `1px solid color-mix(in srgb, ${tone} 28%, var(--border))`,
+                    }}>
+                      <span style={{ width: 36, height: 36, borderRadius: 10, display: 'grid', placeItems: 'center', flexShrink: 0, background: `color-mix(in srgb, ${tone} 15%, transparent)`, color: tone }}>
+                        <Icon size={18} strokeWidth={2.2} />
+                      </span>
+                      <span style={{ minWidth: 0, flex: 1 }}>
+                        <span style={{ display: 'block', fontSize: 22, fontWeight: 800, lineHeight: 1.1, color: tone }}>{nf(todo[k])}</span>
+                        <span style={{ display: 'block', fontSize: 12.5, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{tx(TODO[k].label)}</span>
+                      </span>
+                      <ArrowRight size={15} className="rtl:rotate-180" style={{ color: 'var(--text-tertiary)', flexShrink: 0 }} />
+                    </Link>
+                  )
+                })}
+              </div>
+            )}
+          </section>
+        )}
 
         {loading ? (
           <div style={{ padding: 60, textAlign: 'center', color: 'var(--text-muted)' }}>{tx("Chargement...")}</div>
         ) : (<>
-        <div style={{ width: '100%', display: 'grid', gridTemplateColumns: isMobile ? 'repeat(2, 1fr)' : 'repeat(5, 1fr)', gap: isMobile ? 8 : 14, marginBottom: 20 }}>
-          {[
-            { label: t('kpi.total'), value: s.total, accent: 'var(--brand)', valueColor: 'var(--text)', icon: Package, sub: tx('{0} en attente', [s.pending]) },
-            { label: t('kpi.confirmed'), value: s.confirmed, accent: 'var(--success)', valueColor: 'var(--success)', icon: CheckCircle2, sub: tx('{0} % des commandes', [s.confirmRate]) },
-            { label: t('kpi.delivered'), value: s.delivered, accent: 'var(--brand)', valueColor: 'var(--brand)', icon: Truck, sub: tx('{0} % des commandes', [s.deliveryRate]) },
-            { label: t('kpi.confirmRate'), value: s.confirmRate, pct: true, accent: 'var(--success)', valueColor: 'var(--success)', icon: TrendingUp },
-            { label: t('kpi.cancelRate'), value: s.cancelRate, pct: true, accent: 'var(--destructive)', valueColor: 'var(--destructive)', icon: TrendingDown, sub: tx('{0} annulées', [s.cancelled]) },
-          ].map((k, i) => {
+        <div style={{ width: '100%', display: 'grid', gridTemplateColumns: isMobile ? 'repeat(2, 1fr)' : 'repeat(4, 1fr)', gap: isMobile ? 8 : 14, marginBottom: 16 }}>
+          {kpiCards.map((k) => {
             const Icon = k.icon
+            const strong = 'strong' in k && k.strong
             return (
-              <div key={i} style={{ background: `color-mix(in srgb, ${k.accent} 6%, var(--card))`, border: `1px solid color-mix(in srgb, ${k.accent} 22%, var(--border))`, borderRadius: 14, padding: isMobile ? '14px 14px' : '16px 18px' }}>
-                <div style={{ width: 38, height: 38, borderRadius: 11, display: 'grid', placeItems: 'center', background: `color-mix(in srgb, ${k.accent} 14%, transparent)`, color: k.accent, marginBottom: 12 }}>
-                  <Icon size={18} strokeWidth={2.2} />
+              <div key={k.label} style={{
+                background: strong ? 'linear-gradient(135deg, var(--brand), #2A12D6)' : 'var(--card)',
+                border: strong ? '1px solid transparent' : '1px solid var(--border)', borderRadius: 14, padding: isMobile ? '14px' : '16px 18px',
+                color: strong ? '#fff' : 'var(--text)',
+              }}>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                  <span style={{ fontSize: 12.5, fontWeight: 600, color: strong ? 'rgba(255,255,255,.82)' : 'var(--text-muted)' }}>{k.label}</span>
+                  <Icon size={17} strokeWidth={2.2} color={strong ? 'var(--brand-accent)' : k.accent} />
                 </div>
-                <div style={{ fontSize: 11.5, color: 'var(--text-muted)', marginBottom: 6, fontWeight: 500 }}>{tx(k.label)}</div>
-                <div style={{ fontSize: 24, fontWeight: 800, color: k.valueColor, letterSpacing: '-0.5px' }}>
-                  <CountUp value={Number(k.value) || 0} decimals={Number.isInteger(Number(k.value)) ? 0 : 1}
-                    format={(n) => `${n.toLocaleString(intlLocale())}${'pct' in k && k.pct ? '%' : ''}`} />
+                <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, flexWrap: 'wrap', marginTop: 8 }}>
+                  <span style={{ fontSize: 26, fontWeight: 800, letterSpacing: '-0.5px' }}>
+                    {k.value == null ? '—' : <CountUp value={k.value} decimals={Number.isInteger(k.value) ? 0 : 1} format={k.fmt} />}
+                  </span>
+                  {strong ? <span style={{ filter: 'brightness(1.6)' }}>{k.change}</span> : k.change}
                 </div>
-                {k.sub && <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 4 }}>{k.sub}</div>}
+                <div style={{ fontSize: 11.5, marginTop: 4, color: strong ? 'rgba(255,255,255,.7)' : 'var(--text-muted)' }}>{k.sub}</div>
               </div>
             )
           })}
         </div>
 
-        <div style={{
-          background: 'linear-gradient(135deg, var(--brand), #3A1FD0)', border: '1px solid color-mix(in srgb, var(--brand) 40%, transparent)',
-          borderRadius: 14, padding: '20px 24px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20, cursor: 'pointer',
-        }} onClick={() => window.location.href = '/orders'}>
-          <div>
-            <div style={{ fontSize: 12, color: 'var(--brand-accent)', marginBottom: 4, fontWeight: 700, letterSpacing: '0.3px' }}>{t('kpi.revenue')}</div>
-            <div style={{ fontSize: 36, fontWeight: 800, color: '#FFFFFF', letterSpacing: '-1px' }}>
-              <CountUp value={s.revenue} decimals={Number.isInteger(s.revenue) ? 0 : 2} format={(n) => n.toLocaleString(intlLocale())} /> <span style={{ fontSize: 18, color: 'rgba(255,255,255,0.7)' }}>{tx("MAD")}</span>
-            </div>
-            <div style={{ fontSize: 11, color: 'rgba(255,255,255,0.6)', marginTop: 4 }}>{s.delivered} {t('kpi.deliveredOrders')} · {t('kpi.clickToView')}</div>
+        <div style={{ ...card, marginBottom: 16 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 7, fontWeight: 600, fontSize: 14, color: 'var(--text)', marginBottom: 16 }}>
+            <Calendar size={16} strokeWidth={2.2} color="var(--brand)" /> {t('chart.orders')}
           </div>
-          <div style={{ width: 64, height: 64, borderRadius: 18, background: 'rgba(255,255,255,0.14)', display: 'grid', placeItems: 'center', color: '#fff' }}><Wallet size={30} strokeWidth={2} /></div>
-        </div>
-
-        <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : '2fr 1fr', gap: 16, marginBottom: 16 }}>
-          <div style={card}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 7, fontWeight: 600, fontSize: 14, color: 'var(--text)', marginBottom: 16 }}>
-              <Calendar size={16} strokeWidth={2.2} color="var(--brand)" /> {t('chart.orders')}
-            </div>
-            <OrdersChart data={chart} period={String(spanDays(period))} />
-          </div>
-          <div style={card}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 7, fontWeight: 600, fontSize: 14, color: 'var(--text)', marginBottom: 16 }}><Target size={16} strokeWidth={2.2} color="var(--brand)" /> {t('chart.statuses')}</div>
-            <StatusPie data={s.pie} colors={COLORS} />
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginTop: 8 }}>
-              {s.pie.map((d, i) => (
-                <div key={i} style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11 }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 5, color: 'var(--text-muted)' }}>
-                    <span style={{ width: 7, height: 7, borderRadius: '50%', background: COLORS[i], display: 'inline-block' }} />{d.name}
-                  </div>
-                  <span style={{ color: COLORS[i], fontWeight: 600 }}>{d.value}</span>
-                </div>
-              ))}
-            </div>
-          </div>
+          <OrdersChart data={chart} period={String(spanDays(period))} />
         </div>
 
         <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : '1fr 1fr 1fr', gap: 16, marginBottom: 16 }}>
@@ -239,27 +231,19 @@ export default function OverviewPage() {
               ))}
             </div>
           ))}
-          <div style={card}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 7, fontWeight: 600, fontSize: 14, color: 'var(--text)', marginBottom: 16 }}><Crown size={16} strokeWidth={2.2} color="var(--brand-accent)" /> {t('top.clients')}</div>
-            {s.topClients.length === 0 ? <div style={{ color: 'var(--text-muted)', fontSize: 13 }}>—</div> : s.topClients.map((c, i) => (
-              <div key={i} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12, gap: 8 }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
-                  <div style={{ width: 26, height: 26, borderRadius: '50%', flexShrink: 0, background: i === 0 ? 'color-mix(in srgb, var(--warning) 20%, transparent)' : 'color-mix(in srgb, var(--brand) 10%, transparent)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 12, fontWeight: 700, color: i === 0 ? 'var(--warning)' : OLIVE }}>{i + 1}</div>
-                  <div style={{ minWidth: 0 }}>
-                    <div style={{ fontSize: 12, color: 'var(--text)', fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{c.name || c.phone}</div>
-                    <div style={{ fontSize: 10, color: 'var(--text-muted)' }}>{c.name ? `${c.phone} · ` : ''}{c.orders} {t('top.orders')}</div>
-                  </div>
-                </div>
-                <div style={{ fontSize: 12, color: 'var(--success)', fontWeight: 700, whiteSpace: 'nowrap' }}>{c.revenue.toLocaleString(intlLocale())} {tx("MAD")}</div>
-              </div>
-            ))}
-          </div>
+          <Link href="/clients" data-press style={{ ...card, textDecoration: 'none', color: 'var(--text)', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: 12 }}>
+            <div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 7, fontWeight: 600, fontSize: 14, marginBottom: 8 }}><Users size={16} strokeWidth={2.2} color="var(--brand)" /> {tx('Vos clients')}</div>
+              <div style={{ fontSize: 13, color: 'var(--text-muted)', lineHeight: 1.5 }}>{tx('Qui commande le plus, qui retourne ses colis, qui est fidèle : tout est dans « Analyse clients ».')}</div>
+            </div>
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 13, fontWeight: 650, color: 'var(--brand)' }}>{tx('Voir l’analyse clients')} <ArrowRight size={14} className="rtl:rotate-180" /></span>
+          </Link>
         </div>
 
         <div style={{ background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 16, overflow: 'hidden' }}>
           <div style={{ padding: '16px 20px', borderBottom: '1px solid var(--border)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
             <span style={{ display: 'flex', alignItems: 'center', gap: 7, fontWeight: 600, fontSize: 14, color: 'var(--text)' }}><Clock size={16} strokeWidth={2.2} color="var(--brand)" /> {t('orders.recent')}</span>
-            <a href="/orders" style={{ display: 'inline-flex', alignItems: 'center', gap: 3, fontSize: 12, color: OLIVE, textDecoration: 'none', fontWeight: 600 }}>{t('orders.seeAll')} <ArrowRight size={13} strokeWidth={2.4} /></a>
+            <Link href="/orders" style={{ display: 'inline-flex', alignItems: 'center', gap: 3, fontSize: 12, color: OLIVE, textDecoration: 'none', fontWeight: 600 }}>{t('orders.seeAll')} <ArrowRight size={13} strokeWidth={2.4} className="rtl:rotate-180" /></Link>
           </div>
           <div className="table-scroll"><table style={{ width: '100%', borderCollapse: 'collapse' }}>
             <thead>
