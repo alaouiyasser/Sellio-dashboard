@@ -53,7 +53,7 @@ export default function OrderBillingLog({ orderId, refreshKey }: { orderId: stri
           <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontWeight: 700, fontSize: 14, marginBottom: 6 }}><Phone size={15} /> {tx('Appels')}</div>
           {calls.map((c) => (
             <div key={c.id} style={row}>
-              <span>{tx(OUTCOME[c.outcome])}{c.member_id ? ` ${tx('par {0}', [names.get(c.member_id) ?? tx('une confirmatrice')])}` : ''}{c.recall_at ? ` · ${tx('rappel {0}', [fmtDateTime(c.recall_at)])}` : ''}{c.note ? <span style={{ color: 'var(--text-muted)' }}> · {c.note}</span> : null}</span>
+              <span>{tx(OUTCOME[c.outcome])}{c.member_id ? ` ${tx('par {0}', [names.get(c.member_id) ?? tx('un utilisateur')])}` : ''}{c.recall_at ? ` · ${tx('rappel {0}', [fmtDateTime(c.recall_at)])}` : ''}{c.note ? <span style={{ color: 'var(--text-muted)' }}> · {c.note}</span> : null}</span>
               <span style={{ color: 'var(--text-muted)', whiteSpace: 'nowrap' }}>{fmtDateTime(c.created_at)}</span>
             </div>
           ))}

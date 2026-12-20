@@ -382,7 +382,7 @@ export const LEDGER_LABEL: Record<string, string> = {
   ai_confirmation_hold: 'Confirmation par l’IA (réservé)', ai_confirmation_release: 'Confirmation par l’IA (rendu)',
   action_carrier_push: 'Envoi au transporteur', action_carrier_push_refund: 'Envoi raté (rendu)',
   migration_legacy_credit: 'Livraisons offertes converties',
-  team_seat: 'Confirmatrice (un mois)', team_seat_refund: 'Confirmatrice (rendu)',
+  team_seat: 'Utilisateur (un mois)', team_seat_refund: 'Utilisateur (rendu)',
 }
 export const ledgerLabel = (reason: string) => LEDGER_LABEL[reason] ?? reason
 /** « +2,10 DH » / « −1 action(s) »: actions are whole units, the two others DH. */

@@ -86,7 +86,7 @@ test('the invite token stays in the link fragment; prices come from the API (no 
 
 test('the app is installable on its own: own manifest, own worker scope, own push subscription', () => {
   const m = JSON.parse(read('../public/confirm-manifest.webmanifest'))
-  assert.equal(m.name, 'Sellio Confirm')
+  assert.equal(m.name, 'Sellio Team')
   assert.equal(m.start_url, '/confirm')
   assert.equal(m.scope, '/confirm')
   assert.equal(m.id, '/confirm')
@@ -130,10 +130,16 @@ test('decisions: 5 s to take back, sent even when the app closes meanwhile', () 
 
 test('every text of the app and the Équipe page exists in en, ar and es', () => {
   const files = ['../src/components/confirm/ConfirmApp.tsx', '../src/app/confirm/login/page.tsx', '../src/components/confirm/CallScreen.tsx', '../src/app/confirm/login/page.tsx',
-    '../src/app/confirm/invite/page.tsx', '../src/app/(dashboard)/equipe/page.tsx']
+    '../src/app/confirm/invite/page.tsx', '../src/app/(dashboard)/equipe/page.tsx', '../src/components/confirm/TeamTabs.tsx', '../src/components/confirm/ScanBox.tsx',
+    '../src/components/team/EquipeTabs.tsx', '../src/components/team/PerfBits.tsx', '../src/app/(dashboard)/equipe/performance/page.tsx',
+    '../src/app/(dashboard)/equipe/performance/[key]/page.tsx', '../src/components/billing/RechargeDialog.tsx', '../src/components/billing/OrderBillingLog.tsx']
   const keys = new Set()
   for (const f of files) for (const m of read(f).matchAll(/tx\(\s*'((?:[^'\\]|\\.)*)'/g)) keys.add(m[1])
   for (const k of [...C.CANCEL_REASONS, ...Object.values(C.MEMBER_STATUS).map((s) => s.label)]) keys.add(k)
+  for (const k of [...Object.values(C.ROLE_LABEL), ...Object.values(C.PERMISSION_LABEL), ...Object.values(C.FOLLOW_LABEL), ...C.PERF_PERIODS.map((p) => p.label)]) keys.add(k)
+  for (const f of ['../src/components/confirm/ConfirmApp.tsx', '../src/app/(dashboard)/equipe/performance/[key]/page.tsx']) {
+    for (const m of read(f).matchAll(/(?:label|[a-z]+): '((?:[^'\\]|\\.)*)'/g)) if (/[A-ZÀ-ÿ]/.test(m[1][0]) && /[a-zà-ÿ]/.test(m[1]) && !m[1].includes('/')) keys.add(m[1])
+  }
   for (const lang of ['en', 'ar', 'es']) {
     const d = JSON.parse(read(`../messages/ui/${lang}.json`))
     for (const k of keys) assert.ok(d[k], `${lang}: ${k}`)
@@ -151,4 +157,50 @@ test('places: renewal picks the places ended or ending within a week, held ones 
   const page = readFileSync('src/app/(dashboard)/equipe/page.tsx', 'utf8')
   assert.doesNotMatch(page, /solde actions|seatActions|actionsBalance/)   // never paid from the actions balance
   assert.match(page, /href=\{BUY_SEAT_HREF\}/)
+})
+
+test('roles: each user sees only the tabs of her permissions', () => {
+  assert.deepEqual(C.tabsFor(C.ROLE_DEFAULTS.confirmation), ['todo', 'recall', 'today'])
+  assert.deepEqual(C.tabsFor(C.ROLE_DEFAULTS.emballage), ['pack', 'returns', 'today'])
+  assert.deepEqual(C.tabsFor(C.ROLE_DEFAULTS.suivi), ['follow', 'today'])
+  assert.deepEqual(C.tabsFor(C.ROLE_DEFAULTS.retours), ['returns', 'today'])
+  assert.deepEqual(C.sortPerms(['ship', 'x', 'confirm', 'confirm']), ['confirm', 'ship'])
+  const app = read('../src/components/confirm/ConfirmApp.tsx')
+  assert.match(app, /me\.tabs/)
+})
+
+test('call time is an estimate, counted only when the dialer opened, at most one hour', () => {
+  const t0 = Date.parse('2026-12-21T10:00:00Z')
+  assert.equal(C.callTiming(t0, false, t0 + 60_000), null)
+  assert.equal(C.callTiming(null, true, t0), null)
+  assert.deepEqual(C.callTiming(t0, true, t0 + 95_000), { callMs: 95_000, callStartedAt: '2026-12-21T10:00:00.000Z' })
+  assert.equal(C.callTiming(t0, true, t0 + 3_600_001), null)
+  assert.equal(C.fmtDuration(45_000), '45 s')
+  assert.equal(C.fmtDuration(12 * 60_000), '12 min')
+  assert.equal(C.fmtMinutes(65), '1 h 05')
+  assert.equal(C.pct(null), '—')
+})
+
+test('packing: a scanned carrier label is compared in a fixed form', () => {
+  assert.equal(C.cleanScan(' ozn-1234 56 '), 'OZN123456')
+  assert.equal(C.cleanScan('12'), null)
+  const tabs = read('../src/components/confirm/TeamTabs.tsx')
+  assert.doesNotMatch(tabs, /window\.print|printLabel/)   // labels are printed on the carrier's platform, never by Sellio
+})
+
+test('performance periods: today starts at midnight in Casablanca', () => {
+  const now = new Date('2026-12-21T15:30:00Z')
+  assert.equal(C.casablancaDayStartIso(now), '2026-12-21T00:00:00.000Z')
+  assert.equal(C.perfRange('7', now).from, '2026-12-14T15:30:00.000Z')
+  assert.equal(C.perfRange('today', now).to, now.toISOString())
+})
+
+test('Équipe has two branches: the team overview links each user to her own page', () => {
+  const team = read('../src/app/(dashboard)/equipe/performance/page.tsx')
+  assert.match(team, /href=\{`\/equipe\/performance\/\$\{u\.key\}`\}/)
+  assert.match(team, /teamApi\.performance/)
+  assert.doesNotMatch(team, /agent|Adam/i)   // the AI agent stays on its own page, never mixed with the team
+  const person = read('../src/app/(dashboard)/equipe/performance/[key]/page.tsx')
+  assert.match(person, /teamApi\.person\(key/)
+  assert.match(read('../src/components/team/EquipeTabs.tsx'), /\/equipe\/performance/)
 })

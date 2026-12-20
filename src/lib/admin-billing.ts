@@ -48,7 +48,7 @@ export function transferLines(t: Pick<QueueTransfer, 'lines' | 'plan' | 'plan_mo
   if (t.team_months) {
     const fresh = Number(t.team_new_seats ?? 0), renew = (t.team_renew_seats ?? []).length
     const what = [fresh ? `${fresh} nouvelle(s)` : '', renew ? `${renew} renouvelée(s)` : ''].filter(Boolean).join(' + ')
-    out.push(`Places confirmatrices : ${what}, ${t.team_months} mois, ${mad(Number(t.team_amount_dh ?? 0), true)}`)
+    out.push(`Places utilisateurs : ${what}, ${t.team_months} mois, ${mad(Number(t.team_amount_dh ?? 0), true)}`)
   }
   return out
 }
@@ -176,8 +176,8 @@ export const SETTINGS: SettingMeta[] = [
     fields: [{ name: 'actions', label: 'Actions' }, { name: 'ai_confirmation_count', label: 'Confirmations IA' }, { name: 'site_commission_dh', label: 'Commission (DH)' }] },
   { key: 'ai_max_replies', label: 'Réponses IA max par commande', type: 'int', help: 'Nombre de réponses de l’IA dans une conversation de confirmation.' },
   { key: 'ai_max_reminders', label: 'Relances IA max par commande', type: 'int', help: 'Relances envoyées si le client ne répond pas.' },
-  { key: 'team_free_seats', label: 'Confirmatrices gratuites par marchand', type: 'int', help: 'Nombre de confirmatrices sans frais (Sellio Confirm). Change aussi le site et le dashboard. Un marchand peut avoir son propre réglage (page du marchand).' },
-  { key: 'team_seat_price_dh', label: 'Prix d’une confirmatrice en plus (DH / mois)', type: 'dh0', help: 'Prix d’une place par mois, payée dans Facturation avec les autres options (jamais prise sur un solde). 0 = gratuit. Change aussi le site et le dashboard.' },
+  { key: 'team_free_seats', label: 'Utilisateurs gratuits par marchand', type: 'int', help: 'Nombre d’utilisateurs sans frais (Sellio Team), quel que soit leur rôle. Change aussi le site et le dashboard. Un marchand peut avoir son propre réglage (page du marchand).' },
+  { key: 'team_seat_price_dh', label: 'Prix d’un utilisateur en plus (DH / mois)', type: 'dh0', help: 'Prix d’une place par mois, payée dans Facturation avec les autres options (jamais prise sur un solde). 0 = gratuit. Change aussi le site et le dashboard.' },
   { key: 'modular_enabled', label: 'Facturation modulaire active', type: 'bool', help: 'Bascule de toute la facturation. Retapez « modular_enabled » pour confirmer.' },
 ]
 export const settingMeta = (key: string) => SETTINGS.find((s) => s.key === key) ?? null

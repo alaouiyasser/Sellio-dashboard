@@ -9,12 +9,12 @@ import { toast } from 'sonner'
 import { tx } from '@/lib/i18n'
 import { confirmApi, ApiError } from '@/lib/confirm-api'
 import {
-  CANCEL_REASONS, CLAIM_RENEW_MS, customerTone, decisionBody, money, recallPresets, since, telHref, waHref, waText,
+  CANCEL_REASONS, CLAIM_RENEW_MS, callTiming, customerTone, decisionBody, money, recallPresets, since, telHref, waHref, waText,
   type OrderDetail, type Outcome,
 } from '@/lib/confirm'
 import Badge from './Badge'
 
-export type Decision = { body: ReturnType<typeof decisionBody>; name: string }
+export type Decision = { body: ReturnType<typeof decisionBody> & { callMs?: number; callStartedAt?: string }; name: string }
 type Sheet = null | 'cancel' | 'unreachable' | 'postpone'
 
 const PRESET_LABEL = { h1: 'Dans 1 h', h3: 'Dans 3 h', evening: 'Ce soir 19 h', tomorrow: 'Demain 10 h' } as const
@@ -22,8 +22,8 @@ const STATUS_LABEL: Record<string, string> = {
   delivered: 'Livrée', returned: 'Retournée', canceled: 'Annulée', cancelled: 'Annulée', confirmed: 'Confirmée', in_delivery: 'En livraison', blocked: 'Bloquée',
 }
 
-export default function CallScreen({ orderId, shop, canShip, onClose, onDecide }: {
-  orderId: string; shop: string; canShip: boolean; onClose: () => void; onDecide: (orderId: string, d: Decision) => void
+export default function CallScreen({ orderId, shop, canShip, canEdit = true, onClose, onDecide }: {
+  orderId: string; shop: string; canShip: boolean; canEdit?: boolean; onClose: () => void; onDecide: (orderId: string, d: Decision) => void
 }) {
   const [o, setO] = useState<OrderDetail | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -32,6 +32,14 @@ export default function CallScreen({ orderId, shop, canShip, onClose, onDecide }
   const [editing, setEditing] = useState(false)
   const [shipping, setShipping] = useState(false)
   const decided = useRef(false)
+  // Estimated call time: the tap on « Appeler », and whether the app went to the background after it (dialer).
+  const callStart = useRef<number | null>(null)
+  const wentHidden = useRef(false)
+  useEffect(() => {
+    const onVis = () => { if (document.visibilityState === 'hidden' && callStart.current != null) wentHidden.current = true }
+    document.addEventListener('visibilitychange', onVis)
+    return () => document.removeEventListener('visibilitychange', onVis)
+  }, [])
 
   useEffect(() => {
     let alive = true
@@ -53,7 +61,7 @@ export default function CallScreen({ orderId, shop, canShip, onClose, onDecide }
     if (!o) return
     decided.current = true
     setSheet(null)
-    onDecide(o.id, { body: decisionBody(action, opts), name: o.name })
+    onDecide(o.id, { body: { ...decisionBody(action, opts), ...(callTiming(callStart.current, wentHidden.current) ?? {}) }, name: o.name })
   }
 
   async function ship() {
@@ -104,7 +112,7 @@ export default function CallScreen({ orderId, shop, canShip, onClose, onDecide }
               </p>
             )}
             <div className="mt-4 grid grid-cols-2 gap-2">
-              <a href={telHref(o.phone)} className="flex h-14 items-center justify-center gap-2 rounded-xl bg-brand text-lg font-semibold text-brand-foreground"><Phone size={20} />{tx('Appeler')}</a>
+              <a href={telHref(o.phone)} onClick={() => { callStart.current = Date.now(); wentHidden.current = false }} className="flex h-14 items-center justify-center gap-2 rounded-xl bg-brand text-lg font-semibold text-brand-foreground"><Phone size={20} />{tx('Appeler')}</a>
               {wa
                 ? <a href={wa} target="_blank" rel="noopener noreferrer" className="flex h-14 items-center justify-center gap-2 rounded-xl bg-[#25D366] text-lg font-semibold text-white"><MessageCircle size={20} />WhatsApp</a>
                 : <span className="flex h-14 items-center justify-center rounded-xl bg-muted text-sm text-muted-foreground">{tx('Numéro invalide')}</span>}
@@ -132,7 +140,7 @@ export default function CallScreen({ orderId, shop, canShip, onClose, onDecide }
                     <p className="flex items-center gap-1 font-semibold"><MapPin size={16} />{o.city || tx('Ville manquante')}</p>
                     <p className="mt-1 text-sm text-muted-foreground">{o.address || tx('Adresse manquante')}</p>
                   </div>
-                  {o.decidable && <button type="button" onClick={() => setEditing(true)} className="flex h-10 shrink-0 items-center gap-1 rounded-lg border border-border px-3 text-sm font-medium"><Pencil size={14} />{tx('Modifier')}</button>}
+                  {o.decidable && canEdit && <button type="button" onClick={() => setEditing(true)} className="flex h-10 shrink-0 items-center gap-1 rounded-lg border border-border px-3 text-sm font-medium"><Pencil size={14} />{tx('Modifier')}</button>}
                 </div>}
           </section>
 

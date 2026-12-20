@@ -1,11 +1,12 @@
 'use client'
 
-// « Sellio Confirm »: the confirmation app on the phone. One screen with three tabs (À appeler, Rappels, Lyoum),
-// and the call screen of one order. A decision goes out after 5 seconds (« Annuler » takes it back) and the next
-// order opens by itself, so a confirmatrice goes from one customer to the next without coming back to the list.
+// « Sellio Team »: the team app on the phone. Each user sees only the tabs of her permissions (À appeler,
+// Rappels, À emballer, Suivi, Retours, Aujourd’hui), and the call screen of one order. A decision goes out after
+// 5 seconds (« Défaire » takes it back) and the next order opens by itself. While the app is on screen it sends
+// one heartbeat a minute (time in the app, for the merchant's Performance page).
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
-import { Bell, Clock, Download, LayoutDashboard, Loader2, LogOut, MapPin, RefreshCw, Truck, Undo2, Inbox, CircleCheck } from 'lucide-react'
+import { Bell, Clock, Download, LayoutDashboard, Loader2, LogOut, MapPin, RefreshCw, Truck, Undo2, Inbox, CircleCheck, Users } from 'lucide-react'
 import { toast } from 'sonner'
 import { createClient } from '@/lib/supabase'
 import { tx } from '@/lib/i18n'
@@ -13,12 +14,15 @@ import { useLang } from '@/components/layout/LanguageProvider'
 import { confirmApi, ApiError } from '@/lib/confirm-api'
 import { confirmPushState, enableConfirmPush, registerConfirmWorker, removeConfirmPush } from '@/lib/confirm-push'
 import type { PushState } from '@/lib/merchant-push'
-import { REFRESH_MS, UNDO_MS, money, nextAfter, since, type QueueCard, type QueueData, type DoneCard } from '@/lib/confirm'
+import { REFRESH_MS, UNDO_MS, money, nextAfter, since, tabsFor, type AppTab, type QueueCard, type QueueData, type DoneCard } from '@/lib/confirm'
+import { FollowTab, PackTab, ReturnsTab } from './TeamTabs'
 import ConfirmLangToggle from './ConfirmLangToggle'
 import Badge from './Badge'
 import CallScreen, { type Decision } from './CallScreen'
 
-type Tab = 'todo' | 'recall' | 'today'
+type Tab = AppTab
+const TAB_LABEL: Record<AppTab, string> = { todo: 'À appeler', recall: 'Rappels', pack: 'À emballer', follow: 'Suivi', returns: 'Retours', today: 'Aujourd’hui' }
+const HEARTBEAT_MS = 60_000
 type Pending = { orderId: string; decision: Decision; timer: ReturnType<typeof setTimeout>; until: number }
 type InstallPrompt = Event & { prompt: () => Promise<void> }
 
@@ -29,7 +33,8 @@ export default function ConfirmApp() {
   const { locale } = useLang()
   const [data, setData] = useState<QueueData | null>(null)
   const [loadError, setLoadError] = useState<string | null>(null)
-  const [tab, setTab] = useState<Tab>('todo')
+  const [tab, setTab] = useState<Tab | null>(null)
+  const [packCount, setPackCount] = useState<number | null>(null)
   const [openId, setOpenId] = useState<string | null>(null)
   const [pending, setPending] = useState<Pending | null>(null)
   const [hidden, setHidden] = useState<Set<string>>(() => new Set())
@@ -65,7 +70,11 @@ export default function ConfirmApp() {
     const o = new URLSearchParams(window.location.search).get('o')
     if (o && /^[0-9a-f-]{36}$/i.test(o)) { setOpenId(o); history.replaceState(null, '', '/confirm') }
     const clock = setInterval(() => setTick((n) => n + 1), 30_000)
-    return () => { clearInterval(id); clearInterval(clock); document.removeEventListener('visibilitychange', onVis); window.removeEventListener('beforeinstallprompt', onPrompt) }
+    // Time in the app: one heartbeat a minute while the app is on screen (none in the background).
+    const beat = () => { if (document.visibilityState === 'visible') confirmApi.heartbeat().catch(() => {}) }
+    beat()
+    const hb = setInterval(beat, HEARTBEAT_MS)
+    return () => { clearInterval(id); clearInterval(clock); clearInterval(hb); document.removeEventListener('visibilitychange', onVis); window.removeEventListener('beforeinstallprompt', onPrompt) }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [load])
 
@@ -93,7 +102,7 @@ export default function ConfirmApp() {
   function onDecide(orderId: string, decision: Decision) {
     flush()
     const list = data?.todo.filter((c) => !hidden.has(c.id)) ?? []
-    const next = tab === 'todo' ? nextAfter(list, orderId) : null
+    const next = (tab ?? 'todo') === 'todo' ? nextAfter(list, orderId) : null
     setHidden((h) => new Set(h).add(orderId))
     const p: Pending = { orderId, decision, until: Date.now() + UNDO_MS, timer: setTimeout(() => flush(), UNDO_MS) }
     pendingRef.current = p
@@ -147,6 +156,7 @@ export default function ConfirmApp() {
     return (
       <>
         <CallScreen key={openId} orderId={openId} shop={data?.me.shop ?? ''} canShip={!!data?.me.canShip}
+          canEdit={!data?.me.perms || data.me.perms.includes('edit_order')}
           onClose={() => { setOpenId(null); load() }} onDecide={onDecide} />
         {pending && <UndoBar pending={pending} onUndo={undo} />}
       </>
@@ -154,28 +164,32 @@ export default function ConfirmApp() {
   }
 
   const me = data?.me
-  const counts = { todo: todo.length, recall: recall.length, today: data?.today.calls ?? 0 }
+  // The tabs of her permissions (older APIs send none: the three tabs of the calls).
+  const tabs: AppTab[] = me?.tabs?.length ? me.tabs : me?.perms ? tabsFor(me.perms) : ['todo', 'recall', 'today']
+  const current: AppTab = tab && tabs.includes(tab) ? tab : tabs[0]!
+  const counts: Partial<Record<AppTab, number>> = { todo: todo.length, recall: recall.length, today: data?.today.calls ?? 0, ...(packCount != null && { pack: packCount }) }
 
   return (
     <main className="mx-auto flex min-h-dvh max-w-lg flex-col pb-28" style={{ paddingTop: 'env(safe-area-inset-top)' }}>
       <header className="sticky top-0 z-20 border-b border-border bg-background/95 px-4 pb-3 pt-3 backdrop-blur">
         <div className="flex items-center justify-between gap-2">
           <div className="min-w-0">
-            <p className="truncate text-lg font-bold">{me ? tx('Salam {0}', [me.name.split(' ')[0]]) : 'Sellio Confirm'}</p>
+            <p className="truncate text-lg font-bold">{me ? tx('Salam {0}', [me.name.split(' ')[0]]) : 'Sellio Team'}</p>
             {me?.shop && <p className="truncate text-xs text-muted-foreground">{me.shop}</p>}
           </div>
           <div className="flex items-center gap-2">
             <ConfirmLangToggle />
+            {me?.isOwner && <Link href="/equipe" aria-label={tx('Équipe')} className="flex h-10 w-10 items-center justify-center rounded-full border border-border bg-card"><Users size={18} /></Link>}
             {me?.isOwner && <Link href="/orders" aria-label={tx('Tableau de bord')} className="flex h-10 w-10 items-center justify-center rounded-full border border-border bg-card"><LayoutDashboard size={18} /></Link>}
             <button type="button" onClick={logout} aria-label={tx('Se déconnecter')} className="flex h-10 w-10 items-center justify-center rounded-full border border-border bg-card"><LogOut size={18} /></button>
           </div>
         </div>
-        <nav className="mt-3 grid grid-cols-3 gap-1 rounded-xl bg-muted p-1" role="tablist">
-          {([['todo', 'À appeler'], ['recall', 'Rappels'], ['today', 'Aujourd’hui']] as const).map(([k, label]) => (
-            <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)}
-              className={`flex h-11 items-center justify-center gap-1.5 rounded-lg text-sm font-semibold transition ${tab === k ? 'bg-card shadow-sm' : 'text-muted-foreground'}`}>
-              {tx(label)}
-              <span className={`min-w-6 rounded-full px-1.5 text-xs ${k === 'todo' && counts.todo ? 'bg-brand text-brand-foreground' : 'bg-background'}`}>{counts[k]}</span>
+        <nav className="mt-3 flex gap-1 overflow-x-auto [scrollbar-width:none] rounded-xl bg-muted p-1" role="tablist">
+          {tabs.map((k) => (
+            <button key={k} type="button" role="tab" aria-selected={current === k} onClick={() => setTab(k)}
+              className={`flex h-11 min-w-[5.5rem] flex-1 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-2 text-sm font-semibold transition ${current === k ? 'bg-card shadow-sm' : 'text-muted-foreground'}`}>
+              {tx(TAB_LABEL[k])}
+              {counts[k] != null && <span className={`min-w-6 rounded-full px-1.5 text-xs ${(k === 'todo' || k === 'pack') && counts[k] ? 'bg-brand text-brand-foreground' : 'bg-background'}`}>{counts[k]}</span>}
             </button>
           ))}
         </nav>
@@ -189,12 +203,12 @@ export default function ConfirmApp() {
       )}
       {push === 'needs-install' && (
         <p className="mx-4 mt-3 rounded-xl border border-border bg-card p-3 text-sm">
-          <b>{tx('Installez l’app sur iPhone')}</b><br />{tx('Touchez Partager, puis « Sur l’écran d’accueil ». Ouvrez Sellio Confirm depuis l’icône pour recevoir les notifications.')}
+          <b>{tx('Installez l’app sur iPhone')}</b><br />{tx('Touchez Partager, puis « Sur l’écran d’accueil ». Ouvrez Sellio Team depuis l’icône pour recevoir les notifications.')}
         </p>
       )}
       {install && (
         <button type="button" onClick={() => { install.prompt().catch(() => {}); setInstall(null) }} className="mx-4 mt-3 flex items-center gap-3 rounded-xl border border-border bg-card p-3 text-start">
-          <Download size={20} className="shrink-0 text-brand" /><span className="text-sm font-semibold">{tx('Installer Sellio Confirm sur ce téléphone')}</span>
+          <Download size={20} className="shrink-0 text-brand" /><span className="text-sm font-semibold">{tx('Installer Sellio Team sur ce téléphone')}</span>
         </button>
       )}
 
@@ -206,7 +220,7 @@ export default function ConfirmApp() {
             <button type="button" onClick={() => load(false)} className="mt-4 inline-flex h-12 items-center gap-2 rounded-xl bg-brand px-5 font-semibold text-brand-foreground"><RefreshCw size={18} />{tx('Réessayer')}</button>
           </div>
         )}
-        {data && tab === 'todo' && (todo.length
+        {data && current === 'todo' && (todo.length
           ? <>
               <button type="button" onClick={() => setOpenId(todo.find((c) => !c.busyBy)?.id ?? todo[0]!.id)}
                 className="mb-3 flex h-14 w-full items-center justify-center gap-2 rounded-xl bg-brand text-lg font-semibold text-brand-foreground">
@@ -215,9 +229,12 @@ export default function ConfirmApp() {
               <CardList list={todo} onOpen={setOpenId} />
             </>
           : <Empty title={tx('Rien à appeler')} hint={tx('Les nouvelles commandes à confirmer arrivent ici.')} />)}
-        {data && tab === 'recall' && (recall.length ? <CardList list={recall} onOpen={setOpenId} recall />
+        {data && current === 'recall' && (recall.length ? <CardList list={recall} onOpen={setOpenId} recall />
           : <Empty title={tx('Aucun rappel prévu')} hint={tx('Les clients à rappeler plus tard s’affichent ici.')} />)}
-        {data && tab === 'today' && <Today data={data} canShip={!!me?.canShip} shipping={shipping} onShip={ship} />}
+        {data && current === 'pack' && <PackTab onCount={setPackCount} />}
+        {data && current === 'follow' && <FollowTab shop={me?.shop ?? ''} />}
+        {data && current === 'returns' && <ReturnsTab />}
+        {data && current === 'today' && <Today data={data} canShip={!!me?.canShip} shipping={shipping} onShip={ship} />}
       </section>
 
       {pending && <UndoBar pending={pending} onUndo={undo} />}

@@ -1,7 +1,7 @@
 {
-  "name": "Sellio Confirm",
-  "short_name": "Confirm",
-  "description": "Confirmez vos commandes COD depuis votre téléphone",
+  "name": "Sellio Team",
+  "short_name": "Sellio Team",
+  "description": "Confirmation, emballage, suivi et retours de vos commandes COD, depuis le téléphone",
   "id": "/confirm",
   "start_url": "/confirm",
   "scope": "/confirm",

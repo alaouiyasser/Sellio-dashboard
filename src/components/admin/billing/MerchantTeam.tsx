@@ -38,13 +38,13 @@ export default function MerchantTeam({ tenantId }: { tenantId: string }) {
     let body: { freeSeats: number | null; seatPriceDh: number | null }
     try { body = { freeSeats: parse(free, true), seatPriceDh: parse(price, false) } } catch (err) { toast.error((err as Error).message); return }
     setBusy(true)
-    try { await adminBillingApi.setTeam(tenantId, body); toast.success('Prix des confirmatrices enregistré pour ce marchand'); load() }
+    try { await adminBillingApi.setTeam(tenantId, body); toast.success('Prix des utilisateurs enregistré pour ce marchand'); load() }
     catch (err) { toast.error((err as Error).message) } finally { setBusy(false) }
   }
 
   const live = t.members.filter((m) => m.status !== 'disabled')
   return (
-    <Card title="Confirmatrices (Sellio Confirm)" icon={Headset} right={<Badge tone="muted">{live.length}</Badge>}>
+    <Card title="Utilisateurs (Sellio Team)" icon={Headset} right={<Badge tone="muted">{live.length}</Badge>}>
       <form onSubmit={save} style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'flex-end' }}>
         <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 12, color: 'var(--text-muted)' }}>
           Places gratuites (global {t.global.freeSeats})
