@@ -1,5 +1,6 @@
 'use client'
 
+import { afterLoginPath } from '@/lib/after-login'
 import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
 import { Loader2 } from 'lucide-react'
@@ -50,7 +51,7 @@ export default function LoginPage() {
         const { res, data } = await apiPost('/api/auth/session/restore', {})
         if (!cancel && res.ok && data?.status === 'authenticated') {
           await supabase.auth.setSession({ access_token: data.access_token, refresh_token: data.refresh_token })
-          window.location.href = '/orders'
+          window.location.href = afterLoginPath()
           return
         }
       } catch {}
@@ -74,7 +75,7 @@ export default function LoginPage() {
     setLoading(true)
     const { error } = await supabase.auth.signInWithPassword({ email: login, password })
     if (error) toast.error(tx("Identifiant ou mot de passe incorrect"))
-    else window.location.href = '/orders'
+    else window.location.href = afterLoginPath()
     setLoading(false)
   }
 

@@ -52,13 +52,14 @@ test('welcome offer form: same checks as parseOffer, and a readable summary', ()
 })
 
 test('settings: every key billing_setting_set accepts, and no removed one', () => {
-  const apiSql = new URL('../../sellio/docs/sql/2027-01-xx-billing-kpi.sql', import.meta.url)
-  const sql = existsSync(apiSql) ? readFileSync(apiSql, 'utf8').match(/function public\.billing_setting_set[\s\S]*?end \$\$;/)?.[0] : null
+  // The latest billing_setting_set: the confirmatrice seats file (20 Dec 2026) redefines it with two more keys.
+  const apiSql = new URL('../../sellio/docs/sql/2026-12-20-team-confirm.sql', import.meta.url)
+  const sql = existsSync(apiSql) ? readFileSync(apiSql, 'utf8').match(/function public\.billing_setting_set[\s\S]*?end \$function\$;/)?.[0] : null
   const keys = A.SETTINGS.map((s) => s.key)
   if (sql) for (const k of keys) assert.match(sql, new RegExp(`'${k}'`), k) // only when the API repo sits beside this one
   assert.deepEqual([...keys].sort(), ['action_price_dh', 'actions_min_recharge_dh', 'actions_per_carrier_push', 'ai_confirmation_min_recharge_dh',
     'ai_confirmation_price_dh', 'ai_max_reminders', 'ai_max_replies', 'modular_enabled', 'plan_prices_dh', 'site_commission_floor_dh',
-    'site_commission_min_recharge_dh', 'site_commission_rate', 'subscription_grace_days', 'wallet_low_thresholds'])
+    'site_commission_min_recharge_dh', 'site_commission_rate', 'subscription_grace_days', 'team_free_seats', 'team_seat_price_dh', 'wallet_low_thresholds'])
   for (const gone of ['action_packs', 'actions_per_ai_parse', 'actions_per_tracking_link', 'actions_per_driver_message']) assert.equal(A.settingMeta(gone), null, gone)
 })
 
@@ -72,6 +73,11 @@ test('settings: form text in, the JSON value the SQL accepts out', () => {
   assert.ok('error' in A.settingFromForm(m('action_price_dh'), { value: '0' }))
   assert.ok('error' in A.settingFromForm(m('ai_confirmation_price_dh'), { value: '2.105' }))
   assert.deepEqual(A.settingFromForm(m('actions_per_carrier_push'), { value: '1' }), { value: 1 })
+  assert.deepEqual(A.settingFromForm(m('team_seat_price_dh'), { value: '0' }), { value: 0 })
+  assert.deepEqual(A.settingFromForm(m('team_seat_price_dh'), { value: '99' }), { value: 99 })
+  assert.ok('error' in A.settingFromForm(m('team_seat_price_dh'), { value: '-1' }))
+  assert.deepEqual(A.settingFromForm(m('team_free_seats'), { value: '2' }), { value: 2 })
+  assert.ok('error' in A.settingFromForm(m('team_free_seats'), { value: '51' }))
   assert.ok('error' in A.settingFromForm(m('subscription_grace_days'), { value: '1.5' }))
   assert.deepEqual(A.settingFromForm(m('site_commission_floor_dh'), { value: '-100' }), { value: -100 })
   assert.ok('error' in A.settingFromForm(m('site_commission_floor_dh'), { value: '5' }))

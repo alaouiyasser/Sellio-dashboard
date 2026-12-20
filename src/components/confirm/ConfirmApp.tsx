@@ -1,0 +1,335 @@
+'use client'
+
+// « Sellio Confirm »: the confirmation app on the phone. One screen with three tabs (À appeler, Rappels, Lyoum),
+// and the call screen of one order. A decision goes out after 5 seconds (« Annuler » takes it back) and the next
+// order opens by itself, so a confirmatrice goes from one customer to the next without coming back to the list.
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import Link from 'next/link'
+import { Bell, Clock, Download, LayoutDashboard, Loader2, LogOut, MapPin, RefreshCw, Truck, Undo2, Inbox, CircleCheck } from 'lucide-react'
+import { toast } from 'sonner'
+import { createClient } from '@/lib/supabase'
+import { tx } from '@/lib/i18n'
+import { useLang } from '@/components/layout/LanguageProvider'
+import { confirmApi, ApiError } from '@/lib/confirm-api'
+import { confirmPushState, enableConfirmPush, registerConfirmWorker, removeConfirmPush } from '@/lib/confirm-push'
+import type { PushState } from '@/lib/merchant-push'
+import { REFRESH_MS, UNDO_MS, money, nextAfter, since, type QueueCard, type QueueData, type DoneCard } from '@/lib/confirm'
+import ConfirmLangToggle from './ConfirmLangToggle'
+import Badge from './Badge'
+import CallScreen, { type Decision } from './CallScreen'
+
+type Tab = 'todo' | 'recall' | 'today'
+type Pending = { orderId: string; decision: Decision; timer: ReturnType<typeof setTimeout>; until: number }
+type InstallPrompt = Event & { prompt: () => Promise<void> }
+
+const OUTCOME_LABEL: Record<string, string> = { confirmed: 'Confirmée', canceled: 'Annulée', unreachable: 'Injoignable', postponed: 'Rappel prévu' }
+const DECISION_LABEL: Record<Decision['body']['action'], string> = { confirm: 'Confirmée', cancel: 'Annulée', unreachable: 'Injoignable', postpone: 'Rappel prévu' }
+
+export default function ConfirmApp() {
+  const { locale } = useLang()
+  const [data, setData] = useState<QueueData | null>(null)
+  const [loadError, setLoadError] = useState<string | null>(null)
+  const [tab, setTab] = useState<Tab>('todo')
+  const [openId, setOpenId] = useState<string | null>(null)
+  const [pending, setPending] = useState<Pending | null>(null)
+  const [hidden, setHidden] = useState<Set<string>>(() => new Set())
+  const [push, setPush] = useState<PushState | null>(null)
+  const [install, setInstall] = useState<InstallPrompt | null>(null)
+  const [shipping, setShipping] = useState<string | null>(null)
+  const [, setTick] = useState(0)
+  const pendingRef = useRef<Pending | null>(null)
+  pendingRef.current = pending
+
+  const load = useCallback(async (quiet = true) => {
+    try {
+      const d = await confirmApi.queue()
+      setData(d); setLoadError(null)
+    } catch (e) {
+      if (e instanceof ApiError && (e.status === 401 || e.status === 403)) { window.location.replace('/confirm/login'); return }
+      if (!quiet) setLoadError(e instanceof ApiError ? tx(e.message) : tx('Pas de connexion. Réessayez.'))
+    }
+  }, [])
+
+  // First load, the app's own worker, and a refresh every 20 s and whenever the app comes back to the front.
+  useEffect(() => {
+    load(false)
+    registerConfirmWorker()
+    confirmPushState().then(setPush)
+    const id = setInterval(() => { if (document.visibilityState === 'visible') load() }, REFRESH_MS)
+    const onVis = () => { if (document.visibilityState === 'visible') load(); else flush(true) }
+    document.addEventListener('visibilitychange', onVis)
+    window.addEventListener('pagehide', () => flush(true))
+    const onPrompt = (e: Event) => { e.preventDefault(); setInstall(e as InstallPrompt) }
+    window.addEventListener('beforeinstallprompt', onPrompt)
+    // A notification opens /confirm?o=<order>: straight to that order.
+    const o = new URLSearchParams(window.location.search).get('o')
+    if (o && /^[0-9a-f-]{36}$/i.test(o)) { setOpenId(o); history.replaceState(null, '', '/confirm') }
+    const clock = setInterval(() => setTick((n) => n + 1), 30_000)
+    return () => { clearInterval(id); clearInterval(clock); document.removeEventListener('visibilitychange', onVis); window.removeEventListener('beforeinstallprompt', onPrompt) }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [load])
+
+  /** Sends the decision waiting in the undo bar now (another decision, app hidden, or the 5 s are over). */
+  function flush(keepalive = false) {
+    const p = pendingRef.current
+    if (!p) return
+    clearTimeout(p.timer)
+    pendingRef.current = null
+    setPending(null)
+    send(p, keepalive)
+  }
+
+  async function send(p: Pending, keepalive: boolean) {
+    try {
+      await confirmApi.decide(p.orderId, p.decision.body, keepalive)
+      if (p.decision.body.action === 'confirm') toast.success(tx('Commande confirmée'))
+    } catch (e) {
+      setHidden((h) => { const n = new Set(h); n.delete(p.orderId); return n })
+      toast.error(e instanceof ApiError ? tx(e.message) : tx('Pas de connexion : la décision n’est pas partie. Réessayez.'))
+    } finally { load() }
+  }
+
+  /** A decision from the call screen: the card leaves the list, the next one opens, the call goes out in 5 s. */
+  function onDecide(orderId: string, decision: Decision) {
+    flush()
+    const list = data?.todo.filter((c) => !hidden.has(c.id)) ?? []
+    const next = tab === 'todo' ? nextAfter(list, orderId) : null
+    setHidden((h) => new Set(h).add(orderId))
+    const p: Pending = { orderId, decision, until: Date.now() + UNDO_MS, timer: setTimeout(() => flush(), UNDO_MS) }
+    pendingRef.current = p
+    setPending(p)
+    setOpenId(next && next !== orderId ? next : null)
+  }
+
+  function undo() {
+    const p = pendingRef.current
+    if (!p) return
+    clearTimeout(p.timer)
+    pendingRef.current = null
+    setPending(null)
+    setHidden((h) => { const n = new Set(h); n.delete(p.orderId); return n })
+    setOpenId(p.orderId)
+    confirmApi.release(p.orderId).catch(() => {})
+  }
+
+  const visible = useCallback((l: QueueCard[] | undefined) => (l ?? []).filter((c) => !hidden.has(c.id)), [hidden])
+  const todo = useMemo(() => visible(data?.todo), [data, visible])
+  const recall = useMemo(() => visible(data?.recall), [data, visible])
+
+  async function logout() {
+    flush(true)
+    await removeConfirmPush()
+    await createClient().auth.signOut()
+    window.location.replace(data?.me.isOwner ? '/login' : '/confirm/login')
+  }
+
+  async function turnOnPush() {
+    try {
+      const s = await enableConfirmPush(locale)
+      setPush(s)
+      if (s === 'on') toast.success(tx('Notifications activées'))
+      else if (s === 'denied') toast.error(tx('Notifications bloquées : autorisez-les dans les réglages du téléphone.'))
+    } catch { toast.error(tx('Activation impossible, réessayez.')) }
+  }
+
+  async function ship(d: DoneCard) {
+    if (shipping) return
+    setShipping(d.id)
+    try {
+      const r = await confirmApi.ship(d.id)
+      toast.success(r.trackingCode ? tx('Envoyée au livreur : {0}', [r.trackingCode]) : tx('Envoyée au livreur'))
+      load()
+    } catch (e) { toast.error(e instanceof ApiError ? tx(e.message) : tx('Envoi impossible, réessayez.')) }
+    finally { setShipping(null) }
+  }
+
+  if (openId) {
+    return (
+      <>
+        <CallScreen key={openId} orderId={openId} shop={data?.me.shop ?? ''} canShip={!!data?.me.canShip}
+          onClose={() => { setOpenId(null); load() }} onDecide={onDecide} />
+        {pending && <UndoBar pending={pending} onUndo={undo} />}
+      </>
+    )
+  }
+
+  const me = data?.me
+  const counts = { todo: todo.length, recall: recall.length, today: data?.today.calls ?? 0 }
+
+  return (
+    <main className="mx-auto flex min-h-dvh max-w-lg flex-col pb-28" style={{ paddingTop: 'env(safe-area-inset-top)' }}>
+      <header className="sticky top-0 z-20 border-b border-border bg-background/95 px-4 pb-3 pt-3 backdrop-blur">
+        <div className="flex items-center justify-between gap-2">
+          <div className="min-w-0">
+            <p className="truncate text-lg font-bold">{me ? tx('Salam {0}', [me.name.split(' ')[0]]) : 'Sellio Confirm'}</p>
+            {me?.shop && <p className="truncate text-xs text-muted-foreground">{me.shop}</p>}
+          </div>
+          <div className="flex items-center gap-2">
+            <ConfirmLangToggle />
+            {me?.isOwner && <Link href="/orders" aria-label={tx('Tableau de bord')} className="flex h-10 w-10 items-center justify-center rounded-full border border-border bg-card"><LayoutDashboard size={18} /></Link>}
+            <button type="button" onClick={logout} aria-label={tx('Se déconnecter')} className="flex h-10 w-10 items-center justify-center rounded-full border border-border bg-card"><LogOut size={18} /></button>
+          </div>
+        </div>
+        <nav className="mt-3 grid grid-cols-3 gap-1 rounded-xl bg-muted p-1" role="tablist">
+          {([['todo', 'À appeler'], ['recall', 'Rappels'], ['today', 'Aujourd’hui']] as const).map(([k, label]) => (
+            <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)}
+              className={`flex h-11 items-center justify-center gap-1.5 rounded-lg text-sm font-semibold transition ${tab === k ? 'bg-card shadow-sm' : 'text-muted-foreground'}`}>
+              {tx(label)}
+              <span className={`min-w-6 rounded-full px-1.5 text-xs ${k === 'todo' && counts.todo ? 'bg-brand text-brand-foreground' : 'bg-background'}`}>{counts[k]}</span>
+            </button>
+          ))}
+        </nav>
+      </header>
+
+      {push === 'off' && (
+        <button type="button" onClick={turnOnPush} className="mx-4 mt-3 flex items-center gap-3 rounded-xl border border-brand/30 bg-brand/5 p-3 text-start">
+          <Bell size={20} className="shrink-0 text-brand" />
+          <span className="text-sm"><b>{tx('Activer les notifications')}</b><br /><span className="text-muted-foreground">{tx('Recevez chaque nouvelle commande à confirmer.')}</span></span>
+        </button>
+      )}
+      {push === 'needs-install' && (
+        <p className="mx-4 mt-3 rounded-xl border border-border bg-card p-3 text-sm">
+          <b>{tx('Installez l’app sur iPhone')}</b><br />{tx('Touchez Partager, puis « Sur l’écran d’accueil ». Ouvrez Sellio Confirm depuis l’icône pour recevoir les notifications.')}
+        </p>
+      )}
+      {install && (
+        <button type="button" onClick={() => { install.prompt().catch(() => {}); setInstall(null) }} className="mx-4 mt-3 flex items-center gap-3 rounded-xl border border-border bg-card p-3 text-start">
+          <Download size={20} className="shrink-0 text-brand" /><span className="text-sm font-semibold">{tx('Installer Sellio Confirm sur ce téléphone')}</span>
+        </button>
+      )}
+
+      <section className="flex-1 px-4 pt-3">
+        {!data && !loadError && <div className="flex justify-center py-16"><Loader2 className="animate-spin text-muted-foreground" /></div>}
+        {loadError && (
+          <div className="py-16 text-center">
+            <p className="text-muted-foreground">{loadError}</p>
+            <button type="button" onClick={() => load(false)} className="mt-4 inline-flex h-12 items-center gap-2 rounded-xl bg-brand px-5 font-semibold text-brand-foreground"><RefreshCw size={18} />{tx('Réessayer')}</button>
+          </div>
+        )}
+        {data && tab === 'todo' && (todo.length
+          ? <>
+              <button type="button" onClick={() => setOpenId(todo.find((c) => !c.busyBy)?.id ?? todo[0]!.id)}
+                className="mb-3 flex h-14 w-full items-center justify-center gap-2 rounded-xl bg-brand text-lg font-semibold text-brand-foreground">
+                {tx('Commencer les appels')} ({todo.length})
+              </button>
+              <CardList list={todo} onOpen={setOpenId} />
+            </>
+          : <Empty title={tx('Rien à appeler')} hint={tx('Les nouvelles commandes à confirmer arrivent ici.')} />)}
+        {data && tab === 'recall' && (recall.length ? <CardList list={recall} onOpen={setOpenId} recall />
+          : <Empty title={tx('Aucun rappel prévu')} hint={tx('Les clients à rappeler plus tard s’affichent ici.')} />)}
+        {data && tab === 'today' && <Today data={data} canShip={!!me?.canShip} shipping={shipping} onShip={ship} />}
+      </section>
+
+      {pending && <UndoBar pending={pending} onUndo={undo} />}
+    </main>
+  )
+}
+
+function Empty({ title, hint }: { title: string; hint: string }) {
+  return (
+    <div className="py-16 text-center">
+      <Inbox size={40} className="mx-auto text-muted-foreground" />
+      <p className="mt-3 text-lg font-semibold">{title}</p>
+      <p className="mt-1 text-sm text-muted-foreground">{hint}</p>
+    </div>
+  )
+}
+
+function CardList({ list, onOpen, recall }: { list: QueueCard[]; onOpen: (id: string) => void; recall?: boolean }) {
+  return (
+    <ul className="space-y-2">
+      {list.map((c) => (
+        <li key={c.id}>
+          <button type="button" onClick={() => onOpen(c.id)} className={`w-full rounded-2xl border bg-card p-4 text-start transition active:scale-[0.99] ${c.busyBy ? 'border-border opacity-60' : 'border-border'}`}>
+            <div className="flex items-start justify-between gap-3">
+              <div className="min-w-0">
+                <p className="truncate text-base font-semibold">{c.name || tx('Client sans nom')}</p>
+                <p className="mt-0.5 flex items-center gap-1 truncate text-sm text-muted-foreground"><MapPin size={13} className="shrink-0" />{c.city || '—'}</p>
+              </div>
+              <p className="shrink-0 text-lg font-bold" dir="ltr">{money(c.total, c.currency)}</p>
+            </div>
+            <p className="mt-2 line-clamp-2 text-sm">{c.products}</p>
+            <div className="mt-2 flex flex-wrap items-center gap-1.5 text-xs">
+              {recall && c.recallAt
+                ? <Badge tone="brand"><Clock size={12} />{tx('Rappel {0}', [new Date(c.recallAt).toLocaleString(undefined, { weekday: 'short', hour: '2-digit', minute: '2-digit' })])}</Badge>
+                : <Badge tone="muted"><Clock size={12} />{tx('il y a {0}', [since(c.recallAt ?? c.createdAt)])}</Badge>}
+              {c.status === 'unreachable' && <Badge tone="warning">{tx('Injoignable')}{c.attempts > 1 ? ` ×${c.attempts}` : ''}</Badge>}
+              {c.status === 'postponed' && !recall && <Badge tone="brand">{tx('Rappel prévu')}</Badge>}
+              {(c.status === 'pending' || c.status === 'sent') && <Badge tone="muted">{tx('Pas de réponse WhatsApp')}</Badge>}
+              {c.busyBy && <Badge tone="warning">{tx('{0} appelle', [c.busyBy])}</Badge>}
+            </div>
+          </button>
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+function Today({ data, canShip, shipping, onShip }: { data: QueueData; canShip: boolean; shipping: string | null; onShip: (d: DoneCard) => void }) {
+  const s = data.today
+  return (
+    <div>
+      <div className="grid grid-cols-3 gap-2">
+        <Stat label={tx('Appels')} value={s.calls} />
+        <Stat label={tx('Confirmées')} value={s.confirmed} tone="text-success" />
+        <Stat label={tx('Taux')} value={s.confirmRate == null ? '—' : `${s.confirmRate} %`} />
+      </div>
+      <div className="mt-2 grid grid-cols-3 gap-2 text-center text-xs text-muted-foreground">
+        <span>{tx('Annulées')} : {s.canceled}</span><span>{tx('Injoignables')} : {s.unreachable}</span><span>{tx('Reportées')} : {s.postponed}</span>
+      </div>
+      {data.done.length === 0
+        ? <Empty title={tx('Aucun appel aujourd’hui')} hint={tx('Vos commandes traitées aujourd’hui s’affichent ici.')} />
+        : <ul className="mt-4 space-y-2">
+            {data.done.map((d) => (
+              <li key={d.id} className="rounded-2xl border border-border bg-card p-3">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="min-w-0">
+                    <p className="truncate font-semibold">{d.name || tx('Client sans nom')}</p>
+                    <p className="truncate text-xs text-muted-foreground">{d.city || '—'} · {new Date(d.at).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })}</p>
+                  </div>
+                  <div className="shrink-0 text-end">
+                    <p className="font-bold" dir="ltr">{money(d.total)}</p>
+                    <Badge tone={d.outcome === 'confirmed' ? 'success' : d.outcome === 'canceled' ? 'danger' : 'muted'}>{tx(OUTCOME_LABEL[d.outcome] ?? d.outcome)}</Badge>
+                  </div>
+                </div>
+                {d.outcome === 'confirmed' && d.status === 'confirmed' && (d.shipped
+                  ? <p className="mt-2 flex items-center gap-1 text-xs text-success"><CircleCheck size={14} />{tx('Chez le livreur')}</p>
+                  : canShip && <button type="button" disabled={shipping === d.id} onClick={() => onShip(d)}
+                      className="mt-2 flex h-11 w-full items-center justify-center gap-2 rounded-xl border border-brand text-sm font-semibold text-brand disabled:opacity-60">
+                      {shipping === d.id ? <Loader2 size={16} className="animate-spin" /> : <Truck size={16} />}{tx('Envoyer au livreur (1 action)')}
+                    </button>)}
+              </li>
+            ))}
+          </ul>}
+    </div>
+  )
+}
+
+function Stat({ label, value, tone }: { label: string; value: number | string; tone?: string }) {
+  return (
+    <div className="rounded-2xl border border-border bg-card p-3 text-center">
+      <p className={`text-2xl font-bold ${tone ?? ''}`}>{value}</p>
+      <p className="text-xs text-muted-foreground">{label}</p>
+    </div>
+  )
+}
+
+function UndoBar({ pending, onUndo }: { pending: Pending; onUndo: () => void }) {
+  const [left, setLeft] = useState(() => Math.ceil((pending.until - Date.now()) / 1000))
+  useEffect(() => {
+    const id = setInterval(() => setLeft(Math.max(0, Math.ceil((pending.until - Date.now()) / 1000))), 250)
+    return () => clearInterval(id)
+  }, [pending])
+  const tone = pending.decision.body.action === 'confirm' ? 'bg-success' : pending.decision.body.action === 'cancel' ? 'bg-destructive' : 'bg-foreground'
+  return (
+    <div className="fixed inset-x-0 bottom-0 z-40 px-4" style={{ paddingBottom: 'calc(env(safe-area-inset-bottom) + 12px)' }}>
+      <div className={`mx-auto flex max-w-lg items-center justify-between gap-3 rounded-2xl ${tone} px-4 py-3 text-white shadow-lg`}>
+        <span className="text-sm font-semibold">{tx(DECISION_LABEL[pending.decision.body.action])} · {pending.decision.name || tx('Client sans nom')}</span>
+        <button type="button" onClick={onUndo} className="flex h-10 items-center gap-1.5 rounded-xl bg-white/20 px-3 text-sm font-bold">
+          <Undo2 size={16} />{tx('Défaire')} ({left})
+        </button>
+      </div>
+    </div>
+  )
+}
+

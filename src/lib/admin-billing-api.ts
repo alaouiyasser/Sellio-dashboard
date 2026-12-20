@@ -4,6 +4,13 @@ import { authFetch } from './api-fetch'
 import { API_BASE } from './auth-client'
 import type { BillingOverview, BillingQueue, SettingHistory, SettingRow, TenantBilling, WalletKind, WelcomeOffer } from './admin-billing'
 
+/** Confirmatrice seats of one merchant (Sellio Confirm): global pricing, his override, his team. */
+export interface TenantTeam {
+  global: { freeSeats: number; seatPriceDh: number }
+  override: { freeSeats: number | null; seatPriceDh: number | null }
+  members: { id: string; name: string; status: string; seatFree: boolean; paidUntil: string | null; lastSeenAt: string | null }[]
+}
+
 export interface PlanChangeInfo { plan: string | null; status: string | null; changedAt: string | null; nextChangeAt: string | null }
 
 export class AdminBillingError extends Error {
@@ -48,6 +55,9 @@ export const adminBillingApi = {
   grantOffer: (o: string, tenantId: string) => post<{ grantId: number }>(`/welcome-offers/${id(o)}/grant`, { tenantId }),
   overview: (from: string, to: string) => call<BillingOverview>(`/overview?from=${id(from)}&to=${id(to)}`),
   settings: () => call<{ settings: SettingRow[]; history: SettingHistory[] }>('/settings'),
+  /** Confirmatrice seats of one merchant: global pricing, his override (null = global) and his team. */
+  team: (tenant: string) => call<TenantTeam>(`/tenants/${id(tenant)}/team`),
+  setTeam: (tenant: string, body: { freeSeats: number | null; seatPriceDh: number | null }) => call<{ freeSeats: number | null; seatPriceDh: number | null }>(`/tenants/${id(tenant)}/team`, { method: 'PUT', body: JSON.stringify(body) }),
   setSetting: (key: string, value: unknown, confirm?: string) => call<void>('/settings', { method: 'PUT', body: JSON.stringify({ key, value, ...(confirm ? { confirm } : {}) }) }),
 }
 

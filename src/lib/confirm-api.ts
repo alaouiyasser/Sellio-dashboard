@@ -1,0 +1,73 @@
+// Calls of the phone confirmation app and of the merchant's « Équipe » page (API: routes/team.routes.ts).
+import { authFetch } from './api-fetch'
+import { API_BASE } from './auth-client'
+import type { OrderDetail, QueueData, DoneCard, DayStats } from './confirm'
+
+export class ApiError extends Error {
+  constructor(public status: number, public code: string, message: string) { super(message) }
+}
+
+async function call<T>(path: string, init: RequestInit = {}, auth = true): Promise<T> {
+  const headers = new Headers(init.headers)
+  if (init.body && !headers.has('Content-Type')) headers.set('Content-Type', 'application/json')
+  const url = `${API_BASE}/api${path}`
+  const res = auth ? await authFetch(url, { ...init, headers }) : await fetch(url, { credentials: 'include', ...init, headers })
+  const data = await res.json().catch(() => ({}))
+  if (!res.ok || data?.success === false) {
+    const msg = typeof data?.error === 'string' ? data.error : (data?.error?.message ?? 'Erreur, réessayez.')
+    const code = typeof data?.code === 'string' ? data.code : (data?.error?.code ?? 'ERROR')
+    throw new ApiError(res.status, code, msg)
+  }
+  return (data?.data ?? data) as T
+}
+const post = <T>(path: string, body?: unknown, auth = true) => call<T>(path, { method: 'POST', body: JSON.stringify(body ?? {}) }, auth)
+
+export type Session = { access_token: string; refresh_token: string }
+
+export const confirmApi = {
+  queue: () => call<QueueData>('/confirm/queue'),
+  today: () => call<{ today: DayStats; done: DoneCard[] }>('/confirm/today'),
+  order: (id: string) => call<OrderDetail>(`/confirm/orders/${id}`),
+  claim: (id: string) => post<{ claimedUntil: string }>(`/confirm/orders/${id}/claim`),
+  release: (id: string) => post<null>(`/confirm/orders/${id}/release`),
+  // keepalive: the decision still leaves when the app is closed during the 5 s of « Défaire ».
+  decide: (id: string, body: unknown, keepalive = false) => call<{ status: string }>(`/confirm/orders/${id}/decide`, { method: 'POST', body: JSON.stringify(body), keepalive }),
+  edit: (id: string, body: { name?: string; address?: string; city?: string }) => post<OrderDetail>(`/confirm/orders/${id}/edit`, body),
+  ship: (id: string) => post<{ provider: string; trackingCode: string | null; codePending: boolean }>(`/confirm/orders/${id}/ship`),
+  pushKey: async () => (await call<{ publicKey: string }>('/confirm/push/key')).publicKey,
+  pushSubscribe: (subscription: unknown, lang: string) => post<null>('/confirm/push/subscribe', { subscription, lang }),
+  pushUnsubscribe: (endpoint: string) => post<null>('/confirm/push/unsubscribe', { endpoint }),
+  // Public (no session yet).
+  login: (phone: string, password: string) => post<Session>('/team/login', { phone, password }, false),
+  inviteInfo: (token: string) => call<{ name: string; shop: string; phone: string }>(`/team/invite/${encodeURIComponent(token)}`, {}, false),
+  acceptInvite: (token: string, password: string) => post<Session>('/team/invite/accept', { token, password }, false),
+}
+
+export type MemberStatus = 'invited' | 'active' | 'suspended' | 'disabled'
+export interface Member {
+  id: string; user_id: string | null; display_name: string; phone: string; status: MemberStatus; can_ship: boolean
+  seat_free: boolean; paid_until: string | null; invite_expires_at: string | null; last_seen_at: string | null
+  activated_at: string | null; disabled_at: string | null; created_at: string
+}
+export interface TeamOverview {
+  members: Member[]
+  pricing: { freeSeats: number; seatPriceDh: number; seatActions: number; billed: boolean }
+  seats: { freeUsed: number; freeLeft: number; nextIsFree: boolean }
+  actionsBalance: number | null
+}
+export interface PersonStats { calls: number; confirmed: number; canceled: number; unreachable: number; postponed: number; confirmRate: number | null; delivered: number; returned: number; deliveryRate: number | null }
+
+export const teamApi = {
+  overview: () => call<TeamOverview>('/team'),
+  add: (body: { name: string; phone: string; canShip: boolean }) => post<{ member: Member; token: string }>('/team/members', body),
+  update: (id: string, body: { name?: string; canShip?: boolean }) => call<Member>(`/team/members/${id}`, { method: 'PATCH', body: JSON.stringify(body) }),
+  reinvite: (id: string) => post<{ member: Member; token: string }>(`/team/members/${id}/invite`),
+  resetPassword: (id: string) => post<{ member: Member; token: string }>(`/team/members/${id}/password`),
+  reactivate: (id: string) => post<Member>(`/team/members/${id}/reactivate`),
+  remove: (id: string) => call<{ refunded: boolean }>(`/team/members/${id}`, { method: 'DELETE' }),
+  stats: (from: string, to: string) => call<Record<string, PersonStats>>(`/team/stats?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`),
+}
+
+/** The invite link the merchant sends: the token stays in the fragment (never sent to a server or kept in logs). */
+export const inviteLink = (token: string, origin = typeof window !== 'undefined' ? window.location.origin : 'https://app.sellioagency.com') =>
+  `${origin}/confirm/invite#${token}`
