@@ -58,7 +58,9 @@ export default function OrdersPage() {
   const [carrierWatch, setCarrierWatch] = useState<any[]>([]) // eslint-disable-line @typescript-eslint/no-explicit-any
   const [loading, setLoading] = useState(true)
   const [search, setSearch] = useState('')
-  const [group, setGroup] = useState('all')
+  // Tableau de bord « À faire maintenant » opens /orders?group=<status group> (to_call, pending, confirmed, shipping).
+  const urlGroup = useSearchParams().get('group')
+  const [group, setGroup] = useState(() => (urlGroup && Object.hasOwn(STATUS_GROUPS, urlGroup) ? urlGroup : 'all'))
   const [period, setPeriod, periodReady] = usePagePeriod('orders')
   const [page, setPage] = useState(1)
   const [tenantId, setTenantId] = useState<string | null>(null)
