@@ -4,6 +4,7 @@ import { useEffect } from 'react'
 import { Loader2 } from 'lucide-react'
 import { createClient } from '@/lib/supabase'
 import { apiPost } from '@/lib/auth-client'
+import { afterLoginPath } from '@/lib/after-login'
 import { sellioSignupMeta, sellioTrackSignup } from '@/lib/sellio-pixel'
 
 export const dynamic = 'force-dynamic'
@@ -16,7 +17,7 @@ export default function AuthCallback() {
       if (done) return
       done = true
       const { data: tenant } = await supabase.from('tenants').select('id').eq('id', userId).maybeSingle()
-      if (tenant) { window.location.href = '/orders'; return }
+      if (tenant) { window.location.href = afterLoginPath(); return }
       // The API takes the account from the token and the answers from the passed quiz (httpOnly cookie).
       // No passed quiz → no account: back to /demarrer, signed out.
       const { res, data } = await apiPost('/api/auth/signup', { meta: sellioSignupMeta() }, accessToken)

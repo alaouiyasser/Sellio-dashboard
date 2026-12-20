@@ -2757,5 +2757,7 @@
  "Se déconnecter": "Log out",
  "Comment ajouter une confirmatrice ?": "How do I add a confirmation agent?",
  "Combien coûte une confirmatrice ?": "How much does a confirmation agent cost?",
- "Comment installer Sellio Confirm sur le téléphone ?": "How do I install Sellio Confirm on the phone?"
+ "Comment installer Sellio Confirm sur le téléphone ?": "How do I install Sellio Confirm on the phone?",
+ "Vous êtes le marchand ? Confirmez vous-même vos commandes ici, avec ou sans confirmatrices.": "Are you the merchant? Confirm your orders yourself here, with or without confirmation agents.",
+ "Connexion avec mon compte Sellio": "Log in with my Sellio account"
 }

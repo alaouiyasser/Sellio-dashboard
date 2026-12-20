@@ -6,6 +6,7 @@ import { createClient } from '@/lib/supabase'
 import { confirmApi, ApiError } from '@/lib/confirm-api'
 import { tx } from '@/lib/i18n'
 import ConfirmLangToggle from '@/components/confirm/ConfirmLangToggle'
+import { rememberConfirmApp } from '@/lib/after-login'
 
 /** A confirmatrice logs in with her phone number and the password she chose from her invite link. */
 export default function ConfirmLoginPage() {
@@ -54,9 +55,11 @@ export default function ConfirmLoginPage() {
         </button>
       </form>
       <p className="mt-6 text-center text-sm text-muted-foreground">{tx('Mot de passe oublié ? Demandez un nouveau lien au marchand.')}</p>
-      <p className="mt-2 text-center text-sm text-muted-foreground">
-        {tx('Vous êtes le marchand ?')} <a href="/login" className="font-semibold text-brand underline">{tx('Connectez-vous avec votre compte Sellio')}</a>
-      </p>
+      <div className="mt-6 border-t border-border pt-6">
+        <p className="mb-2 text-center text-sm text-muted-foreground">{tx('Vous êtes le marchand ? Confirmez vous-même vos commandes ici, avec ou sans confirmatrices.')}</p>
+        <button type="button" onClick={() => { rememberConfirmApp(); window.location.href = '/login' }}
+          className="flex h-14 w-full items-center justify-center rounded-xl border border-border bg-card text-base font-semibold">{tx('Connexion avec mon compte Sellio')}</button>
+      </div>
     </main>
   )
 }

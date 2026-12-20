@@ -109,6 +109,15 @@ test('proxy: a confirmatrice only ever reaches /confirm; logged-out /confirm goe
   assert.match(p, /confirm-manifest\.webmanifest\|confirm-sw\.js/)
 })
 
+test('a merchant alone uses the app too: « Connexion avec mon compte Sellio » brings him back to /confirm after login', () => {
+  const login = read('../src/app/confirm/login/page.tsx')
+  assert.match(login, /rememberConfirmApp\(\); window\.location\.href = '\/login'/)
+  assert.match(read('../src/app/(auth)/login/page.tsx'), /window\.location\.href = afterLoginPath\(\)/)
+  assert.match(read('../src/app/(auth)/auth/callback/page.tsx'), /if \(tenant\) \{ window\.location\.href = afterLoginPath\(\); return \}/)
+  const after = read('../src/lib/after-login.ts')
+  assert.match(after, /return v === '\/confirm' \? '\/confirm' : '\/orders'/)
+})
+
 test('decisions: 5 s to take back, sent even when the app closes meanwhile', () => {
   const app = read('../src/components/confirm/ConfirmApp.tsx')
   assert.match(app, /setTimeout\(\(\) => flush\(\), UNDO_MS\)/)
@@ -120,7 +129,7 @@ test('decisions: 5 s to take back, sent even when the app closes meanwhile', () 
 })
 
 test('every text of the app and the Équipe page exists in en, ar and es', () => {
-  const files = ['../src/components/confirm/ConfirmApp.tsx', '../src/components/confirm/CallScreen.tsx', '../src/app/confirm/login/page.tsx',
+  const files = ['../src/components/confirm/ConfirmApp.tsx', '../src/app/confirm/login/page.tsx', '../src/components/confirm/CallScreen.tsx', '../src/app/confirm/login/page.tsx',
     '../src/app/confirm/invite/page.tsx', '../src/app/(dashboard)/equipe/page.tsx']
   const keys = new Set()
   for (const f of files) for (const m of read(f).matchAll(/tx\(\s*'((?:[^'\\]|\\.)*)'/g)) keys.add(m[1])
