@@ -235,7 +235,8 @@ test('StoreShell: language state, direction and lang from it (no more hard-coded
   const shell = read('../src/components/storefront/StoreShell.tsx')
   assert.doesNotMatch(shell, /dir="ltr"/)
   assert.doesNotMatch(shell, /lang="fr"/)
-  assert.match(shell, /<div className="sf-root" dir=\{l\.dir\} lang=\{lang\}>/)
+  // The store frame also carries the self-hosted font variables (components/storefront/fonts.ts) when the layout gives them.
+  assert.match(shell, /<div className=\{fontClasses \? `sf-root \$\{fontClasses\}` : 'sf-root'\} dir=\{l\.dir\} lang=\{lang\}>/)
   assert.match(shell, /<StoreLangProvider value=\{langValue\}>/)
   assert.match(shell, /document\.cookie = storeLangCookie\(next\)/)
   assert.match(shell, /<Header l=\{l\} cart=\{cart \? <CartButton l=\{l\} \/> : undefined\} onLang=\{setLang\} \/>/)

@@ -2,7 +2,6 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { usePathname } from 'next/navigation'
 import { hasCart, showWhatsappButton, type PublicStore } from '@/lib/storefront'
-import { FONTS_HREF } from '@/lib/store-api'
 import { CartButton, CartDrawer, CartProvider } from './cart'
 import { AnnouncementBar, Header, PreviewBanner, StoreStyles, WhatsappFloat, lookOf } from './kit'
 import { CityRuleProvider } from './CityField'
@@ -22,7 +21,7 @@ import { StoreLangProvider, storeLangValue } from './lang'
  * floating WhatsApp. Holds the buyer's language (FR / EN / AR): every store component reads it (useStoreLang), the
  * switch is instant and saved in the sf_lang cookie for the server's next pages.
  */
-export default function StoreShell({ store, base, preview, lang: initialLang = 'fr', metaPixelId, metaPixelIds, tiktokPixelIds, shipping, couponsEnabled = false, children }: {
+export default function StoreShell({ store, base, preview, lang: initialLang = 'fr', metaPixelId, metaPixelIds, tiktokPixelIds, shipping, couponsEnabled = false, fontClasses, children }: {
   store: PublicStore; base: string; preview: boolean
   /** The sf_lang cookie as the layout read it (French when absent). */
   lang?: StoreLang
@@ -33,6 +32,8 @@ export default function StoreShell({ store, base, preview, lang: initialLang = '
   shipping?: unknown
   /** GET /s/<slug> → couponsEnabled: the store has a promo code usable now (the order form shows « Code promo »). */
   couponsEnabled?: boolean
+  /** The self-hosted store fonts (components/storefront/fonts.ts, set by the server layout): CSS variables of lib/store-font-stack.ts. */
+  fontClasses?: string
   children: ReactNode
 }) {
   const [lang, setLangState] = useState<StoreLang>(initialLang)
@@ -65,9 +66,8 @@ export default function StoreShell({ store, base, preview, lang: initialLang = '
     <CityRuleProvider rule={cityRuleOf(shipping)}>
     <CouponProvider slug={store.slug} enabled={couponsEnabled} preview={preview}>
     <CartProvider slug={store.slug} enabled={cart}>
-      <link rel="stylesheet" href={FONTS_HREF} />
       <StoreStyles l={l} />
-      <div className="sf-root" dir={l.dir} lang={lang}>
+      <div className={fontClasses ? `sf-root ${fontClasses}` : 'sf-root'} dir={l.dir} lang={lang}>
         {metaIds.length > 0 && <MetaPixel pixelIds={metaIds} />}
         {tiktokIds.length > 0 && <TikTokPixel codes={tiktokIds} />}
         {countVisits && <StoreVisitBeacon slug={store.slug} />}

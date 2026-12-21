@@ -148,6 +148,9 @@ export interface QuizFunnelRow {
 }
 export interface QuizFunnel { days: number; group: FunnelGroup; rows: QuizFunnelRow[]; total: QuizFunnelRow | null; blockedReentries: number }
 
+/** POST /admin/store-images/variants (sellio API image-variants.ts backfillVariants). */
+export interface StoreImageVariantsResult { scanned: number; converted: number; created: number; failed: number; remaining: number; done: boolean }
+
 export const adminApi = {
   me: () => call<{ founder: boolean }>('/me'),
   activations: () => call<{ requests: ActivationRequest[] }>('/stores/activations?status=pending'),
@@ -174,6 +177,8 @@ export const adminApi = {
   pushSubscribe: (endpoint: string) => call<{ ok: true }>('/push/subscribe', { method: 'POST', body: JSON.stringify({ endpoint }) }),
   pushTest: () => call<{ ok: true }>('/push/test', { method: 'POST' }),
   marketing: () => call<MarketingOverview>('/marketing'),
+  /** Store speed: WebP copies of older store images, at most `limit` per call (StoreImagesCard). */
+  storeImageVariants: (limit = 100) => call<StoreImageVariantsResult>('/store-images/variants', { method: 'POST', body: JSON.stringify({ limit }) }),
   devProposals: () => call<{ proposals: DevProposal[] }>('/dev/proposals'),
   devScoutNow: () => call<{ started: boolean }>('/dev/scout-now', { method: 'POST' }),
   devDecide: (id: number, decision: 'approve' | 'reject') => call<{ ok: true; issueUrl?: string }>(`/dev/proposals/${id}`, { method: 'POST', body: JSON.stringify({ decision }) }),

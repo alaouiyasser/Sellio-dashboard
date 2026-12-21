@@ -7,7 +7,8 @@
 import Link from 'next/link'
 import type { CSSProperties, ReactNode } from 'react'
 import { Banknote, CircleCheck, House, ImageIcon, MapPin, MessageCircle, PackageCheck, Ruler, Sparkles, Truck } from 'lucide-react'
-import { fontCss, type Colors, type ThemeId } from '@/lib/store-api'
+import { type Colors, type ThemeId } from '@/lib/store-api'
+import { storeFontStack } from '@/lib/store-font-stack'
 import { WEB_THEME, type ThemeTokens } from '@/lib/store-theme'
 import { contrastRatio, onColor, resolveColors, type SafeColors } from '@/lib/store-contrast'
 import { heroOverlay, heroOf, type Hero as HeroSetting } from '@/lib/store-hero'
@@ -16,9 +17,10 @@ import { imageDisplayOf, photoFrame, type ImageDisplay, type PhotoSpot } from '@
 import { colorOptionOf, swatchColors } from '@/lib/store-colors'
 import { announcementHref, announcementOf, socialLinks, socialOf, type SocialNetwork } from '@/lib/store-extras'
 import Swatch from './Swatch'
+import StoreImg from './StoreImg'
 import Stars from './Stars'
 import { ratingOf } from '@/lib/store-reviews'
-import { STORE_LANGS, STORE_LANG_LABELS, arabicFontStack, dirOf, fmtMoney, fmtRatingIn, st, stApi, stn, type StoreLang } from '@/lib/store-i18n'
+import { STORE_LANGS, STORE_LANG_LABELS, dirOf, fmtMoney, fmtRatingIn, st, stApi, stn, type StoreLang } from '@/lib/store-i18n'
 import { BLOCK_TITLES, SIZE_GUIDE_SECTION_ID, benefitItems, howToUseTips, sizeGuideHelp, sizeGuideIntro } from '@/lib/store-blocks'
 import {
   colorsOf, profileIdOf, sizeGuideRowIndex, themeOf, waLink,
@@ -48,9 +50,8 @@ export interface Look {
 export const lookOf = (store: PublicStore, base: string, lang: StoreLang = 'fr'): Look => {
   const theme = themeOf(store)
   const c = colorsOf(store)
-  const font = fontCss(store.font)
   return {
-    store, c, s: resolveColors(c), t: WEB_THEME[theme], theme, font: lang === 'ar' ? arabicFontStack(font) : font, base, hero: heroOf(store.hero), photos: imageDisplayOf(store.image_display),
+    store, c, s: resolveColors(c), t: WEB_THEME[theme], theme, font: storeFontStack(store.font, lang), base, hero: heroOf(store.hero), photos: imageDisplayOf(store.image_display),
     lang, dir: dirOf(lang),
     tr: (fr, vars) => st(lang, fr, vars),
     tn: (fr, n, vars) => stn(lang, fr, n, vars),
@@ -82,7 +83,11 @@ export function ghostBtnStyle(l: Look, extra?: CSSProperties): CSSProperties {
  * `photo`: a PRODUCT photo, framed as the merchant chose (lib/store-photos.ts): the whole photo by default, the
  * frame's empty space in the store's secondary colour; « original » = the photo's own proportions.
  */
-export function Img({ l, src, h, alt = '', ratio, photo }: { l: Look; src: string | null | undefined; h?: number; alt?: string; ratio?: string; photo?: PhotoSpot }) {
+export function Img({ l, src, h, alt = '', ratio, photo, priority }: {
+  l: Look; src: string | null | undefined; h?: number; alt?: string; ratio?: string; photo?: PhotoSpot
+  /** The page's main photo (Largest Contentful Paint): fetched first, never lazy. */
+  priority?: boolean
+}) {
   const frame = photo ? photoFrame(l.photos, l.theme, photo) : { ratio, fit: 'cover' as const }
   const natural = !!photo && !frame.ratio
   const box: CSSProperties = {
@@ -91,8 +96,8 @@ export function Img({ l, src, h, alt = '', ratio, photo }: { l: Look; src: strin
     ...(natural && photo === 'main' && { maxHeight: '80vh' }),
   }
   return src
-    // eslint-disable-next-line @next/next/no-img-element
-    ? <img src={src} alt={alt} loading="lazy" style={{ ...box, objectFit: frame.fit, background: l.c.secondary }} />
+    // The copy that fits the screen (lib/store-image.ts), the original when it has none.
+    ? <StoreImg src={src} alt={alt} spot={photo ?? 'banner'} priority={priority} style={{ ...box, objectFit: frame.fit, background: l.c.secondary }} />
     : <div aria-hidden style={{ ...box, aspectRatio: box.aspectRatio ?? '1 / 1', background: l.c.secondary, display: 'grid', placeItems: 'center', color: l.s.textOnSecondary, opacity: 0.5 }}><ImageIcon size={28} /></div>
 }
 
@@ -144,7 +149,8 @@ export function priceOf(p: PublicProduct): { price: number; from: boolean } {
   return { price, from }
 }
 
-export function ProductCard({ l, p }: { l: Look; p: PublicProduct }) {
+/** `priority`: one of the first cards of a page without a hero photo (they are then its main images). */
+export function ProductCard({ l, p, priority }: { l: Look; p: PublicProduct; priority?: boolean }) {
   const view = priceView(p)
   const soldOut = p.variants.length > 0 && p.variants.every((v) => !v.inStock)
   return (
@@ -154,7 +160,7 @@ export function ProductCard({ l, p }: { l: Look; p: PublicProduct }) {
       border: l.theme === 'essentiel' ? `1px solid ${l.c.secondary}` : 'none', padding: l.theme === 'essentiel' ? 8 : 0,
       textAlign: l.theme === 'elegance' ? 'center' : 'start', position: 'relative',
     }}>
-      <Img l={l} src={p.images?.[0]} photo="card" alt={p.name} />
+      <Img l={l} src={p.images?.[0]} photo="card" alt={p.name} priority={priority} />
       {soldOut && <span style={{ position: 'absolute', top: 12, insetInlineStart: 12, fontSize: 11, fontWeight: 700, padding: '4px 8px', borderRadius: 999, background: l.s.text, color: l.s.onText }}>{l.tr('Épuisé')}</span>}
       <div style={{ fontSize: 14, fontWeight: l.theme === 'elegance' ? 400 : 600, marginTop: 10, lineHeight: 1.3, overflow: 'hidden', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical' }}>{p.name}</div>
       <CardRating l={l} p={p} center={l.theme === 'elegance'} />
@@ -192,11 +198,11 @@ function CardSwatches({ l, p }: { l: Look; p: PublicProduct }) {
   )
 }
 
-export function ProductRow({ l, id, title, products }: { l: Look; id: string; title: string; products: PublicProduct[] }) {
+export function ProductRow({ l, id, title, products, priorityCount = 0 }: { l: Look; id: string; title: string; products: PublicProduct[]; priorityCount?: number }) {
   if (!products.length) return null
   return (
     <Block l={l} id={id} title={title}>
-      <div className="sf-grid">{products.map((p) => <ProductCard key={p.id} l={l} p={p} />)}</div>
+      <div className="sf-grid">{products.map((p, i) => <ProductCard key={p.id} l={l} p={p} priority={i < priorityCount} />)}</div>
     </Block>
   )
 }
@@ -328,9 +334,11 @@ export function Hero({ l, image }: { l: Look; image: string | null }) {
   const o = image ? heroOverlay(l.hero) : null
   return (
     <section data-hero={image ? `${l.hero.mode}-${l.hero.opacity}` : 'solid'} style={o ? {
-      position: 'relative', color: o.text, backgroundColor: c.secondary, backgroundImage: `url(${JSON.stringify(image)})`,
-      backgroundSize: 'cover', backgroundPosition: 'center', minHeight: 'clamp(320px, 52vh, 560px)', display: 'flex', alignItems: 'center',
+      position: 'relative', overflow: 'hidden', color: o.text, backgroundColor: c.secondary,
+      minHeight: 'clamp(320px, 52vh, 560px)', display: 'flex', alignItems: 'center',
     } : { background: bg, color: solidFg }}>
+      {/* A real <img> (not a CSS background): the browser finds it in the HTML and fetches it first (the page's main image). */}
+      {o && image && <StoreImg src={image} spot="hero" priority style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', objectPosition: 'center' }} />}
       {o && <div aria-hidden style={{ position: 'absolute', inset: 0, background: o.layer }} />}
       {o?.scrim && <div aria-hidden style={{ position: 'absolute', inset: 0, background: o.scrim }} />}
       <div className="sf-wrap" style={{
@@ -366,7 +374,7 @@ export function CategoryTiles({ l, categories, selected, onSelect }: { l: Look; 
               boxShadow: selected === cat.id ? `0 0 0 3px ${c.background}, 0 0 0 5px ${l.s.buttonEdge ?? c.button}` : 'none',
             }}>
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              {cat.image_url ? <img src={cat.image_url} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : cat.name.trim().charAt(0).toUpperCase()}
+              {cat.image_url ? <StoreImg src={cat.image_url} spot="thumb" style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : cat.name.trim().charAt(0).toUpperCase()}
             </div>
             <div style={{ fontSize: 13, fontWeight: 600, marginTop: 8, textAlign: 'center', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{cat.name}</div>
           </button>

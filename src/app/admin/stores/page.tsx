@@ -11,6 +11,7 @@ import { adminApi, type ActivationRequest } from '@/lib/admin-api'
 import { waLink } from '@/lib/storefront'
 import { modularEnabled } from '@/lib/admin-billing-api'
 import { Card, PageHead, Skeleton, ErrorBox, dateFr, th, td, btn, inputStyle } from '@/components/admin/ui'
+import StoreImagesCard from '@/components/admin/StoreImagesCard'
 
 
 /** The time the merchant picked on his waiting screen (call-first access). */
@@ -136,6 +137,8 @@ export default function AdminActivationsPage() {
           </div>
         </Card>
       )}
+
+      <StoreImagesCard />
     </div>
   )
 }
