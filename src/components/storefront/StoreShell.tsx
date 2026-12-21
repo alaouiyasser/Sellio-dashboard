@@ -12,6 +12,7 @@ import { tiktokToLoad } from '@/lib/tiktok-pixel'
 import MetaPixel from './MetaPixel'
 import TikTokPixel from './TikTokPixel'
 import StoreVisitBeacon from './StoreVisitBeacon'
+import StoreMotion from './StoreMotion'
 import { shouldCountVisits, visitPrivacyText } from '@/lib/store-visits'
 import { storeLangCookie, type StoreLang } from '@/lib/store-i18n'
 import { StoreLangProvider, storeLangValue } from './lang'
@@ -67,6 +68,7 @@ export default function StoreShell({ store, base, preview, lang: initialLang = '
     <CouponProvider slug={store.slug} enabled={couponsEnabled} preview={preview}>
     <CartProvider slug={store.slug} enabled={cart}>
       <StoreStyles l={l} />
+      <StoreMotion motion={l.motion} />
       <div className={fontClasses ? `sf-root ${fontClasses}` : 'sf-root'} dir={l.dir} lang={lang}>
         {metaIds.length > 0 && <MetaPixel pixelIds={metaIds} />}
         {tiktokIds.length > 0 && <TikTokPixel codes={tiktokIds} />}

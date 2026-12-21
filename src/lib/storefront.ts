@@ -23,6 +23,8 @@ export interface PublicStore {
   social?: unknown
   /** stores.image_display ({ shape, fill }): how product photos are framed. Read through imageDisplayOf() (lib/store-photos.ts). */
   image_display?: unknown
+  /** stores.motion: how blocks appear while scrolling ('aucune' … 'elegante'). Read through motionOf() (lib/store-motion.ts). */
+  motion?: unknown
 }
 export interface PublicCategory { id: string; parent_id: string | null; name: string; image_url: string | null; position: number }
 export interface PublicVariant { id: string; options: Record<string, string>; price: number; imageUrl: string | null; inStock: boolean; position: number }

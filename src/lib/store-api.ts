@@ -2,6 +2,7 @@
 // Endpoints: /api/store/* (sellio/apps/api/src/routes/store-builder.routes.ts). Field names
 // and allowed values mirror sellio/apps/api/src/modules/store-builder/store-builder.ts.
 import { Baby, Car, Droplets, Headphones, House, Leaf, Package, ShoppingBag, Shirt, SprayCan, Target, Watch, type LucideIcon } from 'lucide-react'
+import type { Motion } from './store-motion'
 import { tx } from './i18n'
 import { authFetch } from './api-fetch'
 import { API_BASE } from './auth-client'
@@ -35,6 +36,8 @@ export interface Store {
   social?: unknown
   /** stores.image_display ({ shape, fill }): how product photos are framed. Read through imageDisplayOf() (lib/store-photos.ts). */
   image_display?: unknown
+  /** stores.motion: how blocks appear while scrolling ('aucune' … 'elegante'). Read through motionOf() (lib/store-motion.ts). */
+  motion?: unknown
 }
 /** Body of POST/PATCH /store (camelCase, as the API reads it). */
 export interface StoreInput {
@@ -49,6 +52,8 @@ export interface StoreInput {
   social?: Partial<Record<'instagram' | 'tiktok' | 'facebook', string>>
   /** How product photos are framed (lib/store-photos.ts); a missing field keeps its value. */
   imageDisplay?: { shape?: 'auto' | 'square' | 'portrait' | 'original'; fill?: boolean }
+  /** How blocks appear while scrolling (lib/store-motion.ts). */
+  motion?: Motion
 }
 
 export interface Category { id: string; parent_id: string | null; name: string; image_url: string | null; position: number }

@@ -2935,5 +2935,18 @@
  "Utilisateur (rendu)": "User (refunded)",
  "Comment ajouter un utilisateur à mon équipe ?": "How do I add a user to my team?",
  "Combien coûte un utilisateur en plus ?": "How much does an extra user cost?",
- "Comment installer Sellio Team sur le téléphone ?": "How do I install Sellio Team on the phone?"
+ "Comment installer Sellio Team sur le téléphone ?": "How do I install Sellio Team on the phone?",
+ "Animation": "Animation",
+ "Revoir": "Replay",
+ "Comment les blocs apparaissent quand le client fait défiler la page. Le haut de la page s’affiche toujours tout de suite.": "How blocks appear as the customer scrolls the page. The top of the page always shows at once.",
+ "Aucune": "None",
+ "Rien ne bouge, la page s’affiche telle quelle": "Nothing moves, the page shows as it is",
+ "Douce": "Soft",
+ "Les blocs apparaissent en douceur, discret et rapide": "Blocks fade in gently, subtle and quick",
+ "Fluide": "Smooth",
+ "Les blocs glissent vers le haut, un par un": "Blocks slide up, one by one",
+ "Dynamique": "Lively",
+ "Plus vif, avec un léger rebond": "Livelier, with a slight bounce",
+ "Élégante": "Elegant",
+ "Un fondu lent et calme, pour le haut de gamme": "A slow, calm fade, for premium products"
 }

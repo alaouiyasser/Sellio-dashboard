@@ -9,6 +9,7 @@ import type { CSSProperties, ReactNode } from 'react'
 import { Banknote, CircleCheck, House, ImageIcon, MapPin, MessageCircle, PackageCheck, Ruler, Sparkles, Truck } from 'lucide-react'
 import { type Colors, type ThemeId } from '@/lib/store-api'
 import { storeFontStack } from '@/lib/store-font-stack'
+import { motionCss, motionOf, type Motion } from '@/lib/store-motion'
 import { WEB_THEME, type ThemeTokens } from '@/lib/store-theme'
 import { contrastRatio, onColor, resolveColors, type SafeColors } from '@/lib/store-contrast'
 import { heroOverlay, heroOf, type Hero as HeroSetting } from '@/lib/store-hero'
@@ -35,6 +36,8 @@ export interface Look {
   store: PublicStore; c: Colors; s: SafeColors; t: ThemeTokens; theme: ThemeId; font: string; base: string; hero: HeroSetting
   /** « Conversion » theme: `theme` is then 'essentiel' (its look), the COD form is open on the product page. */
   conversion: boolean
+  /** How blocks appear while scrolling (stores.motion, lib/store-motion.ts; components/storefront/StoreMotion.tsx). */
+  motion: Motion
   /** How product photos are framed (stores.image_display, lib/store-photos.ts): whole photo by default. */
   photos: ImageDisplay
   /** The buyer's language (StoreShell, components/storefront/lang.tsx) and its direction. */
@@ -54,7 +57,7 @@ export const lookOf = (store: PublicStore, base: string, lang: StoreLang = 'fr')
   const conversion = isConversion(store)
   const c = colorsOf(store)
   return {
-    store, c, s: resolveColors(c), t: WEB_THEME[conversion ? 'conversion' : theme], theme, conversion, font: storeFontStack(store.font, lang), base, hero: heroOf(store.hero), photos: imageDisplayOf(store.image_display),
+    store, c, s: resolveColors(c), t: WEB_THEME[conversion ? 'conversion' : theme], theme, conversion, motion: motionOf(store.motion), font: storeFontStack(store.font, lang), base, hero: heroOf(store.hero), photos: imageDisplayOf(store.image_display),
     lang, dir: dirOf(lang),
     tr: (fr, vars) => st(lang, fr, vars),
     tn: (fr, n, vars) => stn(lang, fr, n, vars),
@@ -108,8 +111,8 @@ export function Block({ l, id, title, children, tinted, narrow, style }: { l: Lo
   return (
     <section id={id} style={{ background: tinted ? l.c.secondary : 'transparent', color: tinted ? l.s.textOnSecondary : undefined, padding: '36px 0', ...style }}>
       <div className="sf-wrap" style={{ maxWidth: narrow ? 760 : undefined }}>
-        {title && <h2 style={h2Style(l)}>{title}</h2>}
-        {children}
+        {title && <h2 data-sf-rv="" style={h2Style(l)}>{title}</h2>}
+        <div data-sf-rv="">{children}</div>
       </div>
     </section>
   )
@@ -157,7 +160,7 @@ export function ProductCard({ l, p, priority }: { l: Look; p: PublicProduct; pri
   const view = priceView(p)
   const soldOut = p.variants.length > 0 && p.variants.every((v) => !v.inStock)
   return (
-    <Link href={productHref(l, p)} style={{
+    <Link href={productHref(l, p)} className="sf-card" data-sf-rv="" style={{
       display: 'block', color: 'inherit', textDecoration: 'none', borderRadius: l.t.radius,
       background: l.theme === 'essentiel' ? l.c.background : 'transparent',
       border: l.theme === 'essentiel' ? `1px solid ${l.c.secondary}` : 'none', padding: l.theme === 'essentiel' ? 8 : 0,
@@ -683,6 +686,7 @@ export function StoreStyles({ l }: { l: Look }) {
     <style>{`
       .sf-root { min-height: 100vh; background: ${l.c.background}; color: ${l.s.text}; font-family: ${l.font}; }
       .sf-root *, .sf-root *::before, .sf-root *::after { box-sizing: border-box; }
+      ${motionCss(l.motion)}
       .sf-wrap { max-width: 1180px; margin: 0 auto; padding: 0 20px; }
       .sf-grid { display: grid; gap: ${l.theme === 'elegance' ? 28 : 18}px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
       @media (min-width: 720px) { .sf-grid { grid-template-columns: repeat(${l.theme === 'elegance' ? 3 : 4}, minmax(0, 1fr)); } }

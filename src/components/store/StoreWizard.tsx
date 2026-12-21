@@ -33,6 +33,8 @@ import { contrastIssues, fixColors } from '@/lib/store-contrast'
 import { priceView } from '@/lib/store-price'
 import { HERO_MAX_OPACITY, heroImageOf, heroOf, type Hero } from '@/lib/store-hero'
 import { IMAGE_SHAPE_CHOICES, imageDisplayOf, photoFrame, type ImageDisplay } from '@/lib/store-photos'
+import { motionOf, type Motion } from '@/lib/store-motion'
+import MotionPicker from './MotionPicker'
 import { ANNOUNCEMENT_MAX, SOCIAL_LABELS, SOCIAL_NETWORKS, announcementLink, announcementOf, socialOf, socialUrlFromInput, type Announcement, type SocialNetwork } from '@/lib/store-extras'
 import { sessionUser } from '@/lib/session-user'
 
@@ -60,6 +62,8 @@ const SLUG_RE = /^[a-z0-9](?:[a-z0-9-]{1,38}[a-z0-9])$/
 
 interface Draft extends PreviewData {
   profile: StoreProfile; slug: string; hero: Hero; imageDisplay: ImageDisplay
+  /** How blocks appear while scrolling (stores.motion, lib/store-motion.ts). */
+  motion: Motion
   announcement: Announcement
   /** what the merchant typed (a URL or @name), '' = none */
   social: Record<SocialNetwork, string>
@@ -75,7 +79,7 @@ function fromStore(s: Store | null, fallbackName: string): Draft {
     city: s?.city ?? '', deliveryText: s?.delivery_text ?? '', returnText: s?.return_text ?? '',
     sections: s?.sections && Object.keys(s.sections).length ? s.sections : presetSections(profile),
     whatsapp: s?.whatsapp ?? '',
-    hero: heroOf(s?.hero), imageDisplay: imageDisplayOf(s?.image_display),
+    hero: heroOf(s?.hero), imageDisplay: imageDisplayOf(s?.image_display), motion: motionOf(s?.motion),
     announcement: { ...announcementOf(s?.announcement), link: announcementOf(s?.announcement).link ?? '' } as Announcement,
     social: socialDraft(s?.social),
   }
@@ -175,7 +179,7 @@ export default function StoreWizard() {
     } else if (!s) {
       toast.error(tx('Choisissez d’abord ce que vous vendez')); setStep(0); return null
     } else if (at === 1) s = await storeApi.update({ siteType: d.siteType })
-    else if (at === 2) s = await storeApi.update({ theme: d.theme })
+    else if (at === 2) s = await storeApi.update({ theme: d.theme, motion: d.motion })
     else if (at === 3) {
       s = await storeApi.update({ colors: d.colors, font: d.font, hero: d.hero, imageDisplay: d.imageDisplay })
       // An older API (or the SQL not run yet) returns no image_display: keep the merchant's choice on screen.
@@ -336,6 +340,7 @@ export default function StoreWizard() {
               </button>
             ))}
           </div>
+          <MotionPicker value={d.motion} onChange={(motion) => set({ motion })} />
         </Section>
       )
       case 3: return (
@@ -568,7 +573,7 @@ export default function StoreWizard() {
       case 'appearance': return (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
           {bodyOf(2)}{bodyOf(3)}{bodyOf(SECTIONS_STEP)}
-          {saveBar([2, 3, SECTIONS_STEP], ['theme', 'colors', 'font', 'hero', 'imageDisplay', 'sections'])}
+          {saveBar([2, 3, SECTIONS_STEP], ['theme', 'motion', 'colors', 'font', 'hero', 'imageDisplay', 'sections'])}
         </div>
       )
       case 'messages': return bodyOf(MESSAGES)
