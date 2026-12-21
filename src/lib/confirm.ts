@@ -6,7 +6,7 @@ export type Outcome = 'confirm' | 'cancel' | 'unreachable' | 'postpone'
 export interface QueueCard {
   id: string; ref: string | null; status: string; createdAt: string; recallAt: string | null; attempts: number
   name: string; phone: string; city: string; products: string; total: number; currency: string
-  busyBy: string | null; mine: boolean
+  busyBy: string | null; mine: boolean; assignedTo?: string | null
 }
 export interface DoneCard {
   id: string; ref: string | null; outcome: 'confirmed' | 'canceled' | 'unreachable' | 'postponed'; at: string; status: string
@@ -14,7 +14,7 @@ export interface DoneCard {
 }
 export interface DayStats { calls: number; confirmed: number; canceled: number; unreachable: number; postponed: number; confirmRate: number | null }
 export interface QueueData {
-  me: { name: string; isOwner: boolean; canShip: boolean; shop: string }
+  me: { name: string; isOwner: boolean; canShip: boolean; shop: string; role?: RoleKey | 'owner'; perms?: PermissionKey[]; tabs?: AppTab[] }
   todo: QueueCard[]; recall: QueueCard[]; today: DayStats; done: DoneCard[]
 }
 export interface CustomerSummary {
@@ -138,7 +138,7 @@ export const MEMBER_STATUS: Record<string, { label: string; tone: 'success' | 'b
 /** The WhatsApp message the merchant sends with the invite link (Darija, Latin letters). */
 export function inviteText(name: string, shop: string, link: string): string {
   const first = name.split(' ')[0] || name
-  return `Salam ${first}, hada lien dyal l'app Sellio Confirm${shop ? ` dyal ${shop}` : ''} bach tconfirmi les commandes mn tlifoun:\n${link}\nHlih, khtari mot de passe, w mn b3d dkhli b numéro dyalk. Lien kaykhdem 7 iyam, mrra wa7da.`
+  return `Salam ${first}, hada lien dyal l'app Sellio Team${shop ? ` dyal ${shop}` : ''} bach tkhdmi 3la les commandes mn tlifoun:\n${link}\nHlih, khtari mot de passe, w mn b3d dkhli b numéro dyalk. Lien kaykhdem 7 iyam, mrra wa7da.`
 }
 
 /** « 1 gratuite, puis 99 DH / mois » for the pricing line (the numbers come from the API). */
@@ -166,4 +166,109 @@ export function seatsToRenew<T extends { paid_until: string; member: unknown }>(
 /** Today in Casablanca (YYYY-MM-DD), the day the API counts places by. */
 export function casablancaToday(now = new Date()): string {
   return new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Casablanca', year: 'numeric', month: '2-digit', day: '2-digit' }).format(now)
+}
+
+// ─── Users, roles and permissions (founder, 20 Dec 2026) ────────────────────────────────────────────────────────
+
+export const ROLE_KEYS = ['confirmation', 'emballage', 'suivi', 'retours'] as const
+export type RoleKey = (typeof ROLE_KEYS)[number]
+export const PERMISSION_KEYS = ['confirm', 'edit_order', 'ship', 'pack', 'returns', 'follow'] as const
+export type PermissionKey = (typeof PERMISSION_KEYS)[number]
+/** The tabs of the team app; each user sees only those of her permissions (the API says which). */
+export type AppTab = 'todo' | 'recall' | 'pack' | 'follow' | 'returns' | 'today'
+
+export const ROLE_LABEL: Record<RoleKey | 'owner', string> = {
+  confirmation: 'Confirmation', emballage: 'Emballage', suivi: 'Suivi livraison', retours: 'Retours', owner: 'Propriétaire',
+}
+export const PERMISSION_LABEL: Record<PermissionKey, string> = {
+  confirm: 'Appeler et confirmer les commandes',
+  edit_order: 'Corriger le nom, l’adresse et la ville',
+  ship: 'Envoyer les commandes au livreur (1 action par colis)',
+  pack: 'Emballer : scanner l’étiquette du transporteur',
+  returns: 'Scanner les colis retournés',
+  follow: 'Suivi : appeler les clients des colis en livraison',
+}
+/** Same defaults as the API (team-rules.ts ROLE_DEFAULTS). */
+export const ROLE_DEFAULTS: Record<RoleKey, PermissionKey[]> = {
+  confirmation: ['confirm', 'edit_order'], emballage: ['pack', 'returns'], suivi: ['follow'], retours: ['returns'],
+}
+/** A stored role as the dashboard shows it: the old « confirmatrice » (before the roles SQL) or anything unknown → confirmation. */
+export const roleKey = (r: unknown): RoleKey => ((ROLE_KEYS as readonly unknown[]).includes(r) ? (r as RoleKey) : 'confirmation')
+/** The tabs a user's permissions open, in the app's order (the merchant: all). */
+export function tabsFor(perms: readonly PermissionKey[]): AppTab[] {
+  const t: AppTab[] = []
+  if (perms.includes('confirm')) t.push('todo', 'recall')
+  if (perms.includes('pack')) t.push('pack')
+  if (perms.includes('follow')) t.push('follow')
+  if (perms.includes('returns')) t.push('returns')
+  t.push('today')
+  return t
+}
+/** Permissions in the fixed order, without duplicates or unknown keys. */
+export const sortPerms = (ps: readonly string[]): PermissionKey[] => PERMISSION_KEYS.filter((p) => ps.includes(p))
+
+// ─── Estimated call time ────────────────────────────────────────────────────────────────────────────────────────
+
+/**
+ * A web app cannot read the phone's call log, so the call time is an ESTIMATE: from the tap on « Appeler » to the
+ * result, counted only when the app went to the background after the tap (the dialer opened). Capped at one hour.
+ */
+export function callTiming(startedAt: number | null, wentHidden: boolean, now = Date.now()): { callMs: number; callStartedAt: string } | null {
+  if (startedAt == null || !wentHidden) return null
+  const ms = now - startedAt
+  if (!(ms >= 0) || ms > 3_600_000) return null
+  return { callMs: Math.round(ms), callStartedAt: new Date(startedAt).toISOString() }
+}
+
+/** « 1 h 05 », « 12 min », « 45 s » for durations. */
+export function fmtDuration(ms: number | null | undefined): string {
+  if (ms == null || !Number.isFinite(ms)) return '—'
+  const s = Math.round(ms / 1000)
+  if (s < 60) return `${s} s`
+  const m = Math.round(s / 60)
+  if (m < 60) return `${m} min`
+  return `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')}`
+}
+export const fmtMinutes = (min: number | null | undefined) => (min == null ? '—' : fmtDuration(min * 60_000))
+export const pct = (v: number | null | undefined) => (v == null ? '—' : `${v} %`)
+
+// ─── Packing, follow-up ─────────────────────────────────────────────────────────────────────────────────────────
+
+export interface PackCard {
+  id: string; ref: string | null; name: string; phone: string; city: string; carrier: string | null; tracking: string | null
+  createdAt: string; packedAt: string | null; total: number; currency: string
+  items: { name: string; quantity: number; variant: string | null }[]
+}
+export interface FollowCard {
+  id: string; ref: string | null; status: string; deliveryStatus: string | null; carrier: string | null; tracking: string | null
+  name: string; phone: string; city: string; total: number; currency: string; products: string; since: string
+  lastCall: { outcome: FollowOutcome; note: string | null; at: string } | null
+}
+export const FOLLOW_OUTCOMES = ['reached', 'unreachable', 'refused', 'rescheduled'] as const
+export type FollowOutcome = (typeof FOLLOW_OUTCOMES)[number]
+export const FOLLOW_LABEL: Record<FollowOutcome, string> = {
+  reached: 'Joint : il attend le colis', unreachable: 'Ne répond pas', refused: 'Refuse le colis', rescheduled: 'Nouvelle date',
+}
+
+/** A scanned code as the API compares it (upper case, letters and digits only); null when unreadable. */
+export function cleanScan(raw: string): string | null {
+  const s = raw.toUpperCase().replace(/[^A-Z0-9]/g, '')
+  return s.length >= 4 && s.length <= 64 ? s : null
+}
+
+/** Start of today in Casablanca, as an ISO instant (Performance « Aujourd’hui »). */
+export function casablancaDayStartIso(now = new Date()): string {
+  const day = casablancaToday(now)
+  const probe = new Date(`${day}T12:00:00Z`)
+  const hourThere = Number(new Intl.DateTimeFormat('en-GB', { timeZone: 'Africa/Casablanca', hour: '2-digit', hourCycle: 'h23' }).format(probe))
+  return new Date(Date.parse(`${day}T00:00:00Z`) - (hourThere - 12) * 3_600_000).toISOString()
+}
+
+export const PERF_PERIODS = [{ key: 'today', label: 'Aujourd’hui' }, { key: '7', label: '7 jours' }, { key: '30', label: '30 jours' }] as const
+export type PerfPeriod = (typeof PERF_PERIODS)[number]['key']
+/** The ISO range of a Performance period. */
+export function perfRange(p: PerfPeriod, now = new Date()): { from: string; to: string } {
+  const to = now.toISOString()
+  if (p === 'today') return { from: casablancaDayStartIso(now), to }
+  return { from: new Date(now.getTime() - Number(p) * 86_400_000).toISOString(), to }
 }

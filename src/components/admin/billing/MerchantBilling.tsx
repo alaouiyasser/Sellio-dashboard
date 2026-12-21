@@ -17,7 +17,7 @@ const REASON: Record<string, string> = {
   recharge: 'Recharge', welcome_grant: 'Offre de bienvenue', admin_adjust: 'Correction Sellio', site_commission: 'Commission',
   site_commission_welcome: 'Commande offerte', site_commission_upsell: 'Commission offre ajoutée', ai_confirmation_hold: 'Confirmation IA (réservé)',
   ai_confirmation_release: 'Confirmation IA (rendu)', action_carrier_push: 'Envoi transporteur', action_carrier_push_refund: 'Envoi raté (rendu)',
-  migration_legacy_credit: 'Livraisons offertes converties', team_seat: 'Confirmatrice (un mois)', team_seat_refund: 'Confirmatrice (rendu)',
+  migration_legacy_credit: 'Livraisons offertes converties', team_seat: 'Utilisateur (un mois)', team_seat_refund: 'Utilisateur (rendu)',
 }
 const amountText = (kind: WalletKind, v: unknown) => {
   const x = Number(v)

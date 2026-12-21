@@ -82,7 +82,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
       { href: '/orders', icon: Package, label: t('nav.orders'), badge: 'orders' },
       { href: '/logs', icon: MessageSquare, label: t('nav.messages') },
       { href: '/returns', icon: Undo2, label: tx('Retours') },
-      // Confirmatrices and the phone app « Sellio Confirm » (20 Dec 2026).
+      // Users of the team (roles, permissions) and the phone app « Sellio Team » (20 Dec 2026).
       { href: '/equipe', icon: Headset, label: tx('Équipe') },
     ] },
     { title: tx('Clients'), items: [

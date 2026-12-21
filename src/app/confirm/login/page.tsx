@@ -35,7 +35,7 @@ export default function ConfirmLoginPage() {
       <div className="mb-2 flex justify-end"><ConfirmLangToggle /></div>
       <div className="mb-8 text-center">
         <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-brand text-brand-foreground"><Smartphone size={30} /></div>
-        <h1 className="text-2xl font-bold">Sellio Confirm</h1>
+        <h1 className="text-2xl font-bold">Sellio Team</h1>
         <p className="mt-1 text-sm text-muted-foreground">{tx('Connectez-vous pour confirmer les commandes.')}</p>
       </div>
       <form onSubmit={submit} className="space-y-3">
@@ -56,7 +56,7 @@ export default function ConfirmLoginPage() {
       </form>
       <p className="mt-6 text-center text-sm text-muted-foreground">{tx('Mot de passe oublié ? Demandez un nouveau lien au marchand.')}</p>
       <div className="mt-6 border-t border-border pt-6">
-        <p className="mb-2 text-center text-sm text-muted-foreground">{tx('Vous êtes le marchand ? Confirmez vous-même vos commandes ici, avec ou sans confirmatrices.')}</p>
+        <p className="mb-2 text-center text-sm text-muted-foreground">{tx('Vous êtes le marchand ? Confirmez vous-même vos commandes ici, avec ou sans équipe.')}</p>
         <button type="button" onClick={() => { rememberConfirmApp(); window.location.href = '/login' }}
           className="flex h-14 w-full items-center justify-center rounded-xl border border-border bg-card text-base font-semibold">{tx('Connexion avec mon compte Sellio')}</button>
       </div>

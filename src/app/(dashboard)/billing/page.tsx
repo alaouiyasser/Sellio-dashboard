@@ -150,7 +150,7 @@ export default function BillingPage() {
         {cartSeats && team && (
           <section style={card}>
             <div style={{ display: 'flex', alignItems: 'baseline', gap: 10, flexWrap: 'wrap' }}>
-              <div style={{ fontWeight: 700, fontSize: 15, flex: 1 }}>{tx('Confirmatrices')}</div>
+              <div style={{ fontWeight: 700, fontSize: 15, flex: 1 }}>{tx('Utilisateurs (équipe)')}</div>
               <Link href="/equipe" style={{ fontSize: 13, color: 'var(--brand)', fontWeight: 600 }}>{tx('Voir l’équipe')}</Link>
             </div>
             <div style={{ fontSize: 13, color: 'var(--text-muted)', marginTop: 4 }}>

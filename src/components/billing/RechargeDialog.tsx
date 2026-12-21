@@ -167,7 +167,7 @@ export default function RechargeDialog({ prices, initialKind, kinds = WALLET_KIN
                 <div style={row}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                     <div style={{ flex: 1, minWidth: 0 }}>
-                      <div style={{ fontWeight: 700, fontSize: 14 }}>{tx('Places confirmatrices')}</div>
+                      <div style={{ fontWeight: 700, fontSize: 14 }}>{tx('Places utilisateurs')}</div>
                       <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>{tx('{0} par place et par mois', [fmtDh(seats.priceDh, loc)])}</div>
                     </div>
                     <button onClick={() => setTeam(null)} aria-label={tx('Retirer du panier')} style={iconBtn}><Trash2 size={15} /></button>
@@ -215,7 +215,7 @@ export default function RechargeDialog({ prices, initialKind, kinds = WALLET_KIN
                     )}
                     {seats && !team && (
                       <button onClick={() => { setTeam({ newSeats: seats.seats.length ? 0 : 1, renewIds: [], months: 1, seatPriceDh: seats.priceDh }); setError(null) }} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, minHeight: 38, padding: '0 12px', borderRadius: 999, border: '1px dashed var(--brand)', background: 'transparent', color: 'var(--brand)', fontWeight: 600, fontSize: 13, cursor: 'pointer' }}>
-                        <Plus size={14} />{tx('Places confirmatrices')}
+                        <Plus size={14} />{tx('Places utilisateurs')}
                       </button>
                     )}
                     {notInCart.map((k) => (
@@ -233,7 +233,7 @@ export default function RechargeDialog({ prices, initialKind, kinds = WALLET_KIN
                 <ul style={{ listStyle: 'none', margin: '8px 0 0', padding: 0, fontSize: 12, color: 'var(--text-muted)', display: 'flex', flexDirection: 'column', gap: 2 }}>
                   {lines.map((l) => <li key={l.kind}>{tx(WALLET_NAME[l.kind])} : {fmtDh(l.amount_dh, loc)}</li>)}
                   {plan && months > 0 && <li>{tx('Abonnement {0}', [tx(PLAN_NAME[plan.plan])])} ({tx('{0} mois', [months])}) : {fmtDh(planAmount, loc)}</li>}
-                  {team && teamSeats > 0 && <li>{tx('Places confirmatrices')} ({teamSeats} × {tx('{0} mois', [team.months])}) : {fmtDh(teamAmount, loc)}</li>}
+                  {team && teamSeats > 0 && <li>{tx('Places utilisateurs')} ({teamSeats} × {tx('{0} mois', [team.months])}) : {fmtDh(teamAmount, loc)}</li>}
                 </ul>
               </div>
               {accounts && accounts.length > 0 ? (

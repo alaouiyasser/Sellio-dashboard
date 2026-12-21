@@ -3,10 +3,10 @@ import type { Metadata, Viewport } from 'next'
 // « Sellio Confirm »: the phone confirmation app, installable on its own (its own manifest, icon name, worker and
 // notifications). Merchants and their confirmatrices use it; the PC keeps the full dashboard.
 export const metadata: Metadata = {
-  title: 'Sellio Confirm',
+  title: 'Sellio Team',
   description: 'Confirmez vos commandes depuis votre téléphone',
   manifest: '/confirm-manifest.webmanifest',
-  appleWebApp: { capable: true, title: 'Sellio Confirm', statusBarStyle: 'black-translucent' },
+  appleWebApp: { capable: true, title: 'Sellio Team', statusBarStyle: 'black-translucent' },
 }
 
 export const viewport: Viewport = {

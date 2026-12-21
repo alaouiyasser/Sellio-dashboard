@@ -52,7 +52,7 @@ export default function ConfirmInvitePage() {
       <div className="mb-2 flex justify-end"><ConfirmLangToggle /></div>
       <div className="mb-6 text-center">
         <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-brand text-brand-foreground"><Smartphone size={30} /></div>
-        <h1 className="text-2xl font-bold">Sellio Confirm</h1>
+        <h1 className="text-2xl font-bold">Sellio Team</h1>
       </div>
       {state === 'loading' && <div className="flex justify-center py-10"><Loader2 className="animate-spin text-muted-foreground" /></div>}
       {state === 'invalid' && (

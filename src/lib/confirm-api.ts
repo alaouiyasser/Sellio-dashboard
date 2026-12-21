@@ -1,7 +1,7 @@
 // Calls of the phone confirmation app and of the merchant's « Équipe » page (API: routes/team.routes.ts).
 import { authFetch } from './api-fetch'
 import { API_BASE } from './auth-client'
-import type { OrderDetail, QueueData, DoneCard, DayStats } from './confirm'
+import type { OrderDetail, QueueData, DoneCard, DayStats, PackCard, FollowCard, FollowOutcome, RoleKey, PermissionKey } from './confirm'
 
 export class ApiError extends Error {
   constructor(public status: number, public code: string, message: string) { super(message) }
@@ -34,6 +34,15 @@ export const confirmApi = {
   decide: (id: string, body: unknown, keepalive = false) => call<{ status: string }>(`/confirm/orders/${id}/decide`, { method: 'POST', body: JSON.stringify(body), keepalive }),
   edit: (id: string, body: { name?: string; address?: string; city?: string }) => post<OrderDetail>(`/confirm/orders/${id}/edit`, body),
   ship: (id: string) => post<{ provider: string; trackingCode: string | null; codePending: boolean }>(`/confirm/orders/${id}/ship`),
+  pack: () => call<{ orders: PackCard[] }>('/confirm/pack'),
+  packScan: (code: string) => post<{ already: boolean; order: PackCard }>('/confirm/pack/scan', { code }),
+  packed: (id: string) => post<{ ok: boolean }>(`/confirm/orders/${id}/packed`),
+  unpack: (id: string) => post<{ ok: boolean }>(`/confirm/orders/${id}/unpack`),
+  returnScan: (code: string) => post<{ already: boolean; order: { id: string; customerName: string | null; ref: string | null }; restored: number }>('/confirm/returns/scan', { code }),
+  follow: () => call<{ orders: FollowCard[] }>('/confirm/follow'),
+  followCall: (id: string, outcome: FollowOutcome, note?: string) => post<{ ok: boolean }>(`/confirm/orders/${id}/follow`, { outcome, note }),
+  // keepalive: a minute of app time still counts when the app goes to the background.
+  heartbeat: () => call<{ ok: boolean }>('/confirm/heartbeat', { method: 'POST', body: '{}', keepalive: true }),
   pushKey: async () => (await call<{ publicKey: string }>('/confirm/push/key')).publicKey,
   pushSubscribe: (subscription: unknown, lang: string) => post<null>('/confirm/push/subscribe', { subscription, lang }),
   pushUnsubscribe: (endpoint: string) => post<null>('/confirm/push/unsubscribe', { endpoint }),
@@ -46,6 +55,7 @@ export const confirmApi = {
 export type MemberStatus = 'invited' | 'active' | 'suspended' | 'disabled'
 export interface Member {
   id: string; user_id: string | null; display_name: string; phone: string; status: MemberStatus; can_ship: boolean
+  role?: RoleKey; permissions?: PermissionKey[]; order_share?: number | null
   seat_free: boolean; seat_id?: string | null; paid_until: string | null; invite_expires_at: string | null; last_seen_at: string | null
   activated_at: string | null; disabled_at: string | null; created_at: string
 }
@@ -60,10 +70,37 @@ export interface TeamOverview {
 }
 export interface PersonStats { calls: number; confirmed: number; canceled: number; unreachable: number; postponed: number; confirmRate: number | null; delivered: number; returned: number; deliveryRate: number | null }
 
+/** Équipe → Performance (API performance.ts). Times in ms; app time in minutes. */
+export interface PerfMetrics {
+  calls: number; confirmed: number; canceled: number; unreachable: number; postponed: number
+  confirmRate: number | null; cancelRate: number | null; unreachableRate: number | null
+  delivered: number; returned: number; deliveryRate: number | null
+  ordersCalled: number; waitMedianMs: number | null; waitAvgMs: number | null
+  appMinutes: number; firstAt: string | null; lastAt: string | null; breaks: number; breakMinutes: number; daysWorked: number
+  callsPerHour: number | null
+  callMeasured: number; callTotalMs: number; callAvgMs: number | null; callMedianMs: number | null
+  packed: number; packAvgMs: number | null; returnsScanned: number
+  followCalls: number; followReached: number; followDelivered: number; followReturned: number
+}
+export interface PerfPerson {
+  key: string; memberId: string | null; name: string; role: RoleKey | 'owner'; status: string; permissions: PermissionKey[]
+  share: number | null; lastSeenAt: string | null
+}
+export interface TeamPerformance { period: { from: string; to: string }; team: PerfMetrics; users: Array<PerfPerson & { metrics: PerfMetrics }> }
+export interface PersonPerformance {
+  period: { from: string; to: string }; person: PerfPerson; metrics: PerfMetrics
+  daily: Array<PerfMetrics & { day: string }>
+  recent: Array<{ orderId: string; outcome: string; at: string; callMs: number | null; status: string | null }>
+}
+export type MemberInput = { name?: string; phone?: string; role?: RoleKey; permissions?: PermissionKey[]; share?: number | null }
+const qs = (from: string, to: string) => `from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`
+
 export const teamApi = {
   overview: () => call<TeamOverview>('/team'),
-  add: (body: { name: string; phone: string; canShip: boolean }) => post<{ member: Member; token: string }>('/team/members', body),
-  update: (id: string, body: { name?: string; canShip?: boolean }) => call<Member>(`/team/members/${id}`, { method: 'PATCH', body: JSON.stringify(body) }),
+  add: (body: MemberInput & { name: string; phone: string }) => post<{ member: Member; token: string }>('/team/members', body),
+  performance: (from: string, to: string) => call<TeamPerformance>(`/team/performance?${qs(from, to)}`),
+  person: (key: string, from: string, to: string) => call<PersonPerformance>(`/team/performance/${encodeURIComponent(key)}?${qs(from, to)}`),
+  update: (id: string, body: MemberInput & { canShip?: boolean }) => call<Member>(`/team/members/${id}`, { method: 'PATCH', body: JSON.stringify(body) }),
   reinvite: (id: string) => post<{ member: Member; token: string }>(`/team/members/${id}/invite`),
   resetPassword: (id: string) => post<{ member: Member; token: string }>(`/team/members/${id}/password`),
   reactivate: (id: string) => post<Member>(`/team/members/${id}/reactivate`),

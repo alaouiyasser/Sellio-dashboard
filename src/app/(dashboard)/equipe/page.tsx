@@ -1,28 +1,32 @@
 'use client'
 
-// « Équipe »: the merchant's confirmatrices. Add one (name + phone), send her the invite link on WhatsApp, follow
-// her work (calls, confirmations, and what became of the orders she confirmed), pause her right to send parcels,
-// reset her password or remove her. The seat price comes from the API (founder admin), never from this page.
-// An extra confirmatrice needs a paid place, bought in Facturation with the other options (never from a balance).
+// « Équipe → Utilisateurs »: the merchant's users. Add one (name, phone, role, permissions, share of the orders to
+// call), send her the invite link on WhatsApp, change her role and permissions, reset her password or remove her.
+// Each user takes a place whatever her role: the free ones, then places bought in Facturation (never from a
+// balance). Her results are in « Performance ».
 import { useCallback, useEffect, useState } from 'react'
 import Link from 'next/link'
-import { Copy, KeyRound, Loader2, MessageCircle, Smartphone, Trash2, UserPlus, X, RefreshCw, Power, ShoppingCart } from 'lucide-react'
+import { Copy, KeyRound, Loader2, MessageCircle, Smartphone, Trash2, UserPlus, X, RefreshCw, Power, ShoppingCart, Pencil, BarChart3 } from 'lucide-react'
 import { toast } from 'sonner'
 import PageHeader from '@/components/layout/PageHeader'
 import Badge from '@/components/confirm/Badge'
 import { tx } from '@/lib/i18n'
-import { teamApi, inviteLink, ApiError, type Member, type TeamOverview, type PersonStats } from '@/lib/confirm-api'
-import { BUY_SEAT_HREF, MEMBER_STATUS, inviteText, seatSummary, visibleMembers, waHref } from '@/lib/confirm'
+import { teamApi, inviteLink, ApiError, type Member, type TeamOverview, type MemberInput } from '@/lib/confirm-api'
+import {
+  BUY_SEAT_HREF, MEMBER_STATUS, PERMISSION_KEYS, PERMISSION_LABEL, ROLE_DEFAULTS, ROLE_KEYS, ROLE_LABEL, inviteText, roleKey, seatSummary, sortPerms,
+  visibleMembers, waHref, type PermissionKey, type RoleKey,
+} from '@/lib/confirm'
+import EquipeTabs from '@/components/team/EquipeTabs'
 import { fmtDate } from '@/lib/tz'
 
 type Invite = { member: Member; token: string }
-const PERIODS = [{ days: 7, label: '7 jours' }, { days: 30, label: '30 jours' }, { days: 90, label: '90 jours' }] as const
 
 export default function TeamPage() {
   const [data, setData] = useState<TeamOverview | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [adding, setAdding] = useState(false)
   const [invite, setInvite] = useState<Invite | null>(null)
+  const [editing, setEditing] = useState<Member | null>(null)
   const [shop, setShop] = useState('')
 
   const load = useCallback(async () => {
@@ -45,7 +49,8 @@ export default function TeamPage() {
 
   return (
     <div className="pb-16">
-      <PageHeader title={tx('Équipe')} subtitle={tx('Vos confirmatrices confirment les commandes depuis leur téléphone avec Sellio Confirm.')} />
+      <PageHeader title={tx('Équipe')} subtitle={tx('Vos utilisateurs travaillent depuis leur téléphone avec Sellio Team, chacun selon son rôle.')} />
+      <EquipeTabs />
       <div className="mx-auto max-w-4xl space-y-4 px-4 pt-3 md:px-6">
         {error && <p className="rounded-xl border border-border bg-card p-4 text-sm">{error} <button type="button" onClick={load} className="font-semibold text-brand underline">{tx('Réessayer')}</button></p>}
         {!data && !error && <div className="flex justify-center py-16"><Loader2 className="animate-spin text-muted-foreground" /></div>}
@@ -54,10 +59,10 @@ export default function TeamPage() {
           <>
             <section className="grid gap-3 md:grid-cols-2">
               <div className="rounded-2xl border border-border bg-card p-4">
-                <p className="flex items-center gap-2 font-semibold"><Smartphone size={18} className="text-brand" />Sellio Confirm</p>
-                <p className="mt-1 text-sm text-muted-foreground">{tx('L’app de confirmation sur téléphone : la file des commandes à appeler, Appeler et WhatsApp en un geste, Confirmer en un geste. Vous pouvez l’utiliser vous aussi.')}</p>
+                <p className="flex items-center gap-2 font-semibold"><Smartphone size={18} className="text-brand" />Sellio Team</p>
+                <p className="mt-1 text-sm text-muted-foreground">{tx('L’app de l’équipe sur téléphone : chaque utilisateur voit seulement ses onglets (appels, emballage, suivi, retours). Vous pouvez l’utiliser vous aussi.')}</p>
                 <div className="mt-3 flex flex-wrap gap-2">
-                  <a href="/confirm" className="inline-flex h-10 items-center gap-2 rounded-lg bg-brand px-4 text-sm font-semibold text-brand-foreground">{tx('Ouvrir Sellio Confirm')}</a>
+                  <a href="/confirm" className="inline-flex h-10 items-center gap-2 rounded-lg bg-brand px-4 text-sm font-semibold text-brand-foreground">{tx('Ouvrir Sellio Team')}</a>
                   <button type="button" onClick={() => { navigator.clipboard?.writeText(`${window.location.origin}/confirm`); toast.success(tx('Lien copié')) }}
                     className="inline-flex h-10 items-center gap-2 rounded-lg border border-border px-4 text-sm font-semibold"><Copy size={15} />{tx('Copier le lien')}</button>
                 </div>
@@ -65,8 +70,8 @@ export default function TeamPage() {
               <div className="rounded-2xl border border-border bg-card p-4">
                 <p className="font-semibold">{tx('Prix')}</p>
                 {seat?.price == null
-                  ? <p className="mt-1 text-sm">{tx('Les confirmatrices sont gratuites.')}</p>
-                  : <p className="mt-1 text-sm">{tx('{0} confirmatrice(s) gratuite(s), puis {1} DH par place et par mois pour chaque confirmatrice en plus. Les places se paient dans Facturation, avec vos autres options.', [seat.free, seat.price])}</p>}
+                  ? <p className="mt-1 text-sm">{tx('Les utilisateurs sont gratuits.')}</p>
+                  : <p className="mt-1 text-sm">{tx('{0} utilisateur(s) gratuit(s), puis {1} DH par place et par mois pour chaque utilisateur en plus, quel que soit son rôle. Les places se paient dans Facturation, avec vos autres options.', [seat.free, seat.price])}</p>}
                 {data.pricing.billed && (
                   <>
                     <p className="mt-2 text-sm text-muted-foreground">
@@ -83,26 +88,26 @@ export default function TeamPage() {
 
             <section className="rounded-2xl border border-border bg-card">
               <div className="flex items-center justify-between gap-2 border-b border-border p-4">
-                <p className="font-semibold">{tx('Confirmatrices')} ({members.length})</p>
+                <p className="font-semibold">{tx('Utilisateurs')} ({members.length})</p>
                 <button type="button" onClick={() => setAdding(true)} className="inline-flex h-10 items-center gap-2 rounded-lg bg-brand px-4 text-sm font-semibold text-brand-foreground"><UserPlus size={16} />{tx('Ajouter')}</button>
               </div>
               {members.length === 0
-                ? <p className="p-6 text-center text-sm text-muted-foreground">{tx('Aucune confirmatrice. Ajoutez la première : elle reçoit un lien pour installer l’app.')}</p>
-                : <ul className="divide-y divide-border">{members.map((m) => <MemberRow key={m.id} m={m} onChanged={load} onInvite={setInvite} />)}</ul>}
+                ? <p className="p-6 text-center text-sm text-muted-foreground">{tx('Aucun utilisateur. Ajoutez le premier : il reçoit un lien pour installer l’app.')}</p>
+                : <ul className="divide-y divide-border">{members.map((m) => <MemberRow key={m.id} m={m} onChanged={load} onInvite={setInvite} onEdit={setEditing} />)}</ul>}
+              <ShareNote members={members} />
             </section>
-
-            <Stats members={data.members} />
           </>
         )}
       </div>
 
       {adding && data && <AddDialog data={data} onClose={() => setAdding(false)} onAdded={(r) => { setAdding(false); setInvite(r); load() }} />}
       {invite && <InviteDialog invite={invite} shop={shop} onClose={() => setInvite(null)} />}
+      {editing && <EditDialog m={editing} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); load() }} />}
     </div>
   )
 }
 
-function MemberRow({ m, onChanged, onInvite }: { m: Member; onChanged: () => void; onInvite: (i: Invite) => void }) {
+function MemberRow({ m, onChanged, onInvite, onEdit }: { m: Member; onChanged: () => void; onInvite: (i: Invite) => void; onEdit: (m: Member) => void }) {
   const [busy, setBusy] = useState<string | null>(null)
   const [confirmDelete, setConfirmDelete] = useState(false)
   const st = MEMBER_STATUS[m.status] ?? MEMBER_STATUS.active!
@@ -124,19 +129,22 @@ function MemberRow({ m, onChanged, onInvite }: { m: Member; onChanged: () => voi
         )}
         <p className="mt-0.5 text-sm text-muted-foreground" dir="ltr">{m.phone}</p>
         {m.last_seen_at && <p className="text-xs text-muted-foreground">{tx('Vue le {0}', [new Date(m.last_seen_at).toLocaleString(undefined, { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })])}</p>}
-        <label className="mt-2 inline-flex cursor-pointer items-center gap-2 text-sm">
-          <input type="checkbox" checked={m.can_ship} disabled={busy === 'ship'} onChange={(e) => run('ship', () => teamApi.update(m.id, { canShip: e.target.checked }), 'Enregistré')} className="h-4 w-4 accent-[var(--brand)]" />
-          {tx('Peut envoyer les commandes au livreur (1 action par colis)')}
-        </label>
+        <p className="mt-2 flex flex-wrap items-center gap-1.5 text-sm">
+          <Badge tone="brand">{tx(ROLE_LABEL[roleKey(m.role)])}</Badge>
+          {m.order_share != null && m.order_share > 0 && <Badge tone="muted">{tx('{0} % des commandes', [m.order_share])}</Badge>}
+        </p>
+        <p className="mt-1 text-xs text-muted-foreground">{permsOf(m).map((p) => tx(PERMISSION_LABEL[p])).join(' · ')}</p>
       </div>
       <div className="flex flex-wrap gap-2">
+        <Action icon={<Pencil size={15} />} label={tx('Modifier')} onClick={() => onEdit(m)} />
+        <Link href={`/equipe/performance/${m.id}`} className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-border px-3 text-sm font-medium"><BarChart3 size={15} />{tx('Performance')}</Link>
         {m.status === 'invited' && <Action icon={<RefreshCw size={15} />} label={tx('Nouveau lien')} busy={busy === 'invite'} onClick={async () => { const r = await run('invite', () => teamApi.reinvite(m.id)); if (r) onInvite(r as Invite) }} />}
         {m.status === 'active' && <Action icon={<KeyRound size={15} />} label={tx('Nouveau mot de passe')} busy={busy === 'pwd'} onClick={async () => { const r = await run('pwd', () => teamApi.resetPassword(m.id)); if (r) onInvite(r as Invite) }} />}
         {m.status === 'suspended' && <Action icon={<Power size={15} />} label={tx('Réactiver')} busy={busy === 'react'} onClick={() => run('react', () => teamApi.reactivate(m.id), 'Compte réactivé')} />}
         {confirmDelete
           ? <span className="inline-flex items-center gap-2 rounded-lg bg-destructive/10 px-2 py-1 text-sm">
               {tx('Supprimer {0} ?', [m.display_name])}
-              <button type="button" disabled={busy === 'del'} onClick={() => run('del', async () => { const r = await teamApi.remove(m.id); if (r.seatKept) toast.message(tx('Sa place reste à vous jusqu’à sa date de fin : vous pouvez la donner à une autre confirmatrice.')); return r }, 'Confirmatrice supprimée')} className="h-8 rounded-md bg-destructive px-3 font-semibold text-white">{tx('Oui, supprimer')}</button>
+              <button type="button" disabled={busy === 'del'} onClick={() => run('del', async () => { const r = await teamApi.remove(m.id); if (r.seatKept) toast.message(tx('Sa place reste à vous jusqu’à sa date de fin : vous pouvez la donner à un autre utilisateur.')); return r }, 'Utilisateur supprimé')} className="h-8 rounded-md bg-destructive px-3 font-semibold text-white">{tx('Oui, supprimer')}</button>
               <button type="button" onClick={() => setConfirmDelete(false)} className="h-8 rounded-md border border-border px-3">{tx('Non')}</button>
             </span>
           : <Action icon={<Trash2 size={15} />} label={tx('Supprimer')} danger onClick={() => setConfirmDelete(true)} />}
@@ -156,7 +164,7 @@ function Action({ icon, label, onClick, busy, danger }: { icon: React.ReactNode;
 function AddDialog({ data, onClose, onAdded }: { data: TeamOverview; onClose: () => void; onAdded: (r: Invite) => void }) {
   const [name, setName] = useState('')
   const [phone, setPhone] = useState('')
-  const [canShip, setCanShip] = useState(true)
+  const [access, setAccess] = useState<Access>({ role: 'confirmation', perms: [...ROLE_DEFAULTS.confirmation], share: '' })
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const free = !data.pricing.billed || (data.seats.freeLeft ?? 0) > 0
@@ -166,19 +174,21 @@ function AddDialog({ data, onClose, onAdded }: { data: TeamOverview; onClose: ()
     e.preventDefault()
     if (busy) return
     setBusy(true); setError(null)
-    try { onAdded(await teamApi.add({ name, phone, canShip })) }
+    const body = accessBody(access)
+    if (!body.permissions?.length) { setError(tx('Choisissez au moins une permission.')); setBusy(false); return }
+    try { onAdded(await teamApi.add({ name, phone, ...body })) }
     catch (err) { setError(err instanceof ApiError ? tx(err.message) : tx('Ajout impossible, réessayez.')); setBusy(false) }
   }
   if (!data.seats.canAdd) return (
-    <Modal title={tx('Ajouter une confirmatrice')} onClose={onClose}>
-      <p className="text-sm">{tx('Aucune place disponible. Achetez une place dans Facturation : elle se paie avec vos autres options, dans le même virement. Une fois votre virement vérifié par l’équipe Sellio, ajoutez votre confirmatrice ici.')}</p>
+    <Modal title={tx('Ajouter un utilisateur')} onClose={onClose}>
+      <p className="text-sm">{tx('Aucune place disponible. Achetez une place dans Facturation : elle se paie avec vos autres options, dans le même virement. Une fois votre virement vérifié par l’équipe Sellio, ajoutez votre utilisateur ici.')}</p>
       <p className="mt-2 text-sm text-muted-foreground">{tx('{0} DH par place et par mois, de 1 à 12 mois.', [data.pricing.seatPriceDh])}</p>
       {data.seats.pending.length > 0 && <p className="mt-3 rounded-lg bg-warning/15 p-3 text-sm">{tx('Un paiement de places est déjà en attente de vérification.')}</p>}
       <Link href={BUY_SEAT_HREF} className="mt-4 flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-brand font-semibold text-brand-foreground"><ShoppingCart size={16} />{tx('Acheter une place')}</Link>
     </Modal>
   )
   return (
-    <Modal title={tx('Ajouter une confirmatrice')} onClose={onClose}>
+    <Modal title={tx('Ajouter un utilisateur')} onClose={onClose}>
       <form onSubmit={submit} className="space-y-3">
         <label className="block text-sm font-medium">{tx('Nom')}
           <input required maxLength={60} value={name} onChange={(e) => setName(e.target.value)} className="mt-1 h-11 w-full rounded-lg border border-border bg-background px-3" />
@@ -186,13 +196,10 @@ function AddDialog({ data, onClose, onAdded }: { data: TeamOverview; onClose: ()
         <label className="block text-sm font-medium">{tx('Numéro de téléphone (son identifiant de connexion)')}
           <input required type="tel" inputMode="tel" dir="ltr" placeholder="06 12 34 56 78" value={phone} onChange={(e) => setPhone(e.target.value)} className="mt-1 h-11 w-full rounded-lg border border-border bg-background px-3" />
         </label>
-        <label className="flex items-center gap-2 text-sm">
-          <input type="checkbox" checked={canShip} onChange={(e) => setCanShip(e.target.checked)} className="h-4 w-4 accent-[var(--brand)]" />
-          {tx('Peut envoyer les commandes au livreur (1 action par colis)')}
-        </label>
+        <AccessFields value={access} onChange={setAccess} />
         {free
-          ? <p className="rounded-lg bg-success/10 p-3 text-sm">{tx('Cette confirmatrice est gratuite.')}</p>
-          : <p className="rounded-lg bg-muted p-3 text-sm">{place ? tx('Elle prend une de vos places payées (jusqu’au {0}). Rien n’est prélevé.', [fmtDate(place.paid_until)]) : tx('Elle prend une de vos places payées. Rien n’est prélevé.')}</p>}
+          ? <p className="rounded-lg bg-success/10 p-3 text-sm">{tx('Cet utilisateur est gratuit.')}</p>
+          : <p className="rounded-lg bg-muted p-3 text-sm">{place ? tx('Il prend une de vos places payées (jusqu’au {0}). Rien n’est prélevé.', [fmtDate(place.paid_until)]) : tx('Il prend une de vos places payées. Rien n’est prélevé.')}</p>}
         {error && <p role="alert" className="rounded-lg bg-destructive/10 p-3 text-sm text-destructive">{error}</p>}
         <button type="submit" disabled={busy} className="flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-brand font-semibold text-brand-foreground disabled:opacity-60">
           {busy && <Loader2 size={16} className="animate-spin" />}{tx('Ajouter')}
@@ -237,58 +244,86 @@ function Modal({ title, onClose, children }: { title: string; onClose: () => voi
   )
 }
 
-function Stats({ members }: { members: Member[] }) {
-  const [days, setDays] = useState<number>(30)
-  const [stats, setStats] = useState<Record<string, PersonStats> | null>(null)
-  const [failed, setFailed] = useState(false)
-  useEffect(() => {
-    let alive = true
-    const to = new Date(), from = new Date(to.getTime() - days * 86_400_000)
-    setStats(null); setFailed(false)
-    teamApi.stats(from.toISOString(), to.toISOString()).then((s) => { if (alive) setStats(s) }).catch(() => { if (alive) setFailed(true) })
-    return () => { alive = false }
-  }, [days])
-  const rows: { key: string; name: string }[] = [{ key: 'owner', name: tx('Vous') }, ...members.map((m) => ({ key: m.id, name: m.display_name }))]
-  const pct = (v: number | null) => (v == null ? '—' : `${v} %`)
+// ─── Role, permissions, share of the orders to call ──────────────────────────────────────────────────────────────
+
+type Access = { role: RoleKey; perms: PermissionKey[]; share: string }
+const permsOf = (m: Member): PermissionKey[] => (m.permissions?.length ? sortPerms(m.permissions) : m.can_ship ? ['confirm', 'edit_order', 'ship'] : ['confirm', 'edit_order'])
+const accessOf = (m: Member): Access => ({ role: roleKey(m.role), perms: permsOf(m), share: m.order_share != null ? String(m.order_share) : '' })
+function accessBody(a: Access): MemberInput {
+  const share = a.perms.includes('confirm') && a.share.trim() !== '' ? Number(a.share) : null
+  return { role: a.role, permissions: sortPerms(a.perms), share: share != null && Number.isFinite(share) ? Math.round(share) : null }
+}
+
+/** Role (sets its default permissions), each permission, and the share of the orders to call. */
+function AccessFields({ value, onChange }: { value: Access; onChange: (a: Access) => void }) {
+  const toggle = (p: PermissionKey) => onChange({ ...value, perms: value.perms.includes(p) ? value.perms.filter((x) => x !== p) : sortPerms([...value.perms, p]) })
   return (
-    <section className="rounded-2xl border border-border bg-card">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border p-4">
-        <p className="font-semibold">{tx('Résultats par personne')}</p>
-        <div className="flex gap-1 rounded-lg bg-muted p-1">
-          {PERIODS.map((p) => (
-            <button key={p.days} type="button" onClick={() => setDays(p.days)} className={`h-8 rounded-md px-3 text-sm font-medium ${days === p.days ? 'bg-card shadow-sm' : 'text-muted-foreground'}`}>{tx(p.label)}</button>
-          ))}
-        </div>
-      </div>
-      {failed && <p className="p-4 text-sm text-muted-foreground">{tx('Résultats indisponibles pour le moment.')}</p>}
-      {!stats && !failed && <div className="flex justify-center p-8"><Loader2 className="animate-spin text-muted-foreground" /></div>}
-      {stats && (
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[640px] text-sm">
-            <thead><tr className="text-muted-foreground">
-              {['Personne', 'Appels', 'Confirmées', 'Annulées', 'Taux de confirmation', 'Livrées', 'Retournées', 'Taux de livraison'].map((h) => <th key={h} className="px-4 py-2 text-start font-medium">{tx(h)}</th>)}
-            </tr></thead>
-            <tbody>
-              {rows.filter((r) => stats[r.key] || r.key !== 'owner').map((r) => {
-                const s = stats[r.key]
-                return (
-                  <tr key={r.key} className="border-t border-border">
-                    <td className="px-4 py-2 font-medium">{r.name}</td>
-                    <td className="px-4 py-2">{s?.calls ?? 0}</td>
-                    <td className="px-4 py-2">{s?.confirmed ?? 0}</td>
-                    <td className="px-4 py-2">{s?.canceled ?? 0}</td>
-                    <td className="px-4 py-2">{pct(s?.confirmRate ?? null)}</td>
-                    <td className="px-4 py-2">{s?.delivered ?? 0}</td>
-                    <td className="px-4 py-2">{s?.returned ?? 0}</td>
-                    <td className="px-4 py-2">{pct(s?.deliveryRate ?? null)}</td>
-                  </tr>
-                )
-              })}
-            </tbody>
-          </table>
-          <p className="px-4 pb-4 pt-2 text-xs text-muted-foreground">{tx('Taux de livraison : parmi les commandes qu’elle a confirmées, celles livrées (hors commandes encore en route).')}</p>
-        </div>
+    <div className="space-y-3">
+      <label className="block text-sm font-medium">{tx('Rôle')}
+        <select value={value.role} onChange={(e) => { const role = e.target.value as RoleKey; onChange({ ...value, role, perms: [...ROLE_DEFAULTS[role]] }) }}
+          className="mt-1 h-11 w-full rounded-lg border border-border bg-background px-3">
+          {ROLE_KEYS.map((r) => <option key={r} value={r}>{tx(ROLE_LABEL[r])}</option>)}
+        </select>
+      </label>
+      <fieldset className="space-y-2 rounded-lg border border-border p-3">
+        <legend className="px-1 text-sm font-medium">{tx('Permissions')}</legend>
+        {PERMISSION_KEYS.map((p) => (
+          <label key={p} className="flex cursor-pointer items-start gap-2 text-sm">
+            <input type="checkbox" checked={value.perms.includes(p)} onChange={() => toggle(p)} className="mt-0.5 h-4 w-4 accent-[var(--brand)]" />
+            {tx(PERMISSION_LABEL[p])}
+          </label>
+        ))}
+      </fieldset>
+      {value.perms.includes('confirm') && (
+        <label className="block text-sm font-medium">{tx('Part des commandes à appeler (%)')}
+          <input inputMode="numeric" value={value.share} onChange={(e) => onChange({ ...value, share: e.target.value.replace(/[^0-9]/g, '').slice(0, 3) })} placeholder={tx('Vide : file partagée')}
+            className="mt-1 h-11 w-full rounded-lg border border-border bg-background px-3" />
+          <span className="mt-1 block text-xs font-normal text-muted-foreground">{tx('Les commandes sont réparties entre les utilisateurs qui ont une part. Une commande non ouverte en 30 minutes revient à tout le monde.')}</span>
+        </label>
       )}
-    </section>
+    </div>
+  )
+}
+
+function EditDialog({ m, onClose, onSaved }: { m: Member; onClose: () => void; onSaved: () => void }) {
+  const [name, setName] = useState(m.display_name)
+  const [access, setAccess] = useState<Access>(() => accessOf(m))
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  async function submit(e: React.FormEvent) {
+    e.preventDefault()
+    if (busy) return
+    const body = accessBody(access)
+    if (!body.permissions?.length) { setError(tx('Choisissez au moins une permission.')); return }
+    setBusy(true); setError(null)
+    try { await teamApi.update(m.id, { name, ...body }); toast.success(tx('Enregistré')); onSaved() }
+    catch (err) { setError(err instanceof ApiError ? tx(err.message) : tx('Action impossible, réessayez.')); setBusy(false) }
+  }
+  return (
+    <Modal title={tx('Modifier {0}', [m.display_name])} onClose={onClose}>
+      <form onSubmit={submit} className="max-h-[75dvh] space-y-3 overflow-y-auto">
+        <label className="block text-sm font-medium">{tx('Nom')}
+          <input required maxLength={60} value={name} onChange={(e) => setName(e.target.value)} className="mt-1 h-11 w-full rounded-lg border border-border bg-background px-3" />
+        </label>
+        <AccessFields value={access} onChange={setAccess} />
+        {error && <p role="alert" className="rounded-lg bg-destructive/10 p-3 text-sm text-destructive">{error}</p>}
+        <button type="submit" disabled={busy} className="flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-brand font-semibold text-brand-foreground disabled:opacity-60">
+          {busy && <Loader2 size={16} className="animate-spin" />}{tx('Enregistrer')}
+        </button>
+      </form>
+    </Modal>
+  )
+}
+
+/** The shares as they add up today (a hint when they do not make 100 %). */
+function ShareNote({ members }: { members: Member[] }) {
+  const withShare = members.filter((m) => m.status !== 'disabled' && (m.order_share ?? 0) > 0)
+  if (!withShare.length) return null
+  const sum = withShare.reduce((s, m) => s + (m.order_share ?? 0), 0)
+  return (
+    <p className="border-t border-border p-4 text-xs text-muted-foreground">
+      {tx('Répartition des commandes à appeler')} : {withShare.map((m) => `${m.display_name} ${Math.round(((m.order_share ?? 0) / sum) * 100)} %`).join(' · ')}
+      {sum !== 100 && <> · {tx('Les parts sont ramenées à 100 %.')}</>}
+    </p>
   )
 }

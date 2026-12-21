@@ -50,7 +50,7 @@ export const SUGGESTIONS: Record<AssistantPage, readonly [string, string, string
   clients: ['Qui sont mes meilleurs clients ?', 'Que veut dire « à risque » ?', 'Comment bloquer un client ?'],
   'agent-ia': ['Comment l’IA confirme mes commandes ?', 'Comment lire le taux de confirmation ?', 'Comment confirmer moi-même certaines commandes ?'],
   pixels: ['Comment ajouter mon pixel Meta ?', 'Comment ajouter mon pixel TikTok ?', 'Quand le pixel envoie un achat ?'],
-  equipe: ['Comment ajouter une confirmatrice ?', 'Combien coûte une confirmatrice ?', 'Comment installer Sellio Confirm sur le téléphone ?'],
+  equipe: ['Comment ajouter un utilisateur à mon équipe ?', 'Combien coûte un utilisateur en plus ?', 'Comment installer Sellio Team sur le téléphone ?'],
 }
 export const DEFAULT_SUGGESTIONS = SUGGESTIONS.dashboard
 
