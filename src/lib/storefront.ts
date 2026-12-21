@@ -66,7 +66,10 @@ export interface ProductPageData { store: PublicStore; product: PublicProduct; p
 
 export const DEFAULT_COLORS: Colors = PALETTES[0].colors
 export const colorsOf = (s: PublicStore): Colors => ({ ...DEFAULT_COLORS, ...(s.colors ?? {}) })
-export const themeOf = (s: PublicStore): ThemeId => (s.theme === 'essentiel' || s.theme === 'elegance' ? s.theme : 'impact')
+/** The look family of a store (impact / essentiel / elegance). « Conversion » is drawn with the Essentiel look. */
+export const themeOf = (s: PublicStore): ThemeId => (s.theme === 'essentiel' || s.theme === 'elegance' ? s.theme : s.theme === 'conversion' ? 'essentiel' : 'impact')
+/** « Conversion » theme (Dec 2026): the COD form already open on the product page, « Commander » on each product card. */
+export const isConversion = (s: { theme: ThemeId | null }): boolean => s.theme === 'conversion'
 export const siteTypeOf = (s: PublicStore): SiteType =>
   s.site_type === 'landing' || s.site_type === 'both' || s.site_type === 'boutique' ? s.site_type : profileOf(s.profile).siteType
 export const profileIdOf = (s: PublicStore): StoreProfile => profileOf(s.profile).id

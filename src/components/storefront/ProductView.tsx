@@ -2,6 +2,7 @@
 // One product. Boutique: photos, options, « Commander maintenant » (this product's COD form, opened under the
 // buttons) and « Ajouter au panier », then « Vous aimerez aussi ». Landing / both: the product's
 // landing (hero band, photos, then the COD form; « both » can also add to the cart).
+// « Conversion » theme, boutique: no « Commander maintenant » step, the COD form is already open under the options.
 // Blocks and their order: productBlocks() in lib/storefront.ts.
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Banknote, Clock, Expand, RotateCcw, ShoppingBag, Truck, X } from 'lucide-react'
@@ -79,6 +80,8 @@ export default function ProductView({ store, product: p, base, preview, reviews,
   const tableInSection = !!guideTable && blocks.includes('size_guide')
   const landing = hasDirectOrder(store)
   const withCart = hasCart(store) && !!cart
+  // « Conversion » (boutique product page): the COD form is open from the start, nothing to tap before typing.
+  const formOpen = l.conversion && !landing
 
   // Lines under the order buttons: cash on delivery, the store's delivery text, its return policy (lib/store-buybox.ts).
   const trustLines = buyBoxLines(store, {
@@ -212,7 +215,7 @@ export default function ProductView({ store, product: p, base, preview, reviews,
 
   // Boutique: « Commander maintenant » is the main button; the cart stays one tap away (outlined).
   const cartButton = withCart && (
-    <button type="button" {...(!landing && { [CTA_ATTR]: '' })} onClick={() => addToCart()} disabled={!canBuy} style={ghostBtnStyle(l, { width: '100%' })}>
+    <button type="button" {...(!landing && !formOpen && { [CTA_ATTR]: '' })} onClick={() => addToCart()} disabled={!canBuy} style={ghostBtnStyle(l, { width: '100%' })}>
       <ShoppingBag size={18} /> {l.tr('Ajouter au panier')}
     </button>
   )
@@ -233,6 +236,16 @@ export default function ProductView({ store, product: p, base, preview, reviews,
     </div>
   )
 
+  // « Conversion »: the same COD form, always open (no close button); while the options are incomplete or the
+  // variant is sold out, the form shows what is missing (as the landing's form does) and the status line says why.
+  const openForm = formOpen && (
+    <div id="acheter" {...{ [CTA_ATTR]: '' }} style={{ padding: 16, borderRadius: Math.max(l.t.radius, 6), background: l.c.secondary, color: l.s.textOnSecondary, scrollMarginTop: 90 }}>
+      <strong style={{ display: 'block', fontSize: 17, marginBottom: 12 }}>{l.tr('Commander — paiement à la livraison')}</strong>
+      <OrderForm l={l} preview={preview} lines={canBuy ? [{ variantId: variant!.id, quantity: qty }] : []} total={total} contentIds={[p.id]}
+        summary={canBuy ? [{ name: p.name, variant: variantLabelOf(variant!.options, defs), quantity: qty, total, image: variant!.imageUrl ?? p.images?.[0] ?? null }] : []} />
+    </div>
+  )
+
   // Rich description (Lot C) when the merchant wrote one; otherwise the plain text exactly as before.
   const hasDescription = !!p.description?.trim() || !!p.description_doc
   const description = hasDescription && <RichDescription doc={p.description_doc} text={p.description} />
@@ -249,7 +262,8 @@ export default function ProductView({ store, product: p, base, preview, reviews,
               <div style={{ display: 'grid', gap: 18 }}>
                 <div>{title}</div>
                 {!landing && chooser}
-                {!landing && <div style={{ display: 'grid', gap: 10 }}>{buyNowButton}{cartButton}{buyNowForm}<BuyBoxTrust l={l} lines={trustLines} /></div>}
+                {!landing && !formOpen && <div style={{ display: 'grid', gap: 10 }}>{buyNowButton}{cartButton}{buyNowForm}<BuyBoxTrust l={l} lines={trustLines} /></div>}
+                {formOpen && <div style={{ display: 'grid', gap: 10 }}>{openForm}<BuyBoxTrust l={l} lines={trustLines} />{cartButton}</div>}
                 {landing && <a href="#commander" {...{ [CTA_ATTR]: '' }} data-sf-btn="" style={btnStyle(l, { width: '100%' })}>{l.tr('Commander — paiement à la livraison')}</a>}
                 {description}
                 {p.reference && <div style={{ fontSize: 13, opacity: 0.6 }}>{l.tr('Réf. {0}', [p.reference])}</div>}
@@ -297,6 +311,7 @@ export default function ProductView({ store, product: p, base, preview, reviews,
   const scrollTo = (id: string) => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
   const orderFromBar = () => {
     if (landing) return scrollTo('commander')
+    if (formOpen) return scrollTo(canBuy ? 'acheter' : 'produit')
     if (canBuy) return openBuyNow()
     scrollTo('produit')
   }

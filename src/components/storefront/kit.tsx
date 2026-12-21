@@ -23,7 +23,7 @@ import { ratingOf } from '@/lib/store-reviews'
 import { STORE_LANGS, STORE_LANG_LABELS, dirOf, fmtMoney, fmtRatingIn, st, stApi, stn, type StoreLang } from '@/lib/store-i18n'
 import { BLOCK_TITLES, SIZE_GUIDE_SECTION_ID, benefitItems, howToUseTips, sizeGuideHelp, sizeGuideIntro } from '@/lib/store-blocks'
 import {
-  colorsOf, profileIdOf, sizeGuideRowIndex, themeOf, waLink,
+  colorsOf, isConversion, profileIdOf, sizeGuideRowIndex, themeOf, waLink,
   type PublicCategory, type PublicProduct, type PublicSizeGuide, type PublicStore,
 } from '@/lib/storefront'
 
@@ -33,6 +33,8 @@ import {
  */
 export interface Look {
   store: PublicStore; c: Colors; s: SafeColors; t: ThemeTokens; theme: ThemeId; font: string; base: string; hero: HeroSetting
+  /** « Conversion » theme: `theme` is then 'essentiel' (its look), the COD form is open on the product page. */
+  conversion: boolean
   /** How product photos are framed (stores.image_display, lib/store-photos.ts): whole photo by default. */
   photos: ImageDisplay
   /** The buyer's language (StoreShell, components/storefront/lang.tsx) and its direction. */
@@ -49,9 +51,10 @@ export interface Look {
 /** `lang`: the buyer's language (useStoreLang().lang); French by default (the dashboard's wizard preview). */
 export const lookOf = (store: PublicStore, base: string, lang: StoreLang = 'fr'): Look => {
   const theme = themeOf(store)
+  const conversion = isConversion(store)
   const c = colorsOf(store)
   return {
-    store, c, s: resolveColors(c), t: WEB_THEME[theme], theme, font: storeFontStack(store.font, lang), base, hero: heroOf(store.hero), photos: imageDisplayOf(store.image_display),
+    store, c, s: resolveColors(c), t: WEB_THEME[conversion ? 'conversion' : theme], theme, conversion, font: storeFontStack(store.font, lang), base, hero: heroOf(store.hero), photos: imageDisplayOf(store.image_display),
     lang, dir: dirOf(lang),
     tr: (fr, vars) => st(lang, fr, vars),
     tn: (fr, n, vars) => stn(lang, fr, n, vars),
@@ -70,7 +73,7 @@ export function btnStyle(l: Look, extra?: CSSProperties): CSSProperties {
     display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 8, cursor: 'pointer',
     background: c.button, color: s.onButton, fontWeight: t.btnWeight, fontSize: t.btnSize, fontFamily: 'inherit',
     padding: t.btnPad, borderRadius: t.radius, textTransform: t.upper ? 'uppercase' : 'none', letterSpacing: t.upper && l.lang !== 'ar' ? 0.6 : 0,
-    boxShadow: theme === 'impact' ? `0 8px 22px ${c.button}55` : 'none',
+    boxShadow: theme === 'impact' ? `0 8px 22px ${c.button}55` : l.conversion ? `0 6px 18px ${c.button}40` : 'none',
     border: theme === 'elegance' ? `1px solid ${s.text}` : s.buttonEdge ? `1.5px solid ${s.buttonEdge}` : 'none', textDecoration: 'none', lineHeight: 1.2, maxWidth: '100%', textAlign: 'center', ...extra,
   }
 }
@@ -166,6 +169,13 @@ export function ProductCard({ l, p, priority }: { l: Look; p: PublicProduct; pri
       <CardRating l={l} p={p} center={l.theme === 'elegance'} />
       <div style={{ marginTop: 4 }}><Price l={l} v={view} size={15} /></div>
       <CardSwatches l={l} p={p} />
+      {/* « Conversion »: the order button of the card (the whole card opens the product, where the form is open). */}
+      {l.conversion && !soldOut && (
+        <span aria-hidden style={{
+          display: 'block', marginTop: 8, padding: '9px 8px', borderRadius: Math.max(l.t.radius - 4, 6), background: l.c.button, color: l.s.onButton,
+          border: l.s.buttonEdge ? `1.5px solid ${l.s.buttonEdge}` : 'none', fontSize: 13, fontWeight: 800, textAlign: 'center', lineHeight: 1.2,
+        }}>{l.tr('Commander')}</span>
+      )}
     </Link>
   )
 }

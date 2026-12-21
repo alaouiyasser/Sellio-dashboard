@@ -323,7 +323,7 @@ export default function StoreWizard() {
       )
       case 2: return (
         <Section title={tx('Thème')} hint={tx('La mise en page de votre boutique. Les couleurs viennent à l’étape suivante.')}>
-          <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : 'repeat(3, 1fr)', gap: 12 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : 'repeat(2, 1fr)', gap: 12 }}>
             {THEMES.map((t) => (
               <button key={t.id} type="button" onClick={() => set({ theme: t.id as ThemeId })} style={{ ...choice(d.theme === t.id), padding: 10 }} aria-pressed={d.theme === t.id}>
                 <div style={{ height: 250, overflow: 'hidden', display: 'flex', justifyContent: 'center', pointerEvents: 'none' }}>

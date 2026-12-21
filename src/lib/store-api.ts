@@ -18,7 +18,7 @@ export type StoreProfile =
   | 'streetwear' | 'mode' | 'modeste' | 'parfums' | 'beaute' | 'beldi' | 'bijoux'
   | 'maison' | 'enfants' | 'gadgets' | 'auto' | 'mono' | 'autre'
 export type SiteType = 'landing' | 'boutique' | 'both'
-export type ThemeId = 'impact' | 'essentiel' | 'elegance'
+export type ThemeId = 'impact' | 'essentiel' | 'elegance' | 'conversion'
 export type StoreStatus = 'draft' | 'pending' | 'online' | 'suspended'
 export type ColorKey = 'primary' | 'secondary' | 'button' | 'background' | 'text'
 export type Colors = Record<ColorKey, string>
@@ -461,6 +461,7 @@ export const THEMES: Array<{ id: ThemeId; label: string; hint: string }> = [
   { id: 'impact', label: 'Impact', hint: 'Gros titres, bouton visible, pour la pub' },
   { id: 'essentiel', label: 'Essentiel', hint: 'Clair et simple, les produits d’abord' },
   { id: 'elegance', label: 'Élégance', hint: 'Aéré et raffiné, pour le haut de gamme' },
+  { id: 'conversion', label: 'Conversion', hint: 'Formulaire de commande ouvert sur la page produit, pour vendre plus' },
 ]
 
 export const PALETTES: Array<{ id: string; label: string; colors: Colors }> = [
