@@ -47,6 +47,9 @@ function BoutiqueHome({ data, l }: { data: StorePageData; l: Look }) {
   const featured = useMemo(() => featuredProducts(ordered), [ordered])
   const fresh = useMemo(() => newArrivals(products), [products])
   const heroImage = heroImageOf(l.hero, ordered, store.logo_url)
+  // Without a hero photo, the first product grid holds the page's main images: its first 2 cards load first.
+  const firstGrid = blocks.includes('hero') && heroImage ? null : blocks.find((b) => b === 'featured' || b === 'new_arrivals' || b === 'catalog') ?? null
+  const lead = (b: PageBlock) => (b === firstGrid ? 2 : 0)
 
   const pickCategory = (id: string | null) => {
     setF((x) => ({ ...x, categoryId: id }))
@@ -58,9 +61,9 @@ function BoutiqueHome({ data, l }: { data: StorePageData; l: Look }) {
       case 'hero': return <Hero key={b} l={l} image={heroImage} />
       case 'vehicle_search': return vehicleFacets ? <VehicleSearch key={b} l={l} facets={vehicleFacets} f={f} setF={setF} /> : null
       case 'categories': return <CategoryTiles key={b} l={l} categories={tops} selected={f.categoryId ?? null} onSelect={pickCategory} />
-      case 'featured': return <ProductRow key={b} l={l} id="selection" title={l.tr(BLOCK_TITLES.featured)} products={featured} />
-      case 'new_arrivals': return <ProductRow key={b} l={l} id="nouveautes" title={l.tr(BLOCK_TITLES.new_arrivals)} products={fresh} />
-      case 'catalog': return <Catalog key={b} l={l} data={data} f={f} setF={setF} facets={facets} shown={shown} tops={tops} />
+      case 'featured': return <ProductRow key={b} l={l} id="selection" title={l.tr(BLOCK_TITLES.featured)} products={featured} priorityCount={lead(b)} />
+      case 'new_arrivals': return <ProductRow key={b} l={l} id="nouveautes" title={l.tr(BLOCK_TITLES.new_arrivals)} products={fresh} priorityCount={lead(b)} />
+      case 'catalog': return <Catalog key={b} l={l} data={data} f={f} setF={setF} facets={facets} shown={shown} tops={tops} priorityCount={lead(b)} />
       case 'banners': return <Banners key={b} l={l} categories={tops} onSelect={pickCategory} />
       case 'reviews': return <HomeReviews key={b} l={l} reviews={data.reviews} />
       case 'benefits': return <Benefits key={b} l={l} />
@@ -81,8 +84,10 @@ function BoutiqueHome({ data, l }: { data: StorePageData; l: Look }) {
 
 type SetF = React.Dispatch<React.SetStateAction<FilterState>>
 
-function Catalog({ l, data, f, setF, facets, shown, tops }: {
+function Catalog({ l, data, f, setF, facets, shown, tops, priorityCount = 0 }: {
   l: Look; data: StorePageData; f: FilterState; setF: SetF; facets: ReturnType<typeof facetsFor>; shown: StorePageData['products']; tops: StorePageData['categories']
+  /** First cards that load first (no hero photo above). */
+  priorityCount?: number
 }) {
   const [open, setOpen] = useState(false)
   const active = Object.entries(f).filter(([k, v]) => k !== 'categoryId' && k !== 'query' && v !== null && v !== undefined && v !== '').length
@@ -158,7 +163,7 @@ function Catalog({ l, data, f, setF, facets, shown, tops }: {
         </div>
       )}
       {shown.length > 0 ? (
-        <div className="sf-grid">{shown.map((p) => <ProductCard key={p.id} l={l} p={p} />)}</div>
+        <div className="sf-grid">{shown.map((p, i) => <ProductCard key={p.id} l={l} p={p} priority={i < priorityCount} />)}</div>
       ) : (
         <div style={{ textAlign: 'center', padding: 40, opacity: 0.7, border: `1px dashed ${l.s.text}44`, borderRadius: l.t.radius }}>
           {!data.products.length ? l.tr('Les produits arrivent bientôt.')

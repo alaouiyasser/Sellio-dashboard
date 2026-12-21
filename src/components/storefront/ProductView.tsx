@@ -321,7 +321,7 @@ function ZoomPhoto({ l, src, alt, onOpen }: { l: Look; src: string | null; alt: 
     <button ref={box} type="button" className="sf-zoom" aria-label={l.tr('Agrandir la photo : {0}', [alt])} aria-haspopup="dialog" onClick={onOpen}
       style={{ borderRadius: l.t.imgRadius }}
       onMouseMove={(e) => box.current?.style.setProperty('--sf-zo', hoverOrigin(e.clientX, e.clientY, e.currentTarget.getBoundingClientRect()))}>
-      <Img l={l} src={src} photo="main" alt={alt} />
+      <Img l={l} src={src} photo="main" alt={alt} priority />
       <span className="sf-zoom-hint" aria-hidden><Expand size={16} /></span>
     </button>
   )
