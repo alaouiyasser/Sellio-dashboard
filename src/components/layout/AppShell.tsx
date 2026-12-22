@@ -5,14 +5,12 @@
 // Essentiel), Argent, Analyse, Connexions, Paramètres. On a phone the menu is a drawer.
 
 import { Fragment, Suspense, useEffect, useRef, useState, useSyncExternalStore } from 'react'
-import { removePushOnLogout } from '@/lib/merchant-push'
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
 import {
   LayoutGrid, Package, Boxes, Undo2, MessageSquare, BarChart3, Coins, Banknote, Tag, TicketPercent, Store, Star, Bot,
-  Truck, UserX, ShoppingBag, Wallet, Settings, Search, Menu, X, LogOut, ShieldCheck, ChevronDown,
+  Truck, UserX, ShoppingBag, Wallet, Settings, Search, Menu, X, LogOut, ShieldCheck,
   TrendingUp, Users, Sparkles, Radar, Headset, type LucideIcon } from 'lucide-react'
-import { API_BASE } from '@/lib/auth-client'
 import { adminApi } from '@/lib/admin-api'
 import { gateApi, GATE_OK_KEY } from '@/lib/onboarding-gate-api'
 import { createClient } from '@/lib/supabase'
@@ -26,11 +24,14 @@ import BillingGate from '@/components/billing/BillingGate'
 import { useBilling } from '@/components/billing/useBilling'
 import type { Wallets } from '@/lib/billing'
 import { useStoreMode } from '@/components/billing/useStoreMode'
-import { STORE_MODE_HINT_KEY, visibleInNav } from '@/lib/store-mode'
+import { visibleInNav } from '@/lib/store-mode'
 import AssistantPanel from './AssistantPanel'
 import NavProgress from './NavProgress'
 import PressFeedback from './PressFeedback'
 import { sessionUser } from '@/lib/session-user'
+import AccountMenu, { type CurrentAccount } from './AccountMenu'
+import { logoutCurrent, rememberActiveAccount, watchAccountChanges } from '@/lib/account-switch'
+import { displayIdentifier, safeAvatar, type SavedAccount } from '@/lib/accounts'
 
 type NavItem = { href: string; icon: LucideIcon; label: string; soon?: boolean; badge?: 'orders' | 'reviews' }
 
@@ -50,7 +51,6 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
     if (!el) return
     el.classList.remove('page-in'); void el.offsetWidth; el.classList.add('page-in')
   }, [pathname])
-  const router = useRouter()
   const { t } = useLang()
   const [open, setOpen] = useState(false)
   const [, rerender] = useState(0)
@@ -61,9 +61,15 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   const [pendingReviews, setPendingReviews] = useState<number | null>(null)
   const [balance, setBalance] = useState<number | null>(null)
   const [days, setDays] = useState<number | null>(null)
-  const [company, setCompany] = useState('')
-  const [initials, setInitials] = useState('')
+  const [account, setAccount] = useState<CurrentAccount | null>(null)
+  const [accounts, setAccounts] = useState<SavedAccount[]>([])
   const [founder, setFounder] = useState(false)
+  // Another tab switched account or logged out: this tab reloads on the new account (nothing of the old one stays).
+  const accountId = account?.id ?? null
+  useEffect(() => {
+    if (!accountId) return
+    return watchAccountChanges(accountId, () => { window.location.href = '/orders' })
+  }, [accountId])
   // Modular billing: « Facturation » replaces « Crédits », and the top bar shows the wallets (AI first).
   const { state: billingState, modular } = useBilling(pathname)
   // Flag off again after the launch (rollback) while a prepaid balance is not 0: « Facturation » stays, read only.
@@ -175,7 +181,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
         .then(({ count: n, error }) => { if (alive) setPendingReviews(!error && typeof n === 'number' ? n : null) })
       const [{ data: cr }, { data: tn }, { data: spent }, { count }] = await Promise.all([
         supabase.from('credits').select('balance').eq('tenant_id', user.id).maybeSingle(),
-        supabase.from('tenants').select('company_name, name').eq('id', user.id).maybeSingle(),
+        supabase.from('tenants').select('company_name, name, owner_name').eq('id', user.id).maybeSingle(),
         supabase.from('credit_transactions').select('amount, type').eq('tenant_id', user.id).gte('created_at', since).limit(5000),
         supabase.from('orders').select('id', { count: 'exact', head: true }).eq('tenant_id', user.id).in('status', TO_CONFIRM_STATUSES),
       ])
@@ -189,11 +195,16 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
       setDays(bal !== null && bal > 0 && perDay > 0 ? Math.floor(bal / perDay) : null)
       setToConfirm(typeof count === 'number' ? count : null)
       const name = String(tn?.company_name || tn?.name || '').trim()
-      setCompany(name)
-      // Phone sign-ups have an internal login address (…@phone.sellioagency.com): use the store name.
-      const source = name || (user.email && !user.email.endsWith('@phone.sellioagency.com') ? user.email.split('@')[0] : '')
-      const parts = source.split(/[\s._-]+/).filter(Boolean)
-      setInitials(((parts[0]?.[0] ?? '') + (parts[1]?.[0] ?? parts[0]?.[1] ?? '')).toUpperCase())
+      // This account goes first in « Changer de compte » (its session stays in the cookies only).
+      const list = rememberActiveAccount(user, name, tn?.owner_name)
+      setAccounts(list)
+      const me = list.find((a) => a.id === user.id)
+      setAccount({
+        id: user.id, email: String(user.email ?? ''),
+        // Phone sign-ups have an internal login address (…@phone.sellioagency.com): the store name, else +212….
+        label: me?.label ?? (name || displayIdentifier(String(user.email ?? ''))),
+        avatarUrl: me?.avatarUrl ?? safeAvatar(user.user_metadata?.avatar_url),
+      })
       done = true
     })().catch(() => {})
     // Left before it finished (fast clicks): the next page loads it again instead of waiting 30 s.
@@ -204,22 +215,10 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
     return pathname === href || pathname.startsWith(href + '/')
   }
 
-  async function logout() {
-    const supabase = createClient()
-    await removePushOnLogout()   // this phone stops receiving this merchant's notifications (needs the session: before signOut)
-    try {
-      const { data } = await supabase.auth.getSession()
-      const token = data.session?.access_token
-      await fetch(`${API_BASE}/api/auth/logout`, {
-        method: 'POST',
-        headers: token ? { Authorization: `Bearer ${token}` } : {},
-        credentials: 'include',
-      })
-    } catch { /* best-effort: the local logout still happens if the API fails */ }
-    try { sessionStorage.removeItem('sellio_founder'); sessionStorage.removeItem(GATE_OK_KEY); localStorage.removeItem(STORE_MODE_HINT_KEY) } catch {}
-    await supabase.auth.signOut()
-    router.push('/login')
-  }
+  // « Se déconnecter »: this account on this device only (lib/account-switch.ts). It used to sign the account out
+  // of every phone and computer at once (Supabase's default « global » scope), so switching accounts by logging
+  // out asked for the Gmail login again everywhere.
+  const logout = () => { void logoutCurrent() }
 
   function renderItem(item: NavItem) {
     const Icon = item.icon
@@ -257,8 +256,8 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
       <Suspense fallback={null}><NavProgress /></Suspense>
       <PressFeedback />
       <TopBar
-        onMenu={() => setOpen(true)} balance={modular ? null : balance} days={days} company={company} wallets={modular?.wallets ?? null}
-        initials={initials} founder={founder} onLogout={logout}
+        onMenu={() => setOpen(true)} balance={modular ? null : balance} days={days} wallets={modular?.wallets ?? null}
+        account={account} accounts={accounts} onAccountsChange={setAccounts} founder={founder}
       />
       <div className="shell-body">
         <div className="shell-overlay" data-open={open} onClick={() => setOpen(false)} />
@@ -308,9 +307,9 @@ const iconBtn: React.CSSProperties = {
   color: 'var(--text)', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', flexShrink: 0,
 }
 
-function TopBar({ onMenu, balance, days, company, initials, founder, onLogout, wallets }: {
-  onMenu: () => void; balance: number | null; days: number | null; company: string; wallets: Wallets | null
-  initials: string; founder: boolean; onLogout: () => void
+function TopBar({ onMenu, balance, days, account, accounts, onAccountsChange, founder, wallets }: {
+  onMenu: () => void; balance: number | null; days: number | null; wallets: Wallets | null
+  account: CurrentAccount | null; accounts: SavedAccount[]; onAccountsChange: (a: SavedAccount[]) => void; founder: boolean
 }) {
   const router = useRouter()
   const { t } = useLang()
@@ -388,46 +387,8 @@ function TopBar({ onMenu, balance, days, company, initials, founder, onLogout, w
           </Link>
         )}
         <NotificationBell />
-        <AvatarMenu initials={initials} company={company} founder={founder} onLogout={onLogout} />
+        <AccountMenu current={account} accounts={accounts} founder={founder} onAccountsChange={onAccountsChange} />
       </div>
     </header>
-  )
-}
-
-function AvatarMenu({ initials, company, founder, onLogout }: { initials: string; company: string; founder: boolean; onLogout: () => void }) {
-  const { t } = useLang()
-  const [open, setOpen] = useState(false)
-  const box = useRef<HTMLDivElement>(null)
-  useEffect(() => {
-    if (!open) return
-    const close = (e: MouseEvent) => { if (box.current && !box.current.contains(e.target as Node)) setOpen(false) }
-    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false) }
-    document.addEventListener('mousedown', close); document.addEventListener('keydown', esc)
-    return () => { document.removeEventListener('mousedown', close); document.removeEventListener('keydown', esc) }
-  }, [open])
-
-  const row: React.CSSProperties = { display: 'flex', alignItems: 'center', gap: 10, width: '100%', height: 36, padding: '0 12px', border: 'none', background: 'transparent', color: 'var(--text)', fontSize: 13, textDecoration: 'none', cursor: 'pointer', textAlign: 'start' }
-  return (
-    <div ref={box} style={{ position: 'relative' }}>
-      <button onClick={() => setOpen((o) => !o)} aria-label={tx('Mon compte')} aria-expanded={open}
-        style={{ display: 'inline-flex', alignItems: 'center', gap: 4, border: 'none', background: 'transparent', padding: 0, cursor: 'pointer', color: 'var(--text-muted)' }}>
-        <span style={{ width: 32, height: 32, borderRadius: '50%', background: 'var(--brand)', color: '#fff', fontSize: 12, fontWeight: 700, display: 'grid', placeItems: 'center' }}>
-          {initials || <Settings size={15} strokeWidth={1.8} />}
-        </span>
-        <ChevronDown size={14} strokeWidth={1.8} className="shell-desktop-only" />
-      </button>
-      {open && (
-        <div role="menu" style={{
-          position: 'absolute', top: 40, insetInlineEnd: 0, minWidth: 220, zIndex: 120, padding: '6px 0',
-          background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 'var(--radius-card)', boxShadow: '0 12px 32px rgba(20,20,26,0.12)',
-        }}>
-          {company && <div style={{ padding: '6px 12px 10px', fontSize: 13, fontWeight: 600, color: 'var(--text)', borderBottom: '1px solid var(--separator)', marginBottom: 4, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{company}</div>}
-          <Link href="/settings" role="menuitem" className="shell-nav-item" style={row} onClick={() => setOpen(false)}><Settings {...ICON} color="var(--text-muted)" /> {t('nav.settings')}</Link>
-          {founder && <Link href="/admin" role="menuitem" className="shell-nav-item" style={row} onClick={() => setOpen(false)}><ShieldCheck {...ICON} color="var(--text-muted)" /> {tx('Console fondateur')}</Link>}
-          <div className="shell-desktop-only" style={{ padding: '6px 12px' }}><LangSwitcher /></div>
-          <button role="menuitem" className="shell-nav-item" style={{ ...row, color: 'var(--destructive)' }} onClick={onLogout}><LogOut {...ICON} /> {t('nav.logout')}</button>
-        </div>
-      )}
-    </div>
   )
 }

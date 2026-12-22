@@ -10,10 +10,13 @@ import { toast } from 'sonner'
 import WizardOnboarding from '@/components/onboarding/WizardOnboarding'
 import DevicesTab from '@/components/settings/DevicesTab'
 import NotificationsTab from '@/components/settings/NotificationsTab'
+import AccountTab from '@/components/settings/AccountTab'
+import { rememberActiveAccount } from '@/lib/account-switch'
 import Link from 'next/link'
+import { useSearchParams } from 'next/navigation'
 import {
   Building2, Plug, MessageCircle, RotateCcw, AlertTriangle,
-  Smartphone, Check, X, Plus, ShieldCheck, Sun, Moon, Bell, ChevronRight,
+  Smartphone, Check, X, Plus, ShieldCheck, Sun, Moon, Bell, ChevronRight, UserRound,
 } from 'lucide-react'
 
 import { tx } from '@/lib/i18n'
@@ -30,6 +33,7 @@ const labelStyle: React.CSSProperties = {
 }
 
 const TABS_KEYS = [
+  { key: 'account',  Icon: UserRound, tk: 'Mon compte' },
   { key: 'general',  Icon: Building2, tk: 'settings.general' },
   { key: 'notifications', Icon: Bell, tk: 'Notifications' },
   { key: 'security', Icon: ShieldCheck, tk: 'Securite' },
@@ -327,17 +331,19 @@ export default function SettingsPage() {
   const TABS     = TABS_KEYS.map(tab => ({
     key: tab.key,
     Icon: tab.Icon,
-    label: tab.key === 'security' ? 'Sécurité' : tab.key === 'notifications' ? tx('Notifications') : t(tab.tk),
+    label: tab.key === 'account' ? tx('Mon compte') : tab.key === 'security' ? tx('Sécurité') : tab.key === 'notifications' ? tx('Notifications') : t(tab.tk),
   }))
 
   const [loading,   setLoading]   = useState(true)
   const [hasInstance, setHasInstance] = useState(false)
   const [saving,    setSaving]    = useState(false)
-  const [activeTab, setActiveTab] = useState(
-    typeof window !== 'undefined'
-      ? (new URLSearchParams(window.location.search).get('tab') ?? 'general')
-      : 'general'
-  )
+  // The tab of the address (?tab=…), until the merchant picks another one. « Gérer mon compte » in the account menu
+  // opens ?tab=account and wins over an earlier pick, also when Paramètres is already open.
+  const params = useSearchParams()
+  const urlTab = params.get('tab')
+  const [picked, setPicked] = useState<{ url: string | null; tab: string } | null>(null)
+  const activeTab = picked && picked.url === urlTab ? picked.tab : (TABS_KEYS.some((k) => k.key === urlTab) ? urlTab! : 'account')
+  const setActiveTab = (tab: string) => setPicked({ url: urlTab, tab })
   const [tenantId,  setTenantId]  = useState<string | null>(null)
   const [settings,  setSettings]  = useState({
     company_name: '', owner_phone: '',
@@ -373,8 +379,12 @@ export default function SettingsPage() {
     try {
       const { data: { user } } = await supabase.auth.getUser()
       if (!user) throw new Error(tx("Non authentifié"))
-      const { error } = await supabase.from('tenants').update(settings).eq('id', user.id)
+      // Only the field of this tab: the whole row read at load time would put back an older WhatsApp number or
+      // delivery company changed since (Mon compte, Livraison).
+      const company_name = settings.company_name.trim()
+      const { error } = await supabase.from('tenants').update({ company_name }).eq('id', user.id)
       if (error) throw error
+      rememberActiveAccount(user, company_name)   // the account menu shows the new store name
       toast.success(tx("Paramètres sauvegardés"))
     } catch (err: any) {
       toast.error(err?.message ?? 'Erreur de sauvegarde')
@@ -425,6 +435,8 @@ export default function SettingsPage() {
               <ThemeChoice />
             </div>
           )}
+
+          {activeTab === 'account' && <AccountTab />}
 
           {activeTab === 'security' && tenantId && <DevicesTab />}
 
