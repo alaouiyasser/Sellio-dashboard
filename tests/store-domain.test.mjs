@@ -63,10 +63,16 @@ test('proxy: the slug address moves to the live domain (308, GET only); a custom
   assert.ok(src.indexOf('isCustomDomainHost(host') < src.indexOf('createServerClient('))
 })
 
-test('canonical product link: the live domain when there is one', () => {
+test('canonical links: the live domain when there is one (metadataBase, home, product page, JSON-LD)', () => {
   const sf = read('../src/lib/storefront.ts')
   assert.match(sf, /export const storeOrigin = /)
-  assert.match(read('../src/app/storefront/[slug]/products/[productSlug]/page.tsx'), /productJsonLd\(p, `\$\{storeOrigin\(data\.store, STORE_ROOT_DOMAIN\)\}\/products\/\$\{p\.slug\}`\)/)
+  const product = read('../src/app/storefront/[slug]/products/[productSlug]/page.tsx')
+  assert.match(product, /productJsonLd\(p, `\$\{storeOrigin\(data\.store, STORE_ROOT_DOMAIN\)\}\/products\/\$\{p\.slug\}`\)/)
+  assert.match(product, /const url = `\$\{storeOrigin\(data\.store, STORE_ROOT_DOMAIN\)\}\/products\/\$\{p\.slug\}`/)
+  assert.match(product, /alternates: \{ canonical: url \}/)
+  assert.match(product, /openGraph: \{ title: p\.name, description, url,/)
+  assert.match(read('../src/app/storefront/[slug]/layout.tsx'), /metadataBase: new URL\(storeOrigin\(store, STORE_ROOT_DOMAIN\)\)/)
+  assert.match(read('../src/app/storefront/[slug]/page.tsx'), /alternates: \{ canonical: '\/' \}/)
 })
 
 test('panel: in Ma boutique → Paramètres and in the founder console; every text translated', () => {
