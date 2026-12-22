@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'next/navigation'
-import { Search, AlertTriangle, ChevronLeft, ChevronRight, MessageCircle, Phone, Archive } from 'lucide-react'
+import { Search, AlertTriangle, ChevronLeft, ChevronRight, MessageCircle, Phone, Archive, NotebookPen } from 'lucide-react'
 import { toast } from 'sonner'
 import { useIsMobile } from '@/hooks/useIsMobile'
 import { waLink } from '@/lib/storefront'
@@ -16,7 +16,7 @@ import StartChecklist from '@/components/onboarding/StartChecklist'
 import { BulkBar, ConfirmDeleteDialog, archiveWithUndo, deleteWithUndo, type ApplyPatch } from '@/components/orders/OrderActions'
 import PeriodFilter from '@/components/common/PeriodFilter'
 import { usePagePeriod } from '@/hooks/usePagePeriod'
-import { orderCity, statusLabel, groupOf, customerName, productsLine, STATUS_GROUPS, byRecall } from '@/lib/order-view'
+import { orderCity, orderNote, statusLabel, groupOf, customerName, productsLine, STATUS_GROUPS, byRecall } from '@/lib/order-view'
 import { presetPeriod, ordersInPeriod, TEST_SOURCE, type Period } from '@/lib/period'
 import { tx, intlLocale } from '@/lib/i18n'
 import { fmtDate, fmtTime, fmtDateTime } from '@/lib/tz'
@@ -352,7 +352,7 @@ export default function OrdersPage() {
                     )}
                     <td style={{ ...td, fontSize: 12, color: 'var(--brand)', fontWeight: 600, whiteSpace: 'nowrap' }}>#{displayOrderRef(o.external_id, o.id)}{o.source === TEST_SOURCE && <span style={{ marginLeft: 6, fontSize: 10, fontWeight: 700, padding: '1px 6px', borderRadius: 6, background: 'var(--border)', color: 'var(--text-muted)' }}>{tx("Test")}</span>}{isArchived(o) && <ArchivedTag />}</td>
                     <td style={td}>
-                      <div style={{ fontWeight: 600 }}>{name || o.customer_phone || '—'}</div>
+                      <div style={{ fontWeight: 600, display: 'flex', alignItems: 'center', gap: 6 }}>{name || o.customer_phone || '—'}<NoteMark note={orderNote(o)} /></div>
                       {name && <div style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>{o.customer_phone}</div>}
                     </td>
                     <td style={{ ...td, maxWidth: 240, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={productsLine(o)}>{productsLine(o) || '—'}</td>
@@ -419,7 +419,7 @@ function OrderCard({ o, locale, first, selectable, checked, onToggle }: { o: any
             <span style={{ width: 5, height: 5, borderRadius: '50%', background: s.color }} />{tx(s.label)}
           </span>
         </div>
-        <div style={{ fontSize: 14.5, fontWeight: 700, color: 'var(--text)', marginTop: 6 }}>{name || phone || '—'}</div>
+        <div style={{ fontSize: 14.5, fontWeight: 700, color: 'var(--text)', marginTop: 6, display: 'flex', alignItems: 'center', gap: 6 }}>{name || phone || '—'}<NoteMark note={orderNote(o)} /></div>
         <div style={{ fontSize: 13, color: 'var(--text)', marginTop: 2, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{productsLine(o) || '—'}</div>
         <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 4, display: 'flex', flexWrap: 'wrap', gap: '2px 10px' }}>
           {orderCity(o) && <span>{orderCity(o)}</span>}
@@ -454,6 +454,17 @@ function ArchivedTag() {
   return (
     <span style={{ marginInlineStart: 6, display: 'inline-flex', alignItems: 'center', gap: 3, fontSize: 10, fontWeight: 700, padding: '1px 6px', borderRadius: 6, background: 'var(--border)', color: 'var(--text-muted)', verticalAlign: 'middle' }}>
       <Archive size={10} />{tx('Archivée')}
+    </span>
+  )
+}
+
+/** Small mark beside the customer when they left a « Note pour le livreur » (full text on hover / long press). */
+function NoteMark({ note }: { note: string }) {
+  if (!note) return null
+  return (
+    <span title={`${tx('Note pour le livreur')} : ${note}`} aria-label={tx('Note pour le livreur')} role="img"
+      style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', width: 20, height: 20, borderRadius: 6, background: 'rgba(245,158,11,0.15)', flexShrink: 0 }}>
+      <NotebookPen size={12} color="#D97706" strokeWidth={2.4} />
     </span>
   )
 }

@@ -1,4 +1,5 @@
 import { txLocale } from './i18n'
+export { orderNote } from './order-note'
 // Reading an order row the same way on every page (Supabase rows hold JSON as text or objects).
 
 export function parseJson<T = any>(v: unknown): T | null {

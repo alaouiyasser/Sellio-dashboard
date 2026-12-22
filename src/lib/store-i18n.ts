@@ -242,6 +242,13 @@ export const STORE_DICT: Record<string, StoreTranslation> = {
   'Téléphone': { en: 'Phone', ar: 'الهاتف' },
   'Adresse': { en: 'Address', ar: 'العنوان' },
   'Quartier, rue, numéro': { en: 'Neighbourhood, street, number', ar: 'الحي، الشارع، الرقم' },
+  'Ajouter une note pour le livreur': { en: 'Add a note for the delivery driver', ar: 'أضف ملاحظة لعامل التوصيل' },
+  'Note pour le livreur': { en: 'Note for the delivery driver', ar: 'ملاحظة لعامل التوصيل' },
+  '(facultatif)': { en: '(optional)', ar: '(اختياري)' },
+  'Ex : appelez-moi avant de venir, je suis là après 18h': {
+    en: 'E.g. call me before you come, I am home after 6 pm',
+    ar: 'مثال: اتصل بي قبل المجيء، أنا في المنزل بعد الساعة 6 مساءً',
+  },
   'Plus que {0} pour la livraison gratuite': { en: 'Only {0} away from free delivery', ar: 'تبقّى {0} فقط للحصول على توصيل مجاني' },
   'Choisissez votre ville dans la liste': { en: 'Choose your city from the list', ar: 'اختر مدينتك من القائمة' },
   'Code promo invalide': { en: 'Invalid promo code', ar: 'رمز الخصم غير صالح' },

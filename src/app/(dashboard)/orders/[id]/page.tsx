@@ -1,5 +1,6 @@
 'use client'
 import { displayOrderRef } from '@/lib/order-ref'
+import { orderNote } from '@/lib/order-view'
 
 import { authFetch } from '@/lib/api-fetch'
 import { useEffect, useState } from 'react'
@@ -23,7 +24,7 @@ import { shipFailed, SHIPPABLE_STATUSES, carrierName, carrierTracked } from '@/l
 import {
   ArrowLeft, User, Phone, Package, PackageCheck, Truck, Store, ShoppingBag,
   ExternalLink, Route, Inbox, MessageCircle, CheckCircle2, Bike, Warehouse,
-  Home, XCircle, RotateCcw, Clock, AlertTriangle, Flag,
+  Home, XCircle, RotateCcw, Clock, AlertTriangle, Flag, NotebookPen,
 } from 'lucide-react'
 
 import { tx } from '@/lib/i18n'
@@ -196,6 +197,8 @@ export default function OrderDetailPage() {
   const addr = (() => { try { const a = typeof order.shipping_address === 'string' ? JSON.parse(order.shipping_address) : order.shipping_address; return a && typeof a === 'object' ? a : null } catch { return null } })()
   const city: string = addr?.city_canonical ?? addr?.city ?? ''
   const address: string = addr?.address ?? addr?.address1 ?? (typeof order.shipping_address === 'string' && !addr ? order.shipping_address : '')
+  // The buyer's « Note pour le livreur » (Sellio store form); it also goes to the carrier with the parcel.
+  const note = orderNote(order)
   const phone: string = order.customer_phone ?? ''
   const telHref = (p: string) => `tel:${p.replace(/[^\d+]/g, '')}`
   const waHref = (p: string) => `https://wa.me/${p.replace(/\D/g, '').replace(/^0/, '212')}`
@@ -259,6 +262,17 @@ export default function OrderDetailPage() {
                 <div style={fieldLabel}>{tx("Adresse")}</div>
                 <div style={{ fontSize: 13.5, fontWeight: 600 }}>{address || '—'}</div>
               </div>
+              {note && (
+                <div style={{ gridColumn: '1 / -1', display: 'flex', gap: 9, alignItems: 'flex-start', padding: '10px 12px', borderRadius: 10,
+                  background: 'rgba(245,158,11,0.10)', border: '1px solid rgba(245,158,11,0.35)' }}>
+                  <NotebookPen size={16} strokeWidth={2.2} color="#D97706" style={{ flexShrink: 0, marginTop: 2 }} aria-hidden />
+                  <div style={{ minWidth: 0 }}>
+                    <div style={fieldLabel}>{tx("Note pour le livreur")}</div>
+                    <div dir="auto" style={{ fontSize: 13.5, fontWeight: 600, overflowWrap: 'anywhere' }}>{note}</div>
+                    <div style={{ fontSize: 11.5, color: 'var(--text-muted)', marginTop: 3 }}>{tx("Transmise au transporteur quand Sellio lui envoie la commande")}</div>
+                  </div>
+                </div>
+              )}
             </div>
 
             <div style={{ marginTop: 18 }}>

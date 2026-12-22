@@ -2980,5 +2980,7 @@
  "vérifié à {0}": "verificado a las {0}",
  "{0} mène aussi vers {1}.": "{0} también lleva a {1}.",
  "{0} sur {1} enregistrements vus correctement": "{0} de {1} registros vistos correctamente",
- "Écrivez votre nom de domaine, par exemple maboutique.ma": "Escriba su nombre de dominio, por ejemplo mitienda.ma"
+ "Écrivez votre nom de domaine, par exemple maboutique.ma": "Escriba su nombre de dominio, por ejemplo mitienda.ma",
+ "Note pour le livreur": "Nota para el repartidor",
+ "Transmise au transporteur quand Sellio lui envoie la commande": "Se envía al transportista cuando Sellio le envía el pedido"
 }

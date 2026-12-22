@@ -23,6 +23,8 @@ export interface CustomerSummary {
 }
 export interface OrderDetail extends QueueCard {
   address: string; cityRaw: string
+  /** The buyer's « Note pour le livreur » (Sellio store form); null = none. Absent from an older API. */
+  customerNote?: string | null
   items: { name: string; quantity: number; price: number; variant: string | null }[]
   shippingFee: number | null; source: string | null; decidable: boolean; shipped: boolean; carrier: string | null
   calls: { outcome: string; note: string | null; recallAt: string | null; at: string; by: string }[]

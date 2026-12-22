@@ -8,6 +8,8 @@ import {
 import { matchesSearch, searchKey } from './store-extras'
 import type { HomeReview, PublicReview } from './store-reviews'
 import type { QuoteCoupon } from './coupons'
+import { cleanOrderNote } from './order-note'
+export { ORDER_NOTE_MAX, cleanOrderNote } from './order-note'
 export { searchKey }
 
 // ─── API shapes (GET /s/:slug, GET /s/:slug/products/:productSlug) ───────────
@@ -363,7 +365,8 @@ const clean = (v: unknown, max: number) => String(v ?? '').replace(/\s+/g, ' ').
  * `city` is what the buyer sees / typed; `cityKey` is the city picked in the closed list (GET /shipping-cities).
  * No key = « Ma ville n'est pas listée »: the city is free text and the store's default delivery fee applies.
  */
-export interface OrderForm { name: string; phone: string; city: string; address: string; cityKey?: string | null }
+export interface OrderForm { name: string; phone: string; city: string; address: string; cityKey?: string | null; note?: string }
+
 export interface OrderLine { variantId: string; quantity: number }
 export type OrderCheck =
   | { ok: true; body: OrderForm & { items: OrderLine[] } }
@@ -388,7 +391,8 @@ export function checkOrder(form: OrderForm, lines: OrderLine[]): OrderCheck {
     merged.set(l.variantId, (merged.get(l.variantId) ?? 0) + q)
   }
   if ([...merged.values()].some((q) => q > ORDER_LIMITS.quantity)) return { ok: false, field: 'quantity', message: `Quantité entre 1 et ${ORDER_LIMITS.quantity}` }
-  return { ok: true, body: { name, phone: form.phone.trim(), city, ...(form.cityKey ? { cityKey: form.cityKey } : {}), address, items: [...merged].map(([variantId, quantity]) => ({ variantId, quantity })) } }
+  const note = cleanOrderNote(form.note)
+  return { ok: true, body: { name, phone: form.phone.trim(), city, ...(form.cityKey ? { cityKey: form.cityKey } : {}), address, ...(note ? { note } : {}), items: [...merged].map(([variantId, quantity]) => ({ variantId, quantity })) } }
 }
 
 // ─── Delivery fees (API: modules/shipping-fees, POST /s/<slug>/shipping-quote, GET /shipping-cities) ─────
