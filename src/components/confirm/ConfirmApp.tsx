@@ -6,16 +6,17 @@
 // one heartbeat a minute (time in the app, for the merchant's Performance page).
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
-import { Bell, Bot, ChevronRight, Clock, LayoutDashboard, Loader2, LogOut, MapPin, Package, PackageCheck, RefreshCw, Truck, Undo2, Inbox, CircleCheck, Users } from 'lucide-react'
+import { WifiOff, Bell, Bot, ChevronRight, Clock, LayoutDashboard, Loader2, LogOut, MapPin, Package, PackageCheck, RefreshCw, Truck, Undo2, Inbox, CircleCheck, Users } from 'lucide-react'
 import { toast } from 'sonner'
 import { createClient } from '@/lib/supabase'
 import { tx } from '@/lib/i18n'
 import { useLang } from '@/components/layout/LanguageProvider'
 import { confirmApi, ApiError } from '@/lib/confirm-api'
+import { addToOutbox, clock as hhmm, isOffline, offlineStore, type OutboxItem } from '@/lib/confirm-offline'
 import { confirmPushState, enableConfirmPush, registerConfirmWorker, removeConfirmPush } from '@/lib/confirm-push'
 import { keepWorkerFresh } from '@/lib/sw-update'
 import type { PushState } from '@/lib/merchant-push'
-import { NAV_LABEL, REFRESH_MS, UNDO_MS, minutesUntil, money, navFor, nextAfter, since, type AppTab, type NavKey, type OrderChip, type PermissionKey, type QueueCard, type QueueData, type DoneCard } from '@/lib/confirm'
+import { NAV_LABEL, deepLinkOf, REFRESH_MS, UNDO_MS, minutesUntil, money, navFor, nextAfter, since, type AppTab, type NavKey, type OrderChip, type PermissionKey, type QueueCard, type QueueData, type DoneCard } from '@/lib/confirm'
 import { PackTab, ReturnsTab } from './TeamTabs'
 import { DeliveryTab } from './DeliveryTab'
 import { HomeTab } from './HomeTab'
@@ -26,6 +27,7 @@ import ConfirmLangToggle from './ConfirmLangToggle'
 import Badge from './Badge'
 import CallScreen, { type Decision } from './CallScreen'
 import { ProductThumb } from '@/components/ui/ProductThumb'
+import { NotifySettings } from './NotifySettings'
 
 const HEARTBEAT_MS = 60_000
 type Pending = { orderId: string; decision: Decision; timer: ReturnType<typeof setTimeout>; until: number }
@@ -38,13 +40,20 @@ export default function ConfirmApp() {
   const [data, setData] = useState<QueueData | null>(null)
   const [loadError, setLoadError] = useState<string | null>(null)
   const [nav, setNav] = useState<NavKey | null>(null)
+  const [focusId, setFocusId] = useState<string | null>(null)
   const [seg, setSeg] = useState<'todo' | 'recall'>('todo')
   const [chip, setChip] = useState<OrderChip>('all')
   const [problems, setProblems] = useState<number | null>(null)
   const [packCount, setPackCount] = useState<number | null>(null)
   const [openId, setOpenId] = useState<string | null>(null)
   const [pending, setPending] = useState<Pending | null>(null)
-  const [hidden, setHidden] = useState<Set<string>>(() => new Set())
+  // Cards decided on this phone and not sent yet stay out of the lists (also after a restart, from the outbox).
+  const [hidden, setHidden] = useState<Set<string>>(() => new Set(typeof window === 'undefined' ? [] : offlineStore.outbox().map((i) => i.orderId)))
+  // Offline: since when the list on screen is the phone's copy (null = fresh from the server), and decisions waiting.
+  const [offlineSince, setOfflineSince] = useState<number | null>(null)
+  const [outbox, setOutbox] = useState<OutboxItem[]>([])
+  const flushing = useRef(false)
+  const prefetched = useRef(new Set<string>())
   const [push, setPush] = useState<PushState | null>(null)
   const [install, setInstall] = useState<InstallPrompt | null>(null)
   const [shipping, setShipping] = useState<string | null>(null)
@@ -55,35 +64,96 @@ export default function ConfirmApp() {
   const load = useCallback(async (quiet = true) => {
     try {
       const d = await confirmApi.queue()
-      setData(d); setLoadError(null)
+      setData(d); setLoadError(null); setOfflineSince(null)
+      offlineStore.saveQueue(d)
+      prefetchSheets(d)
     } catch (e) {
       if (e instanceof ApiError && (e.status === 401 || e.status === 403)) { window.location.replace('/confirm/login'); return }
+      // No network: the last list kept on this phone, with the time it was read.
+      if (isOffline(e)) {
+        const snap = offlineStore.queue()
+        if (snap) { setData((cur) => cur ?? snap.d); setOfflineSince((t) => t ?? snap.at); setLoadError(null); return }
+      }
       if (!quiet) setLoadError(e instanceof ApiError ? tx(e.message) : tx('Pas de connexion. Réessayez.'))
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
+
+  /**
+   * The sheets of the next orders to call, read ahead while the network is there (10 at most, once per session each),
+   * so the call screen opens without network too.
+   */
+  function prefetchSheets(d: QueueData) {
+    const ids = [...d.todo, ...d.recall].map((c) => c.id).filter((id) => !prefetched.current.has(id)).slice(0, 10)
+    ids.forEach((id) => prefetched.current.add(id))
+    void (async () => {
+      for (const id of ids) {
+        if (document.visibilityState !== 'visible' || !navigator.onLine) return
+        try { offlineStore.saveSheet(await confirmApi.order(id)) } catch { /* next time */ }
+      }
+    })()
+  }
+
+  /** Sends the decisions taken offline, oldest first. Stops at the first network failure (the rest waits). */
+  const flushOutbox = useCallback(async () => {
+    if (flushing.current) return
+    const list = offlineStore.outbox()
+    if (!list.length) { setOutbox([]); return }
+    flushing.current = true
+    let left = [...list]
+    let sent = 0
+    try {
+      for (const item of list) {
+        try {
+          await confirmApi.decide(item.orderId, item.body)
+          left = left.filter((i) => i.key !== item.key); sent++
+        } catch (e) {
+          if (isOffline(e)) {
+            left = left.map((i) => i.key === item.key ? { ...i, tries: i.tries + 1 } : i)
+            break
+          }
+          // The API said no (another person decided it, order changed…): the card comes back with the reason.
+          left = left.filter((i) => i.key !== item.key)
+          setHidden((h) => { const n = new Set(h); n.delete(item.orderId); return n })
+          toast.error(tx('Décision non envoyée pour {0} : {1}', [item.name || tx('Client sans nom'), e instanceof ApiError ? tx(e.message) : tx('Erreur, réessayez.')]))
+        }
+      }
+    } finally {
+      offlineStore.setOutbox(left); setOutbox(left); flushing.current = false
+    }
+    if (sent) { toast.success(tx('{0} décision(s) envoyée(s) au retour du réseau', [sent])); void load() }
+  }, [load])
 
   // First load, the app's own worker, and a refresh every 20 s and whenever the app comes back to the front.
   useEffect(() => {
     load(false)
+    setOutbox(offlineStore.outbox())
+    void flushOutbox()
+    const onOnline = () => { void flushOutbox().then(() => load()) }
+    const onOffline = () => setOfflineSince((t) => t ?? Date.now())
+    window.addEventListener('online', onOnline)
+    window.addEventListener('offline', onOffline)
     let stopWorker: (() => void) | null = null
     let gone = false
     registerConfirmWorker().then((reg) => { if (reg && !gone) stopWorker = keepWorkerFresh(reg) })
     confirmPushState().then(setPush)
     const id = setInterval(() => { if (document.visibilityState === 'visible') load() }, REFRESH_MS)
-    const onVis = () => { if (document.visibilityState === 'visible') load(); else flush(true) }
+    const onVis = () => { if (document.visibilityState === 'visible') { void flushOutbox(); load() } else flush(true) }
     document.addEventListener('visibilitychange', onVis)
     window.addEventListener('pagehide', () => flush(true))
     const onPrompt = (e: Event) => { e.preventDefault(); setInstall(e as InstallPrompt) }
     window.addEventListener('beforeinstallprompt', onPrompt)
-    // A notification opens /confirm?o=<order>: straight to that order.
-    const o = new URLSearchParams(window.location.search).get('o')
-    if (o && /^[0-9a-f-]{36}$/i.test(o)) { setOpenId(o); history.replaceState(null, '', '/confirm') }
+    // A notification opens /confirm?o=<order> (straight to that order) or /confirm?tab=pack|delivery|returns.
+    const link = deepLinkOf(window.location.search)
+    if (link.nav) { setNav(link.nav); if (link.nav === 'delivery') setFocusId(link.orderId) }
+    else if (link.orderId) setOpenId(link.orderId)
+    if (link.nav || link.orderId) history.replaceState(null, '', '/confirm')
     const clock = setInterval(() => setTick((n) => n + 1), 30_000)
     // Time in the app: one heartbeat a minute while the app is on screen (none in the background).
     const beat = () => { if (document.visibilityState === 'visible') confirmApi.heartbeat().catch(() => {}) }
     beat()
     const hb = setInterval(beat, HEARTBEAT_MS)
-    return () => { gone = true; stopWorker?.(); clearInterval(id); clearInterval(clock); clearInterval(hb); document.removeEventListener('visibilitychange', onVis); window.removeEventListener('beforeinstallprompt', onPrompt) }
+    return () => { gone = true; stopWorker?.(); clearInterval(id); clearInterval(clock); clearInterval(hb); document.removeEventListener('visibilitychange', onVis); window.removeEventListener('beforeinstallprompt', onPrompt); window.removeEventListener('online', onOnline); window.removeEventListener('offline', onOffline) }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [load])
 
@@ -102,6 +172,14 @@ export default function ConfirmApp() {
       await confirmApi.decide(p.orderId, p.decision.body, keepalive)
       if (p.decision.body.action === 'confirm') toast.success(tx('Commande confirmée'))
     } catch (e) {
+      if (isOffline(e)) {
+        // No network: the decision waits on the phone and goes out by itself when the network is back.
+        const list = addToOutbox(offlineStore.outbox(), { key: `${p.orderId}-${Date.now()}`, orderId: p.orderId, name: p.decision.name,
+          body: p.decision.body as Record<string, unknown>, at: Date.now(), tries: 0 })
+        offlineStore.setOutbox(list); setOutbox(list)
+        toast.message(tx('Hors ligne : la décision est gardée et partira dès le retour du réseau.'))
+        return
+      }
       setHidden((h) => { const n = new Set(h); n.delete(p.orderId); return n })
       toast.error(e instanceof ApiError ? tx(e.message) : tx('Pas de connexion : la décision n’est pas partie. Réessayez.'))
     } finally { load() }
@@ -137,6 +215,10 @@ export default function ConfirmApp() {
 
   async function logout() {
     flush(true)
+    await flushOutbox()
+    const waiting = offlineStore.outbox().length
+    if (waiting && !window.confirm(tx('{0} décision(s) prise(s) hors ligne ne sont pas encore envoyées. Se déconnecter quand même ? Elles seront perdues.', [waiting]))) return
+    offlineStore.clear()
     await removeConfirmPush()
     await createClient().auth.signOut({ scope: 'local' })   // this phone only
     window.location.replace(data?.me.isOwner ? '/login' : '/confirm/login')
@@ -204,10 +286,25 @@ export default function ConfirmApp() {
         )}
       </header>
 
+      {(offlineSince != null || outbox.length > 0) && (
+        <div role="status" className="mx-4 mt-3 flex items-center gap-3 rounded-xl border border-warning/40 bg-warning/10 p-3 text-sm">
+          <WifiOff size={18} className="shrink-0 text-warning" />
+          <span className="min-w-0">
+            {offlineSince != null && <b className="block">{tx('Hors ligne · liste de {0}', [hhmm(offlineSince)])}</b>}
+            {outbox.length > 0
+              ? <span className="block text-muted-foreground">{tx('{0} décision(s) en attente d’envoi', [outbox.length])}</span>
+              : <span className="block text-muted-foreground">{tx('Vous pouvez continuer : les décisions partiront au retour du réseau.')}</span>}
+          </span>
+          {offlineSince == null && outbox.length > 0 && (
+            <button type="button" onClick={() => void flushOutbox()} className="ms-auto flex h-9 shrink-0 items-center gap-1 rounded-lg border border-border bg-card px-3 font-semibold"><RefreshCw size={14} />{tx('Envoyer')}</button>
+          )}
+        </div>
+      )}
+
       {push === 'off' && current !== 'more' && (
         <button type="button" onClick={turnOnPush} className="mx-4 mt-3 flex items-center gap-3 rounded-xl border border-brand/30 bg-brand/5 p-3 text-start">
           <Bell size={20} className="shrink-0 text-brand" />
-          <span className="text-sm"><b>{tx('Activer les notifications')}</b><br /><span className="text-muted-foreground">{tx('Recevez chaque nouvelle commande à confirmer.')}</span></span>
+          <span className="text-sm"><b>{tx('Activer les notifications')}</b><br /><span className="text-muted-foreground">{tx('Nouvelles commandes, rappels, colis à emballer et problèmes de livraison.')}</span></span>
         </button>
       )}
 
@@ -240,7 +337,7 @@ export default function ConfirmApp() {
             : <Empty title={tx('Rien à appeler')} hint={tx('Les nouvelles commandes à confirmer arrivent ici.')} />)}
         {data && current === 'confirm' && seg === 'recall' && (recall.length ? <CardList list={recall} onOpen={setOpenId} recall />
           : <Empty title={tx('Aucun rappel prévu')} hint={tx('Les clients à rappeler plus tard s’affichent ici.')} />)}
-        {data && current === 'delivery' && <DeliveryTab shop={me?.shop ?? ''} onCount={setProblems} />}
+        {data && current === 'delivery' && <DeliveryTab shop={me?.shop ?? ''} onCount={setProblems} focusId={focusId} onFocused={() => setFocusId(null)} />}
         {data && current === 'pack' && <PackTab onCount={setPackCount} />}
         {data && current === 'returns' && <ReturnsTab />}
         {data && current === 'more' && (
@@ -260,6 +357,7 @@ export default function ConfirmApp() {
                 <Bell size={20} className="shrink-0 text-brand" /><span className="text-sm font-semibold">{tx('Activer les notifications')}</span>
               </button>
             )}
+            {push === 'on' && <NotifySettings />}
             <button type="button" onClick={logout} className="flex h-12 w-full items-center justify-center gap-2 rounded-xl border border-border bg-card text-sm font-semibold text-destructive"><LogOut size={18} />{tx('Se déconnecter')}</button>
           </div>
         )}

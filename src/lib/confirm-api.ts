@@ -2,7 +2,7 @@
 import { authFetch } from './api-fetch'
 import { API_BASE } from './auth-client'
 import type { OrderImages } from './product-images'
-import type { OrderDetail, QueueData, DoneCard, DayStats, PackCard, FollowCard, FollowOutcome, RoleKey, PermissionKey } from './confirm'
+import type { OrderDetail, QueueData, DoneCard, DayStats, PackCard, FollowCard, FollowOutcome, RoleKey, PermissionKey, TeamPushKind } from './confirm'
 
 export class ApiError extends Error {
   constructor(public status: number, public code: string, message: string) { super(message) }
@@ -47,6 +47,8 @@ export const confirmApi = {
   heartbeat: () => call<{ ok: boolean }>('/confirm/heartbeat', { method: 'POST', body: '{}', keepalive: true }),
   pushKey: async () => (await call<{ publicKey: string }>('/confirm/push/key')).publicKey,
   pushSubscribe: (subscription: unknown, lang: string) => post<null>('/confirm/push/subscribe', { subscription, lang }),
+  pushKinds: (endpoint: string) => post<{ kinds: TeamPushKind[] | null; offered: TeamPushKind[] }>('/confirm/push/kinds/read', { endpoint }),
+  savePushKinds: (endpoint: string, kinds: TeamPushKind[] | null) => post<{ saved: boolean }>('/confirm/push/kinds', { endpoint, kinds }),
   pushUnsubscribe: (endpoint: string) => post<null>('/confirm/push/unsubscribe', { endpoint }),
   // Public (no session yet).
   login: (phone: string, password: string) => post<Session>('/team/login', { phone, password }, false),

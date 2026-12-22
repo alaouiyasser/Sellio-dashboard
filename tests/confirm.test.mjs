@@ -133,12 +133,14 @@ test('every text of the app and the Équipe page exists in en, ar and es', () =>
     '../src/app/confirm/invite/page.tsx', '../src/app/(dashboard)/equipe/page.tsx', '../src/components/confirm/TeamTabs.tsx', '../src/components/confirm/ScanBox.tsx',
     '../src/components/team/EquipeTabs.tsx', '../src/components/team/PerfBits.tsx', '../src/app/(dashboard)/equipe/performance/page.tsx',
     '../src/app/(dashboard)/equipe/performance/[key]/page.tsx', '../src/components/billing/RechargeDialog.tsx', '../src/components/billing/OrderBillingLog.tsx',
-    '../src/components/confirm/DeliveryTab.tsx', '../src/components/confirm/HomeTab.tsx', '../src/components/confirm/OrdersTab.tsx', '../src/components/confirm/BottomNav.tsx', '../src/components/confirm/InstallCard.tsx']
+    '../src/components/confirm/DeliveryTab.tsx', '../src/components/confirm/HomeTab.tsx', '../src/components/confirm/OrdersTab.tsx', '../src/components/confirm/BottomNav.tsx', '../src/components/confirm/InstallCard.tsx',
+    '../src/components/confirm/NotifySettings.tsx']
   const keys = new Set()
   for (const f of files) for (const m of read(f).matchAll(/tx\(\s*'((?:[^'\\]|\\.)*)'/g)) keys.add(m[1])
   for (const k of [...C.CANCEL_REASONS, ...Object.values(C.MEMBER_STATUS).map((s) => s.label)]) keys.add(k)
   for (const k of [...Object.values(C.ROLE_LABEL), ...Object.values(C.PERMISSION_LABEL), ...Object.values(C.FOLLOW_LABEL), ...C.PERF_PERIODS.map((p) => p.label),
-    ...Object.values(C.NAV_LABEL), ...Object.values(C.PROBLEM_LABEL), ...C.ORDER_CHIPS.map((c) => c.label)]) keys.add(k)
+    ...Object.values(C.NAV_LABEL), ...Object.values(C.PROBLEM_LABEL), ...C.ORDER_CHIPS.map((c) => c.label),
+    ...Object.values(C.TEAM_PUSH_LABEL).flatMap((l) => [l.title, l.hint])]) keys.add(k)
   for (const f of ['../src/components/confirm/ConfirmApp.tsx', '../src/app/(dashboard)/equipe/performance/[key]/page.tsx', '../src/components/confirm/DeliveryTab.tsx', '../src/components/confirm/HomeTab.tsx']) {
     for (const m of read(f).matchAll(/(?:label|[a-z]+): '((?:[^'\\]|\\.)*)'/g)) if (/[A-ZÀ-ÿ]/.test(m[1][0]) && /[a-zà-ÿ]/.test(m[1]) && !m[1].includes('/')) keys.add(m[1])
   }
@@ -254,4 +256,25 @@ test('Livraison: problems first by kind, message ready for the carrier, labels n
   const tab = read('../src/components/confirm/DeliveryTab.tsx')
   assert.match(tab, /needsNote: true/)            // « Nouvelle adresse » asks the address in the note
   assert.match(tab, /confirmApi\.followCall/)
+})
+
+test('notifications for each event: labels, saved choices and links from a notification', () => {
+  assert.deepEqual(Object.keys(C.TEAM_PUSH_LABEL), [...C.TEAM_PUSH_KINDS])
+  assert.deepEqual(C.TEAM_PUSH_KINDS, ['new_order', 'ai_no_answer', 'recall_due', 'to_pack', 'delivery_problem', 'returned'])
+  assert.equal(C.kindsToSave(['new_order', 'recall_due'], ['new_order', 'recall_due']), null, 'all on = null (all)')
+  assert.deepEqual(C.kindsToSave(['new_order'], ['new_order', 'recall_due']), ['new_order'])
+  assert.deepEqual(C.kindsToSave([], ['to_pack']), [])
+  const id = '11111111-1111-4111-8111-111111111111'
+  assert.deepEqual(C.deepLinkOf(`?o=${id}`), { nav: null, orderId: id })
+  assert.deepEqual(C.deepLinkOf(`?tab=delivery&o=${id}`), { nav: 'delivery', orderId: id })
+  assert.deepEqual(C.deepLinkOf('?tab=pack'), { nav: 'pack', orderId: null })
+  assert.deepEqual(C.deepLinkOf('?tab=admin&o=x'), { nav: null, orderId: null })
+  const app = read('../src/components/confirm/ConfirmApp.tsx')
+  assert.match(app, /deepLinkOf\(window\.location\.search\)/)
+  assert.match(app, /\{push === 'on' && <NotifySettings \/>\}/)
+  assert.match(app, /focusId=\{focusId\}/)
+  const n = read('../src/components/confirm/NotifySettings.tsx')
+  assert.match(n, /confirmApi\.savePushKinds\(endpoint, kindsToSave\(next, offered\)\)/)
+  assert.match(n, /if \(!r\.saved\)/)
+  assert.match(read('../src/lib/confirm-api.ts'), /'\/confirm\/push\/kinds\/read', \{ endpoint \}/)
 })

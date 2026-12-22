@@ -196,7 +196,7 @@ test('both workers cache the new page under a new name, fetched past the HTTP ca
   const sw = read('../public/sw.js')
   const csw = read('../public/confirm-sw.js')
   assert.match(sw, /const CACHE = 'sellio-shell-v4'/)
-  assert.match(csw, /const CACHE = 'sellio-confirm-v3'/)
+  assert.match(csw, /const CACHE = 'sellio-confirm-v4'/)
   for (const s of [sw, csw]) assert.match(s, /new Request\(u, \{ cache: 'reload' \}\)/)
   assert.match(sw, /k\.startsWith\('sellio-shell-'\) && k !== CACHE/)
 })

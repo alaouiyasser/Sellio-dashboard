@@ -337,3 +337,33 @@ export function perfRange(p: PerfPeriod, now = new Date()): { from: string; to: 
   if (p === 'today') return { from: casablancaDayStartIso(now), to }
   return { from: new Date(now.getTime() - Number(p) * 86_400_000).toISOString(), to }
 }
+
+// ─── Notifications for each event (founder, 22 Dec 2026: « notifications l kol event ») ─────────────────────────
+
+export const TEAM_PUSH_KINDS = ['new_order', 'ai_no_answer', 'recall_due', 'to_pack', 'delivery_problem', 'returned'] as const
+export type TeamPushKind = (typeof TEAM_PUSH_KINDS)[number]
+export const TEAM_PUSH_LABEL: Record<TeamPushKind, { title: string; hint: string }> = {
+  new_order: { title: 'Nouvelle commande à confirmer', hint: 'Dès qu’une commande arrive pour l’équipe.' },
+  ai_no_answer: { title: 'Pas de réponse sur WhatsApp', hint: 'Le client n’a pas répondu à l’agent IA en 1 heure.' },
+  recall_due: { title: 'Heure du rappel', hint: 'Au moment prévu pour rappeler un client.' },
+  to_pack: { title: 'Colis à emballer', hint: 'Quand des colis partent chez le transporteur.' },
+  delivery_problem: { title: 'Problème de livraison', hint: 'Le livreur n’a pas pu livrer, ou le transporteur a annulé.' },
+  returned: { title: 'Retour en route', hint: 'Un colis revient : à scanner à son arrivée.' },
+}
+
+/** The kinds to save: null when every offered kind is on (= all, also kinds added later). */
+export function kindsToSave(on: TeamPushKind[], offered: TeamPushKind[]): TeamPushKind[] | null {
+  const kept = offered.filter((k) => on.includes(k))
+  return kept.length === offered.length ? null : kept
+}
+
+/** A notification opens /confirm?tab=…&o=…: which screen, and which order. */
+export function deepLinkOf(search: string): { nav: 'pack' | 'delivery' | 'returns' | null; orderId: string | null } {
+  const p = new URLSearchParams(search)
+  const tab = p.get('tab')
+  const o = p.get('o')
+  return {
+    nav: tab === 'pack' || tab === 'delivery' || tab === 'returns' ? tab : null,
+    orderId: o && /^[0-9a-f-]{36}$/i.test(o) ? o : null,
+  }
+}

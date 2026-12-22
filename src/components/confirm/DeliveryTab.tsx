@@ -4,7 +4,7 @@
 // declared, the driver could not deliver, cancelled by the carrier, no news from the carrier), then the parcels on
 // their way. On a parcel: call or WhatsApp the customer, note what he said, and a ready message to ask the carrier
 // for a new try (carriers have no API for that: it is copied to their WhatsApp or agency).
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AlertTriangle, ArrowLeft, CheckCircle2, ChevronDown, Copy, Loader2, MapPin, MessageCircle, Phone, Send, Truck } from 'lucide-react'
 import { toast } from 'sonner'
 import { tx } from '@/lib/i18n'
@@ -27,16 +27,21 @@ const RESULTS: { key: string; outcome: FollowOutcome; label: string; needsNote?:
   { key: 'refused', outcome: 'refused', label: 'Refuse le colis', tone: 'bg-destructive text-white' },
 ]
 
-export function DeliveryTab({ shop, onCount }: { shop: string; onCount?: (n: number) => void }) {
+export function DeliveryTab({ shop, onCount, focusId, onFocused }: { shop: string; onCount?: (n: number) => void; focusId?: string | null; onFocused?: () => void }) {
   const [list, setList] = useState<FollowCard[] | null>(null)
   const [open, setOpen] = useState<FollowCard | null>(null)
   const [showRoad, setShowRoad] = useState(false)
+  const focusRef = useRef(focusId ?? null)
+  const focusedRef = useRef(onFocused)
+  useEffect(() => { focusedRef.current = onFocused; if (focusId) focusRef.current = focusId }, [focusId, onFocused])
 
   const load = useCallback(async () => {
     try {
       const orders = (await confirmApi.follow()).orders
       setList(orders)
       onCount?.(orders.filter((o) => o.problem || o.status === 'delivery_issue').length)
+      // Opened from a « Problème de livraison » notification: straight to that parcel.
+      if (focusRef.current) { const hit = orders.find((o) => o.id === focusRef.current); focusRef.current = null; focusedRef.current?.(); if (hit) setOpen(hit) }
     } catch (e) { toast.error(errText(e, 'Pas de connexion. Réessayez.')) }
   }, [onCount])
   useEffect(() => { void load() }, [load])
