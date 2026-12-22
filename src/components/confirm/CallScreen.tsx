@@ -43,17 +43,20 @@ export default function CallScreen({ orderId, shop, canShip, canEdit = true, onC
 
   useEffect(() => {
     let alive = true
-    confirmApi.order(orderId).then((d) => { if (alive) setO(d) })
-      .catch((e) => { if (alive) setError(e instanceof ApiError ? tx(e.message) : tx('Pas de connexion. Réessayez.')) })
+    let renew: ReturnType<typeof setInterval> | null = null
     const take = () => confirmApi.claim(orderId).then(() => { if (alive) setBusyBy(null) }).catch((e) => {
       if (alive && e instanceof ApiError && e.code === 'BUSY') setBusyBy(e.message)
     })
-    take()
-    const renew = setInterval(take, CLAIM_RENEW_MS)
+    // Only an order that waits for a decision is taken (« X appelle déjà »): one opened from « Commandes » is just read.
+    confirmApi.order(orderId).then((d) => {
+      if (!alive) return
+      setO(d)
+      if (d.decidable) { take(); renew = setInterval(take, CLAIM_RENEW_MS) }
+    }).catch((e) => { if (alive) setError(e instanceof ApiError ? tx(e.message) : tx('Pas de connexion. Réessayez.')) })
     return () => {
       alive = false
-      clearInterval(renew)
-      if (!decided.current) confirmApi.release(orderId).catch(() => {})
+      if (renew) clearInterval(renew)
+      if (!decided.current && renew) confirmApi.release(orderId).catch(() => {})
     }
   }, [orderId])
 

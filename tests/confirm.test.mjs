@@ -125,19 +125,21 @@ test('decisions: 5 s to take back, sent even when the app closes meanwhile', () 
   assert.match(read('../src/lib/confirm-api.ts'), /keepalive/)
   const call = read('../src/components/confirm/CallScreen.tsx')
   assert.match(call, /confirmApi\.claim\(orderId\)/)
-  assert.match(call, /if \(!decided\.current\) confirmApi\.release\(orderId\)/)
+  assert.match(call, /if \(!decided\.current && renew\) confirmApi\.release\(orderId\)/)   // only an order it took (decidable)
 })
 
 test('every text of the app and the Équipe page exists in en, ar and es', () => {
   const files = ['../src/components/confirm/ConfirmApp.tsx', '../src/app/confirm/login/page.tsx', '../src/components/confirm/CallScreen.tsx', '../src/app/confirm/login/page.tsx',
     '../src/app/confirm/invite/page.tsx', '../src/app/(dashboard)/equipe/page.tsx', '../src/components/confirm/TeamTabs.tsx', '../src/components/confirm/ScanBox.tsx',
     '../src/components/team/EquipeTabs.tsx', '../src/components/team/PerfBits.tsx', '../src/app/(dashboard)/equipe/performance/page.tsx',
-    '../src/app/(dashboard)/equipe/performance/[key]/page.tsx', '../src/components/billing/RechargeDialog.tsx', '../src/components/billing/OrderBillingLog.tsx']
+    '../src/app/(dashboard)/equipe/performance/[key]/page.tsx', '../src/components/billing/RechargeDialog.tsx', '../src/components/billing/OrderBillingLog.tsx',
+    '../src/components/confirm/DeliveryTab.tsx', '../src/components/confirm/HomeTab.tsx', '../src/components/confirm/OrdersTab.tsx', '../src/components/confirm/BottomNav.tsx', '../src/components/confirm/InstallCard.tsx']
   const keys = new Set()
   for (const f of files) for (const m of read(f).matchAll(/tx\(\s*'((?:[^'\\]|\\.)*)'/g)) keys.add(m[1])
   for (const k of [...C.CANCEL_REASONS, ...Object.values(C.MEMBER_STATUS).map((s) => s.label)]) keys.add(k)
-  for (const k of [...Object.values(C.ROLE_LABEL), ...Object.values(C.PERMISSION_LABEL), ...Object.values(C.FOLLOW_LABEL), ...C.PERF_PERIODS.map((p) => p.label)]) keys.add(k)
-  for (const f of ['../src/components/confirm/ConfirmApp.tsx', '../src/app/(dashboard)/equipe/performance/[key]/page.tsx']) {
+  for (const k of [...Object.values(C.ROLE_LABEL), ...Object.values(C.PERMISSION_LABEL), ...Object.values(C.FOLLOW_LABEL), ...C.PERF_PERIODS.map((p) => p.label),
+    ...Object.values(C.NAV_LABEL), ...Object.values(C.PROBLEM_LABEL), ...C.ORDER_CHIPS.map((c) => c.label)]) keys.add(k)
+  for (const f of ['../src/components/confirm/ConfirmApp.tsx', '../src/app/(dashboard)/equipe/performance/[key]/page.tsx', '../src/components/confirm/DeliveryTab.tsx', '../src/components/confirm/HomeTab.tsx']) {
     for (const m of read(f).matchAll(/(?:label|[a-z]+): '((?:[^'\\]|\\.)*)'/g)) if (/[A-ZÀ-ÿ]/.test(m[1][0]) && /[a-zà-ÿ]/.test(m[1]) && !m[1].includes('/')) keys.add(m[1])
   }
   for (const lang of ['en', 'ar', 'es']) {
@@ -223,4 +225,33 @@ test('phone menu: the language is four buttons, not a dropdown that opens off th
   const shell = read('../src/components/layout/AppShell.tsx')
   assert.match(shell, /<LangSwitcher inline \/>/)
   assert.match(read('../src/components/layout/LangSwitcher.tsx'), /role="radiogroup"/)
+})
+
+test('phone app: the merchant gets Accueil, Commandes, Confirmer, Livraison, Plus; a team user her tabs then Plus', () => {
+  assert.deepEqual(C.navFor({ isOwner: true, perms: [] }), ['home', 'orders', 'confirm', 'delivery', 'more'])
+  assert.deepEqual(C.navFor({ isOwner: false, perms: C.ROLE_DEFAULTS.confirmation }), ['confirm', 'more'])
+  assert.deepEqual(C.navFor({ isOwner: false, perms: C.ROLE_DEFAULTS.emballage }), ['pack', 'returns', 'more'])
+  assert.deepEqual(C.navFor({ isOwner: false, perms: C.ROLE_DEFAULTS.suivi }), ['delivery', 'more'])
+  assert.ok(C.navFor({ isOwner: false, perms: ['confirm', 'pack', 'follow', 'returns'] }).length <= 5)
+  const app = read('../src/components/confirm/ConfirmApp.tsx')
+  assert.match(app, /<BottomNav items=\{items\}/)
+  assert.match(app, /<HomeTab /)
+  assert.match(app, /<OrdersTab /)
+  assert.match(app, /<DeliveryTab /)
+})
+
+test('orders search: user text cannot break the filter', () => {
+  assert.equal(C.searchTerm(' Sara, (0612) % * '), 'Sara 0612')
+  assert.equal(C.searchTerm('a'.repeat(80)).length, 60)
+})
+
+test('Livraison: problems first by kind, message ready for the carrier, labels never printed by Sellio', () => {
+  const t = C.carrierRelaunchText({ tracking: 'OZN123', name: 'Sara', phone: '0612345678', city: 'Tanger' }, 'Nouvelle adresse : Rue 5')
+  assert.match(t, /Tracking : OZN123/)
+  assert.match(t, /Sara · 0612345678 · Tanger/)
+  assert.match(t, /Info : Nouvelle adresse : Rue 5/)
+  assert.deepEqual(Object.keys(C.PROBLEM_LABEL), ['declared', 'attempt', 'carrier_cancel', 'stuck'])
+  const tab = read('../src/components/confirm/DeliveryTab.tsx')
+  assert.match(tab, /needsNote: true/)            // « Nouvelle adresse » asks the address in the note
+  assert.match(tab, /confirmApi\.followCall/)
 })
