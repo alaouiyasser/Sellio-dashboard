@@ -3,6 +3,7 @@
 // and allowed values mirror sellio/apps/api/src/modules/store-builder/store-builder.ts.
 import { Baby, Car, Droplets, Headphones, House, Leaf, Package, ShoppingBag, Shirt, SprayCan, Target, Watch, type LucideIcon } from 'lucide-react'
 import type { Motion } from './store-motion'
+import type { DomainApi, DomainView } from './store-domain'
 import { tx } from './i18n'
 import { authFetch } from './api-fetch'
 import { API_BASE } from './auth-client'
@@ -205,6 +206,13 @@ export const storeApi = {
   visits: () => call<{ visits: StoreVisitStats }>('/store/visits').then((d) => d.visits),
   create: (b: StoreInput) => call<{ store: Store }>('/store', json('POST', b)).then((d) => d.store),
   update: (b: StoreInput) => call<{ store: Store }>('/store', json('PATCH', b)).then((d) => d.store),
+  /** Custom domain (lib/store-domain.ts): read, connect, « Vérifier », remove. */
+  domain: {
+    get: () => call<{ domain: DomainView }>('/store/domain').then((d) => d.domain),
+    connect: (domain: string) => call<{ domain: DomainView }>('/store/domain', json('POST', { domain })).then((d) => d.domain),
+    check: () => call<{ domain: DomainView }>('/store/domain/check', { method: 'POST' }).then((d) => d.domain),
+    remove: () => call<{ domain: DomainView }>('/store/domain', { method: 'DELETE' }).then((d) => d.domain),
+  } satisfies DomainApi,
 
   uploadImage: async (file: File): Promise<string> => {
     const blob = await compressImage(file)

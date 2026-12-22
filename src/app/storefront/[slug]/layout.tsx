@@ -5,7 +5,8 @@ import type { Metadata, Viewport } from 'next'
 import { notFound } from 'next/navigation'
 import StoreShell from '@/components/storefront/StoreShell'
 import { STORE_FONT_CLASSES } from '@/components/storefront/fonts'
-import { colorsOf } from '@/lib/storefront'
+import { colorsOf, storeOrigin } from '@/lib/storefront'
+import { STORE_ROOT_DOMAIN } from '@/lib/storefront-host'
 import { loadStorePage, storeBasePath, storeLang } from '@/lib/storefront-server'
 import { OG_LOCALE, st } from '@/lib/store-i18n'
 
@@ -19,6 +20,8 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
   const { store } = data
   const description = store.city ? st(lang, '{0} · Paiement à la livraison', [store.city]) : st(lang, 'Paiement à la livraison')
   return {
+    // Absolute links (og:image, canonical) on the store's public address: its own live domain, else <slug>.sellioagency.store.
+    metadataBase: new URL(storeOrigin(store, STORE_ROOT_DOMAIN)),
     title: { default: store.name, template: `%s — ${store.name}` },
     description,
     // Not the dashboard's PWA: no manifest, no « Sellio » home-screen app.

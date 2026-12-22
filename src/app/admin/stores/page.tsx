@@ -12,6 +12,7 @@ import { waLink } from '@/lib/storefront'
 import { modularEnabled } from '@/lib/admin-billing-api'
 import { Card, PageHead, Skeleton, ErrorBox, dateFr, th, td, btn, inputStyle } from '@/components/admin/ui'
 import StoreImagesCard from '@/components/admin/StoreImagesCard'
+import StoreDomainCard from '@/components/admin/StoreDomainCard'
 
 
 /** The time the merchant picked on his waiting screen (call-first access). */
@@ -139,6 +140,7 @@ export default function AdminActivationsPage() {
       )}
 
       <StoreImagesCard />
+      <StoreDomainCard />
     </div>
   )
 }
