@@ -32,6 +32,8 @@ import { couponsApi } from '@/lib/coupons-api'
 import type { OrderCoupon } from '@/lib/coupons'
 import { fmtDateTime } from '@/lib/tz'
 import { sessionUser } from '@/lib/session-user'
+import { ProductThumb } from '@/components/ui/ProductThumb'
+import { useOrderImages } from '@/lib/use-order-images'
 const OLIVE = 'var(--brand)'
 /** Confirmed and later: the customer can follow the parcel. */
 const TRACKING_SHARE_STATUSES = ['confirmed', 'in_delivery', 'awaiting_delivery_check', 'needs_merchant_confirm', 'delivery_issue', 'delivered']
@@ -124,6 +126,8 @@ export default function OrderDetailPage() {
   const [loading, setLoading] = useState(true)
   const [actionLoading, setActionLoading] = useState<string | null>(null)
   const [tenantId, setTenantId] = useState<string | null>(null)
+  // The product photo of each line (store photo; none for Shopify orders).
+  const photos = useOrderImages(order?.id ? [String(order.id)] : [])
   const { modular } = useBilling()
 
   // Only for « À valider » (J+7, customer never answered the J+4 question): the merchant settles it,
@@ -282,8 +286,9 @@ export default function OrderDetailPage() {
               ) : (
               <div>
                 {items.map((item: any, i: number) => ( // eslint-disable-line @typescript-eslint/no-explicit-any
-                  <div key={i} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '12px 0', borderBottom: i < items.length - 1 ? '1px solid var(--border)' : 'none' }}>
-                    <div>
+                  <div key={i} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, padding: '12px 0', borderBottom: i < items.length - 1 ? '1px solid var(--border)' : 'none' }}>
+                    <ProductThumb src={photos[String(order.id)]?.items[i]} size="lg" alt={item.productName ?? item.title ?? item.name ?? ''} />
+                    <div style={{ flex: 1, minWidth: 0 }}>
                       <div style={{ fontSize: 13, fontWeight: 600 }}>{item.productName ?? item.title ?? item.name ?? '—'}</div>
                       {(item.variantName ?? item.variant) && <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 2 }}>{tx("Variante:")} {item.variantName ?? item.variant}</div>}
                     </div>

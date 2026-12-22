@@ -23,6 +23,8 @@ import { fmtDate, fmtTime, fmtDateTime } from '@/lib/tz'
 import { displayOrderRef, orderRefMatches } from '@/lib/order-ref'
 import { MAX_BULK, archiveReady, isArchived, isDeleted, keepSelected, ordersOfView, pageSelection, patchRows, splitDeletable, type OrdersView } from '@/lib/order-archive'
 import { sessionUser } from '@/lib/session-user'
+import { ProductThumb } from '@/components/ui/ProductThumb'
+import { useOrderImages } from '@/lib/use-order-images'
 
 const PER_PAGE = 20
 const GROUPS: { key: string; label: () => string }[] = [
@@ -143,6 +145,8 @@ export default function OrdersPage() {
   }, [archived, search, view, shipErrorOnly])
 
   const paginated = filtered.slice((page - 1) * PER_PAGE, page * PER_PAGE)
+  // Product photos of the orders on this page (one small request per page).
+  const images = useOrderImages(paginated.map((o) => String(o.id)))
   const totalPages = Math.max(1, Math.ceil(filtered.length / PER_PAGE))
   // After an archive or a delete the last page may be gone: show the last one left.
   if (page > totalPages) setPage(totalPages)
@@ -320,7 +324,7 @@ export default function OrdersPage() {
                 <div style={{ padding: 40, textAlign: 'center', color: 'var(--text-muted)' }}>{tx("Chargement...")}</div>
               ) : paginated.length === 0 ? (
                 <div style={{ padding: 40, textAlign: 'center', color: 'var(--text-muted)', fontSize: 13 }}>{view === 'archived' && !shipErrorOnly ? tx('Aucune commande archivée sur cette période.') : tx("Aucune commande sur cette période.")}</div>
-              ) : paginated.map((o, i) => <OrderCard key={o.id} o={o} locale={locale} first={i === 0}
+              ) : paginated.map((o, i) => <OrderCard key={o.id} o={o} image={images[o.id]?.image} locale={locale} first={i === 0}
                   selectable={ready} checked={sel.has(o.id)} onToggle={() => toggle(o.id)} />)}
             </div>
             </>
@@ -355,7 +359,12 @@ export default function OrdersPage() {
                       <div style={{ fontWeight: 600, display: 'flex', alignItems: 'center', gap: 6 }}>{name || o.customer_phone || '—'}<NoteMark note={orderNote(o)} /></div>
                       {name && <div style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>{o.customer_phone}</div>}
                     </td>
-                    <td style={{ ...td, maxWidth: 240, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={productsLine(o)}>{productsLine(o) || '—'}</td>
+                    <td style={{ ...td, maxWidth: 280 }} title={productsLine(o)}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
+                        <ProductThumb src={images[o.id]?.image} size="sm" alt={productsLine(o)} />
+                        <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{productsLine(o) || '—'}</span>
+                      </div>
+                    </td>
                     <td className="hide-on-mobile" style={{ ...td, color: 'var(--text-muted)' }}>{orderCity(o) || '—'}</td>
                     <td style={{ ...td, fontWeight: 600, whiteSpace: 'nowrap' }}>{o.total_price ? tx("{0} MAD", [o.total_price]) : '—'}</td>
                     <td style={td}>
@@ -388,7 +397,7 @@ export default function OrdersPage() {
 }
 
 /** Phone layout of one order: ref, status, client, product, city · amount · date, call / WhatsApp buttons. */
-function OrderCard({ o, locale, first, selectable, checked, onToggle }: { o: any; locale: string; first: boolean; selectable: boolean; checked: boolean; onToggle: () => void }) { // eslint-disable-line @typescript-eslint/no-explicit-any
+function OrderCard({ o, image, locale, first, selectable, checked, onToggle }: { o: any; image?: string | null; locale: string; first: boolean; selectable: boolean; checked: boolean; onToggle: () => void }) { // eslint-disable-line @typescript-eslint/no-explicit-any
   const s = statusLabel(o.status, locale)
   const name = customerName(o)
   const phone = String(o.customer_phone ?? '').trim()
@@ -420,7 +429,10 @@ function OrderCard({ o, locale, first, selectable, checked, onToggle }: { o: any
           </span>
         </div>
         <div style={{ fontSize: 14.5, fontWeight: 700, color: 'var(--text)', marginTop: 6, display: 'flex', alignItems: 'center', gap: 6 }}>{name || phone || '—'}<NoteMark note={orderNote(o)} /></div>
-        <div style={{ fontSize: 13, color: 'var(--text)', marginTop: 2, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{productsLine(o) || '—'}</div>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 6, minWidth: 0 }}>
+          <ProductThumb src={image} size="sm" alt={productsLine(o)} />
+          <span style={{ fontSize: 13, color: 'var(--text)', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{productsLine(o) || '—'}</span>
+        </div>
         <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 4, display: 'flex', flexWrap: 'wrap', gap: '2px 10px' }}>
           {orderCity(o) && <span>{orderCity(o)}</span>}
           {o.total_price ? <strong style={{ color: 'var(--text)' }}>{tx("{0} MAD", [o.total_price])}</strong> : null}

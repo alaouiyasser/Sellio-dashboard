@@ -13,6 +13,7 @@ import { confirmApi, ApiError } from '@/lib/confirm-api'
 import { money, since, type PackCard } from '@/lib/confirm'
 import Badge from './Badge'
 import ScanBox from './ScanBox'
+import { ProductThumb } from '@/components/ui/ProductThumb'
 
 const errText = (e: unknown, fallback: string) => (e instanceof ApiError ? tx(e.message) : tx(fallback))
 
@@ -69,7 +70,8 @@ export function PackTab({ onCount }: { onCount?: (n: number) => void }) {
           <ul className="mt-4 space-y-2">
             {open.items.map((i, k) => (
               <li key={k} className="flex items-center justify-between gap-3 rounded-xl bg-muted p-3">
-                <span className="min-w-0"><b>{i.name}</b>{i.variant && <span className="block text-sm text-muted-foreground">{i.variant}</span>}</span>
+                <ProductThumb src={i.image} size="lg" alt={i.name} className="bg-card" />
+                <span className="min-w-0 flex-1"><b>{i.name}</b>{i.variant && <span className="block text-sm text-muted-foreground">{i.variant}</span>}</span>
                 <span className="shrink-0 text-2xl font-bold">×{i.quantity}</span>
               </li>
             ))}
@@ -100,7 +102,8 @@ export function PackTab({ onCount }: { onCount?: (n: number) => void }) {
               <li key={o.id}>
                 <button type="button" onClick={() => setOpen(o)} className="w-full rounded-2xl border border-border bg-card p-3 text-start">
                   <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0">
+                    <ProductThumb src={o.items.find((i) => i.image)?.image} size="sm" />
+                    <div className="min-w-0 flex-1">
                       <p className="truncate font-semibold">{o.name || tx('Client sans nom')}</p>
                       <p className="truncate text-xs text-muted-foreground">{o.city || '—'} · {o.carrier ?? ''}</p>
                     </div>

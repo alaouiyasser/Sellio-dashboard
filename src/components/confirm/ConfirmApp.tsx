@@ -25,6 +25,7 @@ import InstallCard, { type InstallPrompt } from './InstallCard'
 import ConfirmLangToggle from './ConfirmLangToggle'
 import Badge from './Badge'
 import CallScreen, { type Decision } from './CallScreen'
+import { ProductThumb } from '@/components/ui/ProductThumb'
 
 const HEARTBEAT_MS = 60_000
 type Pending = { orderId: string; decision: Decision; timer: ReturnType<typeof setTimeout>; until: number }
@@ -315,7 +316,8 @@ function AiList({ list, onOpen, alone }: { list: (QueueCard & { teamAt: string }
           <li key={c.id}>
             <button type="button" onClick={() => onOpen(c.id)} className="w-full rounded-2xl border border-dashed border-border bg-card/60 p-3 text-start transition active:scale-[0.99]">
               <div className="flex items-start justify-between gap-3">
-                <div className="min-w-0">
+                <ProductThumb src={c.image} size="sm" />
+                <div className="min-w-0 flex-1">
                   <p className="truncate font-semibold">{c.name || tx('Client sans nom')}</p>
                   <p className="mt-0.5 flex items-center gap-1 truncate text-sm text-muted-foreground"><MapPin size={13} className="shrink-0" />{c.city || '—'}</p>
                 </div>
@@ -342,7 +344,8 @@ function CardList({ list, onOpen, recall }: { list: QueueCard[]; onOpen: (id: st
         <li key={c.id}>
           <button type="button" onClick={() => onOpen(c.id)} className={`w-full rounded-2xl border bg-card p-4 text-start transition active:scale-[0.99] ${c.busyBy ? 'border-border opacity-60' : 'border-border'}`}>
             <div className="flex items-start justify-between gap-3">
-              <div className="min-w-0">
+              <ProductThumb src={c.image} />
+              <div className="min-w-0 flex-1">
                 <p className="truncate text-base font-semibold">{c.name || tx('Client sans nom')}</p>
                 <p className="mt-0.5 flex items-center gap-1 truncate text-sm text-muted-foreground"><MapPin size={13} className="shrink-0" />{c.city || '—'}</p>
               </div>

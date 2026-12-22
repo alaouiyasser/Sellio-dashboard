@@ -9,6 +9,8 @@ import { sessionUser } from '@/lib/session-user'
 import { tx } from '@/lib/i18n'
 import { STATUS_GROUPS, customerName, orderCity, productsLine, statusLabel } from '@/lib/order-view'
 import { ORDER_CHIPS, money, searchTerm, since, type OrderChip } from '@/lib/confirm'
+import { ProductThumb } from '@/components/ui/ProductThumb'
+import { useOrderImages } from '@/lib/use-order-images'
 
 const PAGE = 30
 const COLS = 'id, external_id, status, customer_name, customer_phone, shipping_address, items, total_price, currency, created_at, source'
@@ -19,6 +21,7 @@ export function OrdersTab({ chip, onChip, onOpen }: { chip: OrderChip; onChip: (
   const [limit, setLimit] = useState(PAGE)
   const [rows, setRows] = useState<any[] | null>(null)   // eslint-disable-line @typescript-eslint/no-explicit-any
   const [more, setMore] = useState(false)
+  const images = useOrderImages((rows ?? []).map((o) => String(o.id)))
 
   useEffect(() => { const id = setTimeout(() => { setTerm(searchTerm(q)); setLimit(PAGE) }, 300); return () => clearTimeout(id) }, [q])
 
@@ -68,7 +71,8 @@ export function OrdersTab({ chip, onChip, onOpen }: { chip: OrderChip; onChip: (
                   <li key={o.id}>
                     <button type="button" onClick={() => onOpen(o.id)} className="w-full rounded-2xl border border-border bg-card p-3 text-start transition active:scale-[0.99]">
                       <div className="flex items-start justify-between gap-2">
-                        <div className="min-w-0">
+                        <ProductThumb src={images[o.id]?.image} size="sm" />
+                        <div className="min-w-0 flex-1">
                           <p className="truncate font-semibold">{customerName(o) || tx('Client sans nom')}</p>
                           <p className="mt-0.5 flex items-center gap-1 truncate text-xs text-muted-foreground"><MapPin size={12} className="shrink-0" />{orderCity(o) || '—'} · {tx('il y a {0}', [since(o.created_at)])}</p>
                         </div>

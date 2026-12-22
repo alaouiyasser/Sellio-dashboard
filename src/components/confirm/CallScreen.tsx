@@ -13,6 +13,7 @@ import {
   type OrderDetail, type Outcome,
 } from '@/lib/confirm'
 import Badge from './Badge'
+import { ProductThumb } from '@/components/ui/ProductThumb'
 
 export type Decision = { body: ReturnType<typeof decisionBody> & { callMs?: number; callStartedAt?: string }; name: string }
 type Sheet = null | 'cancel' | 'unreachable' | 'postpone'
@@ -125,8 +126,9 @@ export default function CallScreen({ orderId, shop, canShip, canEdit = true, onC
           <section className="rounded-2xl border border-border bg-card p-4">
             <ul className="space-y-2">
               {o.items.map((i, k) => (
-                <li key={k} className="flex items-start justify-between gap-3">
-                  <span className="min-w-0"><b>{i.quantity > 1 ? `${i.quantity} × ` : ''}</b>{i.name}{i.variant ? <span className="text-muted-foreground"> · {i.variant}</span> : null}</span>
+                <li key={k} className="flex items-center justify-between gap-3">
+                  <ProductThumb src={i.image} size="lg" alt={i.name} />
+                  <span className="min-w-0 flex-1"><b>{i.quantity > 1 ? `${i.quantity} × ` : ''}</b>{i.name}{i.variant ? <span className="text-muted-foreground"> · {i.variant}</span> : null}</span>
                   {i.price > 0 && <span className="shrink-0 text-sm text-muted-foreground" dir="ltr">{money(i.price * i.quantity, o.currency)}</span>}
                 </li>
               ))}

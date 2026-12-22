@@ -1,6 +1,7 @@
 // Calls of the phone confirmation app and of the merchant's « Équipe » page (API: routes/team.routes.ts).
 import { authFetch } from './api-fetch'
 import { API_BASE } from './auth-client'
+import type { OrderImages } from './product-images'
 import type { OrderDetail, QueueData, DoneCard, DayStats, PackCard, FollowCard, FollowOutcome, RoleKey, PermissionKey } from './confirm'
 
 export class ApiError extends Error {
@@ -40,6 +41,7 @@ export const confirmApi = {
   unpack: (id: string) => post<{ ok: boolean }>(`/confirm/orders/${id}/unpack`),
   returnScan: (code: string) => post<{ already: boolean; order: { id: string; customerName: string | null; ref: string | null }; restored: number }>('/confirm/returns/scan', { code }),
   follow: () => call<{ orders: FollowCard[] }>('/confirm/follow'),
+  images: (orderIds: string[]) => post<{ orders: Record<string, OrderImages> }>('/confirm/images', { orderIds }),
   followCall: (id: string, outcome: FollowOutcome, note?: string) => post<{ ok: boolean }>(`/confirm/orders/${id}/follow`, { outcome, note }),
   // keepalive: a minute of app time still counts when the app goes to the background.
   heartbeat: () => call<{ ok: boolean }>('/confirm/heartbeat', { method: 'POST', body: '{}', keepalive: true }),

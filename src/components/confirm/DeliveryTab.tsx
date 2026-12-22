@@ -14,6 +14,7 @@ import {
   type DeliveryProblem, type FollowCard, type FollowOutcome,
 } from '@/lib/confirm'
 import Badge from './Badge'
+import { ProductThumb } from '@/components/ui/ProductThumb'
 
 const errText = (e: unknown, fallback: string) => (e instanceof ApiError ? tx(e.message) : tx(fallback))
 const KINDS: DeliveryProblem[] = ['declared', 'attempt', 'carrier_cancel', 'stuck']
@@ -87,7 +88,8 @@ function ParcelRow({ o, onOpen }: { o: FollowCard; onOpen: () => void }) {
     <li>
       <button type="button" onClick={onOpen} className="w-full rounded-2xl border border-border bg-card p-3 text-start transition active:scale-[0.99]">
         <div className="flex items-start justify-between gap-2">
-          <div className="min-w-0">
+          <ProductThumb src={o.image} size="sm" />
+          <div className="min-w-0 flex-1">
             <p className="truncate font-semibold">{o.name || tx('Client sans nom')}</p>
             <p className="mt-0.5 flex items-center gap-1 truncate text-xs text-muted-foreground"><MapPin size={12} className="shrink-0" />{o.city || '—'}{o.carrier ? ` · ${o.carrier}` : ''}</p>
           </div>
@@ -133,7 +135,10 @@ function ParcelScreen({ o, shop, onBack, onSaved }: { o: FollowCard; shop: strin
         <p className="mt-1 flex items-center gap-1 text-sm text-muted-foreground"><MapPin size={14} />{o.city || '—'}</p>
         <p className="mt-1 flex items-center gap-1 text-sm"><Truck size={14} />{o.deliveryStatus || tx('En livraison')}{o.carrier ? ` · ${o.carrier}` : ''}</p>
         {o.tracking && <p className="mt-1 text-xs text-muted-foreground" dir="ltr">{tx('Tracking')} : {o.tracking}</p>}
-        <p className="mt-2 text-sm">{o.products} · <b dir="ltr">{money(o.total, o.currency)}</b></p>
+        <div className="mt-3 flex items-center gap-3">
+          <ProductThumb src={o.image} size="lg" alt={o.products} />
+          <p className="min-w-0 flex-1 text-sm">{o.products} · <b dir="ltr">{money(o.total, o.currency)}</b></p>
+        </div>
         {o.lastCall && <p className="mt-2 text-xs text-muted-foreground">{tx('Dernier appel')} : {tx(FOLLOW_LABEL[o.lastCall.outcome])} · {tx('il y a {0}', [since(o.lastCall.at)])}{o.lastCall.note ? ` · ${o.lastCall.note}` : ''}</p>}
         <div className="mt-4 grid grid-cols-2 gap-2">
           <a href={telHref(o.phone)} className="flex h-14 items-center justify-center gap-2 rounded-xl bg-brand text-lg font-semibold text-brand-foreground"><Phone size={20} />{tx('Appeler')}</a>

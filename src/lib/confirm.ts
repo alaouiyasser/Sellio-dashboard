@@ -7,6 +7,8 @@ export interface QueueCard {
   id: string; ref: string | null; status: string; createdAt: string; recallAt: string | null; attempts: number
   name: string; phone: string; city: string; products: string; total: number; currency: string
   busyBy: string | null; mine: boolean; assignedTo?: string | null
+  /** The first product's photo (null = none). Absent from an older API. */
+  image?: string | null
 }
 export interface DoneCard {
   id: string; ref: string | null; outcome: 'confirmed' | 'canceled' | 'unreachable' | 'postponed'; at: string; status: string
@@ -31,7 +33,7 @@ export interface OrderDetail extends QueueCard {
   address: string; cityRaw: string
   /** The buyer's « Note pour le livreur » (Sellio store form); null = none. Absent from an older API. */
   customerNote?: string | null
-  items: { name: string; quantity: number; price: number; variant: string | null }[]
+  items: { name: string; quantity: number; price: number; variant: string | null; image?: string | null }[]
   shippingFee: number | null; source: string | null; decidable: boolean; shipped: boolean; carrier: string | null
   calls: { outcome: string; note: string | null; recallAt: string | null; at: string; by: string }[]
   customer: CustomerSummary | null
@@ -245,7 +247,7 @@ export const pct = (v: number | null | undefined) => (v == null ? '—' : `${v} 
 export interface PackCard {
   id: string; ref: string | null; name: string; phone: string; city: string; carrier: string | null; tracking: string | null
   createdAt: string; packedAt: string | null; total: number; currency: string
-  items: { name: string; quantity: number; variant: string | null }[]
+  items: { name: string; quantity: number; variant: string | null; image?: string | null }[]
 }
 export interface FollowCard {
   id: string; ref: string | null; status: string; deliveryStatus: string | null; carrier: string | null; tracking: string | null
@@ -253,6 +255,8 @@ export interface FollowCard {
   lastCall: { outcome: FollowOutcome; note: string | null; at: string } | null
   /** Why it needs a call (null = on its way) and days on the road. Absent from an older API. */
   problem?: DeliveryProblem | null; days?: number
+  /** The first product's photo (null = none). Absent from an older API. */
+  image?: string | null
 }
 
 // ─── Problèmes de livraison (founder, 22 Dec 2026) ─────────────────────────────────────────────────────────────
