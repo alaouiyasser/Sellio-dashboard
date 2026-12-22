@@ -6,7 +6,7 @@
 // one heartbeat a minute (time in the app, for the merchant's Performance page).
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
-import { Bell, Bot, Clock, Download, LayoutDashboard, Loader2, LogOut, MapPin, RefreshCw, Truck, Undo2, Inbox, CircleCheck, Users } from 'lucide-react'
+import { Bell, Bot, ChevronRight, Clock, LayoutDashboard, Loader2, LogOut, MapPin, Package, PackageCheck, RefreshCw, Truck, Undo2, Inbox, CircleCheck, Users } from 'lucide-react'
 import { toast } from 'sonner'
 import { createClient } from '@/lib/supabase'
 import { tx } from '@/lib/i18n'
@@ -15,17 +15,19 @@ import { confirmApi, ApiError } from '@/lib/confirm-api'
 import { confirmPushState, enableConfirmPush, registerConfirmWorker, removeConfirmPush } from '@/lib/confirm-push'
 import { keepWorkerFresh } from '@/lib/sw-update'
 import type { PushState } from '@/lib/merchant-push'
-import { REFRESH_MS, UNDO_MS, minutesUntil, money, nextAfter, since, tabsFor, type AppTab, type QueueCard, type QueueData, type DoneCard } from '@/lib/confirm'
-import { FollowTab, PackTab, ReturnsTab } from './TeamTabs'
+import { NAV_LABEL, REFRESH_MS, UNDO_MS, minutesUntil, money, navFor, nextAfter, since, type AppTab, type NavKey, type OrderChip, type PermissionKey, type QueueCard, type QueueData, type DoneCard } from '@/lib/confirm'
+import { PackTab, ReturnsTab } from './TeamTabs'
+import { DeliveryTab } from './DeliveryTab'
+import { HomeTab } from './HomeTab'
+import { OrdersTab } from './OrdersTab'
+import BottomNav from './BottomNav'
+import InstallCard, { type InstallPrompt } from './InstallCard'
 import ConfirmLangToggle from './ConfirmLangToggle'
 import Badge from './Badge'
 import CallScreen, { type Decision } from './CallScreen'
 
-type Tab = AppTab
-const TAB_LABEL: Record<AppTab, string> = { todo: 'À appeler', recall: 'Rappels', pack: 'À emballer', follow: 'Suivi', returns: 'Retours', today: 'Aujourd’hui' }
 const HEARTBEAT_MS = 60_000
 type Pending = { orderId: string; decision: Decision; timer: ReturnType<typeof setTimeout>; until: number }
-type InstallPrompt = Event & { prompt: () => Promise<void> }
 
 const OUTCOME_LABEL: Record<string, string> = { confirmed: 'Confirmée', canceled: 'Annulée', unreachable: 'Injoignable', postponed: 'Rappel prévu' }
 const DECISION_LABEL: Record<Decision['body']['action'], string> = { confirm: 'Confirmée', cancel: 'Annulée', unreachable: 'Injoignable', postpone: 'Rappel prévu' }
@@ -34,7 +36,10 @@ export default function ConfirmApp() {
   const { locale } = useLang()
   const [data, setData] = useState<QueueData | null>(null)
   const [loadError, setLoadError] = useState<string | null>(null)
-  const [tab, setTab] = useState<Tab | null>(null)
+  const [nav, setNav] = useState<NavKey | null>(null)
+  const [seg, setSeg] = useState<'todo' | 'recall'>('todo')
+  const [chip, setChip] = useState<OrderChip>('all')
+  const [problems, setProblems] = useState<number | null>(null)
   const [packCount, setPackCount] = useState<number | null>(null)
   const [openId, setOpenId] = useState<string | null>(null)
   const [pending, setPending] = useState<Pending | null>(null)
@@ -105,7 +110,7 @@ export default function ConfirmApp() {
   function onDecide(orderId: string, decision: Decision) {
     flush()
     const list = data?.todo.filter((c) => !hidden.has(c.id)) ?? []
-    const next = (tab ?? 'todo') === 'todo' ? nextAfter(list, orderId) : null
+    const next = (nav ?? 'confirm') === 'confirm' && seg === 'todo' ? nextAfter(list, orderId) : null
     setHidden((h) => new Set(h).add(orderId))
     const p: Pending = { orderId, decision, until: Date.now() + UNDO_MS, timer: setTimeout(() => flush(), UNDO_MS) }
     pendingRef.current = p
@@ -168,51 +173,40 @@ export default function ConfirmApp() {
   }
 
   const me = data?.me
-  // The tabs of her permissions (older APIs send none: the three tabs of the calls).
-  const tabs: AppTab[] = me?.tabs?.length ? me.tabs : me?.perms ? tabsFor(me.perms) : ['todo', 'recall', 'today']
-  const current: AppTab = tab && tabs.includes(tab) ? tab : tabs[0]!
-  const counts: Partial<Record<AppTab, number>> = { todo: todo.length, recall: recall.length, today: data?.today.calls ?? 0, ...(packCount != null && { pack: packCount }) }
+  // The bottom bar: the merchant's five tabs, or a team user's tabs from her permissions (then Plus).
+  const items = navFor(me ? { isOwner: me.isOwner, perms: me.perms ?? (me.tabs ? permsFromTabs(me.tabs) : undefined) } : null)
+  const current: NavKey = nav && (items.includes(nav) || (me?.isOwner && (nav === 'pack' || nav === 'returns'))) ? nav : items[0]!
+  const counts: Partial<Record<NavKey, number>> = { confirm: todo.length, delivery: problems ?? data?.problems ?? 0, ...(packCount != null && { pack: packCount }) }
+  const title = current === 'home' ? (me ? tx('Salam {0}', [me.name.split(' ')[0]]) : 'Sellio Team') : tx(NAV_LABEL[current])
+  const go = (k: NavKey, c?: OrderChip) => { setNav(k); if (c) setChip(c); window.scrollTo({ top: 0 }) }
 
   return (
-    <main className="mx-auto flex min-h-dvh max-w-lg flex-col pb-28" style={{ paddingTop: 'env(safe-area-inset-top)' }}>
-      <header className="sticky top-0 z-20 border-b border-border bg-background/95 px-4 pb-3 pt-3 backdrop-blur">
+    <main className="mx-auto flex min-h-dvh max-w-lg flex-col" style={{ paddingTop: 'env(safe-area-inset-top)', paddingBottom: 'calc(env(safe-area-inset-bottom) + 88px)' }}>
+      <header className="sticky top-0 z-20 border-b border-border bg-background/95 px-4 py-3 backdrop-blur">
         <div className="flex items-center justify-between gap-2">
           <div className="min-w-0 flex-1">
-            <p className="truncate text-lg font-bold">{me ? tx('Salam {0}', [me.name.split(' ')[0]]) : 'Sellio Team'}</p>
-            {me?.shop && <p className="truncate text-xs text-muted-foreground">{me.shop}</p>}
+            <p className="truncate text-xl font-bold">{title}</p>
+            {current !== 'home' && me?.shop && <p className="truncate text-xs text-muted-foreground">{me.shop}</p>}
           </div>
-          <div className="flex shrink-0 items-center gap-1.5">
-            <ConfirmLangToggle />
-            {me?.isOwner && <Link href="/equipe" aria-label={tx('Équipe')} className="flex h-10 w-10 items-center justify-center rounded-full border border-border bg-card"><Users size={18} /></Link>}
-            {me?.isOwner && <Link href="/orders" aria-label={tx('Tableau de bord')} className="flex h-10 w-10 items-center justify-center rounded-full border border-border bg-card"><LayoutDashboard size={18} /></Link>}
-            <button type="button" onClick={logout} aria-label={tx('Se déconnecter')} className="flex h-10 w-10 items-center justify-center rounded-full border border-border bg-card"><LogOut size={18} /></button>
-          </div>
+          <ConfirmLangToggle />
         </div>
-        <nav className="mt-3 flex gap-1 overflow-x-auto [scrollbar-width:none] rounded-xl bg-muted p-1" role="tablist">
-          {tabs.map((k) => (
-            <button key={k} type="button" role="tab" aria-selected={current === k} onClick={() => setTab(k)}
-              className={`flex h-11 shrink-0 grow basis-auto items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-3 text-sm font-semibold transition ${current === k ? 'bg-card shadow-sm' : 'text-muted-foreground'}`}>
-              {tx(TAB_LABEL[k])}
-              {counts[k] != null && <span className={`min-w-6 rounded-full px-1.5 text-xs ${(k === 'todo' || k === 'pack') && counts[k] ? 'bg-brand text-brand-foreground' : 'bg-background'}`}>{counts[k]}</span>}
-            </button>
-          ))}
-        </nav>
+        {current === 'confirm' && (
+          <div className="mt-3 flex gap-1 rounded-xl bg-muted p-1" role="tablist">
+            {(['todo', 'recall'] as const).map((k) => (
+              <button key={k} type="button" role="tab" aria-selected={seg === k} onClick={() => setSeg(k)}
+                className={`flex h-10 flex-1 items-center justify-center gap-1.5 rounded-lg text-sm font-semibold ${seg === k ? 'bg-card shadow-sm' : 'text-muted-foreground'}`}>
+                {tx(k === 'todo' ? 'À appeler' : 'Rappels')}
+                <span className={`min-w-6 rounded-full px-1.5 text-xs ${k === 'todo' && todo.length ? 'bg-brand text-brand-foreground' : 'bg-background'}`}>{k === 'todo' ? todo.length : recall.length}</span>
+              </button>
+            ))}
+          </div>
+        )}
       </header>
 
-      {push === 'off' && (
+      {push === 'off' && current !== 'more' && (
         <button type="button" onClick={turnOnPush} className="mx-4 mt-3 flex items-center gap-3 rounded-xl border border-brand/30 bg-brand/5 p-3 text-start">
           <Bell size={20} className="shrink-0 text-brand" />
           <span className="text-sm"><b>{tx('Activer les notifications')}</b><br /><span className="text-muted-foreground">{tx('Recevez chaque nouvelle commande à confirmer.')}</span></span>
-        </button>
-      )}
-      {push === 'needs-install' && (
-        <p className="mx-4 mt-3 rounded-xl border border-border bg-card p-3 text-sm">
-          <b>{tx('Installez l’app sur iPhone')}</b><br />{tx('Touchez Partager, puis « Sur l’écran d’accueil ». Ouvrez Sellio Team depuis l’icône pour recevoir les notifications.')}
-        </p>
-      )}
-      {install && (
-        <button type="button" onClick={() => { install.prompt().catch(() => {}); setInstall(null) }} className="mx-4 mt-3 flex items-center gap-3 rounded-xl border border-border bg-card p-3 text-start">
-          <Download size={20} className="shrink-0 text-brand" /><span className="text-sm font-semibold">{tx('Installer Sellio Team sur ce téléphone')}</span>
         </button>
       )}
 
@@ -224,7 +218,14 @@ export default function ConfirmApp() {
             <button type="button" onClick={() => load(false)} className="mt-4 inline-flex h-12 items-center gap-2 rounded-xl bg-brand px-5 font-semibold text-brand-foreground"><RefreshCw size={18} />{tx('Réessayer')}</button>
           </div>
         )}
-        {data && current === 'todo' && (todo.length
+        {data && current === 'home' && (
+          <>
+            <HomeTab shop={me?.shop ?? ''} onGo={go} problems={problems ?? data.problems} />
+            <div className="mt-4"><InstallCard install={install} onInstalled={() => setInstall(null)} /></div>
+          </>
+        )}
+        {data && current === 'orders' && <OrdersTab chip={chip} onChip={setChip} onOpen={setOpenId} />}
+        {data && current === 'confirm' && seg === 'todo' && (todo.length
           ? <>
               <button type="button" onClick={() => setOpenId(todo.find((c) => !c.busyBy)?.id ?? todo[0]!.id)}
                 className="mb-3 flex h-14 w-full items-center justify-center gap-2 rounded-xl bg-brand text-lg font-semibold text-brand-foreground">
@@ -236,17 +237,53 @@ export default function ConfirmApp() {
           : withAi.length
             ? <AiList list={withAi} onOpen={setOpenId} alone />
             : <Empty title={tx('Rien à appeler')} hint={tx('Les nouvelles commandes à confirmer arrivent ici.')} />)}
-        {data && current === 'recall' && (recall.length ? <CardList list={recall} onOpen={setOpenId} recall />
+        {data && current === 'confirm' && seg === 'recall' && (recall.length ? <CardList list={recall} onOpen={setOpenId} recall />
           : <Empty title={tx('Aucun rappel prévu')} hint={tx('Les clients à rappeler plus tard s’affichent ici.')} />)}
+        {data && current === 'delivery' && <DeliveryTab shop={me?.shop ?? ''} onCount={setProblems} />}
         {data && current === 'pack' && <PackTab onCount={setPackCount} />}
-        {data && current === 'follow' && <FollowTab shop={me?.shop ?? ''} />}
         {data && current === 'returns' && <ReturnsTab />}
-        {data && current === 'today' && <Today data={data} canShip={!!me?.canShip} shipping={shipping} onShip={ship} />}
+        {data && current === 'more' && (
+          <div className="space-y-4">
+            {(me?.perms ?? ['confirm']).includes('confirm') && <Today data={data} canShip={!!me?.canShip} shipping={shipping} onShip={ship} />}
+            {me?.isOwner && (
+              <ul className="divide-y divide-border overflow-hidden rounded-2xl border border-border bg-card">
+                <MoreRow icon={<Package size={18} />} label={tx('Emballer')} onClick={() => go('pack')} />
+                <MoreRow icon={<PackageCheck size={18} />} label={tx('Retours')} onClick={() => go('returns')} />
+                <MoreRow icon={<Users size={18} />} label={tx('Équipe')} href="/equipe" />
+                <MoreRow icon={<LayoutDashboard size={18} />} label={tx('Tableau de bord complet')} href="/dashboard" />
+              </ul>
+            )}
+            <InstallCard install={install} onInstalled={() => setInstall(null)} />
+            {push === 'off' && (
+              <button type="button" onClick={turnOnPush} className="flex w-full items-center gap-3 rounded-2xl border border-brand/30 bg-brand/5 p-3 text-start">
+                <Bell size={20} className="shrink-0 text-brand" /><span className="text-sm font-semibold">{tx('Activer les notifications')}</span>
+              </button>
+            )}
+            <button type="button" onClick={logout} className="flex h-12 w-full items-center justify-center gap-2 rounded-xl border border-border bg-card text-sm font-semibold text-destructive"><LogOut size={18} />{tx('Se déconnecter')}</button>
+          </div>
+        )}
       </section>
 
-      {pending && <UndoBar pending={pending} onUndo={undo} />}
+      {pending && <UndoBar pending={pending} onUndo={undo} aboveNav />}
+      {data && <BottomNav items={items} current={items.includes(current) ? current : 'more'} counts={counts} onPick={(k) => go(k)} />}
     </main>
   )
+}
+
+function MoreRow({ icon, label, href, onClick }: { icon: React.ReactNode; label: string; href?: string; onClick?: () => void }) {
+  const cls = 'flex h-14 w-full items-center gap-3 px-4 text-start font-medium'
+  const inner = <>{icon}<span className="flex-1">{label}</span><ChevronRight size={16} className="text-muted-foreground rtl:rotate-180" /></>
+  return <li>{href ? <Link href={href} className={cls}>{inner}</Link> : <button type="button" onClick={onClick} className={cls}>{inner}</button>}</li>
+}
+
+/** Older APIs send the tabs, not the permissions: the permissions behind them. */
+function permsFromTabs(tabs: AppTab[]): PermissionKey[] {
+  const p: PermissionKey[] = []
+  if (tabs.includes('todo')) p.push('confirm')
+  if (tabs.includes('pack')) p.push('pack')
+  if (tabs.includes('follow')) p.push('follow')
+  if (tabs.includes('returns')) p.push('returns')
+  return p
 }
 
 function Empty({ title, hint }: { title: string; hint: string }) {
@@ -377,7 +414,7 @@ function Stat({ label, value, tone }: { label: string; value: number | string; t
   )
 }
 
-function UndoBar({ pending, onUndo }: { pending: Pending; onUndo: () => void }) {
+function UndoBar({ pending, onUndo, aboveNav }: { pending: Pending; onUndo: () => void; aboveNav?: boolean }) {
   const [left, setLeft] = useState(() => Math.ceil((pending.until - Date.now()) / 1000))
   useEffect(() => {
     const id = setInterval(() => setLeft(Math.max(0, Math.ceil((pending.until - Date.now()) / 1000))), 250)
@@ -385,7 +422,7 @@ function UndoBar({ pending, onUndo }: { pending: Pending; onUndo: () => void }) 
   }, [pending])
   const tone = pending.decision.body.action === 'confirm' ? 'bg-success' : pending.decision.body.action === 'cancel' ? 'bg-destructive' : 'bg-foreground'
   return (
-    <div className="fixed inset-x-0 bottom-0 z-40 px-4" style={{ paddingBottom: 'calc(env(safe-area-inset-bottom) + 12px)' }}>
+    <div className="fixed inset-x-0 bottom-0 z-40 px-4" style={{ paddingBottom: `calc(env(safe-area-inset-bottom) + ${aboveNav ? 76 : 12}px)` }}>
       <div className={`mx-auto flex max-w-lg items-center justify-between gap-3 rounded-2xl ${tone} px-4 py-3 text-white shadow-lg`}>
         <span className="text-sm font-semibold">{tx(DECISION_LABEL[pending.decision.body.action])} · {pending.decision.name || tx('Client sans nom')}</span>
         <button type="button" onClick={onUndo} className="flex h-10 items-center gap-1.5 rounded-xl bg-white/20 px-3 text-sm font-bold">

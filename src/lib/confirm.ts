@@ -18,6 +18,8 @@ export interface QueueData {
   todo: QueueCard[]; recall: QueueCard[]; today: DayStats; done: DoneCard[]
   /** Orders the AI agent is confirming on WhatsApp (under an hour): shown apart, with when they come to « À appeler ». Absent from an older API. */
   ai?: (QueueCard & { teamAt: string })[]
+  /** Parcels that need a follow-up call (the « Livraison » badge). Absent from an older API. */
+  problems?: number
 }
 /** « dans 51 min »: minutes until an order the AI is confirming comes to the team (at least 1). */
 export const minutesUntil = (iso: string, now = Date.now()) => Math.max(1, Math.ceil((Date.parse(iso) - now) / 60_000))
@@ -249,7 +251,60 @@ export interface FollowCard {
   id: string; ref: string | null; status: string; deliveryStatus: string | null; carrier: string | null; tracking: string | null
   name: string; phone: string; city: string; total: number; currency: string; products: string; since: string
   lastCall: { outcome: FollowOutcome; note: string | null; at: string } | null
+  /** Why it needs a call (null = on its way) and days on the road. Absent from an older API. */
+  problem?: DeliveryProblem | null; days?: number
 }
+
+// ─── Problèmes de livraison (founder, 22 Dec 2026) ─────────────────────────────────────────────────────────────
+
+export type DeliveryProblem = 'declared' | 'attempt' | 'carrier_cancel' | 'stuck'
+export const PROBLEM_LABEL: Record<DeliveryProblem, string> = {
+  declared: 'Problème signalé', attempt: 'Le livreur n’a pas pu livrer', carrier_cancel: 'Annulé par le transporteur', stuck: 'Sans nouvelles du transporteur',
+}
+/** The message the team copies to the carrier's WhatsApp or agency (carriers have no API to ask for a new try). */
+export function carrierRelaunchText(o: Pick<FollowCard, 'tracking' | 'name' | 'phone' | 'city'>, note = ''): string {
+  return [
+    'Salam, relance pour ce colis :',
+    `Tracking : ${o.tracking || '—'}`,
+    `Client : ${o.name || '—'} · ${o.phone || '—'} · ${o.city || '—'}`,
+    note.trim() ? `Info : ${note.trim()}` : 'Le client attend son colis, merci de le relivrer.',
+  ].join('\n')
+}
+
+// ─── The app's bottom bar (founder, 22 Dec 2026: one phone app for the merchant and the team) ─────────────────
+
+export type NavKey = 'home' | 'orders' | 'confirm' | 'delivery' | 'pack' | 'returns' | 'more'
+export const NAV_LABEL: Record<NavKey, string> = {
+  home: 'Accueil', orders: 'Commandes', confirm: 'Confirmer', delivery: 'Livraison', pack: 'Emballer', returns: 'Retours', more: 'Plus',
+}
+/**
+ * The merchant: Accueil, Commandes, Confirmer, Livraison, Plus (Emballer and Retours inside Plus).
+ * A team user: the tabs of her permissions, then Plus (5 at most).
+ */
+export function navFor(me: { isOwner: boolean; perms?: readonly PermissionKey[] } | null | undefined): NavKey[] {
+  if (!me) return ['confirm', 'more']
+  if (me.isOwner) return ['home', 'orders', 'confirm', 'delivery', 'more']
+  const p = me.perms ?? ['confirm', 'edit_order']
+  const n: NavKey[] = []
+  if (p.includes('confirm')) n.push('confirm')
+  if (p.includes('pack')) n.push('pack')
+  if (p.includes('follow')) n.push('delivery')
+  if (p.includes('returns')) n.push('returns')
+  n.push('more')
+  return n
+}
+/** The app's orders list: the groups the merchant filters by (chips). */
+export const ORDER_CHIPS = [
+  { key: 'all', label: 'Toutes' }, { key: 'to_call', label: 'À confirmer' }, { key: 'confirmed', label: 'Confirmées' },
+  { key: 'shipping', label: 'En livraison' }, { key: 'delivered', label: 'Livrées' }, { key: 'returned', label: 'Retours' }, { key: 'cancelled', label: 'Annulées' },
+] as const
+export type OrderChip = (typeof ORDER_CHIPS)[number]['key']
+/** Text safe inside a PostgREST or() filter (no commas, parentheses or wildcards from the user). */
+export const searchTerm = (q: string) => q.replace(/[,()%*\\:]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 60)
+/** Is this page running as the installed app (home screen icon)? */
+export const isStandalone = () => typeof window !== 'undefined'
+  && (window.matchMedia?.('(display-mode: standalone)').matches || (navigator as Navigator & { standalone?: boolean }).standalone === true)
+export const isIos = () => typeof navigator !== 'undefined' && /iphone|ipad|ipod/i.test(navigator.userAgent)
 export const FOLLOW_OUTCOMES = ['reached', 'unreachable', 'refused', 'rescheduled'] as const
 export type FollowOutcome = (typeof FOLLOW_OUTCOMES)[number]
 export const FOLLOW_LABEL: Record<FollowOutcome, string> = {
