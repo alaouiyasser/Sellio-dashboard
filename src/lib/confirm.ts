@@ -367,3 +367,40 @@ export function deepLinkOf(search: string): { nav: 'pack' | 'delivery' | 'return
     orderId: o && /^[0-9a-f-]{36}$/i.test(o) ? o : null,
   }
 }
+
+// ─── Emballage, livraison, retours: polish (week 2) ──────────────────────────────────────────────────────────────
+
+/** Carriers of the parcels to pack, most parcels first (the packer prepares one carrier's pickup at a time). */
+export function carrierCounts(list: { carrier: string | null }[]): { name: string; count: number }[] {
+  const m = new Map<string, number>()
+  for (const o of list) { const k = o.carrier || '—'; m.set(k, (m.get(k) ?? 0) + 1) }
+  // « — » (no carrier yet) always last.
+  return [...m.entries()].map(([name, count]) => ({ name, count }))
+    .sort((a, b) => Number(a.name === '—') - Number(b.name === '—') || b.count - a.count || a.name.localeCompare(b.name))
+}
+
+const fold = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+
+/** Search in Livraison: name, city, tracking, products, or the phone (4 digits at least). */
+export function matchesParcel(o: { name: string; phone: string; city: string; tracking: string | null; products: string }, q: string): boolean {
+  const needle = fold(q.trim())
+  if (!needle) return true
+  if (fold([o.name, o.city, o.tracking ?? '', o.products].join(' ')).includes(needle)) return true
+  const digits = needle.replace(/\D/g, '')
+  return /^[\d\s+().-]+$/.test(needle) && digits.length >= 4 && o.phone.replace(/\D/g, '').includes(digits)
+}
+
+/** After a call result: the next problem parcel nobody called yet (in list order), else null. */
+export function nextParcel<T extends { id: string; lastCall: unknown }>(problems: T[], doneId: string): T | null {
+  const i = problems.findIndex((o) => o.id === doneId)
+  const after = [...problems.slice(i + 1), ...problems.slice(0, Math.max(0, i))]
+  return after.find((o) => o.id !== doneId && !o.lastCall) ?? null
+}
+
+/** The pack screen: every product line ticked before « Emballée » when the parcel holds several lines. */
+export const packReady = (lines: number, ticked: number) => lines <= 1 || ticked >= lines
+
+export interface ReturnCard {
+  id: string; ref: string; name: string; phone: string; city: string; carrier: string | null; tracking: string | null
+  days: number | null; late: boolean; total: number; reason: string | null; products: string; image: string | null
+}

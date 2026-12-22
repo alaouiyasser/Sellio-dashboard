@@ -3130,5 +3130,13 @@
  "{0} décision(s) en attente d’envoi": "{0} decisión(es) pendiente(s) de envío",
  "Vous pouvez continuer : les décisions partiront au retour du réseau.": "Puede continuar: las decisiones se enviarán al volver la red.",
  "Pas de connexion, et cette commande n’est pas encore enregistrée sur ce téléphone.": "Sin conexión, y este pedido aún no está guardado en este teléfono.",
- "Hors ligne : fiche enregistrée à {0}. Votre décision partira au retour du réseau.": "Sin conexión: ficha guardada a las {0}. Su decisión se enviará al volver la red."
+ "Hors ligne : fiche enregistrée à {0}. Votre décision partira au retour du réseau.": "Sin conexión: ficha guardada a las {0}. Su decisión se enviará al volver la red.",
+ "Nom, téléphone, ville ou tracking": "Nombre, teléfono, ciudad o seguimiento",
+ "Aucun colis ne correspond.": "Ningún paquete coincide.",
+ "Touchez chaque produit quand il est dans le colis.": "Toque cada producto cuando esté en el paquete.",
+ "Cochez chaque produit ({0}/{1})": "Marque cada producto ({0}/{1})",
+ "Emballées aujourd’hui": "Embalados hoy",
+ "Retours en route · {0}": "Devoluciones en camino · {0}",
+ "{0} en retard": "{0} con retraso",
+ "{0} j en route": "{0} d en camino"
 }

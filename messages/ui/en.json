@@ -3128,5 +3128,13 @@
  "{0} décision(s) en attente d’envoi": "{0} decision(s) waiting to be sent",
  "Vous pouvez continuer : les décisions partiront au retour du réseau.": "You can keep going: decisions will be sent when the network is back.",
  "Pas de connexion, et cette commande n’est pas encore enregistrée sur ce téléphone.": "No connection, and this order is not saved on this phone yet.",
- "Hors ligne : fiche enregistrée à {0}. Votre décision partira au retour du réseau.": "Offline: sheet saved at {0}. Your decision will be sent when the network is back."
+ "Hors ligne : fiche enregistrée à {0}. Votre décision partira au retour du réseau.": "Offline: sheet saved at {0}. Your decision will be sent when the network is back.",
+ "Nom, téléphone, ville ou tracking": "Name, phone, city or tracking",
+ "Aucun colis ne correspond.": "No parcel matches.",
+ "Touchez chaque produit quand il est dans le colis.": "Tap each product once it is in the parcel.",
+ "Cochez chaque produit ({0}/{1})": "Tick each product ({0}/{1})",
+ "Emballées aujourd’hui": "Packed today",
+ "Retours en route · {0}": "Returns on the way · {0}",
+ "{0} en retard": "{0} late",
+ "{0} j en route": "{0} d on the way"
 }

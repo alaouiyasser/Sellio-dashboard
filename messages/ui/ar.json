@@ -3216,5 +3216,13 @@
  "{0} décision(s) en attente d’envoi": "{0} قرار كيتسنى يتصيفط",
  "Vous pouvez continuer : les décisions partiront au retour du réseau.": "تقدر تكمل: القرارات غادي يتصيفطو ملي يرجع الريزو.",
  "Pas de connexion, et cette commande n’est pas encore enregistrée sur ce téléphone.": "ما كاينش الريزو، وهاد الطلب مازال ما تسجلش ف هاد التيليفون.",
- "Hors ligne : fiche enregistrée à {0}. Votre décision partira au retour du réseau.": "بلا ريزو: الفيش محفوظة ف {0}. القرار ديالك غادي يتصيفط ملي يرجع الريزو."
+ "Hors ligne : fiche enregistrée à {0}. Votre décision partira au retour du réseau.": "بلا ريزو: الفيش محفوظة ف {0}. القرار ديالك غادي يتصيفط ملي يرجع الريزو.",
+ "Nom, téléphone, ville ou tracking": "الاسم، التيليفون، المدينة ولا التراكينغ",
+ "Aucun colis ne correspond.": "حتى كولي ما مطابق.",
+ "Touchez chaque produit quand il est dans le colis.": "ضغط على كل منتوج ملي يدخل ف الكولي.",
+ "Cochez chaque produit ({0}/{1})": "علّم على كل منتوج ({0}/{1})",
+ "Emballées aujourd’hui": "تغلفو اليوم",
+ "Retours en route · {0}": "روتورات ف الطريق · {0}",
+ "{0} en retard": "{0} متأخرين",
+ "{0} j en route": "{0} يوم ف الطريق"
 }

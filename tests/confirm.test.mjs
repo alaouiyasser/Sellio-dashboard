@@ -278,3 +278,35 @@ test('notifications for each event: labels, saved choices and links from a notif
   assert.match(n, /if \(!r\.saved\)/)
   assert.match(read('../src/lib/confirm-api.ts'), /'\/confirm\/push\/kinds\/read', \{ endpoint \}/)
 })
+
+test('emballage, livraison, retours polish: carriers, search, next parcel, product checklist, returns on the way', () => {
+  assert.deepEqual(C.carrierCounts([{ carrier: 'Ozon' }, { carrier: 'Cathedis' }, { carrier: 'Ozon' }, { carrier: null }]),
+    [{ name: 'Ozon', count: 2 }, { name: 'Cathedis', count: 1 }, { name: '—', count: 1 }])
+  const p = { name: 'Salma Idrissi', phone: '0612345678', city: 'Tétouan', tracking: 'OZ123', products: 'Parfum Oud' }
+  assert.equal(C.matchesParcel(p, 'tetouan'), true)
+  assert.equal(C.matchesParcel(p, 'oz123'), true)
+  assert.equal(C.matchesParcel(p, '5678'), true)
+  assert.equal(C.matchesParcel(p, '56'), false)
+  assert.equal(C.matchesParcel(p, 'rabat'), false)
+  assert.equal(C.matchesParcel(p, '  '), true)
+  const list = [{ id: 'a', lastCall: null }, { id: 'b', lastCall: { at: 1 } }, { id: 'c', lastCall: null }]
+  assert.equal(C.nextParcel(list, 'a')?.id, 'c')
+  assert.equal(C.nextParcel(list, 'c')?.id, 'a')
+  assert.equal(C.nextParcel([{ id: 'a', lastCall: null }], 'a'), null)
+  assert.equal(C.packReady(1, 0), true)
+  assert.equal(C.packReady(3, 2), false)
+  assert.equal(C.packReady(3, 3), true)
+  const team = read('../src/components/confirm/TeamTabs.tsx')
+  assert.match(team, /disabled=\{busy \|\| !ready\}/)
+  assert.match(team, /confirmApi\.returnReceived\(o\.id\)/)
+  assert.match(team, /carrierCounts\(list \?\? \[\]\)/)
+  const del = read('../src/components/confirm/DeliveryTab.tsx')
+  assert.match(del, /setOpen\(nextParcel\(problems, open\.id\)\)/)
+  assert.match(del, /matchesParcel\(o, q\)/)
+  for (const f of ['../src/components/confirm/TeamTabs.tsx', '../src/components/confirm/DeliveryTab.tsx']) {
+    for (const lang of ['en', 'ar', 'es']) {
+      const d = JSON.parse(read(`../messages/ui/${lang}.json`))
+      for (const m of read(f).matchAll(/tx\(\s*'((?:[^'\\]|\\.)*)'/g)) assert.ok(d[m[1]], `${lang}: ${m[1]}`)
+    }
+  }
+})
