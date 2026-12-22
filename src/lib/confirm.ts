@@ -7,6 +7,8 @@ export interface QueueCard {
   id: string; ref: string | null; status: string; createdAt: string; recallAt: string | null; attempts: number
   name: string; phone: string; city: string; products: string; total: number; currency: string
   busyBy: string | null; mine: boolean; assignedTo?: string | null
+  /** The first product's photo (null = none). Absent from an older API. */
+  image?: string | null
 }
 export interface DoneCard {
   id: string; ref: string | null; outcome: 'confirmed' | 'canceled' | 'unreachable' | 'postponed'; at: string; status: string
@@ -31,7 +33,7 @@ export interface OrderDetail extends QueueCard {
   address: string; cityRaw: string
   /** The buyer's « Note pour le livreur » (Sellio store form); null = none. Absent from an older API. */
   customerNote?: string | null
-  items: { name: string; quantity: number; price: number; variant: string | null }[]
+  items: { name: string; quantity: number; price: number; variant: string | null; image?: string | null }[]
   shippingFee: number | null; source: string | null; decidable: boolean; shipped: boolean; carrier: string | null
   calls: { outcome: string; note: string | null; recallAt: string | null; at: string; by: string }[]
   customer: CustomerSummary | null
@@ -245,7 +247,7 @@ export const pct = (v: number | null | undefined) => (v == null ? '—' : `${v} 
 export interface PackCard {
   id: string; ref: string | null; name: string; phone: string; city: string; carrier: string | null; tracking: string | null
   createdAt: string; packedAt: string | null; total: number; currency: string
-  items: { name: string; quantity: number; variant: string | null }[]
+  items: { name: string; quantity: number; variant: string | null; image?: string | null }[]
 }
 export interface FollowCard {
   id: string; ref: string | null; status: string; deliveryStatus: string | null; carrier: string | null; tracking: string | null
@@ -253,6 +255,8 @@ export interface FollowCard {
   lastCall: { outcome: FollowOutcome; note: string | null; at: string } | null
   /** Why it needs a call (null = on its way) and days on the road. Absent from an older API. */
   problem?: DeliveryProblem | null; days?: number
+  /** The first product's photo (null = none). Absent from an older API. */
+  image?: string | null
 }
 
 // ─── Problèmes de livraison (founder, 22 Dec 2026) ─────────────────────────────────────────────────────────────
@@ -332,4 +336,71 @@ export function perfRange(p: PerfPeriod, now = new Date()): { from: string; to: 
   const to = now.toISOString()
   if (p === 'today') return { from: casablancaDayStartIso(now), to }
   return { from: new Date(now.getTime() - Number(p) * 86_400_000).toISOString(), to }
+}
+
+// ─── Notifications for each event (founder, 22 Dec 2026: « notifications l kol event ») ─────────────────────────
+
+export const TEAM_PUSH_KINDS = ['new_order', 'ai_no_answer', 'recall_due', 'to_pack', 'delivery_problem', 'returned'] as const
+export type TeamPushKind = (typeof TEAM_PUSH_KINDS)[number]
+export const TEAM_PUSH_LABEL: Record<TeamPushKind, { title: string; hint: string }> = {
+  new_order: { title: 'Nouvelle commande à confirmer', hint: 'Dès qu’une commande arrive pour l’équipe.' },
+  ai_no_answer: { title: 'Pas de réponse sur WhatsApp', hint: 'Le client n’a pas répondu à l’agent IA en 1 heure.' },
+  recall_due: { title: 'Heure du rappel', hint: 'Au moment prévu pour rappeler un client.' },
+  to_pack: { title: 'Colis à emballer', hint: 'Quand des colis partent chez le transporteur.' },
+  delivery_problem: { title: 'Problème de livraison', hint: 'Le livreur n’a pas pu livrer, ou le transporteur a annulé.' },
+  returned: { title: 'Retour en route', hint: 'Un colis revient : à scanner à son arrivée.' },
+}
+
+/** The kinds to save: null when every offered kind is on (= all, also kinds added later). */
+export function kindsToSave(on: TeamPushKind[], offered: TeamPushKind[]): TeamPushKind[] | null {
+  const kept = offered.filter((k) => on.includes(k))
+  return kept.length === offered.length ? null : kept
+}
+
+/** A notification opens /confirm?tab=…&o=…: which screen, and which order. */
+export function deepLinkOf(search: string): { nav: 'pack' | 'delivery' | 'returns' | null; orderId: string | null } {
+  const p = new URLSearchParams(search)
+  const tab = p.get('tab')
+  const o = p.get('o')
+  return {
+    nav: tab === 'pack' || tab === 'delivery' || tab === 'returns' ? tab : null,
+    orderId: o && /^[0-9a-f-]{36}$/i.test(o) ? o : null,
+  }
+}
+
+// ─── Emballage, livraison, retours: polish (week 2) ──────────────────────────────────────────────────────────────
+
+/** Carriers of the parcels to pack, most parcels first (the packer prepares one carrier's pickup at a time). */
+export function carrierCounts(list: { carrier: string | null }[]): { name: string; count: number }[] {
+  const m = new Map<string, number>()
+  for (const o of list) { const k = o.carrier || '—'; m.set(k, (m.get(k) ?? 0) + 1) }
+  // « — » (no carrier yet) always last.
+  return [...m.entries()].map(([name, count]) => ({ name, count }))
+    .sort((a, b) => Number(a.name === '—') - Number(b.name === '—') || b.count - a.count || a.name.localeCompare(b.name))
+}
+
+const fold = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+
+/** Search in Livraison: name, city, tracking, products, or the phone (4 digits at least). */
+export function matchesParcel(o: { name: string; phone: string; city: string; tracking: string | null; products: string }, q: string): boolean {
+  const needle = fold(q.trim())
+  if (!needle) return true
+  if (fold([o.name, o.city, o.tracking ?? '', o.products].join(' ')).includes(needle)) return true
+  const digits = needle.replace(/\D/g, '')
+  return /^[\d\s+().-]+$/.test(needle) && digits.length >= 4 && o.phone.replace(/\D/g, '').includes(digits)
+}
+
+/** After a call result: the next problem parcel nobody called yet (in list order), else null. */
+export function nextParcel<T extends { id: string; lastCall: unknown }>(problems: T[], doneId: string): T | null {
+  const i = problems.findIndex((o) => o.id === doneId)
+  const after = [...problems.slice(i + 1), ...problems.slice(0, Math.max(0, i))]
+  return after.find((o) => o.id !== doneId && !o.lastCall) ?? null
+}
+
+/** The pack screen: every product line ticked before « Emballée » when the parcel holds several lines. */
+export const packReady = (lines: number, ticked: number) => lines <= 1 || ticked >= lines
+
+export interface ReturnCard {
+  id: string; ref: string; name: string; phone: string; city: string; carrier: string | null; tracking: string | null
+  days: number | null; late: boolean; total: number; reason: string | null; products: string; image: string | null
 }

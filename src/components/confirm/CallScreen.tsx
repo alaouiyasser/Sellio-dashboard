@@ -4,15 +4,17 @@
 // address (fixable during the call), Appeler / WhatsApp, and the four results at thumb height. While it is open
 // the order is locked for the others (10 minutes, renewed), so two people never call the same customer.
 import { useEffect, useRef, useState } from 'react'
-import { ChevronLeft, Clock, Loader2, MapPin, MessageCircle, NotebookPen, Pencil, Phone, PhoneOff, ShieldAlert, Truck, X, Check } from 'lucide-react'
+import { WifiOff, ChevronLeft, Clock, Loader2, MapPin, MessageCircle, NotebookPen, Pencil, Phone, PhoneOff, ShieldAlert, Truck, X, Check } from 'lucide-react'
 import { toast } from 'sonner'
 import { tx } from '@/lib/i18n'
 import { confirmApi, ApiError } from '@/lib/confirm-api'
+import { clock as hhmm, isOffline, offlineStore } from '@/lib/confirm-offline'
 import {
   CANCEL_REASONS, CLAIM_RENEW_MS, callTiming, customerTone, decisionBody, money, recallPresets, since, telHref, waHref, waText,
   type OrderDetail, type Outcome,
 } from '@/lib/confirm'
 import Badge from './Badge'
+import { ProductThumb } from '@/components/ui/ProductThumb'
 
 export type Decision = { body: ReturnType<typeof decisionBody> & { callMs?: number; callStartedAt?: string }; name: string }
 type Sheet = null | 'cancel' | 'unreachable' | 'postpone'
@@ -31,6 +33,7 @@ export default function CallScreen({ orderId, shop, canShip, canEdit = true, onC
   const [sheet, setSheet] = useState<Sheet>(null)
   const [editing, setEditing] = useState(false)
   const [shipping, setShipping] = useState(false)
+  const [savedAt, setSavedAt] = useState<number | null>(null)
   const decided = useRef(false)
   // Estimated call time: the tap on « Appeler », and whether the app went to the background after it (dialer).
   const callStart = useRef<number | null>(null)
@@ -50,9 +53,16 @@ export default function CallScreen({ orderId, shop, canShip, canEdit = true, onC
     // Only an order that waits for a decision is taken (« X appelle déjà »): one opened from « Commandes » is just read.
     confirmApi.order(orderId).then((d) => {
       if (!alive) return
-      setO(d)
+      setO(d); setSavedAt(null)
+      offlineStore.saveSheet(d)
       if (d.decidable) { take(); renew = setInterval(take, CLAIM_RENEW_MS) }
-    }).catch((e) => { if (alive) setError(e instanceof ApiError ? tx(e.message) : tx('Pas de connexion. Réessayez.')) })
+    }).catch((e) => {
+      if (!alive) return
+      // No network: the sheet kept on this phone (read ahead or opened before). No lock is taken offline.
+      const kept = isOffline(e) ? offlineStore.sheet(orderId) : null
+      if (kept) { setO(kept.d); setSavedAt(kept.at); return }
+      setError(e instanceof ApiError ? tx(e.message) : isOffline(e) ? tx('Pas de connexion, et cette commande n’est pas encore enregistrée sur ce téléphone.') : tx('Pas de connexion. Réessayez.'))
+    })
     return () => {
       alive = false
       if (renew) clearInterval(renew)
@@ -98,6 +108,7 @@ export default function CallScreen({ orderId, shop, canShip, canEdit = true, onC
       {o && (
         <div className="flex-1 space-y-3 px-4 pb-64 pt-3">
           {locked && <p className="flex items-center gap-2 rounded-xl bg-warning/15 p-3 text-sm font-medium"><ShieldAlert size={18} />{tx(busyBy!)}</p>}
+          {savedAt != null && <p className="flex items-center gap-2 rounded-xl bg-warning/10 p-3 text-sm"><WifiOff size={18} className="shrink-0 text-warning" />{tx('Hors ligne : fiche enregistrée à {0}. Votre décision partira au retour du réseau.', [hhmm(savedAt)])}</p>}
 
           <section className="rounded-2xl border border-border bg-card p-4">
             <div className="flex items-start justify-between gap-2">
@@ -125,8 +136,9 @@ export default function CallScreen({ orderId, shop, canShip, canEdit = true, onC
           <section className="rounded-2xl border border-border bg-card p-4">
             <ul className="space-y-2">
               {o.items.map((i, k) => (
-                <li key={k} className="flex items-start justify-between gap-3">
-                  <span className="min-w-0"><b>{i.quantity > 1 ? `${i.quantity} × ` : ''}</b>{i.name}{i.variant ? <span className="text-muted-foreground"> · {i.variant}</span> : null}</span>
+                <li key={k} className="flex items-center justify-between gap-3">
+                  <ProductThumb src={i.image} size="lg" alt={i.name} />
+                  <span className="min-w-0 flex-1"><b>{i.quantity > 1 ? `${i.quantity} × ` : ''}</b>{i.name}{i.variant ? <span className="text-muted-foreground"> · {i.variant}</span> : null}</span>
                   {i.price > 0 && <span className="shrink-0 text-sm text-muted-foreground" dir="ltr">{money(i.price * i.quantity, o.currency)}</span>}
                 </li>
               ))}

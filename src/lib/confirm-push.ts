@@ -61,3 +61,12 @@ export async function removeConfirmPush(): Promise<void> {
   } catch { /* best effort */ }
   flag.set(false)
 }
+
+/** This phone's subscription address (to read and save its notification choices), or null. Never throws. */
+export async function confirmPushEndpoint(): Promise<string | null> {
+  try {
+    if (!supported()) return null
+    const reg = await navigator.serviceWorker.getRegistration(SCOPE)
+    return (await reg?.pushManager.getSubscription())?.endpoint ?? null
+  } catch { return null }
+}

@@ -1,7 +1,8 @@
 // Calls of the phone confirmation app and of the merchant's « Équipe » page (API: routes/team.routes.ts).
 import { authFetch } from './api-fetch'
 import { API_BASE } from './auth-client'
-import type { OrderDetail, QueueData, DoneCard, DayStats, PackCard, FollowCard, FollowOutcome, RoleKey, PermissionKey } from './confirm'
+import type { OrderImages } from './product-images'
+import type { OrderDetail, QueueData, DoneCard, DayStats, PackCard, FollowCard, FollowOutcome, RoleKey, PermissionKey, TeamPushKind, ReturnCard } from './confirm'
 
 export class ApiError extends Error {
   constructor(public status: number, public code: string, message: string) { super(message) }
@@ -34,17 +35,22 @@ export const confirmApi = {
   decide: (id: string, body: unknown, keepalive = false) => call<{ status: string }>(`/confirm/orders/${id}/decide`, { method: 'POST', body: JSON.stringify(body), keepalive }),
   edit: (id: string, body: { name?: string; address?: string; city?: string }) => post<OrderDetail>(`/confirm/orders/${id}/edit`, body),
   ship: (id: string) => post<{ provider: string; trackingCode: string | null; codePending: boolean }>(`/confirm/orders/${id}/ship`),
-  pack: () => call<{ orders: PackCard[] }>('/confirm/pack'),
+  pack: () => call<{ orders: PackCard[]; packedToday?: number | null }>('/confirm/pack'),
   packScan: (code: string) => post<{ already: boolean; order: PackCard }>('/confirm/pack/scan', { code }),
   packed: (id: string) => post<{ ok: boolean }>(`/confirm/orders/${id}/packed`),
   unpack: (id: string) => post<{ ok: boolean }>(`/confirm/orders/${id}/unpack`),
+  returns: () => call<{ ready: boolean; count: number; late: number; lateDays: number; orders: ReturnCard[] }>('/confirm/returns'),
+  returnReceived: (id: string) => post<{ id: string; restored: number; unchanged: boolean }>(`/confirm/orders/${id}/return-received`),
   returnScan: (code: string) => post<{ already: boolean; order: { id: string; customerName: string | null; ref: string | null }; restored: number }>('/confirm/returns/scan', { code }),
   follow: () => call<{ orders: FollowCard[] }>('/confirm/follow'),
+  images: (orderIds: string[]) => post<{ orders: Record<string, OrderImages> }>('/confirm/images', { orderIds }),
   followCall: (id: string, outcome: FollowOutcome, note?: string) => post<{ ok: boolean }>(`/confirm/orders/${id}/follow`, { outcome, note }),
   // keepalive: a minute of app time still counts when the app goes to the background.
   heartbeat: () => call<{ ok: boolean }>('/confirm/heartbeat', { method: 'POST', body: '{}', keepalive: true }),
   pushKey: async () => (await call<{ publicKey: string }>('/confirm/push/key')).publicKey,
   pushSubscribe: (subscription: unknown, lang: string) => post<null>('/confirm/push/subscribe', { subscription, lang }),
+  pushKinds: (endpoint: string) => post<{ kinds: TeamPushKind[] | null; offered: TeamPushKind[] }>('/confirm/push/kinds/read', { endpoint }),
+  savePushKinds: (endpoint: string, kinds: TeamPushKind[] | null) => post<{ saved: boolean }>('/confirm/push/kinds', { endpoint, kinds }),
   pushUnsubscribe: (endpoint: string) => post<null>('/confirm/push/unsubscribe', { endpoint }),
   // Public (no session yet).
   login: (phone: string, password: string) => post<Session>('/team/login', { phone, password }, false),
