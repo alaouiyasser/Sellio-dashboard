@@ -153,6 +153,7 @@ test('Réessayer: spinner while checking, « still » message when nothing chang
   assert.equal(p.state, 'back')
   assert.equal(p.title, 'Connexion rétablie')
   assert.equal(p.calls.reload, 1)
+  assert.match(html, /\[data-state="back"\] \.btn\{display:none\}/)   // no « Réessayer » once it is back
 })
 
 test('coming back from the tab or the network retries at once', async () => {
@@ -194,8 +195,40 @@ test('follows the dashboard language (Arabic right to left) and the dark theme',
 test('both workers cache the new page under a new name, fetched past the HTTP cache', () => {
   const sw = read('../public/sw.js')
   const csw = read('../public/confirm-sw.js')
-  assert.match(sw, /const CACHE = 'sellio-shell-v3'/)
-  assert.match(csw, /const CACHE = 'sellio-confirm-v2'/)
+  assert.match(sw, /const CACHE = 'sellio-shell-v4'/)
+  assert.match(csw, /const CACHE = 'sellio-confirm-v3'/)
   for (const s of [sw, csw]) assert.match(s, /new Request\(u, \{ cache: 'reload' \}\)/)
   assert.match(sw, /k\.startsWith\('sellio-shell-'\) && k !== CACHE/)
+})
+
+test('a tab left open picks up a new worker: update on return to the tab, on the network, every hour', async () => {
+  const U = await import('../src/lib/sw-update.ts')
+  assert.equal(U.shouldCheck(0, 1000), true)
+  assert.equal(U.shouldCheck(1000, 1000 + U.MIN_GAP_MS - 1), false)
+  assert.equal(U.shouldCheck(1000, 1000 + U.MIN_GAP_MS), true)
+  const on = { win: {}, doc: {} }
+  const win = { addEventListener: (t, f) => { on.win[t] = f }, removeEventListener: (t) => { delete on.win[t] }, setInterval: (f, ms) => { on.every = ms; on.tick = f; return 7 }, clearInterval: (id) => { on.cleared = id } }
+  const doc = { visibilityState: 'visible', addEventListener: (t, f) => { on.doc[t] = f }, removeEventListener: (t) => { delete on.doc[t] } }
+  let updates = 0
+  const realNow = Date.now
+  let now = 1_000_000
+  Date.now = () => now
+  try {
+    const stop = U.keepWorkerFresh({ update: async () => { updates++ } }, win, doc)
+    assert.equal(on.every, U.EVERY_MS)
+    on.doc.visibilitychange(); assert.equal(updates, 0)           // register() just checked
+    now += U.MIN_GAP_MS; on.win.online(); assert.equal(updates, 1)
+    on.doc.visibilitychange(); assert.equal(updates, 1)           // throttled
+    now += U.MIN_GAP_MS; doc.visibilityState = 'hidden'; on.doc.visibilitychange(); assert.equal(updates, 1)
+    on.tick(); assert.equal(updates, 2)
+    stop()
+    assert.equal(on.cleared, 7)
+    assert.deepEqual(Object.keys(on.win), [])
+    assert.deepEqual(Object.keys(on.doc), [])
+  } finally { Date.now = realNow }
+  // Both apps use it, and never read their worker script from the HTTP cache.
+  const reg = read('../src/components/pwa/PwaRegister.tsx')
+  assert.match(reg, /register\('\/sw\.js', \{ updateViaCache: 'none' \}\)/)
+  assert.match(reg, /keepWorkerFresh\(reg\)/)
+  assert.match(read('../src/components/confirm/ConfirmApp.tsx'), /keepWorkerFresh\(reg\)/)
 })

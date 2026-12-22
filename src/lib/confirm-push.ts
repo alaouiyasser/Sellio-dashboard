@@ -17,7 +17,7 @@ const flag = { get: () => { try { return localStorage.getItem(LS_ON) === '1' } c
 /** Registers the app's worker (installable, offline page). Production only, never throws. */
 export async function registerConfirmWorker(): Promise<ServiceWorkerRegistration | null> {
   if (process.env.NODE_ENV !== 'production' || !supported()) return null
-  try { return await navigator.serviceWorker.register('/confirm-sw.js', { scope: SCOPE }) } catch { return null }
+  try { return await navigator.serviceWorker.register('/confirm-sw.js', { scope: SCOPE, updateViaCache: 'none' }) } catch { return null }
 }
 
 async function registration(): Promise<ServiceWorkerRegistration | null> {
