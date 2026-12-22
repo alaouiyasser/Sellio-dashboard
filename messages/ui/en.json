@@ -3058,5 +3058,9 @@
  "Écrivez au support sur WhatsApp": "Write to support on WhatsApp",
  "Cet email est déjà utilisé par un autre compte": "This email is already used by another account",
  "Rien à enregistrer": "Nothing to save",
- "Réessayez dans un instant": "Try again in a moment"
+ "Réessayez dans un instant": "Try again in a moment",
+ "Chez l’agent IA : {0}": "With the AI agent: {0}",
+ "L’agent IA confirme ces commandes sur WhatsApp. Sans réponse du client en 1 heure, elles arrivent dans « À appeler ». Vous pouvez aussi appeler avant.": "The AI agent is confirming these orders on WhatsApp. If the customer does not answer within 1 hour, they move to “To call”. You can also call before.",
+ "WhatsApp envoyé il y a {0}": "WhatsApp sent {0} ago",
+ "À appeler dans {0} min": "To call in {0} min"
 }

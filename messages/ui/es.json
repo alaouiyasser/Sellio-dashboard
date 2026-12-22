@@ -3060,5 +3060,9 @@
  "Écrivez au support sur WhatsApp": "Escribe al soporte por WhatsApp",
  "Cet email est déjà utilisé par un autre compte": "Este email ya lo usa otra cuenta",
  "Rien à enregistrer": "Nada que guardar",
- "Réessayez dans un instant": "Inténtalo de nuevo en un momento"
+ "Réessayez dans un instant": "Inténtalo de nuevo en un momento",
+ "Chez l’agent IA : {0}": "Con el agente IA: {0}",
+ "L’agent IA confirme ces commandes sur WhatsApp. Sans réponse du client en 1 heure, elles arrivent dans « À appeler ». Vous pouvez aussi appeler avant.": "El agente IA confirma estos pedidos por WhatsApp. Si el cliente no responde en 1 hora, pasan a «Por llamar». También puedes llamar antes.",
+ "WhatsApp envoyé il y a {0}": "WhatsApp enviado hace {0}",
+ "À appeler dans {0} min": "Por llamar en {0} min"
 }

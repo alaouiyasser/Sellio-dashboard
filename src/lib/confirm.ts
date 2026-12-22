@@ -16,7 +16,11 @@ export interface DayStats { calls: number; confirmed: number; canceled: number; 
 export interface QueueData {
   me: { name: string; isOwner: boolean; canShip: boolean; shop: string; role?: RoleKey | 'owner'; perms?: PermissionKey[]; tabs?: AppTab[] }
   todo: QueueCard[]; recall: QueueCard[]; today: DayStats; done: DoneCard[]
+  /** Orders the AI agent is confirming on WhatsApp (under an hour): shown apart, with when they come to « À appeler ». Absent from an older API. */
+  ai?: (QueueCard & { teamAt: string })[]
 }
+/** « dans 51 min »: minutes until an order the AI is confirming comes to the team (at least 1). */
+export const minutesUntil = (iso: string, now = Date.now()) => Math.max(1, Math.ceil((Date.parse(iso) - now) / 60_000))
 export interface CustomerSummary {
   previousOrders: number; delivered: number; returned: number; cancelled: number; deliveryRate: number | null; blocked: boolean
   last: { at: string; status: string; total: number; products: string }[]

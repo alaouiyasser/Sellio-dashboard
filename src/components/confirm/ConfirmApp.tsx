@@ -6,7 +6,7 @@
 // one heartbeat a minute (time in the app, for the merchant's Performance page).
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
-import { Bell, Clock, Download, LayoutDashboard, Loader2, LogOut, MapPin, RefreshCw, Truck, Undo2, Inbox, CircleCheck, Users } from 'lucide-react'
+import { Bell, Bot, Clock, Download, LayoutDashboard, Loader2, LogOut, MapPin, RefreshCw, Truck, Undo2, Inbox, CircleCheck, Users } from 'lucide-react'
 import { toast } from 'sonner'
 import { createClient } from '@/lib/supabase'
 import { tx } from '@/lib/i18n'
@@ -15,7 +15,7 @@ import { confirmApi, ApiError } from '@/lib/confirm-api'
 import { confirmPushState, enableConfirmPush, registerConfirmWorker, removeConfirmPush } from '@/lib/confirm-push'
 import { keepWorkerFresh } from '@/lib/sw-update'
 import type { PushState } from '@/lib/merchant-push'
-import { REFRESH_MS, UNDO_MS, money, nextAfter, since, tabsFor, type AppTab, type QueueCard, type QueueData, type DoneCard } from '@/lib/confirm'
+import { REFRESH_MS, UNDO_MS, minutesUntil, money, nextAfter, since, tabsFor, type AppTab, type QueueCard, type QueueData, type DoneCard } from '@/lib/confirm'
 import { FollowTab, PackTab, ReturnsTab } from './TeamTabs'
 import ConfirmLangToggle from './ConfirmLangToggle'
 import Badge from './Badge'
@@ -124,8 +124,9 @@ export default function ConfirmApp() {
     confirmApi.release(p.orderId).catch(() => {})
   }
 
-  const visible = useCallback((l: QueueCard[] | undefined) => (l ?? []).filter((c) => !hidden.has(c.id)), [hidden])
+  const visible = useCallback(<T extends QueueCard>(l: T[] | undefined): T[] => (l ?? []).filter((c) => !hidden.has(c.id)), [hidden])
   const todo = useMemo(() => visible(data?.todo), [data, visible])
+  const withAi = useMemo(() => visible(data?.ai), [data, visible])
   const recall = useMemo(() => visible(data?.recall), [data, visible])
 
   async function logout() {
@@ -176,11 +177,11 @@ export default function ConfirmApp() {
     <main className="mx-auto flex min-h-dvh max-w-lg flex-col pb-28" style={{ paddingTop: 'env(safe-area-inset-top)' }}>
       <header className="sticky top-0 z-20 border-b border-border bg-background/95 px-4 pb-3 pt-3 backdrop-blur">
         <div className="flex items-center justify-between gap-2">
-          <div className="min-w-0">
+          <div className="min-w-0 flex-1">
             <p className="truncate text-lg font-bold">{me ? tx('Salam {0}', [me.name.split(' ')[0]]) : 'Sellio Team'}</p>
             {me?.shop && <p className="truncate text-xs text-muted-foreground">{me.shop}</p>}
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex shrink-0 items-center gap-1.5">
             <ConfirmLangToggle />
             {me?.isOwner && <Link href="/equipe" aria-label={tx('Équipe')} className="flex h-10 w-10 items-center justify-center rounded-full border border-border bg-card"><Users size={18} /></Link>}
             {me?.isOwner && <Link href="/orders" aria-label={tx('Tableau de bord')} className="flex h-10 w-10 items-center justify-center rounded-full border border-border bg-card"><LayoutDashboard size={18} /></Link>}
@@ -190,7 +191,7 @@ export default function ConfirmApp() {
         <nav className="mt-3 flex gap-1 overflow-x-auto [scrollbar-width:none] rounded-xl bg-muted p-1" role="tablist">
           {tabs.map((k) => (
             <button key={k} type="button" role="tab" aria-selected={current === k} onClick={() => setTab(k)}
-              className={`flex h-11 min-w-[5.5rem] flex-1 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-2 text-sm font-semibold transition ${current === k ? 'bg-card shadow-sm' : 'text-muted-foreground'}`}>
+              className={`flex h-11 shrink-0 grow basis-auto items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-3 text-sm font-semibold transition ${current === k ? 'bg-card shadow-sm' : 'text-muted-foreground'}`}>
               {tx(TAB_LABEL[k])}
               {counts[k] != null && <span className={`min-w-6 rounded-full px-1.5 text-xs ${(k === 'todo' || k === 'pack') && counts[k] ? 'bg-brand text-brand-foreground' : 'bg-background'}`}>{counts[k]}</span>}
             </button>
@@ -230,8 +231,11 @@ export default function ConfirmApp() {
                 {tx('Commencer les appels')} ({todo.length})
               </button>
               <CardList list={todo} onOpen={setOpenId} />
+              {withAi.length > 0 && <AiList list={withAi} onOpen={setOpenId} />}
             </>
-          : <Empty title={tx('Rien à appeler')} hint={tx('Les nouvelles commandes à confirmer arrivent ici.')} />)}
+          : withAi.length
+            ? <AiList list={withAi} onOpen={setOpenId} alone />
+            : <Empty title={tx('Rien à appeler')} hint={tx('Les nouvelles commandes à confirmer arrivent ici.')} />)}
         {data && current === 'recall' && (recall.length ? <CardList list={recall} onOpen={setOpenId} recall />
           : <Empty title={tx('Aucun rappel prévu')} hint={tx('Les clients à rappeler plus tard s’affichent ici.')} />)}
         {data && current === 'pack' && <PackTab onCount={setPackCount} />}
@@ -252,6 +256,45 @@ function Empty({ title, hint }: { title: string; hint: string }) {
       <p className="mt-3 text-lg font-semibold">{title}</p>
       <p className="mt-1 text-sm text-muted-foreground">{hint}</p>
     </div>
+  )
+}
+
+/**
+ * The orders the AI agent is confirming on WhatsApp right now: they come to « À appeler » after an hour without an
+ * answer, and anyone may call one first (the AI fee then comes back to the merchant).
+ */
+function AiList({ list, onOpen, alone }: { list: (QueueCard & { teamAt: string })[]; onOpen: (id: string) => void; alone?: boolean }) {
+  return (
+    <section className={alone ? 'pt-2' : 'mt-6'}>
+      <div className="mb-2 flex items-start gap-3 rounded-2xl border border-brand/20 bg-brand/5 p-3">
+        <Bot size={20} className="mt-0.5 shrink-0 text-brand" />
+        <div className="text-sm">
+          <p className="font-semibold">{tx('Chez l’agent IA : {0}', [list.length])}</p>
+          <p className="text-muted-foreground">{tx('L’agent IA confirme ces commandes sur WhatsApp. Sans réponse du client en 1 heure, elles arrivent dans « À appeler ». Vous pouvez aussi appeler avant.')}</p>
+        </div>
+      </div>
+      <ul className="space-y-2">
+        {list.map((c) => (
+          <li key={c.id}>
+            <button type="button" onClick={() => onOpen(c.id)} className="w-full rounded-2xl border border-dashed border-border bg-card/60 p-3 text-start transition active:scale-[0.99]">
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="truncate font-semibold">{c.name || tx('Client sans nom')}</p>
+                  <p className="mt-0.5 flex items-center gap-1 truncate text-sm text-muted-foreground"><MapPin size={13} className="shrink-0" />{c.city || '—'}</p>
+                </div>
+                <p className="shrink-0 font-bold" dir="ltr">{money(c.total, c.currency)}</p>
+              </div>
+              <p className="mt-1 line-clamp-1 text-sm text-muted-foreground">{c.products}</p>
+              <div className="mt-2 flex flex-wrap items-center gap-1.5 text-xs">
+                <Badge tone="brand"><Bot size={12} />{tx('WhatsApp envoyé il y a {0}', [since(c.createdAt)])}</Badge>
+                <Badge tone="muted"><Clock size={12} />{tx('À appeler dans {0} min', [minutesUntil(c.teamAt)])}</Badge>
+                {c.busyBy && <Badge tone="warning">{tx('{0} appelle', [c.busyBy])}</Badge>}
+              </div>
+            </button>
+          </li>
+        ))}
+      </ul>
+    </section>
   )
 }
 

@@ -11,10 +11,32 @@ const LANGS = [
   { code: 'es', label: 'ES', name: 'Español' },
 ]
 
-export default function LangSwitcher() {
+/**
+ * The dashboard language. `inline` (the phone menu, founder 22 Dec 2026): the four languages side by side, one tap,
+ * because a dropdown opened at the bottom of the screen fell off the page and nothing could be picked.
+ */
+export default function LangSwitcher({ inline }: { inline?: boolean } = {}) {
   const { locale, setLocale } = useLang()
   const [open, setOpen] = useState(false)
   const current = LANGS.find(l => l.code === locale) ?? LANGS[0]
+
+  if (inline) {
+    return (
+      <div role="radiogroup" aria-label="Langue" style={{ display: 'flex', gap: 4, padding: 3, borderRadius: 10, background: 'var(--muted)', width: '100%', boxSizing: 'border-box' }}>
+        {LANGS.map(l => (
+          <button key={l.code} type="button" role="radio" aria-checked={locale === l.code} aria-label={l.name} onClick={() => setLocale(l.code as any)}
+            style={{
+              flex: 1, height: 36, borderRadius: 8, border: 'none', cursor: 'pointer', fontSize: 13, fontWeight: 700,
+              background: locale === l.code ? 'var(--card)' : 'transparent',
+              color: locale === l.code ? 'var(--brand)' : 'var(--text-muted)',
+              boxShadow: locale === l.code ? '0 1px 3px rgba(0,0,0,0.12)' : 'none',
+            }}>
+            {l.code === 'ar' ? 'ع' : l.label}
+          </button>
+        ))}
+      </div>
+    )
+  }
 
   return (
     <div style={{ position: 'relative' }}>
