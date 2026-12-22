@@ -13,6 +13,7 @@ test('the note is optional, one clean line, at most 200 characters', () => {
   for (const v of [undefined, null, '', '   ', '\n\t', 3]) assert.equal(cleanOrderNote(v), '')
   assert.equal(cleanOrderNote('  Appelez-moi\navant   de venir <b>svp</b>\u200B\u202E '), 'Appelez-moi avant de venir b svp /b')
   assert.equal(cleanOrderNote('عيطو ليا قبل ما تجيو'), 'عيطو ليا قبل ما تجيو')
+  assert.equal(cleanOrderNote('Merci 😀🙏 beaucoup ❤️'), 'Merci beaucoup ❤')
   assert.equal(cleanOrderNote('x'.repeat(500)).length, 200)
 })
 
