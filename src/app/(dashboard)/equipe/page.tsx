@@ -18,6 +18,7 @@ import {
 } from '@/lib/confirm'
 import EquipeTabs from '@/components/team/EquipeTabs'
 import { fmtDate } from '@/lib/tz'
+import LiveBoard from '@/components/confirm/LiveBoard'
 
 type Invite = { member: Member; token: string }
 
@@ -57,6 +58,7 @@ export default function TeamPage() {
 
         {data && (
           <>
+            <LiveBoard />
             <section className="grid gap-3 md:grid-cols-2">
               <div className="rounded-2xl border border-border bg-card p-4">
                 <p className="flex items-center gap-2 font-semibold"><Smartphone size={18} className="text-brand" />Sellio Team</p>

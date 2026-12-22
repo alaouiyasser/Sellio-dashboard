@@ -24,10 +24,12 @@ const STATUS_LABEL: Record<string, string> = {
   delivered: 'Livrée', returned: 'Retournée', canceled: 'Annulée', cancelled: 'Annulée', confirmed: 'Confirmée', in_delivery: 'En livraison', blocked: 'Bloquée',
 }
 
-export default function CallScreen({ orderId, shop, canShip, canEdit = true, onClose, onDecide, nav }: {
+export default function CallScreen({ orderId, shop, canShip, canEdit = true, onClose, onDecide, nav, siblings = [] }: {
   orderId: string; shop: string; canShip: boolean; canEdit?: boolean; onClose: () => void; onDecide: (orderId: string, d: Decision) => void
   /** The orders around this one in its list: swipe sideways or the arrows move to them. */
   nav?: { prev: string | null; next: string | null; pos: number; total: number; go: (id: string) => void }
+  /** The customer's other open orders in the same list: shown, each decided on its own. */
+  siblings?: string[]
 }) {
   const [o, setO] = useState<OrderDetail | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -135,6 +137,21 @@ export default function CallScreen({ orderId, shop, canShip, canEdit = true, onC
       {o && (
         <div className="flex-1 space-y-3 px-4 pb-64 pt-3">
           {locked && <p className="flex items-center gap-2 rounded-xl bg-warning/15 p-3 text-sm font-medium"><ShieldAlert size={18} />{tx(busyBy!)}</p>}
+          {siblings.length > 0 && (
+            <div className="rounded-xl border border-brand/30 bg-brand/5 p-3 text-sm">
+              <p className="font-semibold">{tx('Ce client a aussi {0} autre(s) commande(s)', [siblings.length])}</p>
+              <p className="text-muted-foreground">{tx('Une seule fois au téléphone, mais chaque commande se décide à part : ses produits, son total et son colis restent les siens.')}</p>
+              {nav && (
+                <div className="mt-2 flex flex-wrap gap-2">
+                  {siblings.map((id, i) => (
+                    <button key={id} type="button" onClick={() => nav.go(id)} className="h-9 rounded-lg border border-border bg-card px-3 font-semibold">
+                      {siblings.length > 1 ? tx('Voir la commande {0}', [i + 2]) : tx('Voir l’autre commande')}</button>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+          {o.attempts > 0 && <p className="flex items-center gap-2 rounded-xl bg-warning/15 p-3 text-sm font-semibold"><PhoneOff size={18} className="shrink-0" />{tx('Injoignable {0} fois', [o.attempts])}</p>}
           {savedAt != null && <p className="flex items-center gap-2 rounded-xl bg-warning/10 p-3 text-sm"><WifiOff size={18} className="shrink-0 text-warning" />{tx('Hors ligne : fiche enregistrée à {0}. Votre décision partira au retour du réseau.', [hhmm(savedAt)])}</p>}
 
           <section className="rounded-2xl border border-border bg-card p-4">

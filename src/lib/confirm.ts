@@ -9,6 +9,10 @@ export interface QueueCard {
   busyBy: string | null; mine: boolean; assignedTo?: string | null
   /** The first product's photo (null = none). Absent from an older API. */
   image?: string | null
+  /** The other open orders of the same customer (each stays its own order). Absent from an older API. */
+  siblings?: string[]
+  /** More returns than deliveries with this shop: shown, and lower in the list. Absent from an older API. */
+  risky?: boolean
 }
 export interface DoneCard {
   id: string; ref: string | null; outcome: 'confirmed' | 'canceled' | 'unreachable' | 'postponed'; at: string; status: string
@@ -432,4 +436,59 @@ export function neighbours(list: { id: string }[], id: string): { prev: string |
   const i = list.findIndex((c) => c.id === id)
   if (i < 0) return { prev: null, next: null, pos: 0, total: list.length }
   return { prev: list[i - 1]?.id ?? null, next: list[i + 1]?.id ?? null, pos: i + 1, total: list.length }
+}
+
+// ─── Confirmation, week 3 picks (founder, 22 Dec 2026) ───────────────────────────────────────────────────────────
+
+/** « Injoignable 3 fois »: how many calls this order got without an answer (shown on the card and the call screen). */
+export const unreachableLabel = (attempts: number) => attempts > 0 ? attempts : null
+
+/**
+ * Double orders: the other open orders of the same customer come right after the first one in the list, so one
+ * call covers them. Each card stays its own order (own products, total, decision, parcel).
+ */
+export function groupSiblings<T extends { id: string; siblings?: string[] }>(list: T[]): T[] {
+  const byId = new Map(list.map((c) => [c.id, c]))
+  const seen = new Set<string>()
+  const out: T[] = []
+  for (const c of list) {
+    if (seen.has(c.id)) continue
+    seen.add(c.id); out.push(c)
+    for (const s of c.siblings ?? []) { const t = byId.get(s); if (t && !seen.has(s)) { seen.add(s); out.push(t) } }
+  }
+  return out
+}
+
+/** After deciding one of a customer's orders: his next open order first, else the next in the list. */
+export function nextAfterWithSiblings<T extends { id: string; siblings?: string[] }>(list: T[], id: string): string | null {
+  const me = list.find((c) => c.id === id)
+  const twin = (me?.siblings ?? []).find((s) => s !== id && list.some((c) => c.id === s))
+  return twin ?? nextAfter(list, id)
+}
+
+export interface LiveUser {
+  key: string; name: string; role: string; online: boolean; lastSeen: string | null; calling: { orderId: string; name: string } | null
+  minutesToday: number; lastCallAt: string | null; today: DayStats
+}
+export interface LiveData {
+  at: string; users: LiveUser[]; today: DayStats
+  queue: { todo: number; recallLater: number; ai: number; late: number; oldestMin: number | null; lateList: { id: string; name: string; city: string; waitedMin: number }[] }
+}
+/** « 1 h 20 » / « 35 min ». */
+export function durationLabel(min: number): string {
+  if (min < 60) return `${min} min`
+  const h = Math.floor(min / 60), m = min % 60
+  return m ? `${h} h ${String(m).padStart(2, '0')}` : `${h} h`
+}
+
+export interface UpsellCard {
+  id: string; ref: string | null; status: string; name: string; phone: string; city: string; createdAt: string; currency: string; image: string | null
+  product: string; quantity: number; total: number
+  offer: { id: string; title: string; extraQty: number; extra: number; normal: number; newTotal: number; note: string | null }
+}
+/** The WhatsApp message a person may send from her own phone to propose the offer. */
+export function upsellWaText(name: string, shop: string, u: UpsellCard): string {
+  const who = name ? ` ${name.split(' ')[0]}` : ''
+  const from = shop ? ` mn ${shop}` : ''
+  return `Salam${who}, m3ak l'équipe${from}. 3ndna 3ard khass lik: zid ${u.offer.extraQty} mn ${u.product} b ${u.offer.extra} DH ghir (blast ${u.offer.normal} DH). L'total ywli ${u.offer.newTotal} DH. Wach nzidoh lik?`
 }

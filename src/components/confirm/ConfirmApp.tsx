@@ -16,7 +16,7 @@ import { addToOutbox, clock as hhmm, isOffline, offlineStore, type OutboxItem } 
 import { confirmPushState, enableConfirmPush, registerConfirmWorker, removeConfirmPush } from '@/lib/confirm-push'
 import { keepWorkerFresh } from '@/lib/sw-update'
 import type { PushState } from '@/lib/merchant-push'
-import { NAV_LABEL, deepLinkOf, neighbours, REFRESH_MS, UNDO_MS, minutesUntil, money, navFor, nextAfter, since, type AppTab, type NavKey, type OrderChip, type PermissionKey, type QueueCard, type QueueData, type DoneCard } from '@/lib/confirm'
+import { NAV_LABEL, deepLinkOf, neighbours, groupSiblings, nextAfterWithSiblings, unreachableLabel, REFRESH_MS, UNDO_MS, minutesUntil, money, navFor, nextAfter, since, type AppTab, type NavKey, type OrderChip, type PermissionKey, type QueueCard, type QueueData, type DoneCard } from '@/lib/confirm'
 import { PackTab, ReturnsTab } from './TeamTabs'
 import { DeliveryTab } from './DeliveryTab'
 import { HomeTab } from './HomeTab'
@@ -29,6 +29,8 @@ import CallScreen, { type Decision } from './CallScreen'
 import { ProductThumb } from '@/components/ui/ProductThumb'
 import { NotifySettings } from './NotifySettings'
 import AfterConfirm, { type AfterPhase } from './AfterConfirm'
+import LiveBoard from './LiveBoard'
+import { UpsellTab } from './UpsellTab'
 
 const HEARTBEAT_MS = 60_000
 type Pending = { orderId: string; decision: Decision; timer: ReturnType<typeof setTimeout>; until: number }
@@ -42,7 +44,8 @@ export default function ConfirmApp() {
   const [loadError, setLoadError] = useState<string | null>(null)
   const [nav, setNav] = useState<NavKey | null>(null)
   const [focusId, setFocusId] = useState<string | null>(null)
-  const [seg, setSeg] = useState<'todo' | 'recall'>('todo')
+  const [seg, setSeg] = useState<'todo' | 'recall' | 'upsell'>('todo')
+  const [upsellCount, setUpsellCount] = useState<number | null>(null)
   const [chip, setChip] = useState<OrderChip>('all')
   const [problems, setProblems] = useState<number | null>(null)
   const [packCount, setPackCount] = useState<number | null>(null)
@@ -196,8 +199,8 @@ export default function ConfirmApp() {
   /** A decision from the call screen: the card leaves the list, the next one opens, the call goes out in 5 s. */
   function onDecide(orderId: string, decision: Decision) {
     flush()
-    const list = data?.todo.filter((c) => !hidden.has(c.id)) ?? []
-    const next = (nav ?? 'confirm') === 'confirm' && seg === 'todo' ? nextAfter(list, orderId) : null
+    const list = groupSiblings(data?.todo.filter((c) => !hidden.has(c.id)) ?? [])
+    const next = (nav ?? 'confirm') === 'confirm' && seg === 'todo' ? nextAfterWithSiblings(list, orderId) : null
     setHidden((h) => new Set(h).add(orderId))
     const p: Pending = { orderId, decision, until: Date.now() + UNDO_MS, timer: setTimeout(() => flush(), UNDO_MS) }
     pendingRef.current = p
@@ -233,7 +236,8 @@ export default function ConfirmApp() {
   }
 
   const visible = useCallback(<T extends QueueCard>(l: T[] | undefined): T[] => (l ?? []).filter((c) => !hidden.has(c.id)), [hidden])
-  const todo = useMemo(() => visible(data?.todo), [data, visible])
+  // A customer's other open orders come right after the first one (one call covers them, each stays its own order).
+  const todo = useMemo(() => groupSiblings(visible(data?.todo)), [data, visible])
   const withAi = useMemo(() => visible(data?.ai), [data, visible])
   const recall = useMemo(() => visible(data?.recall), [data, visible])
 
@@ -285,6 +289,7 @@ export default function ConfirmApp() {
         <CallScreen key={openId} orderId={openId} shop={data?.me.shop ?? ''} canShip={!!data?.me.canShip}
           canEdit={!data?.me.perms || data.me.perms.includes('edit_order')}
           nav={around ? { ...around, go: (id) => setOpenId(id) } : undefined}
+          siblings={(from?.find((c) => c.id === openId)?.siblings ?? []).filter((s) => from?.some((c) => c.id === s))}
           onClose={() => { setOpenId(null); load() }} onDecide={onDecide} />
         {pending && <UndoBar pending={pending} onUndo={undo} />}
       </>
@@ -311,11 +316,11 @@ export default function ConfirmApp() {
         </div>
         {current === 'confirm' && (
           <div className="mt-3 flex gap-1 rounded-xl bg-muted p-1" role="tablist">
-            {(['todo', 'recall'] as const).map((k) => (
+            {(['todo', 'recall', 'upsell'] as const).map((k) => (
               <button key={k} type="button" role="tab" aria-selected={seg === k} onClick={() => setSeg(k)}
                 className={`flex h-10 flex-1 items-center justify-center gap-1.5 rounded-lg text-sm font-semibold ${seg === k ? 'bg-card shadow-sm' : 'text-muted-foreground'}`}>
-                {tx(k === 'todo' ? 'À appeler' : 'Rappels')}
-                <span className={`min-w-6 rounded-full px-1.5 text-xs ${k === 'todo' && todo.length ? 'bg-brand text-brand-foreground' : 'bg-background'}`}>{k === 'todo' ? todo.length : recall.length}</span>
+                {tx(k === 'todo' ? 'À appeler' : k === 'recall' ? 'Rappels' : 'Upsell')}
+                {(k !== 'upsell' || upsellCount != null) && <span className={`min-w-6 rounded-full px-1.5 text-xs ${k === 'todo' && todo.length ? 'bg-brand text-brand-foreground' : 'bg-background'}`}>{k === 'todo' ? todo.length : k === 'recall' ? recall.length : upsellCount}</span>}
               </button>
             ))}
           </div>
@@ -354,6 +359,7 @@ export default function ConfirmApp() {
         )}
         {data && current === 'home' && (
           <>
+            {me?.isOwner && <div className="mb-4"><LiveBoard onOpen={setOpenId} /></div>}
             <HomeTab shop={me?.shop ?? ''} onGo={go} problems={problems ?? data.problems} />
             <div className="mt-4"><InstallCard install={install} onInstalled={() => setInstall(null)} /></div>
           </>
@@ -371,6 +377,7 @@ export default function ConfirmApp() {
           : withAi.length
             ? <AiList list={withAi} onOpen={setOpenId} alone />
             : <Empty title={tx('Rien à appeler')} hint={tx('Les nouvelles commandes à confirmer arrivent ici.')} />)}
+        {data && current === 'confirm' && seg === 'upsell' && <UpsellTab shop={me?.shop ?? ''} onCount={setUpsellCount} onOpenOrder={setOpenId} />}
         {data && current === 'confirm' && seg === 'recall' && (recall.length ? <CardList list={recall} onOpen={setOpenId} recall />
           : <Empty title={tx('Aucun rappel prévu')} hint={tx('Les clients à rappeler plus tard s’affichent ici.')} />)}
         {data && current === 'delivery' && <DeliveryTab shop={me?.shop ?? ''} onCount={setProblems} focusId={focusId} onFocused={() => setFocusId(null)} />}
@@ -490,7 +497,9 @@ function CardList({ list, onOpen, recall }: { list: QueueCard[]; onOpen: (id: st
               {recall && c.recallAt
                 ? <Badge tone="brand"><Clock size={12} />{tx('Rappel {0}', [new Date(c.recallAt).toLocaleString(undefined, { weekday: 'short', hour: '2-digit', minute: '2-digit' })])}</Badge>
                 : <Badge tone="muted"><Clock size={12} />{tx('il y a {0}', [since(c.recallAt ?? c.createdAt)])}</Badge>}
-              {c.status === 'unreachable' && <Badge tone="warning">{tx('Injoignable')}{c.attempts > 1 ? ` ×${c.attempts}` : ''}</Badge>}
+              {unreachableLabel(c.attempts) && <Badge tone="warning">{tx('Injoignable {0} fois', [c.attempts])}</Badge>}
+              {(c.siblings?.length ?? 0) > 0 && <Badge tone="brand">{tx('+{0} commande(s) du même client', [c.siblings!.length])}</Badge>}
+              {c.risky && <Badge tone="danger">{tx('Beaucoup de retours')}</Badge>}
               {c.status === 'postponed' && !recall && <Badge tone="brand">{tx('Rappel prévu')}</Badge>}
               {(c.status === 'pending' || c.status === 'sent') && <Badge tone="muted">{tx('Pas de réponse WhatsApp')}</Badge>}
               {c.busyBy && <Badge tone="warning">{tx('{0} appelle', [c.busyBy])}</Badge>}

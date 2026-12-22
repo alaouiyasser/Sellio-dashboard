@@ -134,7 +134,8 @@ test('every text of the app and the Équipe page exists in en, ar and es', () =>
     '../src/components/team/EquipeTabs.tsx', '../src/components/team/PerfBits.tsx', '../src/app/(dashboard)/equipe/performance/page.tsx',
     '../src/app/(dashboard)/equipe/performance/[key]/page.tsx', '../src/components/billing/RechargeDialog.tsx', '../src/components/billing/OrderBillingLog.tsx',
     '../src/components/confirm/DeliveryTab.tsx', '../src/components/confirm/HomeTab.tsx', '../src/components/confirm/OrdersTab.tsx', '../src/components/confirm/BottomNav.tsx', '../src/components/confirm/InstallCard.tsx',
-    '../src/components/confirm/NotifySettings.tsx', '../src/components/confirm/AfterConfirm.tsx']
+    '../src/components/confirm/NotifySettings.tsx', '../src/components/confirm/AfterConfirm.tsx',
+    '../src/components/confirm/LiveBoard.tsx', '../src/components/confirm/UpsellTab.tsx']
   const keys = new Set()
   for (const f of files) for (const m of read(f).matchAll(/tx\(\s*'((?:[^'\\]|\\.)*)'/g)) keys.add(m[1])
   for (const k of [...C.CANCEL_REASONS, ...Object.values(C.MEMBER_STATUS).map((s) => s.label)]) keys.add(k)
@@ -336,4 +337,27 @@ test('after « Confirmer »: parcel and tracking link before the next order; swi
   const call = read('../src/components/confirm/CallScreen.tsx')
   assert.match(call, /swipeDir\(e\.changedTouches\[0\]!\.clientX - s0\.x/)
   assert.match(call, /closest\('input, textarea, select, \[data-no-swipe\]'\)/)
+})
+
+test('week 3 picks: injoignable count, double orders, live board, upsell page', () => {
+  assert.equal(C.unreachableLabel(0), null)
+  assert.equal(C.unreachableLabel(3), 3)
+  const list = [{ id: 'a', siblings: ['c'] }, { id: 'b' }, { id: 'c', siblings: ['a'] }, { id: 'd' }]
+  assert.deepEqual(C.groupSiblings(list).map((c) => c.id), ['a', 'c', 'b', 'd'])
+  assert.equal(C.nextAfterWithSiblings(C.groupSiblings(list), 'a'), 'c')
+  assert.equal(C.nextAfterWithSiblings(C.groupSiblings(list), 'b'), 'd')
+  assert.equal(C.durationLabel(35), '35 min')
+  assert.equal(C.durationLabel(80), '1 h 20')
+  assert.equal(C.durationLabel(120), '2 h')
+  const u = { product: 'Parfum Oud', offer: { extraQty: 1, extra: 99, normal: 199, newTotal: 298 } }
+  assert.match(C.upsellWaText('Salma Idrissi', 'Twins', u), /^Salam Salma, .*zid 1 mn Parfum Oud b 99 DH .*298 DH/)
+  const app = read('../src/components/confirm/ConfirmApp.tsx')
+  assert.match(app, /groupSiblings\(visible\(data\?\.todo\)\)/)
+  assert.match(app, /\{me\?\.isOwner && <div className="mb-4"><LiveBoard onOpen=\{setOpenId\} \/><\/div>\}/)
+  assert.match(app, /seg === 'upsell' && <UpsellTab /)
+  assert.match(app, /tx\('Injoignable \{0\} fois', \[c\.attempts\]\)/)
+  const up = read('../src/components/confirm/UpsellTab.tsx')
+  assert.match(up, /confirmApi\.upsellResult\(u\.id, accepted\)/)
+  assert.match(read('../src/app/(dashboard)/equipe/page.tsx'), /<LiveBoard \/>/)
+  assert.match(read('../src/components/confirm/CallScreen.tsx'), /chaque commande se décide à part/)
 })
