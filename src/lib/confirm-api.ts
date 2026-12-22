@@ -2,7 +2,7 @@
 import { authFetch } from './api-fetch'
 import { API_BASE } from './auth-client'
 import type { OrderImages } from './product-images'
-import type { OrderDetail, QueueData, DoneCard, DayStats, PackCard, FollowCard, FollowOutcome, RoleKey, PermissionKey, TeamPushKind, ReturnCard } from './confirm'
+import type { OrderDetail, QueueData, DoneCard, DayStats, PackCard, FollowCard, FollowOutcome, RoleKey, PermissionKey, TeamPushKind, ReturnCard, AfterConfirmData, LiveData, UpsellCard } from './confirm'
 
 export class ApiError extends Error {
   constructor(public status: number, public code: string, message: string) { super(message) }
@@ -34,6 +34,10 @@ export const confirmApi = {
   // keepalive: the decision still leaves when the app is closed during the 5 s of « Défaire ».
   decide: (id: string, body: unknown, keepalive = false) => call<{ status: string }>(`/confirm/orders/${id}/decide`, { method: 'POST', body: JSON.stringify(body), keepalive }),
   edit: (id: string, body: { name?: string; address?: string; city?: string }) => post<OrderDetail>(`/confirm/orders/${id}/edit`, body),
+  afterConfirm: (id: string) => call<AfterConfirmData>(`/confirm/orders/${id}/after-confirm`),
+  live: () => call<LiveData>('/confirm/live'),
+  upsell: () => call<{ offers: number; orders: UpsellCard[] }>('/confirm/upsell'),
+  upsellResult: (id: string, accepted: boolean) => post<{ accepted: boolean; total: number; extraQty?: number }>(`/confirm/orders/${id}/upsell`, { accepted }),
   ship: (id: string) => post<{ provider: string; trackingCode: string | null; codePending: boolean }>(`/confirm/orders/${id}/ship`),
   pack: () => call<{ orders: PackCard[]; packedToday?: number | null }>('/confirm/pack'),
   packScan: (code: string) => post<{ already: boolean; order: PackCard }>('/confirm/pack/scan', { code }),
