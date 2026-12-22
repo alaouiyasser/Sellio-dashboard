@@ -1,8 +1,9 @@
 // Sellio service worker: makes the dashboard installable and shows a small
 // offline page when there is no connection. It never caches API calls or
 // private pages: orders and money must always come fresh from the server.
-// v2: merchant order notifications (push with payload). Bumping the name also drops the v1 cache.
-const CACHE = 'sellio-shell-v2'
+// v2: merchant order notifications (push with payload). Bumping the name also drops the older cache.
+// v3: redesigned offline page (no internet / Sellio unavailable, auto-retry, dashboard language and theme).
+const CACHE = 'sellio-shell-v3'
 const OFFLINE_URL = '/offline.html'
 const SHELL = [OFFLINE_URL, '/icons/icon-192.png', '/icons/icon-512.png']
 
@@ -10,7 +11,8 @@ self.addEventListener('install', (event) => {
   // Take over at once, even if the offline shell could not be cached: an old worker left in place
   // would show founder text for merchant pushes.
   event.waitUntil(
-    caches.open(CACHE).then((c) => c.addAll(SHELL)).catch(() => { /* offline page cached next time */ })
+    // cache: 'reload' skips the browser's HTTP cache, so a new offline page is never replaced by an old copy.
+    caches.open(CACHE).then((c) => c.addAll(SHELL.map((u) => new Request(u, { cache: 'reload' })))).catch(() => { /* offline page cached next time */ })
       .then(() => self.skipWaiting())
   )
 })
@@ -18,7 +20,8 @@ self.addEventListener('install', (event) => {
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys()
-      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k))))
+      // Only this worker's old caches: the Confirm app's worker (/confirm-sw.js) shares the origin and keeps its own.
+      .then((keys) => Promise.all(keys.filter((k) => k.startsWith('sellio-shell-') && k !== CACHE).map((k) => caches.delete(k))))
       .then(() => self.clients.claim())
   )
 })

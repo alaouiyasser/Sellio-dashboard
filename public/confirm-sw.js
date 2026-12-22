@@ -1,13 +1,14 @@
 // Sellio Confirm service worker (scope /confirm): makes the confirmation app installable on its own (its own
 // icon, its own push subscription, separate from the dashboard's /sw.js) and shows the offline page when there
 // is no connection. It never caches API calls or pages: orders must always come fresh from the server.
-const CACHE = 'sellio-confirm-v1'
+// v2: redesigned offline page.
+const CACHE = 'sellio-confirm-v2'
 const OFFLINE_URL = '/offline.html'
 const SHELL = [OFFLINE_URL, '/icons/icon-192.png', '/icons/icon-512.png']
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(CACHE).then((c) => c.addAll(SHELL)).catch(() => { /* cached next time */ })
+    caches.open(CACHE).then((c) => c.addAll(SHELL.map((u) => new Request(u, { cache: 'reload' })))).catch(() => { /* cached next time */ })
       .then(() => self.skipWaiting())
   )
 })
