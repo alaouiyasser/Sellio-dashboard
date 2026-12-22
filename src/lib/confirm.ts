@@ -404,3 +404,32 @@ export interface ReturnCard {
   id: string; ref: string; name: string; phone: string; city: string; carrier: string | null; tracking: string | null
   days: number | null; late: boolean; total: number; reason: string | null; products: string; image: string | null
 }
+
+// ─── After « Confirmer » (founder, 22 Dec 2026) ────────────────────────────────────────────────────────────────
+// Automatic sending: the parcel leaves by itself and the tracking link comes. Manual: « Envoyer au livreur » first.
+// Sending the link to the customer is optional, from the person's own phone (Copier / WhatsApp). Then the next order.
+
+export type AfterConfirmStep = 'sent' | 'sending' | 'ship' | 'scheduled' | 'merchant_ships' | 'error' | 'not_confirmed'
+export interface AfterConfirmData {
+  step: AfterConfirmStep; mode: 'auto' | 'scheduled' | 'manual'; scheduleTime: string | null; canShip: boolean; shipError: string | null
+  tracking: string | null; carrier: string | null; share: { link: string; text: string; whatsappUrl: string; shipped: boolean } | null
+}
+/** While automatic sending runs: read again every 2.5 s, 40 s at most (then the link is still offered). */
+export const AFTER_POLL_MS = 2500
+export const AFTER_POLL_MAX_MS = 40_000
+/** Only a wa.me link opens WhatsApp (the API builds it; this guards what the phone opens). */
+export const safeWaUrl = (u: unknown): string | null => typeof u === 'string' && /^https:\/\/wa\.me\/\d*\?text=/.test(u) ? u : null
+
+/** Swipe between orders on the call screen (founder: « scroll bash ydoz l commande li moraha »). */
+export const SWIPE_MIN_PX = 70
+/** A sideways swipe: long enough and clearly more sideways than up/down (reading the sheet scrolls vertically). */
+export function swipeDir(dx: number, dy: number): 'next' | 'prev' | null {
+  if (Math.abs(dx) < SWIPE_MIN_PX || Math.abs(dx) < 2 * Math.abs(dy)) return null
+  return dx < 0 ? 'next' : 'prev'
+}
+/** The orders around the open one in the list it came from: previous, next, and « 3 / 12 ». */
+export function neighbours(list: { id: string }[], id: string): { prev: string | null; next: string | null; pos: number; total: number } {
+  const i = list.findIndex((c) => c.id === id)
+  if (i < 0) return { prev: null, next: null, pos: 0, total: list.length }
+  return { prev: list[i - 1]?.id ?? null, next: list[i + 1]?.id ?? null, pos: i + 1, total: list.length }
+}

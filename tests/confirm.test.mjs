@@ -134,7 +134,7 @@ test('every text of the app and the Équipe page exists in en, ar and es', () =>
     '../src/components/team/EquipeTabs.tsx', '../src/components/team/PerfBits.tsx', '../src/app/(dashboard)/equipe/performance/page.tsx',
     '../src/app/(dashboard)/equipe/performance/[key]/page.tsx', '../src/components/billing/RechargeDialog.tsx', '../src/components/billing/OrderBillingLog.tsx',
     '../src/components/confirm/DeliveryTab.tsx', '../src/components/confirm/HomeTab.tsx', '../src/components/confirm/OrdersTab.tsx', '../src/components/confirm/BottomNav.tsx', '../src/components/confirm/InstallCard.tsx',
-    '../src/components/confirm/NotifySettings.tsx']
+    '../src/components/confirm/NotifySettings.tsx', '../src/components/confirm/AfterConfirm.tsx']
   const keys = new Set()
   for (const f of files) for (const m of read(f).matchAll(/tx\(\s*'((?:[^'\\]|\\.)*)'/g)) keys.add(m[1])
   for (const k of [...C.CANCEL_REASONS, ...Object.values(C.MEMBER_STATUS).map((s) => s.label)]) keys.add(k)
@@ -309,4 +309,31 @@ test('emballage, livraison, retours polish: carriers, search, next parcel, produ
       for (const m of read(f).matchAll(/tx\(\s*'((?:[^'\\]|\\.)*)'/g)) assert.ok(d[m[1]], `${lang}: ${m[1]}`)
     }
   }
+})
+
+test('after « Confirmer »: parcel and tracking link before the next order; swipe between orders', () => {
+  assert.equal(C.swipeDir(-90, 10), 'next')
+  assert.equal(C.swipeDir(90, -20), 'prev')
+  assert.equal(C.swipeDir(-50, 0), null, 'too short')
+  assert.equal(C.swipeDir(-90, 60), null, 'mostly vertical: reading the sheet')
+  const l = [{ id: 'a' }, { id: 'b' }, { id: 'c' }]
+  assert.deepEqual(C.neighbours(l, 'b'), { prev: 'a', next: 'c', pos: 2, total: 3 })
+  assert.deepEqual(C.neighbours(l, 'a'), { prev: null, next: 'b', pos: 1, total: 3 })
+  assert.deepEqual(C.neighbours(l, 'z'), { prev: null, next: null, pos: 0, total: 3 })
+  assert.equal(C.safeWaUrl('https://wa.me/212612345678?text=Salam'), 'https://wa.me/212612345678?text=Salam')
+  assert.equal(C.safeWaUrl('https://evil.example/?text=x'), null)
+  assert.equal(C.safeWaUrl('javascript:alert(1)'), null)
+  const app = read('../src/components/confirm/ConfirmApp.tsx')
+  assert.match(app, /if \(decision\.body\.action === 'confirm'\) \{\s*\/\/[^\n]*\n\s*setAfter\(/)
+  assert.match(app, /<AfterConfirm key=\{after\.orderId\}/)
+  assert.match(app, /nav=\{around \? \{ \.\.\.around, go: \(id\) => setOpenId\(id\) \} : undefined\}/)
+  const after = read('../src/components/confirm/AfterConfirm.tsx')
+  assert.match(after, /confirmApi\.afterConfirm\(orderId\)/)
+  assert.match(after, /if \(r\?\.step === 'sending'\)/)
+  assert.match(after, /confirmApi\.ship\(orderId\)/)
+  assert.match(after, /safeWaUrl\(d\?\.share\?\.whatsappUrl\)/)
+  assert.match(after, /\(facultatif\)/)
+  const call = read('../src/components/confirm/CallScreen.tsx')
+  assert.match(call, /swipeDir\(e\.changedTouches\[0\]!\.clientX - s0\.x/)
+  assert.match(call, /closest\('input, textarea, select, \[data-no-swipe\]'\)/)
 })

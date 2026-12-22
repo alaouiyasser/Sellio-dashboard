@@ -16,7 +16,7 @@ import { addToOutbox, clock as hhmm, isOffline, offlineStore, type OutboxItem } 
 import { confirmPushState, enableConfirmPush, registerConfirmWorker, removeConfirmPush } from '@/lib/confirm-push'
 import { keepWorkerFresh } from '@/lib/sw-update'
 import type { PushState } from '@/lib/merchant-push'
-import { NAV_LABEL, deepLinkOf, REFRESH_MS, UNDO_MS, minutesUntil, money, navFor, nextAfter, since, type AppTab, type NavKey, type OrderChip, type PermissionKey, type QueueCard, type QueueData, type DoneCard } from '@/lib/confirm'
+import { NAV_LABEL, deepLinkOf, neighbours, REFRESH_MS, UNDO_MS, minutesUntil, money, navFor, nextAfter, since, type AppTab, type NavKey, type OrderChip, type PermissionKey, type QueueCard, type QueueData, type DoneCard } from '@/lib/confirm'
 import { PackTab, ReturnsTab } from './TeamTabs'
 import { DeliveryTab } from './DeliveryTab'
 import { HomeTab } from './HomeTab'
@@ -28,6 +28,7 @@ import Badge from './Badge'
 import CallScreen, { type Decision } from './CallScreen'
 import { ProductThumb } from '@/components/ui/ProductThumb'
 import { NotifySettings } from './NotifySettings'
+import AfterConfirm, { type AfterPhase } from './AfterConfirm'
 
 const HEARTBEAT_MS = 60_000
 type Pending = { orderId: string; decision: Decision; timer: ReturnType<typeof setTimeout>; until: number }
@@ -46,6 +47,10 @@ export default function ConfirmApp() {
   const [problems, setProblems] = useState<number | null>(null)
   const [packCount, setPackCount] = useState<number | null>(null)
   const [openId, setOpenId] = useState<string | null>(null)
+  // After « Confirmer »: the parcel and its tracking link before the next order (founder, 22 Dec 2026).
+  const [after, setAfter] = useState<{ orderId: string; name: string; phase: AfterPhase; next: string | null } | null>(null)
+  const afterRef = useRef(after)
+  afterRef.current = after
   const [pending, setPending] = useState<Pending | null>(null)
   // Cards decided on this phone and not sent yet stay out of the lists (also after a restart, from the outbox).
   const [hidden, setHidden] = useState<Set<string>>(() => new Set(typeof window === 'undefined' ? [] : offlineStore.outbox().map((i) => i.orderId)))
@@ -170,9 +175,11 @@ export default function ConfirmApp() {
   async function send(p: Pending, keepalive: boolean) {
     try {
       await confirmApi.decide(p.orderId, p.decision.body, keepalive)
-      if (p.decision.body.action === 'confirm') toast.success(tx('Commande confirmée'))
+      if (afterRef.current?.orderId === p.orderId) setAfter((a) => a && a.orderId === p.orderId ? { ...a, phase: 'sent' } : a)
+      else if (p.decision.body.action === 'confirm') toast.success(tx('Commande confirmée'))
     } catch (e) {
       if (isOffline(e)) {
+        if (afterRef.current?.orderId === p.orderId) setAfter((a) => a && a.orderId === p.orderId ? { ...a, phase: 'offline' } : a)
         // No network: the decision waits on the phone and goes out by itself when the network is back.
         const list = addToOutbox(offlineStore.outbox(), { key: `${p.orderId}-${Date.now()}`, orderId: p.orderId, name: p.decision.name,
           body: p.decision.body as Record<string, unknown>, at: Date.now(), tries: 0 })
@@ -181,6 +188,7 @@ export default function ConfirmApp() {
         return
       }
       setHidden((h) => { const n = new Set(h); n.delete(p.orderId); return n })
+      if (afterRef.current?.orderId === p.orderId) setAfter(null)
       toast.error(e instanceof ApiError ? tx(e.message) : tx('Pas de connexion : la décision n’est pas partie. Réessayez.'))
     } finally { load() }
   }
@@ -194,7 +202,22 @@ export default function ConfirmApp() {
     const p: Pending = { orderId, decision, until: Date.now() + UNDO_MS, timer: setTimeout(() => flush(), UNDO_MS) }
     pendingRef.current = p
     setPending(p)
+    if (decision.body.action === 'confirm') {
+      // A confirmed order: its parcel and tracking link first, then the next one.
+      setAfter({ orderId, name: decision.name, phase: 'pending', next: next && next !== orderId ? next : null })
+      setOpenId(null)
+      return
+    }
     setOpenId(next && next !== orderId ? next : null)
+  }
+
+  /** « Commande suivante » after a confirmed order: the next one still waiting (or back to the list). */
+  function afterNext() {
+    const a = afterRef.current
+    setAfter(null)
+    const still = a?.next && !hidden.has(a.next) && data?.todo.some((c) => c.id === a.next) ? a.next : null
+    setOpenId(still)
+    if (!still) load()
   }
 
   function undo() {
@@ -204,6 +227,7 @@ export default function ConfirmApp() {
     pendingRef.current = null
     setPending(null)
     setHidden((h) => { const n = new Set(h); n.delete(p.orderId); return n })
+    if (afterRef.current?.orderId === p.orderId) setAfter(null)
     setOpenId(p.orderId)
     confirmApi.release(p.orderId).catch(() => {})
   }
@@ -244,11 +268,23 @@ export default function ConfirmApp() {
     finally { setShipping(null) }
   }
 
+  if (after && !openId) {
+    return (
+      <AfterConfirm key={after.orderId} orderId={after.orderId} name={after.name} phase={after.phase} hasNext={!!after.next}
+        until={pending?.orderId === after.orderId ? pending.until : null}
+        onUndo={undo} onNow={() => flush()} onNext={afterNext} />
+    )
+  }
+
   if (openId) {
+    // The list the order was opened from: swipe sideways (or the arrows) to the previous / next order in it.
+    const from = [todo, recall, withAi].find((l) => l.some((c) => c.id === openId))
+    const around = from ? neighbours(from, openId) : null
     return (
       <>
         <CallScreen key={openId} orderId={openId} shop={data?.me.shop ?? ''} canShip={!!data?.me.canShip}
           canEdit={!data?.me.perms || data.me.perms.includes('edit_order')}
+          nav={around ? { ...around, go: (id) => setOpenId(id) } : undefined}
           onClose={() => { setOpenId(null); load() }} onDecide={onDecide} />
         {pending && <UndoBar pending={pending} onUndo={undo} />}
       </>
