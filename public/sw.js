@@ -3,7 +3,8 @@
 // private pages: orders and money must always come fresh from the server.
 // v2: merchant order notifications (push with payload). Bumping the name also drops the older cache.
 // v3: redesigned offline page (no internet / Sellio unavailable, auto-retry, dashboard language and theme).
-const CACHE = 'sellio-shell-v3'
+// v4: offline page hides its button once the connection is back; tabs left open now pick up new workers.
+const CACHE = 'sellio-shell-v4'
 const OFFLINE_URL = '/offline.html'
 const SHELL = [OFFLINE_URL, '/icons/icon-192.png', '/icons/icon-512.png']
 

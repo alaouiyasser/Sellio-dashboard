@@ -108,7 +108,7 @@ test('sw: takes over at once (skipWaiting even if caching fails, clients.claim, 
   }
   const caches = {
     open: async () => ({ addAll: async () => { throw new Error('offline.html 404') } }),
-    keys: async () => ['sellio-shell-v1', 'sellio-shell-v2', 'sellio-shell-v3', 'sellio-confirm-v2'],
+    keys: async () => ['sellio-shell-v1', 'sellio-shell-v3', 'sellio-shell-v4', 'sellio-confirm-v3'],
     delete: async (k) => { deleted.push(k) },
   }
   vm.runInNewContext(readFileSync(new URL('../public/sw.js', import.meta.url), 'utf8'), { self, caches, console })
@@ -116,7 +116,7 @@ test('sw: takes over at once (skipWaiting even if caching fails, clients.claim, 
   listeners.install({ waitUntil: (x) => { p = x } }); await p
   listeners.activate({ waitUntil: (x) => { p = x } }); await p
   assert.deepEqual(calls, ['skipWaiting', 'claim'])
-  assert.deepEqual(deleted, ['sellio-shell-v1', 'sellio-shell-v2'])   // never the Confirm app's cache
+  assert.deepEqual(deleted, ['sellio-shell-v1', 'sellio-shell-v3'])   // never the Confirm app's cache
 })
 
 // ─── Cash sound ─────────────────────────────────────────────────────────────────────────────

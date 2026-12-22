@@ -91,7 +91,7 @@ test('the app is installable on its own: own manifest, own worker scope, own pus
   assert.equal(m.scope, '/confirm')
   assert.equal(m.id, '/confirm')
   assert.match(read('../src/app/confirm/layout.tsx'), /manifest: '\/confirm-manifest\.webmanifest'/)
-  assert.match(read('../src/lib/confirm-push.ts'), /register\('\/confirm-sw\.js', \{ scope: SCOPE \}\)/)
+  assert.match(read('../src/lib/confirm-push.ts'), /register\('\/confirm-sw\.js', \{ scope: SCOPE, updateViaCache: 'none' \}\)/)
   const sw = read('../public/confirm-sw.js')
   assert.match(sw, /function safeLink\(link\)/)
   assert.match(sw, /showNotification/)

@@ -13,6 +13,7 @@ import { tx } from '@/lib/i18n'
 import { useLang } from '@/components/layout/LanguageProvider'
 import { confirmApi, ApiError } from '@/lib/confirm-api'
 import { confirmPushState, enableConfirmPush, registerConfirmWorker, removeConfirmPush } from '@/lib/confirm-push'
+import { keepWorkerFresh } from '@/lib/sw-update'
 import type { PushState } from '@/lib/merchant-push'
 import { REFRESH_MS, UNDO_MS, money, nextAfter, since, tabsFor, type AppTab, type QueueCard, type QueueData, type DoneCard } from '@/lib/confirm'
 import { FollowTab, PackTab, ReturnsTab } from './TeamTabs'
@@ -58,7 +59,9 @@ export default function ConfirmApp() {
   // First load, the app's own worker, and a refresh every 20 s and whenever the app comes back to the front.
   useEffect(() => {
     load(false)
-    registerConfirmWorker()
+    let stopWorker: (() => void) | null = null
+    let gone = false
+    registerConfirmWorker().then((reg) => { if (reg && !gone) stopWorker = keepWorkerFresh(reg) })
     confirmPushState().then(setPush)
     const id = setInterval(() => { if (document.visibilityState === 'visible') load() }, REFRESH_MS)
     const onVis = () => { if (document.visibilityState === 'visible') load(); else flush(true) }
@@ -74,7 +77,7 @@ export default function ConfirmApp() {
     const beat = () => { if (document.visibilityState === 'visible') confirmApi.heartbeat().catch(() => {}) }
     beat()
     const hb = setInterval(beat, HEARTBEAT_MS)
-    return () => { clearInterval(id); clearInterval(clock); clearInterval(hb); document.removeEventListener('visibilitychange', onVis); window.removeEventListener('beforeinstallprompt', onPrompt) }
+    return () => { gone = true; stopWorker?.(); clearInterval(id); clearInterval(clock); clearInterval(hb); document.removeEventListener('visibilitychange', onVis); window.removeEventListener('beforeinstallprompt', onPrompt) }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [load])
 
