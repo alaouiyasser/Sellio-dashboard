@@ -4,6 +4,7 @@ import ProductView from '@/components/storefront/ProductView'
 import { loadProductPage, storeBasePath, storeLang } from '@/lib/storefront-server'
 import { OG_LOCALE, fmtMoney, st } from '@/lib/store-i18n'
 import { STORE_ROOT_DOMAIN } from '@/lib/storefront-host'
+import { storeOrigin } from '@/lib/storefront'
 import { jsonLdText, productJsonLd } from '@/lib/store-reviews'
 
 type Params = Promise<{ slug: string; productSlug: string }>
@@ -30,7 +31,7 @@ export default async function ProductPage({ params }: { params: Params }) {
   if (!data) notFound()
   const p = data.product
   // schema.org Product. aggregateRating only from verified customer reviews, equal to the rating shown (productJsonLd).
-  const ld = !data.preview && productJsonLd(p, `https://${data.store.slug}.${STORE_ROOT_DOMAIN}/products/${p.slug}`)
+  const ld = !data.preview && productJsonLd(p, `${storeOrigin(data.store, STORE_ROOT_DOMAIN)}/products/${p.slug}`)
   return (
     <>
       {ld && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdText(ld) }} />}

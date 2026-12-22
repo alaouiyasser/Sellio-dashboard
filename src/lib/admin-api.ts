@@ -1,6 +1,7 @@
 // Founder console → Sellio API (/api/admin/*). Founder account only: anyone else gets 403.
 import { authFetch } from './api-fetch'
 import { API_BASE } from './auth-client'
+import type { DomainApi, DomainView } from './store-domain'
 
 export class AdminError extends Error {
   constructor(public status: number, message: string) { super(message) }
@@ -178,6 +179,16 @@ export const adminApi = {
   pushTest: () => call<{ ok: true }>('/push/test', { method: 'POST' }),
   marketing: () => call<MarketingOverview>('/marketing'),
   /** Store speed: WebP copies of older store images, at most `limit` per call (StoreImagesCard). */
+  /** Custom domain of a merchant's store, assisted setup by the founder (same rules as Ma boutique → Paramètres). */
+  storeDomain: (slug: string): DomainApi => {
+    const base = `/stores/${encodeURIComponent(slug)}/domain`
+    return {
+      get: () => call<{ domain: DomainView }>(base).then((d) => d.domain),
+      connect: (domain: string) => call<{ domain: DomainView }>(base, { method: 'POST', body: JSON.stringify({ domain }) }).then((d) => d.domain),
+      check: () => call<{ domain: DomainView }>(`${base}/check`, { method: 'POST' }).then((d) => d.domain),
+      remove: () => call<{ domain: DomainView }>(base, { method: 'DELETE' }).then((d) => d.domain),
+    }
+  },
   storeImageVariants: (limit = 100) => call<StoreImageVariantsResult>('/store-images/variants', { method: 'POST', body: JSON.stringify({ limit }) }),
   devProposals: () => call<{ proposals: DevProposal[] }>('/dev/proposals'),
   devScoutNow: () => call<{ started: boolean }>('/dev/scout-now', { method: 'POST' }),

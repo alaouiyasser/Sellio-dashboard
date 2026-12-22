@@ -35,6 +35,7 @@ import { HERO_MAX_OPACITY, heroImageOf, heroOf, type Hero } from '@/lib/store-he
 import { IMAGE_SHAPE_CHOICES, imageDisplayOf, photoFrame, type ImageDisplay } from '@/lib/store-photos'
 import { motionOf, type Motion } from '@/lib/store-motion'
 import MotionPicker from './MotionPicker'
+import DomainPanel from './DomainPanel'
 import { ANNOUNCEMENT_MAX, SOCIAL_LABELS, SOCIAL_NETWORKS, announcementLink, announcementOf, socialOf, socialUrlFromInput, type Announcement, type SocialNetwork } from '@/lib/store-extras'
 import { sessionUser } from '@/lib/session-user'
 
@@ -581,6 +582,7 @@ export default function StoreWizard() {
         <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
           <div>{bodyOf(4)}{saveBar([4], ['name', 'slug', 'logoUrl', 'whatsapp', 'city', 'deliveryText', 'returnText', 'announcement', 'social'])}</div>
           <ShippingSettings />
+          <div id="store-domain" style={{ scrollMarginTop: 16 }}><DomainPanel api={storeApi.domain} /></div>
           <div id="store-activation" style={{ scrollMarginTop: 16 }}>{activate}</div>
           <div style={card}>
             <h2 style={h2}>{tx('Assistant de création')}</h2>

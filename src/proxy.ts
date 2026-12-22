@@ -1,6 +1,7 @@
 import { createServerClient } from '@supabase/ssr'
 import { NextResponse, type NextRequest } from 'next/server'
-import { STORE_HOST_HEADER, storeSlugFromHost } from '@/lib/storefront-host'
+import { STORE_HOST_HEADER, STORE_ROOT_DOMAIN, storeSlugFromHost } from '@/lib/storefront-host'
+import { domainRedirectUrl, isCustomDomainHost, resolveStoreHost } from '@/lib/store-domain-host'
 
 const PUBLIC_PREFIXES = ['/login', '/demarrer', '/auth', '/storefront', '/confirm/login', '/confirm/invite']
 
@@ -13,6 +14,17 @@ const isConfirmApp = (path: string) => path === '/confirm' || path.startsWith('/
 // webhooks keep working on the old address.
 const OLD_HOST = 'sellio-dashboard.vercel.app'
 const PRIMARY_HOST = (process.env.DASHBOARD_PRIMARY_HOST || 'app.sellioagency.com').trim()
+const API = (process.env.SELLIO_API_URL || 'https://sellio-production-ccf6.up.railway.app').replace(/\/+$/, '')
+
+/** The store pages of `slug`, served on this host (links without the /storefront/<slug> prefix). */
+function storeRewrite(request: NextRequest, slug: string) {
+  const url = request.nextUrl.clone()
+  url.pathname = `/storefront/${slug}${request.nextUrl.pathname === '/' ? '' : request.nextUrl.pathname}`
+  const headers = new Headers(request.headers)
+  headers.set(STORE_HOST_HEADER, '1')
+  return NextResponse.rewrite(url, { request: { headers } })
+}
+const isRead = (request: NextRequest) => request.method === 'GET' || request.method === 'HEAD'
 
 export async function proxy(request: NextRequest) {
   const host = (request.headers.get('host') ?? '').split(':')[0]!.toLowerCase()
@@ -22,13 +34,23 @@ export async function proxy(request: NextRequest) {
   }
 
   // <slug>.sellioagency.store → the public store. No auth, no Supabase: buyers have no session.
+  // Once the store's own domain is live, its pages move there (308, same path): one address for Google and the ads.
   const slug = storeSlugFromHost(request.headers.get('host'))
   if (slug) {
-    const url = request.nextUrl.clone()
-    url.pathname = `/storefront/${slug}${request.nextUrl.pathname === '/' ? '' : request.nextUrl.pathname}`
-    const headers = new Headers(request.headers)
-    headers.set(STORE_HOST_HEADER, '1')
-    return NextResponse.rewrite(url, { request: { headers } })
+    if (isRead(request)) {
+      const r = await resolveStoreHost(host, API)
+      if (r?.domain && r.slug === slug) return NextResponse.redirect(domainRedirectUrl(r.domain, request.nextUrl.pathname, request.nextUrl.search), 308)
+    }
+    return storeRewrite(request, slug)
+  }
+
+  // A merchant's own domain (boutique.ma, www.boutique.ma): the store whose live domain it is (API /store-host).
+  if (isCustomDomainHost(host, { primaryHost: PRIMARY_HOST, oldHost: OLD_HOST, storeRoot: STORE_ROOT_DOMAIN })) {
+    const r = await resolveStoreHost(host, API)
+    if (r) return storeRewrite(request, r.slug)
+    return new NextResponse(r === null ? 'Boutique introuvable' : 'Boutique momentanément indisponible, réessayez dans un instant.', {
+      status: r === null ? 404 : 503, headers: { 'content-type': 'text/plain; charset=utf-8', ...(r === undefined && { 'retry-after': '30' }) },
+    })
   }
 
   // The open signup is closed: every new account starts with the quiz /demarrer (query kept: utm_*, fbclid).

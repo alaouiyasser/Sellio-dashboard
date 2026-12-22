@@ -25,6 +25,8 @@ export interface PublicStore {
   image_display?: unknown
   /** stores.motion: how blocks appear while scrolling ('aucune' … 'elegante'). Read through motionOf() (lib/store-motion.ts). */
   motion?: unknown
+  /** The store's own domain once it is live (boutique.ma), else null/absent: canonical links use it. */
+  custom_domain?: string | null
 }
 export interface PublicCategory { id: string; parent_id: string | null; name: string; image_url: string | null; position: number }
 export interface PublicVariant { id: string; options: Record<string, string>; price: number; imageUrl: string | null; inStock: boolean; position: number }
@@ -469,3 +471,7 @@ export const waLink = (raw: string | null | undefined, text?: string) => {
 }
 
 export const FILTER_LABELS: Record<string, string> = Object.fromEntries(FILTERS.map((f) => [f.id, f.label]))
+
+/** The store's public address: its own live domain, else <slug>.<root>. No trailing slash. */
+export const storeOrigin = (s: { slug: string; custom_domain?: string | null }, root: string): string =>
+  s.custom_domain && /^[a-z0-9.-]+$/.test(s.custom_domain) ? `https://${s.custom_domain}` : `https://${s.slug}.${root}`
