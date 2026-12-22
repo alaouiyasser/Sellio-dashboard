@@ -35,3 +35,15 @@ test('font stack: the store font through its variable; Arabic adds Cairo; unknow
   assert.equal(storeFontStack('Cairo', 'ar'), "var(--sf-font-cairo), 'Noto Sans Arabic', 'Segoe UI', Tahoma, system-ui, sans-serif")
   assert.deepEqual(Object.keys(STORE_FONT_VARS), ['Cairo', 'Poppins', 'Playfair Display'])
 })
+
+test('Playfair Display is built from files in the repo (next/font/local), not fetched from Google at build', async () => {
+  const { readFileSync, statSync } = await import('node:fs')
+  const src = readFileSync(new globalThis.URL('../src/components/storefront/fonts.ts', import.meta.url), 'utf8')
+  assert.doesNotMatch(src, /Playfair_Display/)
+  assert.match(src, /import localFont from 'next\/font\/local'/)
+  assert.match(src, /variable: '--sf-font-playfair'/)
+  for (const w of ['400', '700']) {
+    assert.match(src, new RegExp(`path: './fonts/playfair-display-latin-${w}-normal.woff2', weight: '${w}'`))
+    assert.ok(statSync(new globalThis.URL(`../src/components/storefront/fonts/playfair-display-latin-${w}-normal.woff2`, import.meta.url)).size > 10_000)
+  }
+})
