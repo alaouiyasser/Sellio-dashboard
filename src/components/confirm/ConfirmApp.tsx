@@ -131,7 +131,7 @@ export default function ConfirmApp() {
   async function logout() {
     flush(true)
     await removeConfirmPush()
-    await createClient().auth.signOut()
+    await createClient().auth.signOut({ scope: 'local' })   // this phone only
     window.location.replace(data?.me.isOwner ? '/login' : '/confirm/login')
   }
 

@@ -22,12 +22,12 @@ export default function AuthCallback() {
       // No passed quiz → no account: back to /demarrer, signed out.
       const { res, data } = await apiPost('/api/auth/signup', { meta: sellioSignupMeta() }, accessToken)
       if (res.status === 403 && data?.error === 'quiz_required') {
-        await supabase.auth.signOut()
+        await supabase.auth.signOut({ scope: 'local' })
         window.location.href = '/demarrer?compte=aucun'
         return
       }
       if (!res.ok) {
-        await supabase.auth.signOut()
+        await supabase.auth.signOut({ scope: 'local' })
         window.location.href = data?.error === 'email_already_registered' ? '/login?e=email' : '/login?e=signup'
         return
       }

@@ -9,7 +9,7 @@ import { GATE_OK_KEY } from '@/lib/onboarding-gate-api'
 export function GateShell({ subtitle, children }: { subtitle: string; children: React.ReactNode }) {
   async function logout() {
     try { sessionStorage.removeItem(GATE_OK_KEY) } catch {}
-    await createClient().auth.signOut()
+    await createClient().auth.signOut({ scope: 'local' })   // this device only: other phones and computers stay signed in
     window.location.href = '/login'
   }
   return (

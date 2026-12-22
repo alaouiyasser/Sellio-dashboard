@@ -60,8 +60,9 @@ test('wiring: page exists, the gate redirects, the shell filters, the forecast l
   const gate = read('../src/components/billing/BillingGate.tsx')
   assert.match(gate, /const redirect = known \? storeRedirect\(pathname, mode\) : null/)
   assert.match(gate, /router\.replace\(redirect\)/)
-  const shell = read('../src/components/layout/AppShell.tsx')
-  assert.match(shell, /localStorage\.removeItem\(STORE_MODE_HINT_KEY\)/)
+  // Logout and « Changer de compte » clear the hint with the other per-account keys (lib/account-switch.ts).
+  assert.match(read('../src/lib/accounts.ts'), /ACCOUNT_LOCAL_KEYS = \['sellio_store_mode'/)
+  assert.match(read('../src/lib/account-switch.ts'), /for \(const k of ACCOUNT_LOCAL_KEYS\) localStorage\.removeItem\(k\)/)
   const forecast = read('../src/app/(dashboard)/forecast/page.tsx')
   assert.ok(!forecast.includes('href="/store"'))
   assert.equal((forecast.match(/href=\{storeHref\(mode\)\}/g) ?? []).length, 2)
