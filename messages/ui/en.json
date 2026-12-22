@@ -2978,5 +2978,7 @@
  "vérifié à {0}": "checked at {0}",
  "{0} mène aussi vers {1}.": "{0} also leads to {1}.",
  "{0} sur {1} enregistrements vus correctement": "{0} of {1} records seen correctly",
- "Écrivez votre nom de domaine, par exemple maboutique.ma": "Type your domain name, for example mystore.ma"
+ "Écrivez votre nom de domaine, par exemple maboutique.ma": "Type your domain name, for example mystore.ma",
+ "Note pour le livreur": "Delivery driver note",
+ "Transmise au transporteur quand Sellio lui envoie la commande": "Sent to the carrier when Sellio sends them the order"
 }

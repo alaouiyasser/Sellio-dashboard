@@ -3077,5 +3077,7 @@
  "vérifié à {0}": "تم التحقق على {0}",
  "{0} mène aussi vers {1}.": "{0} يؤدي أيضاً إلى {1}.",
  "{0} sur {1} enregistrements vus correctement": "{0} من {1} سجلات تمت رؤيتها بشكل صحيح",
- "Écrivez votre nom de domaine, par exemple maboutique.ma": "اكتب اسم نطاقك، مثلاً maboutique.ma"
+ "Écrivez votre nom de domaine, par exemple maboutique.ma": "اكتب اسم نطاقك، مثلاً maboutique.ma",
+ "Note pour le livreur": "ملاحظة لعامل التوصيل",
+ "Transmise au transporteur quand Sellio lui envoie la commande": "تُرسل إلى شركة التوصيل عندما يرسل لها Sellio الطلب"
 }

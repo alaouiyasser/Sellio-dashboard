@@ -4,7 +4,7 @@
 // address (fixable during the call), Appeler / WhatsApp, and the four results at thumb height. While it is open
 // the order is locked for the others (10 minutes, renewed), so two people never call the same customer.
 import { useEffect, useRef, useState } from 'react'
-import { ChevronLeft, Clock, Loader2, MapPin, MessageCircle, Pencil, Phone, PhoneOff, ShieldAlert, Truck, X, Check } from 'lucide-react'
+import { ChevronLeft, Clock, Loader2, MapPin, MessageCircle, NotebookPen, Pencil, Phone, PhoneOff, ShieldAlert, Truck, X, Check } from 'lucide-react'
 import { toast } from 'sonner'
 import { tx } from '@/lib/i18n'
 import { confirmApi, ApiError } from '@/lib/confirm-api'
@@ -139,6 +139,12 @@ export default function CallScreen({ orderId, shop, canShip, canEdit = true, onC
                   <div className="min-w-0">
                     <p className="flex items-center gap-1 font-semibold"><MapPin size={16} />{o.city || tx('Ville manquante')}</p>
                     <p className="mt-1 text-sm text-muted-foreground">{o.address || tx('Adresse manquante')}</p>
+                    {o.customerNote && (
+                      <p dir="auto" className="mt-2 flex items-start gap-1.5 rounded-lg bg-amber-500/10 px-2.5 py-2 text-sm [overflow-wrap:anywhere]">
+                        <NotebookPen size={15} className="mt-0.5 shrink-0 text-amber-600" aria-hidden />
+                        <span><span className="font-semibold">{tx('Note pour le livreur')} :</span> {o.customerNote}</span>
+                      </p>
+                    )}
                   </div>
                   {o.decidable && canEdit && <button type="button" onClick={() => setEditing(true)} className="flex h-10 shrink-0 items-center gap-1 rounded-lg border border-border px-3 text-sm font-medium"><Pencil size={14} />{tx('Modifier')}</button>}
                 </div>}

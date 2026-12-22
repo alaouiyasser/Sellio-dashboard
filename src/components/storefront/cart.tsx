@@ -4,11 +4,11 @@
 // prices the order again from the merchant's variants (priceStoreOrder) and answers the real total.
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { useRouter } from 'next/navigation'
-import { Loader2, Minus, Plus, ShoppingBag, TicketPercent, Trash2, Truck, X } from 'lucide-react'
+import { Loader2, Minus, NotebookPen, Plus, ShoppingBag, TicketPercent, Trash2, Truck, X } from 'lucide-react'
 import { toast } from 'sonner'
 import { API_BASE } from '@/lib/auth-client'
 import {
-  ORDER_LIMITS, checkOrder, couponDiscount, deliveryRow, lineTotal, payableTotal,
+  ORDER_LIMITS, ORDER_NOTE_MAX, checkOrder, couponDiscount, deliveryRow, lineTotal, payableTotal,
   type BundleOffer, type OrderForm as OrderFormValues, type OrderLine, type ShippingQuote,
 } from '@/lib/storefront'
 import { Img, btnStyle, type Look } from './kit'
@@ -226,6 +226,8 @@ export function OrderForm({ l, preview, lines, total, onDone, slug, contentIds =
   // No city is prefilled (not even the store's own): a buyer elsewhere would pay the wrong delivery fee.
   const [v, setV] = useState<Pick<OrderFormValues, 'name' | 'phone' | 'address'>>({ name: '', phone: '', address: '' })
   const [city, setCity] = useState<CityValue>(EMPTY_CITY)
+  // Optional « Note pour le livreur »: closed behind a link, so the form stays as short as before for most buyers.
+  const [note, setNote] = useState('')
   const [hp, setHp] = useState('')
   const [errors, setErrors] = useState<Partial<Record<FieldKey | 'items' | 'form' | 'coupon', string>>>({})
   // Promo code: the one applied for this tab (typed here or brought by a ?code= link), checked by every quote.
@@ -277,7 +279,7 @@ export function OrderForm({ l, preview, lines, total, onDone, slug, contentIds =
   async function submit(e: React.FormEvent) {
     e.preventDefault()
     if (busy || preview) return
-    const check = checkOrder({ ...v, city: city.text, cityKey: city.key }, lines)
+    const check = checkOrder({ ...v, city: city.text, cityKey: city.key, note }, lines)
     if (!check.ok) {
       setErrors({ [check.field === 'quantity' ? 'items' : check.field]: check.message })
       return
@@ -313,6 +315,7 @@ export function OrderForm({ l, preview, lines, total, onDone, slug, contentIds =
           ...(typeof data.couponCode === 'string' && typeof data.discount === 'number' ? { couponCode: data.couponCode, discount: data.discount } : {}),
         })
         setV((x) => ({ ...x, address: '' }))
+        setNote('')
         // A code used by this order is not kept for the next one (most codes are once per customer).
         if (data.couponCode) coupon.apply(null)
         onDone?.()
@@ -361,6 +364,7 @@ export function OrderForm({ l, preview, lines, total, onDone, slug, contentIds =
       <CityField l={l} value={city} error={err('city')} errorId="sf-err-city"
         onChange={(c) => { setCity(c); if (errors.city) setErrors((x) => ({ ...x, city: undefined })) }} />
       {field(ADDRESS_FIELD)}
+      <CourierNote l={l} value={note} onChange={setNote} />
       {(coupon.enabled || coupon.code || errors.coupon) && (
         <CouponBox l={l} code={coupon.code} answer={quote?.coupon} checking={quoting && !!coupon.code} orderError={errors.coupon}
           onApply={(c) => { coupon.apply(c); setErrors((x) => ({ ...x, coupon: undefined })) }} />
@@ -384,6 +388,43 @@ export function OrderForm({ l, preview, lines, total, onDone, slug, contentIds =
       </button>
       <div style={{ fontSize: 12.5, opacity: 0.7, textAlign: 'center' }}>{l.tr('Paiement à la livraison. Confirmation sur WhatsApp.')}</div>
     </form>
+  )
+}
+
+/**
+ * « Note pour le livreur » (optional): a link that opens a short text box; « Retirer » empties and closes it. Plain
+ * text, ORDER_NOTE_MAX characters (the API cleans it the same way and sends it in the carrier's note field).
+ */
+function CourierNote({ l, value, onChange }: { l: Look; value: string; onChange: (v: string) => void }) {
+  const [open, setOpen] = useState(false)
+  const box = useRef<HTMLTextAreaElement>(null)
+  useEffect(() => { if (open) box.current?.focus() }, [open])
+  const linkBtn: React.CSSProperties = { background: 'none', border: 'none', padding: 0, font: 'inherit', fontSize: 13.5, fontWeight: 600, color: l.s.text, textDecoration: 'underline', cursor: 'pointer' }
+  if (!open && !value) {
+    return (
+      <button type="button" onClick={() => setOpen(true)} aria-expanded={false} aria-controls="sf-note"
+        style={{ ...linkBtn, justifySelf: 'start', display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+        <NotebookPen size={15} />{l.tr('Ajouter une note pour le livreur')}
+      </button>
+    )
+  }
+  const left = ORDER_NOTE_MAX - value.length
+  return (
+    <div style={{ display: 'grid', gap: 5 }}>
+      <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 8 }}>
+        <label htmlFor="sf-note" style={{ fontSize: 14, fontWeight: 600 }}>
+          {l.tr('Note pour le livreur')} <span style={{ fontWeight: 400, opacity: 0.7 }}>{l.tr('(facultatif)')}</span>
+        </label>
+        <button type="button" onClick={() => { onChange(''); setOpen(false) }} style={{ ...linkBtn, fontSize: 13, flexShrink: 0 }}>{l.tr('Retirer')}</button>
+      </div>
+      <textarea id="sf-note" ref={box} className="sf-input" name="note" rows={2} maxLength={ORDER_NOTE_MAX} autoComplete="off"
+        value={value} onChange={(e) => onChange(e.target.value)} placeholder={l.tr('Ex : appelez-moi avant de venir, je suis là après 18h')}
+        aria-describedby="sf-note-count" style={{ resize: 'vertical', minHeight: 64, lineHeight: 1.4 }} />
+      <span id="sf-note-count" aria-live="polite" dir="ltr"
+        style={{ justifySelf: 'end', fontSize: 12, opacity: left <= 20 ? 0.9 : 0.55, color: left <= 20 ? '#b45309' : undefined }}>
+        {value.length}/{ORDER_NOTE_MAX}
+      </span>
+    </div>
   )
 }
 
