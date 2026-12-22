@@ -210,7 +210,7 @@ input:-webkit-autofill:focus {
 @media (max-width: 768px) {
   .shell-burger { display: inline-flex !important; }
   .shell-search, .shell-desktop-only { display: none !important; }
-  .shell-nav { position: fixed; top: 0; left: 0; bottom: 0; height: 100vh; z-index: 120; transform: translateX(-100%); transition: transform 200ms ease; box-shadow: none; }
+  .shell-nav { position: fixed; top: 0; left: 0; bottom: 0; height: 100vh; height: 100dvh; z-index: 120; transform: translateX(-100%); transition: transform 200ms ease; box-shadow: none; }
   .shell-nav[data-open="true"] { transform: translateX(0); box-shadow: 0 10px 40px rgba(20,20,26,0.18); }
   .shell-wordmark { width: auto !important; }
   [dir="rtl"] .shell-nav { left: auto; right: 0; transform: translateX(100%); }

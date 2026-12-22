@@ -288,9 +288,9 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
               </Link>
             )}
           </nav>
-          <div className="shell-burger" style={{ padding: '10px 12px 16px', borderTop: '1px solid var(--separator)', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexShrink: 0 }}>
-            <LangSwitcher />
-            <button onClick={logout} className="shell-icon-btn" style={{ ...iconBtn, width: 'auto', padding: '0 10px', gap: 8, fontSize: 13, color: 'var(--text-muted)' }}>
+          <div className="shell-burger" style={{ padding: '10px 12px calc(16px + env(safe-area-inset-bottom))', borderTop: '1px solid var(--separator)', flexDirection: 'column', alignItems: 'stretch', gap: 8, flexShrink: 0, width: '100%', boxSizing: 'border-box' }}>
+            <LangSwitcher inline />
+            <button onClick={logout} className="shell-icon-btn" style={{ ...iconBtn, width: 'auto', padding: '0 10px', gap: 8, fontSize: 13, color: 'var(--text-muted)', justifyContent: 'flex-start' }}>
               <LogOut {...ICON} /> {t('nav.logout')}
             </button>
           </div>

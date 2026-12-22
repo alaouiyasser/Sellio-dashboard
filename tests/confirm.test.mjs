@@ -209,3 +209,18 @@ test('a user saved before the roles SQL (« confirmatrice ») shows as Confirmat
   assert.equal(C.roleKey('confirmatrice'), 'confirmation')
   assert.equal(C.roleKey('suivi'), 'suivi')
 })
+
+test('orders with the AI agent show in « À appeler » apart, with when they come to the team', () => {
+  assert.equal(C.minutesUntil('2026-12-22T19:39:00Z', Date.parse('2026-12-22T18:48:10Z')), 51)
+  assert.equal(C.minutesUntil('2026-12-22T18:00:00Z', Date.parse('2026-12-22T18:48:10Z')), 1)
+  const app = read('../src/components/confirm/ConfirmApp.tsx')
+  assert.match(app, /visible\(data\?\.ai\)/)
+  assert.match(app, /<AiList list=\{withAi\} onOpen=\{setOpenId\} alone \/>/)   // never « Rien à appeler » while the AI holds orders
+  assert.doesNotMatch(app, /min-w-\[5\.5rem\] flex-1 shrink-0/)                  // tabs sized to their text (no overlap on a phone)
+})
+
+test('phone menu: the language is four buttons, not a dropdown that opens off the screen', () => {
+  const shell = read('../src/components/layout/AppShell.tsx')
+  assert.match(shell, /<LangSwitcher inline \/>/)
+  assert.match(read('../src/components/layout/LangSwitcher.tsx'), /role="radiogroup"/)
+})

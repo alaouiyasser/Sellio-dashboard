@@ -3146,5 +3146,9 @@
  "ce compte": "هذا الحساب",
  "email": "بريدك الإلكتروني",
  "numéro": "رقمك",
- "ou un autre compte": "أو حساب آخر"
+ "ou un autre compte": "أو حساب آخر",
+ "Chez l’agent IA : {0}": "عند وكيل الذكاء الاصطناعي: {0}",
+ "L’agent IA confirme ces commandes sur WhatsApp. Sans réponse du client en 1 heure, elles arrivent dans « À appeler ». Vous pouvez aussi appeler avant.": "يؤكد وكيل الذكاء الاصطناعي هذه الطلبات عبر واتساب. إذا لم يرد الزبون خلال ساعة، تنتقل إلى «للاتصال». يمكنك أيضًا الاتصال قبل ذلك.",
+ "WhatsApp envoyé il y a {0}": "أُرسل واتساب منذ {0}",
+ "À appeler dans {0} min": "للاتصال بعد {0} د"
 }
