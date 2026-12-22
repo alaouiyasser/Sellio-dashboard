@@ -2,6 +2,7 @@
 // Endpoints: /api/store/* (sellio/apps/api/src/routes/store-builder.routes.ts). Field names
 // and allowed values mirror sellio/apps/api/src/modules/store-builder/store-builder.ts.
 import { Baby, Car, Droplets, Headphones, House, Leaf, Package, ShoppingBag, Shirt, SprayCan, Target, Watch, type LucideIcon } from 'lucide-react'
+import type { Motion } from './store-motion'
 import { tx } from './i18n'
 import { authFetch } from './api-fetch'
 import { API_BASE } from './auth-client'
@@ -18,7 +19,7 @@ export type StoreProfile =
   | 'streetwear' | 'mode' | 'modeste' | 'parfums' | 'beaute' | 'beldi' | 'bijoux'
   | 'maison' | 'enfants' | 'gadgets' | 'auto' | 'mono' | 'autre'
 export type SiteType = 'landing' | 'boutique' | 'both'
-export type ThemeId = 'impact' | 'essentiel' | 'elegance'
+export type ThemeId = 'impact' | 'essentiel' | 'elegance' | 'conversion'
 export type StoreStatus = 'draft' | 'pending' | 'online' | 'suspended'
 export type ColorKey = 'primary' | 'secondary' | 'button' | 'background' | 'text'
 export type Colors = Record<ColorKey, string>
@@ -35,6 +36,8 @@ export interface Store {
   social?: unknown
   /** stores.image_display ({ shape, fill }): how product photos are framed. Read through imageDisplayOf() (lib/store-photos.ts). */
   image_display?: unknown
+  /** stores.motion: how blocks appear while scrolling ('aucune' … 'elegante'). Read through motionOf() (lib/store-motion.ts). */
+  motion?: unknown
 }
 /** Body of POST/PATCH /store (camelCase, as the API reads it). */
 export interface StoreInput {
@@ -49,6 +52,8 @@ export interface StoreInput {
   social?: Partial<Record<'instagram' | 'tiktok' | 'facebook', string>>
   /** How product photos are framed (lib/store-photos.ts); a missing field keeps its value. */
   imageDisplay?: { shape?: 'auto' | 'square' | 'portrait' | 'original'; fill?: boolean }
+  /** How blocks appear while scrolling (lib/store-motion.ts). */
+  motion?: Motion
 }
 
 export interface Category { id: string; parent_id: string | null; name: string; image_url: string | null; position: number }
@@ -461,6 +466,7 @@ export const THEMES: Array<{ id: ThemeId; label: string; hint: string }> = [
   { id: 'impact', label: 'Impact', hint: 'Gros titres, bouton visible, pour la pub' },
   { id: 'essentiel', label: 'Essentiel', hint: 'Clair et simple, les produits d’abord' },
   { id: 'elegance', label: 'Élégance', hint: 'Aéré et raffiné, pour le haut de gamme' },
+  { id: 'conversion', label: 'Conversion', hint: 'Formulaire de commande ouvert sur la page produit, pour vendre plus' },
 ]
 
 export const PALETTES: Array<{ id: string; label: string; colors: Colors }> = [

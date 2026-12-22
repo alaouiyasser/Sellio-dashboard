@@ -69,15 +69,19 @@ function useScrollToFocus(focus: PreviewFocus | null | undefined) {
   return { screen, phone }
 }
 
-export default function PhonePreview({ d, products, categories, edit, focus }: { d: PreviewData; products: Product[]; categories: Category[]; edit?: CategoryEdit; focus?: PreviewFocus | null }) {
+export default function PhonePreview({ d: data, products, categories, edit, focus }: { d: PreviewData; products: Product[]; categories: Category[]; edit?: CategoryEdit; focus?: PreviewFocus | null }) {
   const { screen, phone } = useScrollToFocus(focus)
+  // « Conversion » is drawn with the Essentiel look (as on the public store, lib/storefront.ts themeOf), with its own
+  // bolder buttons and a « Commander » button on each product card.
+  const conversion = data.theme === 'conversion'
+  const d: PreviewData = conversion ? { ...data, theme: 'essentiel' } : data
   const c = d.colors
   // The colours to write with, guarded for contrast exactly as on the public store (components/storefront/kit.tsx).
   const s = resolveColors(c)
   const hero = d.hero ?? HERO_DEFAULT
   const on = (k: string) => !!d.sections[k]
   const font = fontCss(d.font)
-  const t = THEME[d.theme]
+  const t = THEME[data.theme]
   const first = products[0]
   const landing = d.siteType === 'landing'
   const tops = categories.filter((x) => !x.parent_id).sort((a, b) => a.position - b.position)
@@ -94,7 +98,7 @@ export default function PhonePreview({ d, products, categories, edit, focus }: {
     <div style={{
       background: c.button, color: s.onButton, textAlign: 'center', fontWeight: t.btnWeight, fontSize: t.btnSize,
       padding: t.btnPad, borderRadius: t.radius, textTransform: t.upper ? 'uppercase' : 'none', letterSpacing: t.upper ? 0.5 : 0,
-      boxShadow: d.theme === 'impact' ? `0 6px 16px ${c.button}55` : 'none',
+      boxShadow: d.theme === 'impact' ? `0 6px 16px ${c.button}55` : conversion ? `0 5px 14px ${c.button}40` : 'none',
       border: d.theme === 'elegance' ? `1px solid ${s.text}` : s.buttonEdge ? `1.5px solid ${s.buttonEdge}` : 'none',
     }}>{children}</div>
   )
@@ -307,6 +311,9 @@ export default function PhonePreview({ d, products, categories, edit, focus }: {
                   {photo(p.images?.[0], 'card')}
                   <div style={{ fontSize: 11, fontWeight: d.theme === 'elegance' ? 400 : 600, marginTop: 6, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{p.name}</div>
                   {priceEl(p, 12)}
+                  {conversion && (
+                    <div style={{ marginTop: 6, padding: '6px 4px', borderRadius: Math.max(t.radius - 4, 5), background: c.button, color: s.onButton, border: s.buttonEdge ? `1.5px solid ${s.buttonEdge}` : 'none', fontSize: 10.5, fontWeight: 800, textAlign: 'center' }}>{tx('Commander')}</div>
+                  )}
                 </div>
               ))}
               {products.length === 0 && (

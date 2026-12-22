@@ -1,6 +1,7 @@
 'use client'
 // Founder console → Liste d'appels, bottom card: makes the light WebP copies (400 / 800 / 1200 px) of the store images
-// uploaded before copies existed (API POST /admin/store-images/variants, 100 images per call). New uploads get their
+// uploaded before copies existed (API POST /admin/store-images/variants: each call works about 40 s, then answers with
+// what is left, so the proxy's 120 s limit is never hit). New uploads get their
 // copies at once; this is needed once, then only if a run stopped. Until an image has copies, stores show its original.
 import { useState } from 'react'
 import { toast } from 'sonner'
@@ -8,8 +9,8 @@ import { ImageIcon, Loader2 } from 'lucide-react'
 import { adminApi, type StoreImageVariantsResult } from '@/lib/admin-api'
 import { Card, btn } from '@/components/admin/ui'
 
-/** Calls in one press: 20 × 100 images. More remaining → the founder presses again. */
-const MAX_ROUNDS = 20
+/** Calls in one press: up to 60 calls of about 40 s (big photos take a few seconds each). More remaining → press again. */
+const MAX_ROUNDS = 60
 
 export default function StoreImagesCard() {
   const [busy, setBusy] = useState(false)
@@ -40,9 +41,9 @@ export default function StoreImagesCard() {
         {busy ? <Loader2 size={14} className="animate-spin" /> : <ImageIcon size={14} />} Optimiser les photos
       </button>}>
       <p style={{ margin: 0, fontSize: 13 }} role="status">
-        {!total ? 'Pas encore lancé depuis cette page.'
-          : `${total.converted} photo${total.converted > 1 ? 's' : ''} optimisée${total.converted > 1 ? 's' : ''} (${total.created} versions créées)`
-            + (total.remaining ? `, ${total.remaining} restante${total.remaining > 1 ? 's' : ''} : relancez` : ', tout est fait')
+        {!total ? (busy ? 'En cours, gardez la page ouverte : la première réponse arrive en moins d’une minute.' : 'Pas encore lancé depuis cette page.')
+          : (busy ? 'En cours, gardez la page ouverte : ' : '') + `${total.converted} photo${total.converted > 1 ? 's' : ''} optimisée${total.converted > 1 ? 's' : ''} (${total.created} versions créées)`
+            + (total.remaining ? `, ${total.remaining} restante${total.remaining > 1 ? 's' : ''}${busy ? '' : ' : relancez'}` : ', tout est fait')
             + (total.failed ? `. ${total.failed} fichier${total.failed > 1 ? 's' : ''} illisible${total.failed > 1 ? 's' : ''} : la boutique garde l’original.` : '.')}
       </p>
     </Card>
