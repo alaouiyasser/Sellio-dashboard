@@ -114,6 +114,33 @@ export interface ActivationRequest {
   zero_orders?: boolean
 }
 
+/** Founder's call list (GET /admin/calls, apps/api/src/modules/leads/call-queue*.ts): hot leads first, with a call summary. */
+export type CallPriority = 'hot' | 'warm' | 'normal' | 'zero'
+export interface CallItem {
+  key: string
+  /** activation: an account waiting for the call (Activer / Refuser). quiz: passed the quiz, never created the account. */
+  kind: 'activation' | 'quiz'
+  requestId: string | null; sessionId: string | null; tenantId: string | null
+  name: string; shopName: string | null; phone: string | null; phones: string[]
+  ordersBucket: string | null; priority: CallPriority
+  callMoment: 'matin' | 'apres_midi' | 'soir' | null
+  waitingSince: string; signupAt: string | null; quizPassedAt: string | null
+  /** quiz kind: hours left to create the account from the same phone (null = expired). */
+  quizExpiresInHours: number | null
+  quizVisits: number
+  existingAccount: { id: string; name: string | null; createdAt: string | null; activated: boolean; onCallList: boolean } | null
+  store: { name: string; slug: string } | null
+  zeroOrders: boolean
+  summary: { facts: { label: string; value: string }[]; talkingPoints: string[] }
+  summaryText: string
+}
+export interface CallQueue {
+  items: CallItem[]
+  counts: { total: number; hot: number; warm: number; quizOnly: number; hotQuizOnly: number }
+  marksReady: boolean
+}
+export type CallDismissReason = 'appele' | 'injoignable' | 'pas_interesse' | 'doublon' | 'autre'
+
 /** Requests from the dashboard assistant (« Parler à l’équipe Sellio »), apps/api/src/modules/assistant. */
 export interface MerchantTicket {
   id: string; tenant_id: string; kind: 'complaint' | 'human' | 'bug'; message: string; order_ref: string | null; page: string | null
@@ -155,6 +182,9 @@ export interface StoreImageVariantsResult { scanned: number; converted: number; 
 export const adminApi = {
   me: () => call<{ founder: boolean }>('/me'),
   activations: () => call<{ requests: ActivationRequest[] }>('/stores/activations?status=pending'),
+  calls: () => call<CallQueue>('/calls'),
+  dismissCall: (sessionId: string, reason: CallDismissReason) =>
+    call<{ ok: true }>(`/calls/quiz/${encodeURIComponent(sessionId)}/dismiss`, { method: 'POST', body: JSON.stringify({ reason }) }),
   tickets: (status?: 'received' | 'done') => call<{ tickets: MerchantTicket[] }>(`/tickets${status ? `?status=${status}` : ''}`),
   closeTicket: (id: string, reply: string) => call<{ ok: true }>(`/tickets/${encodeURIComponent(id)}/done`, { method: 'POST', body: JSON.stringify({ reply }) }),
   approveActivation: (id: string) => call<{ ok: true }>(`/stores/activations/${encodeURIComponent(id)}/approve`, { method: 'POST' }),
