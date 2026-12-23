@@ -3186,5 +3186,18 @@
  "Nouveau total : {0}": "New total: {0}",
  "Accepté": "Accepted",
  "Coût de ce colis": "Cost of this parcel",
- "Aucun frais": "No fees"
+ "Aucun frais": "No fees",
+ "La plus ancienne attend depuis 1 jour.": "The oldest one has been waiting for 1 day.",
+ "La plus ancienne attend depuis {0} jours.": "The oldest one has been waiting for {0} days.",
+ "Aucun transporteur connecté : Sellio ne peut pas créer ces colis. Connectez votre transporteur dans Livraison.": "No carrier connected: Sellio can't create these parcels. Connect your carrier in Delivery.",
+ "Envoi manuel : elles partent seulement quand vous cliquez « Envoyer tout » ou « Envoyer » dans la commande.": "Manual sending: they only leave when you click « Send all » or « Send » in the order.",
+ "Envoi programmé : elles partiront à {0}.": "Scheduled sending: they will leave at {0}.",
+ "Envoi automatique : ces colis auraient déjà dû être créés. Cliquez « Envoyer tout » ou ouvrez la commande.": "Automatic sending: these parcels should already have been created. Click « Send all » or open the order.",
+ "1 commande confirmée pas encore envoyée": "1 confirmed order not sent yet",
+ "{0} commandes confirmées pas encore envoyées": "{0} confirmed orders not sent yet",
+ "Voir →": "View →",
+ "Envoyer →": "Send →",
+ "confirmée le {0}": "confirmed on {0}",
+ "Votre compte Sellio a été créé avec votre numéro de téléphone : entrez votre numéro et votre mot de passe ci-dessous.": "Your Sellio account was created with your phone number: enter your number and your password below.",
+ "Identifiant ou mot de passe incorrect. Compte créé avec un numéro de téléphone ? Entrez votre numéro.": "Wrong login or password. Account created with a phone number? Enter your number."
 }

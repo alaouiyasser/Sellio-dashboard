@@ -28,7 +28,9 @@ export default function AuthCallback() {
       }
       if (!res.ok) {
         await supabase.auth.signOut({ scope: 'local' })
-        window.location.href = data?.error === 'email_already_registered' ? '/login?e=email' : '/login?e=signup'
+        // His email is on an account he opened with his phone number: Google never opens it, the login page says how.
+        window.location.href = data?.error === 'account_phone_login' ? '/login?e=phone'
+          : data?.error === 'email_already_registered' ? '/login?e=email' : '/login?e=signup'
         return
       }
       await sellioTrackSignup(data?.metaEventId)
