@@ -3272,5 +3272,7 @@
  "Les commandes des produits avec une offre, pas encore chez le transporteur, arrivent ici.": "الطلبات ديال المنتوجات اللي فيها عرض، ومازال ما وصلاتش للناقل، كيجيو هنا.",
  "+{0} pour {1} (au lieu de {2})": "+{0} ب {1} (عوض {2})",
  "Nouveau total : {0}": "المجموع الجديد: {0}",
- "Accepté": "قبل"
+ "Accepté": "قبل",
+ "Coût de ce colis": "التكلفة ديال هاد الكولي",
+ "Aucun frais": "ما كاين حتى مصاريف"
 }

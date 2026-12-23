@@ -3186,5 +3186,7 @@
  "Les commandes des produits avec une offre, pas encore chez le transporteur, arrivent ici.": "Los pedidos de productos con oferta, aún no en el transportista, llegan aquí.",
  "+{0} pour {1} (au lieu de {2})": "+{0} por {1} (en vez de {2})",
  "Nouveau total : {0}": "Nuevo total: {0}",
- "Accepté": "Aceptado"
+ "Accepté": "Aceptado",
+ "Coût de ce colis": "Coste de este paquete",
+ "Aucun frais": "Sin cargos"
 }

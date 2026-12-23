@@ -5,7 +5,7 @@
 import { useEffect, useState } from 'react'
 import { Phone, Receipt } from 'lucide-react'
 import { createClient } from '@/lib/supabase'
-import { ledgerAmount, ledgerLabel, type WalletKind } from '@/lib/billing'
+import { fmtDh, orderNetCost, type WalletKind } from '@/lib/billing'
 import { tx, intlLocale } from '@/lib/i18n'
 import { fmtDateTime } from '@/lib/tz'
 import { teamApi } from '@/lib/confirm-api'
@@ -65,16 +65,21 @@ export default function OrderBillingLog({ orderId, refreshKey, part = 'all' }: {
       {showFees && (
         <div style={box}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontWeight: 700, fontSize: 14, marginBottom: 6 }}><Receipt size={15} /> {tx('Frais Sellio sur cette commande')}</div>
-          {fees.map((f) => (
-            <div key={f.id} style={row}>
-              <span>{tx(ledgerLabel(f.reason))}</span>
-              <span style={{ fontWeight: 600, color: Number(f.amount) < 0 ? 'var(--destructive)' : 'var(--success)', whiteSpace: 'nowrap' }}>
-                {ledgerAmount(f, loc)}{f.kind === 'actions' ? ` ${tx('action(s)')}` : ''}
-              </span>
-            </div>
-          ))}
+          {/* One final cost (founder, 23 Dec 2026): refunds and holds given back cancel out; the ledger keeps every line. */}
+          <div style={{ ...row, alignItems: 'baseline' }}>
+            <span>{tx('Coût de ce colis')}</span>
+            <span style={{ fontWeight: 700, fontSize: 15, whiteSpace: 'nowrap' }}>{costText(orderNetCost(fees), loc)}</span>
+          </div>
         </div>
       )}
     </>
   )
+}
+
+/** « 7,50 DH · 1 action », « 1 action », « Aucun frais ». */
+function costText(c: { dh: number; actions: number }, loc: string): string {
+  const parts: string[] = []
+  if (c.dh > 0) parts.push(fmtDh(c.dh, loc))
+  if (c.actions > 0) parts.push(c.actions === 1 ? tx('1 action') : tx('{0} actions', [c.actions]))
+  return parts.length ? parts.join(' · ') : tx('Aucun frais')
 }
