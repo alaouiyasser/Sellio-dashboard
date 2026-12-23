@@ -216,3 +216,18 @@ test('cart: confirmatrice places are a line of their own, priced per place and p
   // The places never take from a balance: no wallet line is added for them.
   assert.deepEqual(body.lines, [])
 })
+
+test('order page: one final cost of the parcel, refunds and given-back holds cancel out (founder, 23 Dec 2026)', async () => {
+  const B = await import('../src/lib/billing.ts')
+  // The order of the screenshot: AI hold then given back, commission, 5 sends of which 4 refused and given back.
+  const fees = [
+    { kind: 'ai_confirmation', amount: '-2.10' }, { kind: 'site_commission', amount: '-7.50' }, { kind: 'ai_confirmation', amount: '2.10' },
+    ...Array.from({ length: 4 }, () => [{ kind: 'actions', amount: '-1.00' }, { kind: 'actions', amount: '1.00' }]).flat(),
+    { kind: 'actions', amount: '-1.00' },
+  ]
+  assert.deepEqual(B.orderNetCost(fees), { dh: 7.5, actions: 1 })
+  assert.deepEqual(B.orderNetCost([{ kind: 'actions', amount: '-1' }, { kind: 'actions', amount: '1' }]), { dh: 0, actions: 0 })
+  const log = readFileSync(new URL('../src/components/billing/OrderBillingLog.tsx', import.meta.url), 'utf8')
+  assert.match(log, /costText\(orderNetCost\(fees\), loc\)/)
+  assert.doesNotMatch(log, /fees\.map\(/, 'no line-by-line fees on the order page')
+})

@@ -392,3 +392,19 @@ export function ledgerAmount(r: Pick<LedgerRow, 'kind' | 'amount'>, locale = 'fr
   if (r.kind === 'actions') return `${sign}${new Intl.NumberFormat(locale).format(Math.abs(a))}`
   return `${sign}${fmtDh(Math.abs(a), locale)}`
 }
+
+/**
+ * What Sellio cost on one order once everything settled (founder, 23 Dec 2026: « ytla3 flakhr cost dyal colis safi »):
+ * DH (commission, AI confirmation; a hold given back cancels out) and actions (each refused send given back).
+ * Positive numbers = cost. The ledger itself keeps every line.
+ */
+export function orderNetCost(fees: Array<Pick<LedgerRow, 'kind' | 'amount'>>): { dh: number; actions: number } {
+  let dh = 0, actions = 0
+  for (const f of fees) {
+    const a = num(f.amount)
+    if (f.kind === 'actions') actions -= a
+    else dh -= a
+  }
+  const r2 = (n: number) => Math.round(n * 100) / 100
+  return { dh: Math.max(0, r2(dh)), actions: Math.max(0, Math.round(actions)) }
+}
