@@ -11,7 +11,8 @@ import { createClient } from '@/lib/supabase'
 import PageHeader from '@/components/layout/PageHeader'
 import { useLang } from '@/components/layout/LanguageProvider'
 import CarrierExportImport from '@/components/orders/CarrierExportImport'
-import ShipAllBar from '@/components/orders/ShipAllBar'
+import ShipAllBar, { unsentSentence } from '@/components/orders/ShipAllBar'
+import { unsentExplain, waitingToShip, type ShipPending } from '@/lib/unsent'
 import StartChecklist from '@/components/onboarding/StartChecklist'
 import { BulkBar, ConfirmDeleteDialog, archiveWithUndo, deleteWithUndo, type ApplyPatch } from '@/components/orders/OrderActions'
 import PeriodFilter from '@/components/common/PeriodFilter'
@@ -58,6 +59,7 @@ export default function OrdersPage() {
   const [alerts, setAlerts] = useState<any[]>([]) // eslint-disable-line @typescript-eslint/no-explicit-any
   // Elite tracking is webhook-only: parcels with no news for 72 h, or whose code was not read (own query: new columns).
   const [carrierWatch, setCarrierWatch] = useState<any[]>([]) // eslint-disable-line @typescript-eslint/no-explicit-any
+  const [shipPending, setShipPending] = useState<ShipPending | null>(null)
   const [loading, setLoading] = useState(true)
   const [search, setSearch] = useState('')
   // Tableau de bord « À faire maintenant » opens /orders?group=<status group> (to_call, pending, confirmed, shipping).
@@ -194,6 +196,9 @@ export default function OrdersPage() {
   // Orders to act on stay in the banners even archived (archiving is a view); deleted ones never show.
   const todo = alerts.filter((o) => !isDeleted(o))
   const notShipped = todo.filter((o) => shipFailed(o))
+  // Confirmed, still no parcel, and the merchant has to act (no carrier, manual mode for a day, late run): one by one.
+  const why = unsentExplain(shipPending)
+  const waiting = why && why.tone !== 'info' ? todo.filter(waitingToShip).sort((a, b) => String(a.confirmed_at ?? a.created_at).localeCompare(String(b.confirmed_at ?? b.created_at))) : []
   const needsConfirm = todo.filter((o) => o.status === 'needs_merchant_confirm')
   const toChange = todo.filter((o) => o.status === 'awaiting_merchant_change')
   const toCall = byRecall(todo.filter((o) => STATUS_GROUPS.to_call!.includes(o.status)))
@@ -227,7 +232,8 @@ export default function OrdersPage() {
 
         {tenantId && (
           <ShipAllBar tenantId={tenantId} refreshKey={loadTick} errorFilterOn={shipErrorOnly}
-            onToggleErrorFilter={() => { setShipErrorOnly((v) => !v); setPage(1); clearSelection() }} onSent={() => fetchOrders(period, true)} />
+            onToggleErrorFilter={() => { setShipErrorOnly((v) => !v); setPage(1); clearSelection() }} onSent={() => fetchOrders(period, true)}
+            onPending={setShipPending} />
         )}
 
         {toChange.length > 0 && banner('var(--warning)',
@@ -238,6 +244,11 @@ export default function OrdersPage() {
           notShipped.length === 1 ? tx("1 commande confirmée non envoyée au transporteur") : tx("{0} commandes confirmées non envoyées au transporteur", [notShipped.length]),
           tx("L'envoi automatique a échoué (ville, numéro…). Ouvrez la commande, corrigez puis « Renvoyer »."),
           notShipped, tx("Ouvrir →"), (o) => String(o.delivery_status ?? '').replace(/^Erreur envoi\s*/, ''))}
+        {why && waiting.length > 0 && banner(why.tone === 'danger' ? 'var(--destructive)' : 'var(--warning)',
+          waiting.length === 1 ? tx("1 commande confirmée pas encore envoyée") : tx("{0} commandes confirmées pas encore envoyées", [waiting.length]),
+          unsentSentence(why),
+          waiting, why.reason === 'no_carrier' ? tx("Voir →") : tx("Envoyer →"),
+          (o) => tx('confirmée le {0}', [fmtDate(o.confirmed_at ?? o.created_at, { day: '2-digit', month: '2-digit' })]))}
         {carrierWatch.length > 0 && banner('var(--warning)',
           carrierWatch.length === 1 ? tx("1 colis Elite à vérifier") : tx("{0} colis Elite à vérifier", [carrierWatch.length]),
           tx("Elite n’a envoyé aucune nouvelle depuis 72 h, ou le code du colis n’a pas été reçu. Vérifiez dans votre espace Elite et que votre adresse de suivi y est bien collée (Livraison)."),

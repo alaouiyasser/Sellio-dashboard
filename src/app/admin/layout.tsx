@@ -32,6 +32,8 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   const { theme, toggle } = useTheme()
   const [state, setState] = useState<'loading' | 'ok' | 'forbidden' | 'error'>('loading')
   const [open, setOpen] = useState(false)
+  /** Hot leads waiting on « Liste d’appels » (GET /admin/calls), shown as a red count in the menu. */
+  const [hotCalls, setHotCalls] = useState(0)
 
   useEffect(() => {
     adminApi.me()
@@ -40,6 +42,14 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   }, [])
 
   useEffect(() => { setOpen(false) }, [pathname])
+
+  useEffect(() => {
+    if (state !== 'ok') return
+    const read = () => adminApi.calls().then((q) => setHotCalls(q.counts.hot)).catch(() => { /* the badge is a hint only */ })
+    read()
+    const id = setInterval(read, 120_000)
+    return () => clearInterval(id)
+  }, [state, pathname])
 
   if (state !== 'ok') {
     return (
@@ -109,6 +119,12 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
                   color: on ? 'var(--brand)' : 'var(--text)', fontSize: 13.5, fontWeight: on ? 650 : 500,
                 }}>
                   <Icon size={18} strokeWidth={2} color={on ? 'var(--brand)' : 'var(--text-muted)'} />{label}
+                  {href === '/admin/stores' && hotCalls > 0 && (
+                    <span title={`${hotCalls} lead${hotCalls > 1 ? 's' : ''} chaud${hotCalls > 1 ? 's' : ''} à appeler`} style={{
+                      marginLeft: 'auto', minWidth: 20, height: 20, padding: '0 6px', borderRadius: 999, display: 'inline-grid', placeItems: 'center',
+                      background: 'var(--destructive)', color: '#fff', fontSize: 11, fontWeight: 750,
+                    }}>{hotCalls}</span>
+                  )}
                 </Link>
               )
             })}

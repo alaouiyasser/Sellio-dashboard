@@ -1,6 +1,7 @@
 import { authFetch } from './api-fetch'
 import { API_BASE } from './auth-client'
 import type { CarrierProblem } from './carrier-problems'
+import type { ShipPending } from './unsent'
 
 /** Mirrors the API: delivery_status prefix written when a hand-over to a carrier failed. */
 export const SHIP_ERROR_PREFIX = 'Erreur envoi'
@@ -71,9 +72,12 @@ export const fetchShipSettings = (tid: string): Promise<ShipSettings> =>
 export const saveShipSettings = (tid: string, v: { mode: ShipMode; scheduleTime?: string | null; timezone: string }): Promise<ShipSettings> =>
   call(`/api/tenants/${tid}/ship-settings`, { method: 'PUT', body: JSON.stringify(v) }).then((d) => d as ShipSettings)
 
-/** ready: confirmed, not shipped yet. errored: confirmed but the last hand-over failed (« Erreur envoi »). */
-export const fetchShipPending = (tid: string): Promise<{ ready: number; errored: number }> =>
-  call(`/api/orders/${tid}/ship-pending`).then((d) => d as { ready: number; errored: number })
+/**
+ * ready: confirmed, not shipped yet. errored: confirmed but the last hand-over failed (« Erreur envoi »).
+ * Newer API: also why they wait (reason, mode, oldestReadyAt…), see lib/unsent.ts.
+ */
+export const fetchShipPending = (tid: string): Promise<ShipPending> =>
+  call(`/api/orders/${tid}/ship-pending`).then((d) => d as ShipPending)
 
 /** Queues one push per confirmed, unshipped order. Throws ShipApiError (code CHOOSE_CARRIER when several carriers and no default). */
 export const shipAll = (tid: string, provider?: string): Promise<{ queued: number; byCarrier: Record<string, number> }> =>
