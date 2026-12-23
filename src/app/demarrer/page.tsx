@@ -1,10 +1,11 @@
 'use client'
 // Signup = qualification quiz (FR / AR). One question per screen; the API validates every answer and keeps the
 // session in an httpOnly cookie. « 0 commande » goes on (founder's call list, called last), « pas de société de
-// livraison » → stop without lock; an old lock still shows its date until it expires. Passed → account: Google (main button) or email + 6-digit code + password.
-import { useEffect, useMemo, useState, useSyncExternalStore } from 'react'
+// livraison » → stop without lock; an old lock still shows its date until it expires. Passed → account on the same page:
+// WhatsApp number + email + password (no code; login = number), or Google. Then /en-attente until the founder activates it.
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { toast } from 'sonner'
-import { ArrowLeft, ArrowRight, Check, ExternalLink, Loader2, Mail, RotateCcw } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Check, ExternalLink, Loader2, RotateCcw } from 'lucide-react'
 import { createClient } from '@/lib/supabase'
 import { inputCls, primaryBtn } from '@/lib/auth-client'
 import { PasswordField } from '@/components/auth/PasswordField'
@@ -120,7 +121,7 @@ export default function DemarrerPage() {
         ) : state.kind === 'no_carrier' ? (
           <NoCarrier busy={busy} onRestart={() => run(() => quizApi.restart(attribution, lang))} />
         ) : state.kind === 'passed' ? (
-          <Passed />
+          <Passed phone={state.phone} />
         ) : step === 1 ? (
           <Question title={tx('Combien de commandes recevez-vous par jour ?')}>
             {ORDER_BUCKETS.map((b) => (
@@ -287,101 +288,85 @@ function NoCarrier({ busy, onRestart }: { busy: boolean; onRestart: () => void }
   )
 }
 
-function Passed() {
+/** « +212612345678 » (API) → « 0612345678 » (how the merchant types it). */
+const localPhone = (p: string | null | undefined) => (p && p.startsWith('+212') ? `0${p.slice(4)}` : p ?? '')
+
+/**
+ * Last page (founder's rule, 23 Dec 2026): the account is created right here, with the WhatsApp number (it becomes
+ * the login), the contact email and a password; no email code. The account then waits for the founder's call:
+ * /en-attente says the Sellio team contacts the merchant within 24 hours. Google stays as the one-click option.
+ */
+function Passed({ phone: quizPhone }: { phone: string | null }) {
   const supabase = createClient()
-  const [mode, setMode] = useState<'choice' | 'email' | 'code'>('choice')
+  const [phone, setPhone] = useState(localPhone(quizPhone))
   const [email, setEmail] = useState('')
-  const [code, setCode] = useState('')
   const [password, setPassword] = useState('')
   const [busy, setBusy] = useState(false)
-  const [cooldown, setCooldown] = useState(0)
-
-  useEffect(() => {
-    if (cooldown <= 0) return
-    const t = setInterval(() => setCooldown((c) => (c <= 1 ? 0 : c - 1)), 1000)
-    return () => clearInterval(t)
-  }, [cooldown])
+  const sending = useRef(false)   // one account per click, even on a double tap
 
   async function google() {
     const { error } = await supabase.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: window.location.origin + '/auth/callback' } })
     if (error) toast.error(error.message)
   }
 
-  async function sendCode() {
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) { toast.error(tx('Email invalide')); return }
-    setBusy(true)
-    try {
-      const r = await quizApi.sendEmailCode(email.trim())
-      if (r.devCode) console.info('[dev] code', r.devCode)
-      setMode('code'); setCooldown(60)
-      toast.success(tx('Code envoyé par email'))
-    } catch (e) {
-      const err = e as QuizApiError
-      if (err.message === 'email_already_registered') toast.error(tx('Cet email a déjà un compte : connectez-vous.'))
-      else if (err.message === 'rate_limited') { toast.error(tx('Trop de demandes, réessayez dans {0} min', [Math.ceil((err.data?.retryAfterSeconds ?? 600) / 60)])) }
-      else if (err.message === 'quiz_required') window.location.reload()
-      else toast.error(tx('Impossible d’envoyer le code pour le moment. Utilisez Google ou réessayez plus tard.'))
-    } finally { setBusy(false) }
-  }
-
   async function create() {
-    if (!/^\d{6}$/.test(code)) { toast.error(tx('Entrez le code à 6 chiffres')); return }
+    if (!isMoroccanMobile(phone)) { toast.error(tx('Numéro WhatsApp invalide : 06 ou 07 suivi de 8 chiffres')); return }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email.trim())) { toast.error(tx('Email invalide')); return }
     if (password.length < 8) { toast.error(tx('Mot de passe : 8 caractères minimum')); return }
+    if (sending.current) return
+    sending.current = true
     setBusy(true)
     try {
-      const r = await quizApi.emailSignup(email.trim(), code, password)
-      const { error } = await supabase.auth.signInWithPassword({ email: email.trim().toLowerCase(), password })
-      if (error) { toast.error(tx('Compte créé : connectez-vous.')); window.location.href = '/login'; return }
+      const r = await quizApi.quizSignup({ phone: phone.trim(), email: email.trim(), password })
+      const { error } = await supabase.auth.signInWithPassword({ email: r.loginEmail, password })
+      if (error) { toast.error(tx('Compte créé : connectez-vous avec votre numéro WhatsApp et votre mot de passe.')); window.location.href = '/login'; return }
       await sellioTrackSignup(r.metaEventId)
-      window.location.href = '/dashboard'
+      window.location.href = '/en-attente'
     } catch (e) {
       const err = e as QuizApiError
-      if (err.message === 'invalid') toast.error(tx('Code incorrect ({0} essais restants)', [err.data?.remainingAttempts ?? 0]))
-      else if (err.message === 'expired' || err.message === 'locked') { toast.error(tx('Code expiré, redemandez-en un')); setCode('') }
+      if (err.message === 'phone_already_registered') toast.error(tx('Ce numéro a déjà un compte Sellio : connectez-vous avec votre numéro et votre mot de passe.'), { duration: 10000 })
       else if (err.message === 'email_already_registered') toast.error(tx('Cet email a déjà un compte : connectez-vous.'))
-      else if (err.message === 'quiz_required') window.location.reload()
+      else if (err.message === 'invalid_phone') toast.error(tx('Numéro WhatsApp invalide : 06 ou 07 suivi de 8 chiffres'))
+      else if (err.message === 'invalid_email') toast.error(tx('Email invalide'))
+      else if (err.message === 'weak_password') toast.error(tx('Mot de passe : 8 caractères minimum'))
+      else if (err.message === 'quiz_required' || err.message === 'locked') window.location.reload()
+      else if (err.status === 429) toast.error(tx('Trop de demandes, réessayez dans quelques minutes'))
       else toast.error(tx('Création échouée, réessayez'))
-    } finally { setBusy(false) }
+      sending.current = false
+      setBusy(false)
+    }
   }
 
   return (
-    <section className="flex flex-1 flex-col justify-center gap-4">
+    <section className="flex flex-1 flex-col justify-center gap-5">
       <div className="text-center">
+        <span className="mx-auto mb-3 grid h-12 w-12 place-items-center rounded-full bg-brand/10 text-brand"><Check className="h-6 w-6" /></span>
         <h1 className="text-xl font-bold text-foreground">{tx('Sellio est fait pour vous !')}</h1>
-        <p className="mt-1 text-sm text-muted-foreground">{tx('Créez votre compte gratuit pour continuer.')}</p>
+        <p className="mt-1 text-sm text-muted-foreground">{tx('Dernière étape : créez votre compte gratuit.')}</p>
       </div>
-      {mode === 'choice' ? (
-        <>
-          <button type="button" onClick={google}
-            className="flex w-full items-center justify-center gap-3 rounded-xl border border-border bg-card py-4 text-base font-semibold text-foreground shadow-sm transition hover:bg-muted/50">
-            <GoogleIcon /> {tx('Continuer avec Google')}
-          </button>
-          <button type="button" onClick={() => setMode('email')} className="inline-flex items-center justify-center gap-1.5 text-sm text-muted-foreground hover:text-foreground">
-            <Mail className="h-4 w-4" /> {tx('ou créer un compte avec mon email')}
-          </button>
-        </>
-      ) : mode === 'email' ? (
-        <div className="flex flex-col gap-3">
-          <input type="email" dir="ltr" autoComplete="email" placeholder={tx('Votre email')} value={email} onChange={(e) => setEmail(e.target.value)}
-            onKeyDown={(e) => e.key === 'Enter' && sendCode()} className={`${inputCls} rtl:text-right`} />
-          <button type="button" disabled={busy} onClick={sendCode} className={primaryBtn}>{busy ? <Loader2 className="h-4 w-4 animate-spin" /> : tx('Recevoir le code')}</button>
-          <button type="button" onClick={() => setMode('choice')} className="text-xs text-muted-foreground hover:text-foreground">{tx('Retour')}</button>
+      <form className="flex flex-col gap-3" onSubmit={(e) => { e.preventDefault(); if (!busy) void create() }}>
+        <label className="flex flex-col gap-1.5 text-sm font-medium text-foreground">
+          {tx('Numéro WhatsApp')}
+          <input type="tel" dir="ltr" autoComplete="tel" inputMode="tel" placeholder={tx('06 ou 07…')} value={phone} onChange={(e) => setPhone(e.target.value)} className={`${inputCls} rtl:text-right`} />
+        </label>
+        <label className="flex flex-col gap-1.5 text-sm font-medium text-foreground">
+          {tx('Email')}
+          <input type="email" dir="ltr" autoComplete="email" inputMode="email" placeholder={tx('vous@exemple.com')} value={email} onChange={(e) => setEmail(e.target.value)} className={`${inputCls} rtl:text-right`} />
+        </label>
+        <div className="flex flex-col gap-1.5 text-sm font-medium text-foreground">
+          {tx('Mot de passe')}
+          <PasswordField value={password} onChange={setPassword} placeholder={tx('8 caractères minimum')} autoComplete="new-password" />
         </div>
-      ) : (
-        <div className="flex flex-col gap-3">
-          <p className="text-sm text-muted-foreground">{tx('Code envoyé par email à {0}', [email.trim()])}</p>
-          <input inputMode="numeric" maxLength={6} placeholder={tx('Code à 6 chiffres')} value={code}
-            onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))} className={`${inputCls} text-center text-lg tracking-[0.3em]`} />
-          <PasswordField value={password} onChange={setPassword} placeholder={tx('Mot de passe (8 caractères min.)')} autoComplete="new-password" onEnter={create} />
-          <button type="button" disabled={busy} onClick={create} className={primaryBtn}>{busy ? <Loader2 className="h-4 w-4 animate-spin" /> : tx('Créer mon compte')}</button>
-          <div className="flex justify-between text-xs">
-            <button type="button" onClick={() => { setMode('email'); setCode('') }} className="text-muted-foreground hover:text-foreground">{tx('Changer d’email')}</button>
-            <button type="button" disabled={cooldown > 0 || busy} onClick={sendCode} className="text-brand disabled:text-muted-foreground">
-              {cooldown > 0 ? tx('Renvoyer dans {0}s', [cooldown]) : tx('Renvoyer le code')}
-            </button>
-          </div>
-        </div>
-      )}
+        <button type="submit" disabled={busy} className={`${primaryBtn} mt-1`}>{busy ? <Loader2 className="h-4 w-4 animate-spin" /> : tx('Créer mon compte')}</button>
+        <p className="text-center text-xs text-muted-foreground">{tx('Vous vous connecterez avec votre numéro WhatsApp et ce mot de passe.')}</p>
+      </form>
+      <div className="flex items-center gap-3 text-xs text-muted-foreground">
+        <span className="h-px flex-1 bg-border" /> {tx('ou')} <span className="h-px flex-1 bg-border" />
+      </div>
+      <button type="button" onClick={google}
+        className="flex w-full items-center justify-center gap-3 rounded-xl border border-border bg-card py-3 text-sm font-semibold text-foreground shadow-sm transition hover:bg-muted/50">
+        <GoogleIcon /> {tx('Continuer avec Google')}
+      </button>
       <p className="text-center text-xs text-muted-foreground">
         {tx('Déjà un compte ?')}{' '}<a href="/login" className="font-medium text-brand hover:underline">{tx('Se connecter')}</a>
       </p>

@@ -27,3 +27,19 @@ export function waitingWhatsappLink(support: string | null | undefined, text: st
   const n = String(support ?? '').replace(/\D/g, '')
   return n.length >= 8 && n.length <= 15 ? `https://wa.me/${n}?text=${encodeURIComponent(text)}` : null
 }
+
+/**
+ * Server-side gate (dashboard proxy, 23 Dec 2026): a Démarrage account the founder has not activated yet gets no
+ * dashboard page at all, only these (the waiting screen, the profile step, the quiz, login / auth, the founder
+ * console whose API checks the founder itself, the public stores). Same rule as the API (onboarding/access.ts).
+ */
+export const OPEN_WHILE_WAITING = ['/en-attente', '/completer-profil', '/demarrer', '/login', '/auth', '/admin', '/storefront', '/confirm'] as const
+
+export function openWhileWaiting(path: string): boolean {
+  return OPEN_WHILE_WAITING.some((p) => path === p || path.startsWith(`${p}/`))
+}
+
+/** True while the account must wait for the founder's call. Unknown plan / no row → never locked (no lock-out on a read error). */
+export function waitsForActivation(t: { plan?: string | null; activated_at?: string | null } | null | undefined): boolean {
+  return !!t && t.plan === 'demarrage' && !t.activated_at
+}

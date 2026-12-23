@@ -19,6 +19,7 @@ import { modularEnabled } from '@/lib/admin-billing-api'
 import { Badge, Card, PageHead, Skeleton, ErrorBox, dateFr, btn, inputStyle } from '@/components/admin/ui'
 import StoreImagesCard from '@/components/admin/StoreImagesCard'
 import StoreDomainCard from '@/components/admin/StoreDomainCard'
+import { CALLS_CHANGED_EVENT } from '@/components/admin/SignupCard'
 
 /** The time the merchant picked on his waiting screen (call-first access). */
 const CALL_MOMENT: Record<'matin' | 'apres_midi' | 'soir', string> = { matin: 'Le matin', apres_midi: 'L’après-midi', soir: 'Le soir' }
@@ -58,6 +59,11 @@ export default function AdminCallListPage() {
     adminApi.calls().then((q) => { setQueue(q); setError(null) }).catch((e) => setError(e.message))
   }, [])
   useEffect(load, [load])
+  // « Activer » pressed in the bell or a new-signup popup: the list follows.
+  useEffect(() => {
+    window.addEventListener(CALLS_CHANGED_EVENT, load)
+    return () => window.removeEventListener(CALLS_CHANGED_EVENT, load)
+  }, [load])
 
   const groups = useMemo(() => {
     const g: Record<CallPriority, CallItem[]> = { hot: [], warm: [], normal: [], zero: [] }

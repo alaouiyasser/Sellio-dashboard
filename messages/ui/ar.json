@@ -3316,5 +3316,16 @@
  "Ouvrir Livraison": "حل التوصيل",
  "Envoyer plutôt avec {0}": "صيفط ب {0} عوض هادا",
  "Le problème vient du compte {0}, pas de la commande.": "المشكل جاي من الحساب ديال {0}، ماشي من الطلبية.",
- "Connecté · action requise": "مربوط · خاصك دير شي حاجة"
+ "Connecté · action requise": "مربوط · خاصك دير شي حاجة",
+ "Dernière étape : créez votre compte gratuit.": "الخطوة الأخيرة: أنشئ حسابك المجاني.",
+ "06 ou 07…": "06 أو 07…",
+ "vous@exemple.com": "you@example.com",
+ "Vous vous connecterez avec votre numéro WhatsApp et ce mot de passe.": "ستسجّل الدخول برقم واتساب وكلمة المرور هذه.",
+ "Compte créé : connectez-vous avec votre numéro WhatsApp et votre mot de passe.": "تم إنشاء الحساب: سجّل الدخول برقم واتساب وكلمة المرور.",
+ "Ce numéro a déjà un compte Sellio : connectez-vous avec votre numéro et votre mot de passe.": "هذا الرقم لديه حساب Sellio بالفعل: سجّل الدخول برقمك وكلمة المرور.",
+ "Trop de demandes, réessayez dans quelques minutes": "طلبات كثيرة، أعد المحاولة بعد بضع دقائق",
+ "Compte créé, en attente d’activation": "تم إنشاء الحساب، في انتظار التفعيل",
+ "Votre compte est créé !": "تم إنشاء حسابك!",
+ "L’équipe Sellio vous contacte dans les 24 heures pour activer votre compte.": "سيتواصل معك فريق Sellio خلال 24 ساعة لتفعيل حسابك.",
+ "Pour vous reconnecter : votre numéro WhatsApp et votre mot de passe.": "لتسجيل الدخول مرة أخرى: رقم واتساب وكلمة المرور."
 }
