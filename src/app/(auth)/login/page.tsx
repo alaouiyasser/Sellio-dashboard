@@ -53,6 +53,7 @@ export default function LoginPage() {
   useEffect(() => {
     const e = new URLSearchParams(window.location.search).get('e')
     if (e === 'email') toast.error(tx('Cet email a déjà un compte Sellio : connectez-vous avec votre mot de passe.'))
+    else if (e === 'phone') toast.error(tx('Votre compte Sellio a été créé avec votre numéro de téléphone : entrez votre numéro et votre mot de passe ci-dessous.'), { duration: 12000 })
     else if (e === 'signup') toast.error(tx('Création échouée, réessayez'))
   }, [])
 
@@ -114,7 +115,9 @@ export default function LoginPage() {
     if (!login) { toast.error(tx("Email ou numéro de téléphone invalide")); return }
     setLoading(true)
     const { error } = await supabase.auth.signInWithPassword({ email: login, password })
-    if (error) toast.error(tx("Identifiant ou mot de passe incorrect"))
+    // Accounts opened with a phone number log in with the number, not with the email typed at signup.
+    if (error) toast.error(login.includes('@phone.sellioagency.com') ? tx("Identifiant ou mot de passe incorrect")
+      : tx("Identifiant ou mot de passe incorrect. Compte créé avec un numéro de téléphone ? Entrez votre numéro."))
     else window.location.href = afterLoginPath()
     setLoading(false)
   }
