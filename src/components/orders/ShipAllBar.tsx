@@ -10,6 +10,21 @@ import {
   type ShipSettings, type ShipCarrier,
 } from '@/lib/shipping-api'
 import { tx } from '@/lib/i18n'
+import { unsentExplain, type ShipPending, type UnsentExplain } from '@/lib/unsent'
+
+const TONE = { danger: 'var(--destructive)', warning: 'var(--warning)', info: 'var(--text-muted)' } as const
+
+/** One sentence: why the confirmed orders have not left yet, and what to do. */
+export function unsentSentence(e: UnsentExplain): string {
+  const since = e.days >= 1 ? ' ' + (e.days === 1 ? tx("La plus ancienne attend depuis 1 jour.") : tx("La plus ancienne attend depuis {0} jours.", [e.days])) : ''
+  switch (e.reason) {
+    case 'no_carrier': return tx("Aucun transporteur connecté : Sellio ne peut pas créer ces colis. Connectez votre transporteur dans Livraison.") + since
+    case 'manual': return tx("Envoi manuel : elles partent seulement quand vous cliquez « Envoyer tout » ou « Envoyer » dans la commande.") + since
+    case 'scheduled': return tx("Envoi programmé : elles partiront à {0}.", [e.scheduleTime ?? '--:--']) + since
+    case 'auto': return tx("Envoi automatique : ces colis auraient déjà dû être créés. Cliquez « Envoyer tout » ou ouvrez la commande.") + since
+    default: return ''
+  }
+}
 
 const modeLabel = (s: ShipSettings | null) =>
   !s ? '' : s.mode === 'auto' ? tx("Envoi automatique")
@@ -20,21 +35,23 @@ const modeLabel = (s: ShipSettings | null) =>
  * Top of the orders page: current shipping mode (link to Livraison), the « Envoyer tout (N) » button
  * and the « Erreur envoi » count (a link that filters the list). Errored orders are never sent in bulk.
  */
-export default function ShipAllBar({ tenantId, refreshKey, errorFilterOn, onToggleErrorFilter, onSent }: {
+export default function ShipAllBar({ tenantId, refreshKey, errorFilterOn, onToggleErrorFilter, onSent, onPending }: {
   tenantId: string
   /** Changes when the orders reload (realtime), so the counters follow. */
   refreshKey: number
   errorFilterOn: boolean
   onToggleErrorFilter: () => void
   onSent: () => void | Promise<void>
+  /** The orders page shows the waiting orders one by one with the same reason. */
+  onPending?: (p: ShipPending) => void
 }) {
   const [settings, setSettings] = useState<ShipSettings | null>(null)
-  const [pending, setPending] = useState<{ ready: number; errored: number } | null>(null)
+  const [pending, setPending] = useState<ShipPending | null>(null)
   const [busy, setBusy] = useState(false)
   const [pick, setPick] = useState<ShipCarrier[] | null>(null)
   const [provider, setProvider] = useState('')
 
-  const loadPending = useCallback(() => fetchShipPending(tenantId).then(setPending).catch(() => {}), [tenantId])
+  const loadPending = useCallback(() => fetchShipPending(tenantId).then((p) => { setPending(p); onPending?.(p) }).catch(() => {}), [tenantId, onPending])
   useEffect(() => { fetchShipSettings(tenantId).then(setSettings).catch(() => {}) }, [tenantId])
   useEffect(() => { loadPending() }, [loadPending, refreshKey])
 
@@ -62,6 +79,8 @@ export default function ShipAllBar({ tenantId, refreshKey, errorFilterOn, onTogg
   if (!settings && !pending) return null
   const ready = pending?.ready ?? 0
   const errored = pending?.errored ?? 0
+  const why = unsentExplain(pending)
+  const noCarrier = why?.reason === 'no_carrier'
 
   return (
     <div style={{ marginBottom: 16, background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 12, padding: '12px 16px' }}>
@@ -83,6 +102,12 @@ export default function ShipAllBar({ tenantId, refreshKey, errorFilterOn, onTogg
             </button>
           )}
         </div>
+        {noCarrier ? (
+          <Link href="/livraison" style={{
+            height: 34, padding: '0 14px', borderRadius: 8, background: 'var(--brand)', color: 'var(--brand-foreground)', fontSize: 13, fontWeight: 600,
+            display: 'inline-flex', alignItems: 'center', gap: 6, textDecoration: 'none',
+          }}>{tx("Connecter un transporteur")}</Link>
+        ) : (
         <button onClick={() => send()} disabled={busy || ready === 0} style={{
           height: 34, padding: '0 14px', borderRadius: 8, border: 'none', background: 'var(--brand)', color: 'var(--brand-foreground)', fontSize: 13, fontWeight: 600,
           display: 'inline-flex', alignItems: 'center', gap: 6, cursor: busy ? 'wait' : 'pointer', opacity: busy || ready === 0 ? 0.5 : 1, transition: 'opacity 150ms ease',
@@ -91,7 +116,15 @@ export default function ShipAllBar({ tenantId, refreshKey, errorFilterOn, onTogg
           {tx("Envoyer tout ({0})", [ready])}
           <CostTag pushes={ready} />
         </button>
+        )}
       </div>
+
+      {why && (
+        <div role={why.tone === 'info' ? undefined : 'alert'} style={{ marginTop: 10, display: 'flex', alignItems: 'flex-start', gap: 6, fontSize: 12.5, lineHeight: 1.45, color: TONE[why.tone] }}>
+          {why.tone !== 'info' && <AlertTriangle size={15} strokeWidth={1.8} style={{ flexShrink: 0, marginTop: 1 }} />}
+          <span>{unsentSentence(why)}</span>
+        </div>
+      )}
 
       {pick && (
         <div style={{ marginTop: 12, paddingTop: 12, borderTop: '1px solid var(--border)', display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 10 }}>
