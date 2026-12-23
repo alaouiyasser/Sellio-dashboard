@@ -3281,7 +3281,17 @@
  "Inscription gratuite, en 1 minute environ. On vous appelle ensuite pour tout configurer avec vous.": "التسجيل مجاني ويأخذ دقيقة تقريبًا. بعد ذلك نتصل بك لنضبط كل شيء معك.",
  "Quelques questions rapides pour voir si Sellio est fait pour votre boutique.": "بضعة أسئلة سريعة لنعرف هل Sellio مناسب لمتجرك.",
  "En moyenne, toutes plateformes confondues. Il n’y a pas de mauvaise réponse.": "في المتوسط، من كل المنصات. لا توجد إجابة خاطئة.",
- "Vous avez déjà un compte Sellio avec cet email": "لديك حساب Sellio بهذا البريد من قبل",
- "Vos réponses sont bien reçues. L’équipe Sellio vous contacte sur WhatsApp au {0} pour ouvrir votre compte avec vous.": "وصلتنا إجاباتك. فريق Sellio سيتواصل معك على واتساب في الرقم {0} لفتح حسابك معك.",
- "Vos réponses sont bien reçues. L’équipe Sellio vous contacte sur WhatsApp pour ouvrir votre compte avec vous.": "وصلتنا إجاباتك. فريق Sellio سيتواصل معك على واتساب لفتح حسابك معك."
+ "La plus ancienne attend depuis 1 jour.": "أقدمها ينتظر منذ يوم واحد.",
+ "La plus ancienne attend depuis {0} jours.": "أقدمها ينتظر منذ {0} أيام.",
+ "Aucun transporteur connecté : Sellio ne peut pas créer ces colis. Connectez votre transporteur dans Livraison.": "لا توجد شركة توصيل مربوطة: لا يستطيع Sellio إنشاء هذه الطرود. اربط شركة التوصيل الخاصة بك في التوصيل.",
+ "Envoi manuel : elles partent seulement quand vous cliquez « Envoyer tout » ou « Envoyer » dans la commande.": "إرسال يدوي: لا تُرسل إلا عندما تضغط على « إرسال الكل » أو « إرسال » في الطلب.",
+ "Envoi programmé : elles partiront à {0}.": "إرسال مبرمج: ستُرسل على الساعة {0}.",
+ "Envoi automatique : ces colis auraient déjà dû être créés. Cliquez « Envoyer tout » ou ouvrez la commande.": "إرسال تلقائي: كان يجب أن تُنشأ هذه الطرود من قبل. اضغط على « إرسال الكل » أو افتح الطلب.",
+ "1 commande confirmée pas encore envoyée": "طلب مؤكد واحد لم يُرسل بعد",
+ "{0} commandes confirmées pas encore envoyées": "{0} طلبات مؤكدة لم تُرسل بعد",
+ "Voir →": "عرض ←",
+ "Envoyer →": "إرسال ←",
+ "confirmée le {0}": "أُكّد في {0}",
+ "Votre compte Sellio a été créé avec votre numéro de téléphone : entrez votre numéro et votre mot de passe ci-dessous.": "تم إنشاء حسابك في Sellio برقم هاتفك: أدخل رقمك وكلمة المرور أدناه.",
+ "Identifiant ou mot de passe incorrect. Compte créé avec un numéro de téléphone ? Entrez votre numéro.": "المعرّف أو كلمة المرور غير صحيحة. هل أنشأت الحساب برقم هاتف؟ أدخل رقمك."
 }

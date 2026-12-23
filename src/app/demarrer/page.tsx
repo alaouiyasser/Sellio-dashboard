@@ -4,7 +4,7 @@
 // livraison » → stop without lock; an old lock still shows its date until it expires. Passed → account: Google (main button) or email + 6-digit code + password.
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react'
 import { toast } from 'sonner'
-import { ArrowLeft, ArrowRight, Check, ExternalLink, Loader2, Mail, MessageCircle, RotateCcw } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Check, ExternalLink, Loader2, Mail, RotateCcw } from 'lucide-react'
 import { createClient } from '@/lib/supabase'
 import { inputCls, primaryBtn } from '@/lib/auth-client'
 import { PasswordField } from '@/components/auth/PasswordField'
@@ -13,7 +13,7 @@ import Wordmark from '@/components/layout/Wordmark'
 import { tx, intlLocale } from '@/lib/i18n'
 import { sellioPageView, sellioSignupMeta, sellioTrackQualified, sellioTrackSignup } from '@/lib/sellio-pixel'
 import {
-  ORDER_BUCKETS, ORDER_SOURCES, PAINS, WEBSITES, QuizApiError, attributionFromUrl, isMoroccanMobile, localPhone, quizApi, visibleSteps,
+  ORDER_BUCKETS, ORDER_SOURCES, PAINS, WEBSITES, QuizApiError, attributionFromUrl, isMoroccanMobile, quizApi, visibleSteps,
   type QuizCarrier, type QuizState,
 } from '@/lib/quiz-api'
 import { BUCKET_LABEL, PAIN_LABEL, SOURCE_LABEL, WEBSITE_LABEL } from '@/lib/quiz-labels'
@@ -45,9 +45,7 @@ export default function DemarrerPage() {
   const [busy, setBusy] = useState(false)
   const lang: 'fr' | 'ar' = locale === 'ar' ? 'ar' : 'fr'
   const attribution = useMemo(() => (search === null ? {} : attributionFromUrl(search, sellioSignupMeta())), [search])
-  const compte = search === null ? null : new URLSearchParams(search).get('compte')
-  const noAccount = compte === 'aucun'
-  const existingAccount = compte === 'existe'
+  const noAccount = search !== null && new URLSearchParams(search).get('compte') === 'aucun'
 
   // The quiz exists in French and Arabic only.
   useEffect(() => { if (locale !== 'fr' && locale !== 'ar') setLocale('fr') }, [locale, setLocale])
@@ -122,7 +120,7 @@ export default function DemarrerPage() {
         ) : state.kind === 'no_carrier' ? (
           <NoCarrier busy={busy} onRestart={() => run(() => quizApi.restart(attribution, lang))} />
         ) : state.kind === 'passed' ? (
-          <Passed existingAccount={existingAccount} phone={state.phone ?? null} />
+          <Passed />
         ) : step === 1 ? (
           <>
           {!noAccount && <Intro />}
@@ -315,25 +313,9 @@ function NoCarrier({ busy, onRestart }: { busy: boolean; onRestart: () => void }
   )
 }
 
-/** The email of the sign-in already belongs to an older Sellio account: the answers are kept, Sellio calls him. */
-function ExistingAccount({ phone }: { phone: string | null }) {
-  const local = localPhone(phone)
-  return (
-    <div className="rounded-xl border border-brand/30 bg-brand/5 p-4 text-sm leading-relaxed text-foreground">
-      <p className="flex items-center gap-2 font-semibold"><MessageCircle className="h-4 w-4 text-brand" /> {tx('Vous avez déjà un compte Sellio avec cet email')}</p>
-      <p className="mt-1.5 text-muted-foreground">
-        {local
-          ? tx('Vos réponses sont bien reçues. L’équipe Sellio vous contacte sur WhatsApp au {0} pour ouvrir votre compte avec vous.', [local])
-          : tx('Vos réponses sont bien reçues. L’équipe Sellio vous contacte sur WhatsApp pour ouvrir votre compte avec vous.')}
-      </p>
-    </div>
-  )
-}
-
-function Passed({ existingAccount, phone }: { existingAccount: boolean; phone: string | null }) {
+function Passed() {
   const supabase = createClient()
   const [mode, setMode] = useState<'choice' | 'email' | 'code'>('choice')
-  const [existing, setExisting] = useState(existingAccount)
   const [email, setEmail] = useState('')
   const [code, setCode] = useState('')
   const [password, setPassword] = useState('')
@@ -361,7 +343,7 @@ function Passed({ existingAccount, phone }: { existingAccount: boolean; phone: s
       toast.success(tx('Code envoyé par email'))
     } catch (e) {
       const err = e as QuizApiError
-      if (err.message === 'email_already_registered') { setExisting(true); setMode('choice') }
+      if (err.message === 'email_already_registered') toast.error(tx('Cet email a déjà un compte : connectez-vous.'))
       else if (err.message === 'rate_limited') { toast.error(tx('Trop de demandes, réessayez dans {0} min', [Math.ceil((err.data?.retryAfterSeconds ?? 600) / 60)])) }
       else if (err.message === 'quiz_required') window.location.reload()
       else toast.error(tx('Impossible d’envoyer le code pour le moment. Utilisez Google ou réessayez plus tard.'))
@@ -382,7 +364,7 @@ function Passed({ existingAccount, phone }: { existingAccount: boolean; phone: s
       const err = e as QuizApiError
       if (err.message === 'invalid') toast.error(tx('Code incorrect ({0} essais restants)', [err.data?.remainingAttempts ?? 0]))
       else if (err.message === 'expired' || err.message === 'locked') { toast.error(tx('Code expiré, redemandez-en un')); setCode('') }
-      else if (err.message === 'email_already_registered') { setExisting(true); setMode('choice'); setCode('') }
+      else if (err.message === 'email_already_registered') toast.error(tx('Cet email a déjà un compte : connectez-vous.'))
       else if (err.message === 'quiz_required') window.location.reload()
       else toast.error(tx('Création échouée, réessayez'))
     } finally { setBusy(false) }
@@ -392,11 +374,9 @@ function Passed({ existingAccount, phone }: { existingAccount: boolean; phone: s
     <section className="flex flex-1 flex-col justify-center gap-4">
       <div className="text-center">
         <h1 className="text-xl font-bold text-foreground">{tx('Sellio est fait pour vous !')}</h1>
-        {!existing && <p className="mt-1 text-sm text-muted-foreground">{tx('Créez votre compte gratuit pour continuer.')}</p>}
+        <p className="mt-1 text-sm text-muted-foreground">{tx('Créez votre compte gratuit pour continuer.')}</p>
       </div>
-      {existing ? (
-        <ExistingAccount phone={phone} />
-      ) : mode === 'choice' ? (
+      {mode === 'choice' ? (
         <>
           <button type="button" onClick={google}
             className="flex w-full items-center justify-center gap-3 rounded-xl border border-border bg-card py-4 text-base font-semibold text-foreground shadow-sm transition hover:bg-muted/50">
