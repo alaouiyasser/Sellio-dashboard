@@ -1,5 +1,6 @@
 import { authFetch } from './api-fetch'
 import { API_BASE } from './auth-client'
+import type { CarrierProblem } from './carrier-problems'
 import type { ShipPending } from './unsent'
 
 /** Mirrors the API: delivery_status prefix written when a hand-over to a carrier failed. */
@@ -13,7 +14,8 @@ export const TRACKED_CARRIERS = ['ozon', 'ameex', 'sendit', 'coliix', 'elite']
 export const CODE_PENDING_STATUS = 'Envoyé au transporteur — code en attente'
 export const carrierName = (slug: string) => CARRIER_NAMES[slug] ?? slug
 
-export interface ShipCarrier { provider: string; isDefault: boolean }
+/** problem: the carrier's account problem known by Sellio (absent = none). */
+export interface ShipCarrier { provider: string; isDefault: boolean; problem?: CarrierProblem }
 
 /** The parcel is at a carrier Sellio tracks: its status comes from the carrier, never typed by hand. */
 export function carrierTracked(order: { delivery_provider?: string | null; delivery_tracking_code?: string | null }): boolean {
