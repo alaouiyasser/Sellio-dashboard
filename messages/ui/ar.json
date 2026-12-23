@@ -3274,5 +3274,14 @@
  "Nouveau total : {0}": "المجموع الجديد: {0}",
  "Accepté": "قبل",
  "Coût de ce colis": "التكلفة ديال هاد الكولي",
- "Aucun frais": "ما كاين حتى مصاريف"
+ "Aucun frais": "ما كاين حتى مصاريف",
+ "Moins d’appels, moins de retours : Sellio confirme vos commandes COD à votre place.": "مكالمات أقل ومرتجعات أقل: Sellio يؤكد طلبات الدفع عند الاستلام بدلًا منك.",
+ "Vos clients confirment leur commande sur WhatsApp, en darija, en français ou en arabe": "زبناؤك يؤكدون طلباتهم على واتساب، بالدارجة أو الفرنسية أو العربية",
+ "Les commandes confirmées partent chez votre société de livraison, sans les ressaisir": "الطلبات المؤكدة تُرسل إلى شركة التوصيل دون إعادة إدخالها",
+ "Inscription gratuite, en 1 minute environ. On vous appelle ensuite pour tout configurer avec vous.": "التسجيل مجاني ويأخذ دقيقة تقريبًا. بعد ذلك نتصل بك لنضبط كل شيء معك.",
+ "Quelques questions rapides pour voir si Sellio est fait pour votre boutique.": "بضعة أسئلة سريعة لنعرف هل Sellio مناسب لمتجرك.",
+ "En moyenne, toutes plateformes confondues. Il n’y a pas de mauvaise réponse.": "في المتوسط، من كل المنصات. لا توجد إجابة خاطئة.",
+ "Vous avez déjà un compte Sellio avec cet email": "لديك حساب Sellio بهذا البريد من قبل",
+ "Vos réponses sont bien reçues. L’équipe Sellio vous contacte sur WhatsApp au {0} pour ouvrir votre compte avec vous.": "وصلتنا إجاباتك. فريق Sellio سيتواصل معك على واتساب في الرقم {0} لفتح حسابك معك.",
+ "Vos réponses sont bien reçues. L’équipe Sellio vous contacte sur WhatsApp pour ouvrir votre compte avec vous.": "وصلتنا إجاباتك. فريق Sellio سيتواصل معك على واتساب لفتح حسابك معك."
 }

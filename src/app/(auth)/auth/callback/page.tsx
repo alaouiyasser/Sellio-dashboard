@@ -6,6 +6,7 @@ import { createClient } from '@/lib/supabase'
 import { apiPost } from '@/lib/auth-client'
 import { afterLoginPath } from '@/lib/after-login'
 import { sellioSignupMeta, sellioTrackSignup } from '@/lib/sellio-pixel'
+import { signupFailurePath } from '@/lib/quiz-rules'
 
 export const dynamic = 'force-dynamic'
 
@@ -21,14 +22,11 @@ export default function AuthCallback() {
       // The API takes the account from the token and the answers from the passed quiz (httpOnly cookie).
       // No passed quiz → no account: back to /demarrer, signed out.
       const { res, data } = await apiPost('/api/auth/signup', { meta: sellioSignupMeta() }, accessToken)
-      if (res.status === 403 && data?.error === 'quiz_required') {
-        await supabase.auth.signOut({ scope: 'local' })
-        window.location.href = '/demarrer?compte=aucun'
-        return
-      }
+      // No passed quiz → /demarrer; email already on an older account → /demarrer keeps the passed quiz and says what
+      // happens next (21 Dec: an ad lead was sent back to /login twice and never reached anyone).
       if (!res.ok) {
         await supabase.auth.signOut({ scope: 'local' })
-        window.location.href = data?.error === 'email_already_registered' ? '/login?e=email' : '/login?e=signup'
+        window.location.href = signupFailurePath(res.status, data?.error)
         return
       }
       await sellioTrackSignup(data?.metaEventId)

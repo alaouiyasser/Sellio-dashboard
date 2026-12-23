@@ -3,9 +3,9 @@
 // The quiz session lives in an httpOnly cookie set by the API (same origin through the /api rewrite).
 import { API_BASE } from './auth-client'
 import { deviceSignals } from './device-id'
-import { attributionFromUrl, isMoroccanMobile, visibleSteps } from './quiz-rules'
+import { attributionFromUrl, isMoroccanMobile, localPhone, signupFailurePath, visibleSteps } from './quiz-rules'
 
-export { attributionFromUrl, isMoroccanMobile, visibleSteps }
+export { attributionFromUrl, isMoroccanMobile, localPhone, signupFailurePath, visibleSteps }
 
 export const ORDER_BUCKETS = ['0', '1-5', '6-15', '16-30', '30+'] as const
 export const PAINS = ['no_site', 'messages_overload', 'carrier_entry', 'disorganized', 'other'] as const
@@ -23,7 +23,7 @@ export type QuizState =
   | ({ kind: 'quiz' } & QuizView)
   | { kind: 'locked'; until: string; instagramUrl: string | null }
   | { kind: 'no_carrier' }
-  | { kind: 'passed'; qualifiedEventId: string | null; pains: string; ordersPerDay: string | null }
+  | { kind: 'passed'; qualifiedEventId: string | null; pains: string; ordersPerDay: string | null; phone?: string | null }
 export interface QuizCarrier { slug: string; name: string }
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -46,7 +46,7 @@ function toState(d: Json): QuizState {
   if (d.locked) return { kind: 'locked', until: d.until, instagramUrl: d.instagramUrl ?? null }
   if (d.stop === 'no_carrier') return { kind: 'no_carrier' }
   if (d.passed) return { kind: 'passed', qualifiedEventId: d.qualifiedEventId ?? null, pains: d.pains ?? '', ordersPerDay: d.ordersPerDay ?? null }
-  if (d.status === 'passed') return { kind: 'passed', qualifiedEventId: null, pains: '', ordersPerDay: d.answers?.orders_bucket ?? null }
+  if (d.status === 'passed') return { kind: 'passed', qualifiedEventId: null, pains: '', ordersPerDay: d.answers?.orders_bucket ?? null, phone: d.answers?.phone ?? null }
   return { kind: 'quiz', sessionId: d.sessionId, status: d.status, step: d.step, totalSteps: d.totalSteps, answers: d.answers }
 }
 
