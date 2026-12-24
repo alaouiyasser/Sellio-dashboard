@@ -29,3 +29,10 @@ test('store fonts: each face has its unicode-range; Cairo 400/700/800, Poppins 4
   for (const f of faces) assert.match(f, /unicode-range: U\+/)
   for (const f of faces) assert.equal(f.includes('cairo-arabic'), f.includes('U+0600-06FF'))
 })
+
+test('store components name their fonts by variable: no loaded font is called « Cairo » or « Poppins »', () => {
+  for (const f of readdirSync(new URL('components/storefront/', src)).filter((x) => x.endsWith('.tsx'))) {
+    assert.doesNotMatch(read(`components/storefront/${f}`), /fontFamily:.*'(Cairo|Poppins|Playfair Display)'/, f)
+  }
+  assert.match(read('components/storefront/kit.tsx'), /x === 'ar' \? "var\(--sf-font-cairo\)/)
+})
