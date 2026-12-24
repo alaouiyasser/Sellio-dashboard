@@ -123,7 +123,9 @@ export default function DemarrerPage() {
         ) : state.kind === 'passed' ? (
           <Passed phone={state.phone} />
         ) : step === 1 ? (
-          <Question title={tx('Combien de commandes recevez-vous par jour ?')}>
+          <>
+          {!noAccount && <Intro />}
+          <Question title={tx('Combien de commandes recevez-vous par jour ?')} hint={tx('En moyenne, toutes plateformes confondues. Il n’y a pas de mauvaise réponse.')}>
             {ORDER_BUCKETS.map((b) => (
               <button key={b} type="button" disabled={busy} className={choiceCls(quiz!.answers.orders_bucket === b)}
                 onClick={() => run(() => quizApi.answer({ step: 1, value: b }))}>
@@ -131,6 +133,7 @@ export default function DemarrerPage() {
               </button>
             ))}
           </Question>
+          </>
         ) : step === 2 ? (
           <Pains key="pains" initial={quiz!.answers.pains ?? []} initialOther={quiz!.answers.pain_other ?? ''} busy={busy}
             onSubmit={(values, other) => run(() => quizApi.answer({ step: 2, values, ...(values.includes('other') ? { other } : {}) }))} />
@@ -160,6 +163,29 @@ export default function DemarrerPage() {
         )}
       </main>
     </div>
+  )
+}
+
+/** Above question 1 only: what Sellio does and what signing up costs, before asking anything (21-23 Dec: visitors
+ *  from the ads left on a bare « how many orders a day? »). Every line is a fact of the product. */
+function Intro() {
+  const points = [
+    tx('Vos clients confirment leur commande sur WhatsApp, en darija, en français ou en arabe'),
+    tx('Les commandes confirmées partent chez votre société de livraison, sans les ressaisir'),
+    tx('Inscription gratuite, en 1 minute environ. On vous appelle ensuite pour tout configurer avec vous.'),
+  ]
+  return (
+    <section className="mb-6 rounded-2xl border border-brand/20 bg-brand/5 p-4">
+      <p className="text-base font-bold leading-snug text-foreground">{tx('Moins d’appels, moins de retours : Sellio confirme vos commandes COD à votre place.')}</p>
+      <ul className="mt-3 flex flex-col gap-2">
+        {points.map((p) => (
+          <li key={p} className="flex items-start gap-2 text-sm text-foreground/90">
+            <Check className="mt-0.5 h-4 w-4 shrink-0 text-brand" /> <span>{p}</span>
+          </li>
+        ))}
+      </ul>
+      <p className="mt-3 text-xs text-muted-foreground">{tx('Quelques questions rapides pour voir si Sellio est fait pour votre boutique.')}</p>
+    </section>
   )
 }
 
