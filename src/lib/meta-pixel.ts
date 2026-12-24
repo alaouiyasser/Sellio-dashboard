@@ -66,7 +66,7 @@ export function attributionIds(cookies: string, search: string, now = Date.now()
 
 // ─── Browser ───────────────────────────────────────────────────────────────────────────────────
 
-type Fbq = ((...args: unknown[]) => void) & { callMethod?: (...a: unknown[]) => void; queue?: unknown[]; push?: unknown; loaded?: boolean; version?: string }
+type Fbq = ((...args: unknown[]) => void) & { callMethod?: (...a: unknown[]) => void; queue?: unknown[]; push?: unknown; loaded?: boolean; version?: string; disablePushState?: boolean }
 type PixelWindow = Window & { fbq?: Fbq; _fbq?: Fbq; __sellioPixelId?: string; __sellioPixelIds?: string[] }
 const win = (): PixelWindow | null => (typeof window === 'undefined' ? null : (window as PixelWindow))
 
@@ -77,8 +77,10 @@ export const pixelActive = () => { const w = win(); return !!w?.__sellioPixelId 
  * Meta's base code (the fbq queue + fbevents.js), then one init per pixel. Idempotent: true only the first time, so
  * the caller fires the first PageView once (it reaches every inited pixel). Called before the page's own effects
  * (see MetaPixel.tsx).
+ * quiet (Sellio's own pixel inside the merchant's dashboard): only the events we send ourselves. Meta's automatic
+ * extras (page views on each navigation, button clicks, page metadata) stay off: they are the merchant's work pages.
  */
-export function installFbq(pixelIds: string | string[]): boolean {
+export function installFbq(pixelIds: string | string[], o: { quiet?: boolean; matching?: Record<string, string>; onScriptError?: () => void } = {}): boolean {
   const w = win()
   const ids = [...new Set((Array.isArray(pixelIds) ? pixelIds : [pixelIds]).filter((id) => PIXEL_ID_RE.test(id)))].slice(0, MAX_PIXELS)
   if (!w || !ids.length || w.__sellioPixelId) return false
@@ -89,12 +91,17 @@ export function installFbq(pixelIds: string | string[]): boolean {
     if (!w._fbq) w._fbq = n
     const s = document.createElement('script')
     s.async = true
+    if (o.onScriptError) s.onerror = o.onScriptError
     s.src = 'https://connect.facebook.net/en_US/fbevents.js'
     document.head.appendChild(s)
   }
   w.__sellioPixelId = ids[0]
   w.__sellioPixelIds = ids
-  for (const id of ids) w.fbq!('init', id)
+  if (o.quiet) {
+    w.fbq!.disablePushState = true
+    for (const id of ids) w.fbq!('set', 'autoConfig', false, id)
+  }
+  for (const id of ids) { if (o.matching) w.fbq!('init', id, o.matching); else w.fbq!('init', id) }
   // Landing from an ad (?fbclid=): this click replaces any older _fbc (another ad, another store), 90 days like Meta.
   try {
     const existing = readCookie(document.cookie, FBC_COOKIE)

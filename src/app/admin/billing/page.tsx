@@ -10,6 +10,8 @@ import { CheckCircle2, CreditCard, Loader2, RefreshCw, Wallet, XCircle, ArrowUpC
 import { Card, PageHead, Skeleton, ErrorBox, Badge, dateFr, mad, int, th, td, btn, inputStyle } from '@/components/admin/ui'
 import BillingTabs from '@/components/admin/billing/BillingTabs'
 import { adminBillingApi } from '@/lib/admin-billing-api'
+import PayingDialog from '@/components/admin/billing/PayingDialog'
+import { shouldAsk, type PayingState } from '@/lib/paying'
 import {
   PLAN_LABEL, WALLET_LABEL, amountDue, duplicateText, defaultMonths, monthsError, subscriptionTask, tenantName, transferLines,
   type BillingQueue, type QueueRecharge, type QueueSubscription, type QueueTransfer,
@@ -20,15 +22,23 @@ export default function AdminBillingQueuePage() {
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState<string | null>(null)
   const [months, setMonths] = useState<Record<string, string>>({})
+  /** « Payant ? » after a validated payment of a merchant never decided on (one Purchase on Sellio's Meta pixel). */
+  const [ask, setAsk] = useState<{ tenantId: string; name: string; state: PayingState } | null>(null)
 
   const load = useCallback(() => {
     adminBillingApi.queue().then((r) => { setQ(r); setError(null) }).catch((e) => setError(e.message))
   }, [])
   useEffect(load, [load])
 
-  async function run(key: string, send: () => Promise<unknown>, done: string) {
+  async function run(key: string, send: () => Promise<unknown>, done: string, paidBy?: { tenant_id: string; tenants?: QueueRecharge['tenants'] }) {
     setBusy(key)
-    try { await send(); toast.success(done) } catch (e) { toast.error((e as Error).message) } finally { setBusy(null); load() }
+    try { await send(); toast.success(done); if (paidBy) void askPaying(paidBy) } catch (e) { toast.error((e as Error).message) } finally { setBusy(null); load() }
+  }
+
+  /** Never in the way of the validation, already done: no question when it cannot be asked. */
+  async function askPaying(t: { tenant_id: string; tenants?: QueueRecharge['tenants'] }) {
+    const state = await adminBillingApi.paying(t.tenant_id).catch(() => null)
+    if (state && shouldAsk(state)) setAsk({ tenantId: t.tenant_id, name: tenantName(t), state })
   }
 
   const monthsOf = (s: QueueSubscription) => {
@@ -41,7 +51,7 @@ export default function AdminBillingQueuePage() {
       ? `\n\nATTENTION : cette référence est déjà déclarée ailleurs (${t.duplicateOf.map((d) => duplicateText(d, mad)).join(' ; ')}). Un virement se déclare une seule fois.`
       : ''
     if (!confirm(`Valider le virement de « ${tenantName(t)} » : ${mad(Number(t.total_dh), true)}, référence ${t.transfer_ref} ?\n\n${transferLines(t, mad, int).join('\n')}\n\nTout est crédité en une fois. Vérifiez d’abord ce montant et cette référence sur le compte.${dup}`)) return
-    run(t.id, () => adminBillingApi.validateTransfer(t.id), `Virement de « ${tenantName(t)} » validé : tout est crédité`)
+    run(t.id, () => adminBillingApi.validateTransfer(t.id), `Virement de « ${tenantName(t)} » validé : tout est crédité`, t)
   }
   function rejectTransfer(t: QueueTransfer) {
     if (!confirm(`Le virement de « ${tenantName(t)} » (${mad(Number(t.total_dh), true)}, référence ${t.transfer_ref}) n’est pas arrivé ? Tout le panier est refusé, rien n’est crédité.`)) return
@@ -53,7 +63,7 @@ export default function AdminBillingQueuePage() {
       ? `\n\nATTENTION : cette référence est déjà déclarée ailleurs (${r.duplicateOf.map((d) => duplicateText(d, mad)).join(' ; ')}). Un virement paie une seule chose.`
       : ''
     if (!confirm(`Valider le virement de « ${tenantName(r)} » ? Référence ${r.transfer_ref ?? '—'}. Son solde ${WALLET_LABEL[r.kind]} reçoit ${what}. Vérifiez d’abord le virement sur le compte.${dup}`)) return
-    run(r.id, () => adminBillingApi.validateRecharge(r.id), `Recharge de « ${tenantName(r)} » validée`)
+    run(r.id, () => adminBillingApi.validateRecharge(r.id), `Recharge de « ${tenantName(r)} » validée`, r)
   }
   function rejectRecharge(r: QueueRecharge) {
     if (!confirm(`Refuser le virement déclaré par « ${tenantName(r)} » (référence ${r.transfer_ref ?? '—'}) ? Rien n’est crédité.`)) return
@@ -72,7 +82,7 @@ export default function AdminBillingQueuePage() {
       ? `\n\nATTENTION : la référence ${s.payment_ref} est déjà déclarée ailleurs (${s.duplicateOf.map((d) => duplicateText(d, mad)).join(' ; ')}). Un virement paie une seule chose.`
       : ''
     if (!confirm(`${task === 'payment' ? 'Valider le paiement' : 'Activer la formule'} ${PLAN_LABEL[s.plan]} de « ${tenantName(s)} » : ${paid} ?${dup}`)) return
-    run(s.id, () => adminBillingApi.activate(s.id, m), task === 'payment' ? 'Paiement validé' : 'Formule activée')
+    run(s.id, () => adminBillingApi.activate(s.id, m), task === 'payment' ? 'Paiement validé' : 'Formule activée', s)
   }
   function rejectPayment(s: QueueSubscription) {
     if (!confirm(`Le virement de « ${tenantName(s)} » (référence ${s.payment_ref}) n’est pas arrivé ? La déclaration est effacée, la formule ne change pas.`)) return
@@ -89,7 +99,7 @@ export default function AdminBillingQueuePage() {
     if (!Number.isInteger(m) || m < 0 || m > 24) { toast.error('Nombre de mois invalide (0 à 24).'); return }
     const detail = target === 'site_flat' ? (m > 0 ? `${m} mois payé(s)` : 'sans paiement : délai de grâce, puis blocage') : 'commission sur chaque commande de sa boutique'
     if (!confirm(`Passer « ${tenantName(s)} » d’Essentiel à ${PLAN_LABEL[target]} dès aujourd’hui (${detail}) ? Les jours d’Essentiel payés ne sont pas remboursés.`)) return
-    run(s.id, () => adminBillingApi.approveUpgrade(s.id, m), `« ${tenantName(s)} » passe en ${PLAN_LABEL[target]}`)
+    run(s.id, () => adminBillingApi.approveUpgrade(s.id, m), `« ${tenantName(s)} » passe en ${PLAN_LABEL[target]}`, s)
   }
   function rejectUpgrade(s: QueueSubscription) {
     if (!confirm(`Refuser la demande de « ${tenantName(s)} » ? Il reste en Essentiel.`)) return
@@ -120,6 +130,7 @@ export default function AdminBillingQueuePage() {
       <BillingTabs />
       {error && <ErrorBox message={error} onRetry={load} />}
       {!q && !error && <Skeleton h={220} />}
+      {ask && <PayingDialog key={ask.tenantId} tenantId={ask.tenantId} name={ask.name} state={ask.state} onClose={() => setAsk(null)} onDone={() => setAsk(null)} />}
       {q && total === 0 && <Card><div style={{ fontSize: 13, color: 'var(--text-muted)' }}>Rien à valider pour le moment.</div></Card>}
 
       {q && transfers.length > 0 && (

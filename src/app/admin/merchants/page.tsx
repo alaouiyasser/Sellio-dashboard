@@ -3,6 +3,8 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { Search, ArrowUpDown, ArrowDown, ArrowUp, Store, Rocket, AlertTriangle, CircleCheck, Users, Compass } from 'lucide-react'
 import { adminApi, type MerchantLine } from '@/lib/admin-api'
+import { adminBillingApi } from '@/lib/admin-billing-api'
+import type { PayingStatus } from '@/lib/paying'
 import {
   Card, Kpi, Bar, Badge, PeriodPicker, PageHead, Skeleton, ErrorBox, mad, int, pct, ago, dateFr, th, td, inputStyle, FLAG_META,
 } from '@/components/admin/ui'
@@ -88,6 +90,10 @@ export default function AdminMerchantsPage() {
     adminApi.merchants(days).then((r) => setRows(r.merchants)).catch((e) => setError(e.message))
   }, [days])
   useEffect(load, [load])
+
+  /** Merchants marked « Payant », with where their Purchase is. A hint: the list never waits for it. */
+  const [paying, setPaying] = useState<Map<string, PayingStatus>>(new Map())
+  useEffect(() => { adminBillingApi.payingList().then((l) => setPaying(new Map(l.map((x) => [x.tenantId, x.status])))).catch(() => {}) }, [])
 
   const hasAlert = (m: MerchantLine) => m.flags.some((f) => f !== 'inactive_7d')
   const list = useMemo(() => {
@@ -202,6 +208,11 @@ export default function AdminMerchantsPage() {
                   <tr key={m.id} className="admin-row" style={{ cursor: 'pointer' }} onClick={() => router.push(`/admin/merchants/${m.id}`)}>
                     <td style={{ ...td, maxWidth: 220 }}>
                       <div style={{ fontWeight: 650, overflow: 'hidden', textOverflow: 'ellipsis' }}>{m.name}</div>
+                      {paying.has(m.id) && (
+                        <div style={{ margin: '3px 0' }} title={paying.get(m.id) === 'sent' ? 'Purchase envoyé à Meta' : paying.get(m.id) === 'unsure' ? 'Purchase à vérifier : ouvrez sa fiche' : 'Purchase en attente de sa prochaine visite'}>
+                          <Badge tone={paying.get(m.id) === 'unsure' ? 'destructive' : 'success'}>{paying.get(m.id) === 'unsure' ? 'Payant · à vérifier' : 'Payant'}</Badge>
+                        </div>
+                      )}
                       <div style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>
                         {[cityKey(m.profile?.city), NICHE_LABEL[nicheKey(m.profile?.niche) ?? '']].filter(Boolean).join(', ') || `Inscrit le ${dateFr(m.createdAt)}`}
                       </div>

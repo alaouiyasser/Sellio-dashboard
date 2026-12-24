@@ -7,10 +7,10 @@ import { PIXEL_ID_RE, attributionIds, installFbq, pixelActive } from './meta-pix
 export const SELLIO_PIXEL_ID = (process.env.NEXT_PUBLIC_SELLIO_META_PIXEL_ID ?? '').trim()
 const enabled = () => PIXEL_ID_RE.test(SELLIO_PIXEL_ID)
 
-/** Loads the pixel and counts the page view (once per page load). */
-export function sellioPageView(): void {
+/** Loads the pixel and counts the page view (once per page load). quiet: inside the dashboard (see installFbq). */
+export function sellioPageView(quiet = false): void {
   if (!enabled()) return
-  try { if (installFbq(SELLIO_PIXEL_ID)) (window as unknown as { fbq: (...a: unknown[]) => void }).fbq('track', 'PageView') } catch { /* never breaks signup */ }
+  try { if (installFbq(SELLIO_PIXEL_ID, { quiet })) (window as unknown as { fbq: (...a: unknown[]) => void }).fbq('track', 'PageView') } catch { /* never breaks signup */ }
 }
 
 /** Meta cookies (_fbp, _fbc or ?fbclid=) sent with the signup, for the API's later server events. */
@@ -38,6 +38,18 @@ const PAINS_RE = /^[a-z_]+(,[a-z_]+)*$/
 const painsData = (pains: unknown) => (typeof pains === 'string' && PAINS_RE.test(pains) ? { pains } : {})
 
 /**
+ * SubmitApplication (standard event) = « marchand sérieux »: he just answered 6+ orders a day at step 1 of
+ * /demarrer. The event Sellio's ads optimise on, so it leaves at once, without waiting for the end of the quiz.
+ * The API gives the id (sellio_serious_<quiz session id>) once per quiz, and never for « 0 » or « 1 à 5 ».
+ */
+export function sellioTrackSerious(eventId: unknown, ordersPerDay: string | null): void {
+  if (!enabled() || typeof eventId !== 'string' || !/^sellio_serious_[0-9a-f-]{36}$/.test(eventId)) return
+  sellioPageView()
+  if (!pixelActive()) return
+  try { (window as unknown as { fbq: (...a: unknown[]) => void }).fbq('track', 'SubmitApplication', { orders_per_day: ordersPerDay ?? '' }, { eventID: eventId }) } catch { /* never breaks the quiz */ }
+}
+
+/**
  * QualifiedLead (custom event): the quiz /demarrer is passed. Same id as the API's Conversions API event
  * (sellio_qualified_<quiz session id>), custom_data pains = comma-separated codes. Stopped visitors get nothing.
  */
@@ -55,7 +67,7 @@ export async function sellioTrackQualified(metaEventId: unknown, ordersPerDay: s
  */
 export async function sellioTrackLead(leadEventId: unknown, pains?: string): Promise<void> {
   if (!enabled() || typeof leadEventId !== 'string' || !/^sellio_lead_[0-9a-f-]{36}$/.test(leadEventId)) return
-  sellioPageView()
+  sellioPageView(true)
   if (!pixelActive()) return
   try { (window as unknown as { fbq: (...a: unknown[]) => void }).fbq('track', 'Lead', painsData(pains), { eventID: leadEventId }) } catch { return }
   await new Promise((r) => setTimeout(r, 600))
