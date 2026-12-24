@@ -34,13 +34,28 @@ test('every gate sends a waiting account to /en-attente; the page polls and save
   assert.match(read('../src/lib/onboarding-gate-api.ts'), /'\/onboarding\/call-request'/)
 })
 
-test('founder call list: call time, « 0 commande » badge, activation explained', () => {
+test('founder call list: hot leads first with an alert, call summary, quiz passed without an account, activation explained', () => {
   const admin = read('../src/app/admin/stores/page.tsx')
-  assert.match(admin, /r\.zero_orders && <span[^>]*>0 commande<\/span>/)
-  assert.match(admin, /r\.call_moment \? CALL_MOMENT\[r\.call_moment\]/)
+  assert.match(admin, /adminApi\.calls\(\)/)
+  assert.match(admin, /const ORDER: CallPriority\[\] = \['hot', 'warm', 'normal', 'zero'\]/)
+  assert.match(admin, /role="alert"/)
+  assert.match(admin, /lead\{c\.hot > 1 \? 's' : ''\} chaud/)
+  assert.match(admin, /it\.callMoment \? CALL_MOMENT\[it\.callMoment\]/)
+  assert.match(admin, /zero: \{ title: '« 0 commande » : en dernier', badge: '0 commande'/)
+  assert.match(admin, /it\.kind === 'quiz' && <Badge tone="brand"><UserX size=\{11\} \/> Compte pas créé<\/Badge>/)
+  assert.match(admin, /adminApi\.dismissCall\(it\.sessionId!, removing\.reason\)/)
+  assert.match(admin, /it\.summary\.facts\.map/)
+  assert.match(admin, /it\.summary\.talkingPoints\.map/)
+  assert.match(admin, /navigator\.clipboard\.writeText\(it\.summaryText\)/)
+  assert.match(admin, /const isOpen = \(it: CallItem\) => open\[it\.key\] \?\? it\.priority === 'hot'/)
   // Modular billing: no free deliveries at activation, the merchant then chooses his plan.
   assert.match(admin, /modular === true \? 'il choisit ensuite sa formule' : 'il reçoit 20 livraisons offertes'/)
   assert.match(admin, /Son dashboard s’ouvre et \$\{gift\}/)
+  const api = read('../src/lib/admin-api.ts')
+  assert.match(api, /calls: \(\) => call<CallQueue>\('\/calls'\)/)
+  assert.match(api, /`\/calls\/quiz\/\$\{encodeURIComponent\(sessionId\)\}\/dismiss`/)
+  const layout = read('../src/app/admin/layout.tsx')
+  assert.match(layout, /href === '\/admin\/stores' && hotCalls > 0/)
 })
 
 test('waiting screen strings exist in en, ar and es with the same placeholders', () => {

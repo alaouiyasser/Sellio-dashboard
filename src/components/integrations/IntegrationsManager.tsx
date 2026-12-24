@@ -1,5 +1,6 @@
 'use client'
 
+import CarrierProblemNotice from './CarrierProblemNotice'
 import { authFetch } from '@/lib/api-fetch'
 import { useEffect, useState, useCallback, useRef } from 'react'
 import { createClient } from '@/lib/supabase'
@@ -453,17 +454,19 @@ function ConnectedSection({ icon: Icon, title, connected, available, single, onA
         {connected.map((item) => {
           const disabled = item.connection?.status === 'disabled'
           const failing = item.connection?.status === 'error'
+          // Connected, but the carrier refused a parcel for an account reason (e.g. Ameex without pickup address).
+          const toFix = !failing && !disabled && item.connection?.problem?.level === 'warning'
           return (
-            <div key={item.slug} style={{ ...card, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap', opacity: disabled ? 0.6 : 1, ...(failing && { borderColor: 'var(--destructive)' }) }}>
+            <div key={item.slug} style={{ ...card, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap', opacity: disabled ? 0.6 : 1, ...(failing && { borderColor: 'var(--destructive)' }), ...(toFix && { borderColor: 'var(--warning)' }) }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
                 <BrandLogo id={item.slug} name={item.name} kind={item.category === 'carrier' ? 'carrier' : item.category === 'ecommerce' ? 'ecommerce' : 'other'} size={38} fallbackSrc={item.logo} />
                 <div>
                   <div style={{ fontSize: 14.5, fontWeight: 700, color: 'var(--text)' }}>{item.name}</div>
-                  <div style={{ fontSize: 12, color: disabled ? 'var(--text-muted)' : failing ? 'var(--destructive)' : '#16a34a', marginTop: 1 }}>
-                    {disabled ? tx("Désactivé") : failing ? tx("Erreur de connexion") : item.method === 'api' ? tx("Connecté · API") : tx("Connecté · Manuel")}
+                  <div style={{ fontSize: 12, color: disabled ? 'var(--text-muted)' : failing ? 'var(--destructive)' : toFix ? 'var(--warning)' : '#16a34a', marginTop: 1 }}>
+                    {disabled ? tx("Désactivé") : failing ? tx("Erreur de connexion") : toFix ? tx("Connecté · action requise") : item.method === 'api' ? tx("Connecté · API") : tx("Connecté · Manuel")}
                     {item.connection?.isDefault && tx(" · Par défaut")}
                   </div>
-                  {failing && (
+                  {failing && !item.connection?.problem && (
                     <div style={{ fontSize: 12, color: 'var(--destructive)', marginTop: 3, maxWidth: 420 }}>
                       <AlertTriangle size={13} strokeWidth={1.8} style={{ verticalAlign: -2, marginInlineEnd: 5 }} />{item.connection?.lastError || tx("Clé refusée par le transporteur")} {tx("— cliquez sur « Modifier » pour mettre à jour la clé.")}
                     </div>
@@ -482,6 +485,9 @@ function ConnectedSection({ icon: Icon, title, connected, available, single, onA
                 <button onClick={() => onToggle(item)} disabled={busy === item.slug} style={smallBtn}><Power size={14} /> {disabled ? tx("Activer") : tx("Désactiver")}</button>
                 <button onClick={() => onRemove(item)} disabled={busy === item.slug} style={{ ...smallBtn, color: 'var(--destructive)' }}><X size={14} /></button>
               </div>
+              {item.connection?.problem && !disabled && (
+                <CarrierProblemNotice problem={item.connection.problem} carrier={item.name} />
+              )}
               {item.slug === 'elite' && tenantId && (
                 <EliteWebhookCard tenantId={tenantId} url={item.webhookUrl} onChanged={() => onReload?.()} />
               )}

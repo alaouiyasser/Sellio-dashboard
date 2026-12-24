@@ -1,5 +1,6 @@
 import { authFetch } from './api-fetch'
 import { API_BASE } from './auth-client'
+import type { CarrierProblem } from './carrier-problems'
 
 async function req(path: string, init?: RequestInit) {
   const res = await authFetch(`${API_BASE}${path}`, {
@@ -48,6 +49,8 @@ export interface IntegrationConnection {
   lastTestOk: boolean | null
   lastError: string | null
   connectedAt: string
+  /** Carrier account problem to fix on the carrier side (null = nothing known). */
+  problem?: CarrierProblem | null
 }
 export interface SetupGuide {
   steps: { text: string; copy?: { label: string; value: string } }[]

@@ -1,143 +1,292 @@
 'use client'
-// Founder console → "Activations" (/admin/stores, the link of the API's phone notification). The founder
-// calls the merchant, then activates by hand (following @sellio on Instagram is welcome, not required), or
-// refuses with a reason the merchant will read. With the modular billing, activation gives no free
-// deliveries: the welcome offer is granted at signup and the merchant chooses his plan in the dashboard.
-import { Fragment, useCallback, useEffect, useState } from 'react'
+// Founder console → « Liste d'appels » (/admin/stores, the link of the API's phone alerts). Everyone to call, hot leads
+// first (16-30 / 30+ orders a day in the quiz), from GET /admin/calls:
+//   • accounts waiting for the call: the founder calls, then « Activer » during the call (or « Refuser » with a reason
+//     the merchant reads). With the modular billing, activation gives no free deliveries: the merchant picks his plan.
+//   • people who PASSED the quiz but never created the account (signup failed or abandoned): their WhatsApp number is
+//     in the quiz, the founder calls them and creates the account with them; « Retirer » takes them off the list.
+// Each person has a ready call summary (« fiche d'appel »): quiz answers, delivery company, dates, what to say.
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
 import { toast } from 'sonner'
-import { CheckCircle2, Loader2, RefreshCw, XCircle } from 'lucide-react'
-import { adminApi, type ActivationRequest } from '@/lib/admin-api'
+import {
+  AlertTriangle, BarChart3, CheckCircle2, ChevronDown, ChevronUp, Clock, Copy, EyeOff, Flame, Loader2, MessageCircle, Phone, RefreshCw,
+  Repeat, Sprout, UserX, XCircle, type LucideIcon,
+} from 'lucide-react'
+import { adminApi, type CallDismissReason, type CallItem, type CallPriority, type CallQueue } from '@/lib/admin-api'
 import { waLink } from '@/lib/storefront'
 import { modularEnabled } from '@/lib/admin-billing-api'
-import { Card, PageHead, Skeleton, ErrorBox, dateFr, th, td, btn, inputStyle } from '@/components/admin/ui'
+import { Badge, Card, PageHead, Skeleton, ErrorBox, dateFr, btn, inputStyle } from '@/components/admin/ui'
 import StoreImagesCard from '@/components/admin/StoreImagesCard'
 import StoreDomainCard from '@/components/admin/StoreDomainCard'
 
-
 /** The time the merchant picked on his waiting screen (call-first access). */
 const CALL_MOMENT: Record<'matin' | 'apres_midi' | 'soir', string> = { matin: 'Le matin', apres_midi: 'L’après-midi', soir: 'Le soir' }
-export default function AdminActivationsPage() {
-  const [rows, setRows] = useState<ActivationRequest[] | null>(null)
+
+const PRIORITY: Record<CallPriority, { title: string; badge: string; icon: LucideIcon; tone: 'destructive' | 'warning' | 'brand' | 'muted'; color: string }> = {
+  hot: { title: 'Leads chauds : à appeler en premier', badge: 'Chaud', icon: Flame, tone: 'destructive', color: 'var(--destructive)' },
+  warm: { title: '6 à 15 commandes par jour', badge: '6-15 / jour', icon: BarChart3, tone: 'warning', color: 'var(--warning)' },
+  normal: { title: 'À appeler', badge: '', icon: Phone, tone: 'brand', color: 'var(--brand)' },
+  zero: { title: '« 0 commande » : en dernier', badge: '0 commande', icon: Sprout, tone: 'muted', color: 'var(--border)' },
+}
+const ORDER: CallPriority[] = ['hot', 'warm', 'normal', 'zero']
+
+const DISMISS: { id: CallDismissReason; label: string }[] = [
+  { id: 'appele', label: 'Appelé, c’est réglé' },
+  { id: 'injoignable', label: 'Injoignable' },
+  { id: 'pas_interesse', label: 'Pas intéressé' },
+  { id: 'doublon', label: 'Doublon / test' },
+  { id: 'autre', label: 'Autre' },
+]
+
+const telLink = (p: string) => `tel:${p.replace(/[^\d+]/g, '')}`
+
+export default function AdminCallListPage() {
+  const [queue, setQueue] = useState<CallQueue | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState<string | null>(null)
-  /** The request being refused: its reason is asked under the row before anything is sent. */
-  const [refusing, setRefusing] = useState<{ id: string; reason: string } | null>(null)
+  /** The request being refused: its reason is asked under the card before anything is sent. */
+  const [refusing, setRefusing] = useState<{ key: string; reason: string } | null>(null)
+  /** The quiz lead being removed: a reason is picked first. */
+  const [removing, setRemoving] = useState<{ key: string; reason: CallDismissReason } | null>(null)
+  /** Open call summaries; hot leads are open by default. */
+  const [open, setOpen] = useState<Record<string, boolean>>({})
   const [modular, setModular] = useState<boolean | null>(null)
   useEffect(() => { modularEnabled().then(setModular) }, [])
 
   const load = useCallback(() => {
-    adminApi.activations().then((r) => { setRows(r.requests); setError(null) }).catch((e) => setError(e.message))
+    adminApi.calls().then((q) => { setQueue(q); setError(null) }).catch((e) => setError(e.message))
   }, [])
   useEffect(load, [load])
 
-  const nameOf = (r: ActivationRequest) => r.stores?.name ?? r.tenants?.name ?? r.tenant_id
+  const groups = useMemo(() => {
+    const g: Record<CallPriority, CallItem[]> = { hot: [], warm: [], normal: [], zero: [] }
+    for (const it of queue?.items ?? []) g[it.priority].push(it)
+    return g
+  }, [queue])
+  const expiring = useMemo(() => (queue?.items ?? []).filter((i) => i.kind === 'quiz' && i.priority === 'hot' && i.quizExpiresInHours !== null)
+    .sort((a, b) => (a.quizExpiresInHours ?? 0) - (b.quizExpiresInHours ?? 0))[0] ?? null, [queue])
 
-  async function decide(r: ActivationRequest, send: () => Promise<unknown>, done: string) {
-    setBusy(r.id)
+  const isOpen = (it: CallItem) => open[it.key] ?? it.priority === 'hot'
+  const drop = (it: CallItem) => setQueue((q) => (q ? { ...q, items: q.items.filter((x) => x.key !== it.key) } : q))
+
+  async function act(it: CallItem, send: () => Promise<unknown>, done: string) {
+    setBusy(it.key)
     try {
       await send()
-      setRows((x) => (x ?? []).filter((y) => y.id !== r.id))
-      setRefusing((x) => (x?.id === r.id ? null : x))
+      drop(it)
+      setRefusing((x) => (x?.key === it.key ? null : x))
+      setRemoving((x) => (x?.key === it.key ? null : x))
       toast.success(done)
+      load() // counts and order come from the API
     } catch (e) {
       toast.error((e as Error).message)
       load() // e.g. already handled elsewhere: show the real list again
     } finally { setBusy(null) }
   }
 
-  function approve(r: ActivationRequest) {
+  function approve(it: CallItem) {
+    if (!it.requestId) return
     const gift = modular === true ? 'il choisit ensuite sa formule' : 'il reçoit 20 livraisons offertes'
-    if (!confirm(`Activer « ${nameOf(r)} » ? Son dashboard s’ouvre et ${gift} : faites-le pendant l’appel, puis connectez sa société de livraison ensemble.`)) return
+    if (!confirm(`Activer « ${it.name} » ? Son dashboard s’ouvre et ${gift} : faites-le pendant l’appel, puis connectez sa société de livraison ensemble.`)) return
     setRefusing(null)
-    decide(r, () => adminApi.approveActivation(r.id), `« ${nameOf(r)} » est activé`)
+    act(it, () => adminApi.approveActivation(it.requestId!), `« ${it.name} » est activé`)
   }
 
-  function reject(e: React.FormEvent, r: ActivationRequest) {
+  function reject(e: React.FormEvent, it: CallItem) {
     e.preventDefault()
     const reason = refusing?.reason.trim() ?? ''
-    if (reason.length < 3 || busy !== null) return
-    decide(r, () => adminApi.rejectActivation(r.id, reason), `Demande de « ${nameOf(r)} » refusée`)
+    if (!it.requestId || reason.length < 3 || busy !== null) return
+    act(it, () => adminApi.rejectActivation(it.requestId!, reason), `Demande de « ${it.name} » refusée`)
   }
 
+  function remove(e: React.FormEvent, it: CallItem) {
+    e.preventDefault()
+    if (!it.sessionId || !removing || busy !== null) return
+    act(it, () => adminApi.dismissCall(it.sessionId!, removing.reason), `« ${it.name} » retiré de la liste`)
+  }
+
+  async function copy(it: CallItem) {
+    try { await navigator.clipboard.writeText(it.summaryText); toast.success('Fiche copiée') }
+    catch { toast.error('Copie impossible sur cet appareil') }
+  }
+
+  const c = queue?.counts
   return (
     <div className="admin-page" style={{ padding: 28, display: 'flex', flexDirection: 'column', gap: 18, maxWidth: 1400 }}>
-      <PageHead title="Liste d’appels" subtitle="Chaque inscription Démarrage attend ici, sans accès au dashboard. Appelez le marchand au moment qu’il a choisi, puis « Activer » pendant l’appel : son dashboard s’ouvre et vous connectez sa livraison ensemble. Les comptes « 0 commande » sont en bas."
+      <PageHead title="Liste d’appels"
+        subtitle="Tous ceux à appeler, les plus gros d’abord : les comptes qui attendent votre appel (« Activer » pendant l’appel, puis la livraison ensemble) et ceux qui ont passé le quiz sans créer leur compte. Chaque ligne a sa fiche d’appel."
         right={<button type="button" onClick={load} style={btn('ghost')}><RefreshCw size={14} /> Actualiser</button>} />
 
       {error && <ErrorBox message={error} onRetry={load} />}
 
-      {!rows ? (!error && <Skeleton h={180} />) : rows.length === 0 ? (
-        <Card><p style={{ margin: 0, fontSize: 13, color: 'var(--text-muted)' }}>Aucune demande d’activation en attente.</p></Card>
-      ) : (
-        <Card pad={false}>
-          <div style={{ overflowX: 'auto' }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse' }}>
-              <thead>
-                <tr>{['Marchand', 'Boutique', 'Appel', 'WhatsApp', 'Inscription', ''].map((h, i) => <th key={i} style={th}>{h}</th>)}</tr>
-              </thead>
-              <tbody>
-                {rows.map((r) => {
-                  const phones = [...new Set([r.tenants?.owner_phone, r.stores?.whatsapp].filter((p): p is string => !!waLink(p)).map((p) => waLink(p)!))]
-                  return (
-                    <Fragment key={r.id}>
-                    <tr>
-                      <td style={td}>
-                        <Link href={`/admin/merchants/${r.tenant_id}`} style={{ color: 'var(--brand)', fontWeight: 600, textDecoration: 'none' }}>{r.tenants?.name || 'Sans nom'}</Link>
-                        {r.zero_orders && <span style={{ marginLeft: 8, fontSize: 11, fontWeight: 700, padding: '2px 7px', borderRadius: 6, background: 'var(--border)', color: 'var(--text-muted)' }}>0 commande</span>}
-                      </td>
-                      <td style={td}>
-                        <div style={{ fontWeight: 600 }}>{r.stores?.name ?? '—'}</div>
-                        {r.stores && <div style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>{r.stores.slug}</div>}
-                      </td>
-                      <td style={td}>{r.call_moment ? CALL_MOMENT[r.call_moment] : <span style={{ color: 'var(--text-muted)' }}>Pas encore choisi</span>}</td>
-                      <td style={td}>
-                        {phones.length === 0 ? '—' : phones.map((href) => (
-                          <a key={href} href={href} target="_blank" rel="noreferrer" style={{ display: 'block', color: 'var(--brand)', fontWeight: 600, textDecoration: 'none' }}>+{href.slice('https://wa.me/'.length)}</a>
+      {c && c.hot > 0 && (
+        <div role="alert" style={{
+          display: 'flex', alignItems: 'center', gap: 14, padding: '14px 18px', borderRadius: 14,
+          border: '1px solid color-mix(in srgb, var(--destructive) 45%, var(--border))', background: 'color-mix(in srgb, var(--destructive) 9%, var(--card))',
+        }}>
+          <span style={{ width: 38, height: 38, borderRadius: 11, display: 'grid', placeItems: 'center', background: 'color-mix(in srgb, var(--destructive) 16%, transparent)', flexShrink: 0 }}>
+            <Flame size={20} color="var(--destructive)" />
+          </span>
+          <div style={{ minWidth: 0 }}>
+            <div style={{ fontSize: 14.5, fontWeight: 700, color: 'var(--text)' }}>
+              {c.hot} lead{c.hot > 1 ? 's' : ''} chaud{c.hot > 1 ? 's' : ''} à appeler en premier
+              {c.hotQuizOnly > 0 && <span style={{ fontWeight: 600, color: 'var(--text-muted)' }}> · dont {c.hotQuizOnly} sans compte</span>}
+            </div>
+            <div style={{ fontSize: 12.5, color: 'var(--text-muted)', marginTop: 2 }}>
+              {expiring
+                ? `Le quiz de « ${expiring.name} » expire dans ${expiring.quizExpiresInHours} h : appelez-le maintenant, il crée son compte pendant l’appel.`
+                : '16 à 30 commandes par jour ou plus, d’après leur réponse au quiz.'}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {queue && !queue.marksReady && queue.counts.quizOnly > 0 && (
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 14px', borderRadius: 12, border: '1px solid var(--border)', background: 'var(--card)', fontSize: 12.5, color: 'var(--text-muted)' }}>
+          <AlertTriangle size={15} color="var(--warning)" style={{ flexShrink: 0 }} />
+          Exécutez docs/sql/2026-12-23-call-list-marks.sql dans Supabase pour « Retirer de la liste » et l’alerte téléphone des quiz passés sans compte.
+        </div>
+      )}
+
+      {c && c.total > 0 && (
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          <Badge tone="muted">{c.total} à appeler</Badge>
+          {c.hot > 0 && <Badge tone="destructive"><Flame size={12} /> {c.hot} chaud{c.hot > 1 ? 's' : ''}</Badge>}
+          {c.warm > 0 && <Badge tone="warning">{c.warm} à 6-15 / jour</Badge>}
+          {c.quizOnly > 0 && <Badge tone="brand"><UserX size={12} /> {c.quizOnly} sans compte</Badge>}
+        </div>
+      )}
+
+      {!queue ? (!error && <Skeleton h={180} />) : queue.items.length === 0 ? (
+        <Card><p style={{ margin: 0, fontSize: 13, color: 'var(--text-muted)' }}>Personne à appeler pour le moment.</p></Card>
+      ) : ORDER.filter((p) => groups[p].length).map((p) => {
+        const meta = PRIORITY[p]
+        const Icon = meta.icon
+        return (
+          <section key={p} style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+            <h2 style={{ display: 'flex', alignItems: 'center', gap: 8, margin: '6px 0 0', fontSize: 13, fontWeight: 700, color: 'var(--text)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+              <Icon size={15} color={p === 'zero' ? 'var(--text-muted)' : meta.color} /> {meta.title}
+              <span style={{ fontWeight: 600, color: 'var(--text-muted)' }}>({groups[p].length})</span>
+            </h2>
+            {groups[p].map((it) => {
+              const phones = [...new Set(it.phones.filter((x) => !!waLink(x)))]
+              const opened = isOpen(it)
+              return (
+                <Card key={it.key} pad={false} style={{ borderLeft: `4px solid ${meta.color}` }}>
+                  <div style={{ padding: '14px 18px', display: 'flex', flexWrap: 'wrap', alignItems: 'flex-start', justifyContent: 'space-between', gap: 14 }}>
+                    <div style={{ minWidth: 0, display: 'flex', flexDirection: 'column', gap: 7 }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                        {it.kind === 'activation' && it.tenantId
+                          ? <Link href={`/admin/merchants/${it.tenantId}`} style={{ color: 'var(--brand)', fontWeight: 700, fontSize: 15, textDecoration: 'none' }}>{it.name}</Link>
+                          : <span style={{ fontWeight: 700, fontSize: 15, color: 'var(--text)' }}>{it.name}</span>}
+                        {meta.badge && <Badge tone={meta.tone}>{p === 'hot' && <Flame size={11} />}{p === 'hot' ? `${meta.badge} · ${it.ordersBucket} / jour` : meta.badge}</Badge>}
+                        {it.kind === 'quiz' && <Badge tone="brand"><UserX size={11} /> Compte pas créé</Badge>}
+                        {it.kind === 'quiz' && (it.quizExpiresInHours !== null
+                          ? <Badge tone="warning"><Clock size={11} /> Quiz valable encore {it.quizExpiresInHours} h</Badge>
+                          : <Badge tone="muted">Quiz expiré</Badge>)}
+                        {it.quizVisits >= 2 && <Badge tone="muted"><Repeat size={11} /> Revenu {it.quizVisits} fois</Badge>}
+                        {it.existingAccount && (
+                          <Link href={`/admin/merchants/${it.existingAccount.id}`} style={{ textDecoration: 'none' }}>
+                            <Badge tone="warning">Ancien compte : {it.existingAccount.name || 'sans nom'}</Badge>
+                          </Link>
+                        )}
+                      </div>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap', fontSize: 12.5, color: 'var(--text-muted)' }}>
+                        {phones.length === 0 ? <span>Pas de numéro</span> : phones.map((ph) => (
+                          <span key={ph} style={{ display: 'inline-flex', gap: 10 }}>
+                            <a href={waLink(ph)!} target="_blank" rel="noreferrer" style={{ display: 'inline-flex', alignItems: 'center', gap: 4, color: 'var(--brand)', fontWeight: 650, textDecoration: 'none' }}>
+                              <MessageCircle size={13} /> +{waLink(ph)!.slice('https://wa.me/'.length)}
+                            </a>
+                            <a href={telLink(ph)} style={{ display: 'inline-flex', alignItems: 'center', gap: 4, color: 'var(--text)', fontWeight: 600, textDecoration: 'none' }}><Phone size={13} /> Appeler</a>
+                          </span>
                         ))}
-                      </td>
-                      <td style={td}>{dateFr(r.created_at, true)}</td>
-                      <td style={{ ...td, textAlign: 'right' }}>
-                        <div style={{ display: 'inline-flex', gap: 8 }}>
-                          <button type="button" onClick={() => approve(r)} disabled={busy !== null} style={{ ...btn('primary'), opacity: busy !== null ? 0.6 : 1 }}>
-                            {busy === r.id && refusing?.id !== r.id ? <Loader2 size={14} className="animate-spin" /> : <CheckCircle2 size={14} />} Activer
+                        <span>Appel : {it.callMoment ? CALL_MOMENT[it.callMoment] : 'pas encore choisi'}</span>
+                        <span>{it.kind === 'quiz' ? `Quiz passé le ${dateFr(it.quizPassedAt ?? it.waitingSince, true)}` : `Inscrit le ${dateFr(it.signupAt ?? it.waitingSince, true)}`}</span>
+                        {it.store && <span>Boutique : {it.store.name} ({it.store.slug})</span>}
+                      </div>
+                    </div>
+                    <div style={{ display: 'inline-flex', gap: 8, flexWrap: 'wrap' }}>
+                      <button type="button" onClick={() => setOpen((o) => ({ ...o, [it.key]: !opened }))} style={btn('ghost')} aria-expanded={opened}>
+                        {opened ? <ChevronUp size={14} /> : <ChevronDown size={14} />} Fiche d’appel
+                      </button>
+                      {it.kind === 'activation' ? (
+                        <>
+                          <button type="button" onClick={() => approve(it)} disabled={busy !== null} style={{ ...btn('primary'), opacity: busy !== null ? 0.6 : 1 }}>
+                            {busy === it.key && refusing?.key !== it.key ? <Loader2 size={14} className="animate-spin" /> : <CheckCircle2 size={14} />} Activer
                           </button>
-                          <button type="button" onClick={() => setRefusing({ id: r.id, reason: '' })} disabled={busy !== null || refusing?.id === r.id}
-                            style={{ ...btn('danger'), opacity: busy !== null || refusing?.id === r.id ? 0.6 : 1 }}>
+                          <button type="button" onClick={() => { setRemoving(null); setRefusing({ key: it.key, reason: '' }) }} disabled={busy !== null || refusing?.key === it.key}
+                            style={{ ...btn('danger'), opacity: busy !== null || refusing?.key === it.key ? 0.6 : 1 }}>
                             <XCircle size={14} /> Refuser
                           </button>
-                        </div>
-                      </td>
-                    </tr>
-                    {refusing?.id === r.id && (
-                      <tr>
-                        <td colSpan={6} style={{ ...td, whiteSpace: 'normal' }}>
-                          <form onSubmit={(e) => reject(e, r)} style={{ display: 'flex', flexDirection: 'column', gap: 10, maxWidth: 560 }}>
-                            <label style={{ display: 'flex', flexDirection: 'column', gap: 6, fontWeight: 600 }}>
-                              Refuser « {nameOf(r)} » ? Raison (le marchand la verra) :
-                              <textarea autoFocus rows={2} maxLength={500} value={refusing.reason} disabled={busy !== null}
-                                onChange={(e) => setRefusing({ id: r.id, reason: e.target.value })}
-                                placeholder="Ex. : nous n’avons pas pu vous joindre, rappelez-nous sur WhatsApp" style={{ ...inputStyle, resize: 'vertical', fontFamily: 'inherit', fontWeight: 400 }} />
-                            </label>
-                            <div style={{ display: 'flex', gap: 8 }}>
-                              <button type="submit" disabled={busy !== null || refusing.reason.trim().length < 3}
-                                style={{ ...btn('danger'), opacity: busy !== null || refusing.reason.trim().length < 3 ? 0.6 : 1 }}>
-                                {busy === r.id ? <Loader2 size={14} className="animate-spin" /> : <XCircle size={14} />} Confirmer le refus
-                              </button>
-                              <button type="button" onClick={() => setRefusing(null)} disabled={busy !== null} style={btn('ghost')}>Annuler</button>
-                            </div>
-                          </form>
-                        </td>
-                      </tr>
-                    )}
-                    </Fragment>
-                  )
-                })}
-              </tbody>
-            </table>
-          </div>
-        </Card>
-      )}
+                        </>
+                      ) : (
+                        <button type="button" onClick={() => { setRefusing(null); setRemoving({ key: it.key, reason: 'appele' }) }}
+                          disabled={busy !== null || removing?.key === it.key || !queue.marksReady}
+                          title={queue.marksReady ? undefined : 'Exécutez d’abord le SQL call_list_marks'}
+                          style={{ ...btn('ghost'), opacity: busy !== null || removing?.key === it.key || !queue.marksReady ? 0.6 : 1 }}>
+                          <EyeOff size={14} /> Retirer
+                        </button>
+                      )}
+                    </div>
+                  </div>
+
+                  {refusing?.key === it.key && (
+                    <form onSubmit={(e) => reject(e, it)} style={{ padding: '0 18px 16px', display: 'flex', flexDirection: 'column', gap: 10, maxWidth: 560 }}>
+                      <label style={{ display: 'flex', flexDirection: 'column', gap: 6, fontWeight: 600, fontSize: 13 }}>
+                        Refuser « {it.name} » ? Raison (le marchand la verra) :
+                        <textarea autoFocus rows={2} maxLength={500} value={refusing.reason} disabled={busy !== null}
+                          onChange={(e) => setRefusing({ key: it.key, reason: e.target.value })}
+                          placeholder="Ex. : nous n’avons pas pu vous joindre, rappelez-nous sur WhatsApp" style={{ ...inputStyle, resize: 'vertical', fontFamily: 'inherit', fontWeight: 400 }} />
+                      </label>
+                      <div style={{ display: 'flex', gap: 8 }}>
+                        <button type="submit" disabled={busy !== null || refusing.reason.trim().length < 3}
+                          style={{ ...btn('danger'), opacity: busy !== null || refusing.reason.trim().length < 3 ? 0.6 : 1 }}>
+                          {busy === it.key ? <Loader2 size={14} className="animate-spin" /> : <XCircle size={14} />} Confirmer le refus
+                        </button>
+                        <button type="button" onClick={() => setRefusing(null)} disabled={busy !== null} style={btn('ghost')}>Annuler</button>
+                      </div>
+                    </form>
+                  )}
+
+                  {removing?.key === it.key && (
+                    <form onSubmit={(e) => remove(e, it)} style={{ padding: '0 18px 16px', display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                      <span style={{ fontSize: 13, fontWeight: 600 }}>Retirer « {it.name} » de la liste :</span>
+                      <select value={removing.reason} onChange={(e) => setRemoving({ key: it.key, reason: e.target.value as CallDismissReason })} disabled={busy !== null} style={inputStyle}>
+                        {DISMISS.map((d) => <option key={d.id} value={d.id}>{d.label}</option>)}
+                      </select>
+                      <button type="submit" disabled={busy !== null} style={{ ...btn('primary'), opacity: busy !== null ? 0.6 : 1 }}>
+                        {busy === it.key ? <Loader2 size={14} className="animate-spin" /> : <EyeOff size={14} />} Retirer
+                      </button>
+                      <button type="button" onClick={() => setRemoving(null)} disabled={busy !== null} style={btn('ghost')}>Annuler</button>
+                    </form>
+                  )}
+
+                  {opened && (
+                    <div style={{ borderTop: '1px solid var(--border)', padding: '14px 18px 16px', display: 'grid', gap: 18, gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))' }}>
+                      <dl style={{ margin: 0, display: 'grid', gridTemplateColumns: 'max-content 1fr', columnGap: 14, rowGap: 7, fontSize: 13, alignContent: 'start' }}>
+                        {it.summary.facts.map((f) => (
+                          <div key={f.label} style={{ display: 'contents' }}>
+                            <dt style={{ color: 'var(--text-muted)', fontWeight: 600 }}>{f.label}</dt>
+                            <dd style={{ margin: 0, color: 'var(--text)', overflowWrap: 'anywhere' }}>{f.value}</dd>
+                          </div>
+                        ))}
+                      </dl>
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                        <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>À dire pendant l’appel</div>
+                        <ul style={{ margin: 0, paddingLeft: 18, display: 'flex', flexDirection: 'column', gap: 6, fontSize: 13, color: 'var(--text)', lineHeight: 1.5 }}>
+                          {it.summary.talkingPoints.map((t) => <li key={t}>{t}</li>)}
+                        </ul>
+                        <div><button type="button" onClick={() => copy(it)} style={btn('ghost')}><Copy size={14} /> Copier la fiche</button></div>
+                      </div>
+                    </div>
+                  )}
+                </Card>
+              )
+            })}
+          </section>
+        )
+      })}
 
       <StoreImagesCard />
       <StoreDomainCard />
