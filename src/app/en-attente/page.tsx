@@ -1,20 +1,31 @@
 'use client'
 // Call-first access (founder's rule, Dec 2026): a new Démarrage account waits here until the founder has called
-// it and pressed « Activer » in /admin/stores. The merchant picks when to be called and can write to Sellio on
+// it and pressed « Activer » in /admin/stores. First words (23 Dec 2026): the account is created and the Sellio
+// team contacts the merchant within 24 hours; the dashboard proxy sends every other page here until then. The merchant picks when to be called and can write to Sellio on
 // WhatsApp. The page checks every 30 s (and when the tab comes back): once activated it opens Livraison, where
 // the delivery company is connected together during the call.
 import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
-import { CheckCircle2, Loader2, MessageCircle, PhoneCall } from 'lucide-react'
+import { CheckCircle2, KeyRound, Loader2, MessageCircle, PhoneCall } from 'lucide-react'
 import { GateShell } from '@/components/quiz/GateShell'
 import { gateApi, GATE_OK_KEY, type Gate, type Moment } from '@/lib/onboarding-gate-api'
 import { CALL_MOMENTS, nextAfterGate, waitingWhatsappLink } from '@/lib/call-first'
 import { tx } from '@/lib/i18n'
+import { createClient } from '@/lib/supabase'
+import { PHONE_LOGIN_DOMAIN } from '@/lib/accounts'
 
 export default function WaitingPage() {
   const [gate, setGate] = useState<Gate | null>(null)
   const [busy, setBusy] = useState<Moment | null>(null)
   const [changing, setChanging] = useState(false)
+  /** Account opened with the WhatsApp number (internal login address): it logs in again with the number. */
+  const [phoneLogin, setPhoneLogin] = useState(false)
+
+  useEffect(() => {
+    createClient().auth.getUser()
+      .then(({ data }) => setPhoneLogin(String(data.user?.email ?? '').toLowerCase().endsWith(`@${PHONE_LOGIN_DOMAIN}`)))
+      .catch(() => {})
+  }, [])
 
   useEffect(() => {
     let alive = true
@@ -52,12 +63,13 @@ export default function WaitingPage() {
   const wa = waitingWhatsappLink(gate?.supportWhatsapp, tx('Bonjour Sellio, je viens de créer mon compte et j’attends votre appel pour l’activer.'))
 
   return (
-    <GateShell subtitle={tx('Votre compte est en attente')}>
+    <GateShell subtitle={tx('Compte créé, en attente d’activation')}>
       {!gate ? <div className="flex justify-center py-6"><Loader2 className="h-5 w-5 animate-spin text-brand" /></div> : (
         <div className="flex flex-col gap-5">
           <div className="flex flex-col items-center gap-2 text-center">
             <span className="grid h-12 w-12 place-items-center rounded-full bg-brand/10 text-brand"><PhoneCall className="h-6 w-6" /></span>
-            <p className="font-semibold text-foreground">{tx('Yasser vous appelle pour activer votre compte avec vous')}</p>
+            <p className="text-lg font-semibold text-foreground">{tx('Votre compte est créé !')}</p>
+            <p className="text-sm text-foreground">{tx('L’équipe Sellio vous contacte dans les 24 heures pour activer votre compte.')}</p>
             <p className="text-sm text-muted-foreground">{tx('Pendant l’appel, on ouvre votre dashboard et on connecte votre société de livraison ensemble. Ça prend une dizaine de minutes.')}</p>
           </div>
 
@@ -89,6 +101,11 @@ export default function WaitingPage() {
               className="flex w-full items-center justify-center gap-2 rounded-lg border border-brand py-2.5 text-sm font-semibold text-brand transition hover:bg-brand/5">
               <MessageCircle className="h-4 w-4" /> {tx('Écrire à Sellio sur WhatsApp')}
             </a>
+          )}
+          {phoneLogin && (
+            <p className="flex items-start gap-2 rounded-lg bg-muted/50 px-3 py-2.5 text-xs text-muted-foreground">
+              <KeyRound className="mt-0.5 h-3.5 w-3.5 shrink-0" /> {tx('Pour vous reconnecter : votre numéro WhatsApp et votre mot de passe.')}
+            </p>
           )}
           <p className="text-center text-xs text-muted-foreground">{tx('Cette page s’ouvre toute seule sur votre dashboard dès que votre compte est activé.')}</p>
         </div>

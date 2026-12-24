@@ -130,6 +130,8 @@ export interface CallItem {
   quizVisits: number
   existingAccount: { id: string; name: string | null; createdAt: string | null; activated: boolean; onCallList: boolean } | null
   store: { name: string; slug: string } | null
+  /** activation: the account's contact email (null for quiz leads). */
+  email?: string | null
   zeroOrders: boolean
   summary: { facts: { label: string; value: string }[]; talkingPoints: string[] }
   summaryText: string

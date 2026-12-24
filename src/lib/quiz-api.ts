@@ -1,5 +1,5 @@
 // Signup quiz /demarrer → API /api/quiz/* (sellio/apps/api/src/routes/quiz.routes.ts) and the account
-// creation that follows (Google via /auth/callback, or email + 6-digit code: /api/auth/email-*).
+// creation that follows (Google via /auth/callback, or WhatsApp + email + password in one step: /api/auth/quiz-signup).
 // The quiz session lives in an httpOnly cookie set by the API (same origin through the /api rewrite).
 import { API_BASE } from './auth-client'
 import { deviceSignals } from './device-id'
@@ -23,7 +23,7 @@ export type QuizState =
   | ({ kind: 'quiz' } & QuizView)
   | { kind: 'locked'; until: string; instagramUrl: string | null }
   | { kind: 'no_carrier' }
-  | { kind: 'passed'; qualifiedEventId: string | null; pains: string; ordersPerDay: string | null }
+  | { kind: 'passed'; qualifiedEventId: string | null; pains: string; ordersPerDay: string | null; phone: string | null }
 export interface QuizCarrier { slug: string; name: string }
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -45,8 +45,8 @@ async function post(path: string, body: Record<string, unknown> = {}): Promise<J
 function toState(d: Json): QuizState {
   if (d.locked) return { kind: 'locked', until: d.until, instagramUrl: d.instagramUrl ?? null }
   if (d.stop === 'no_carrier') return { kind: 'no_carrier' }
-  if (d.passed) return { kind: 'passed', qualifiedEventId: d.qualifiedEventId ?? null, pains: d.pains ?? '', ordersPerDay: d.ordersPerDay ?? null }
-  if (d.status === 'passed') return { kind: 'passed', qualifiedEventId: null, pains: '', ordersPerDay: d.answers?.orders_bucket ?? null }
+  if (d.passed) return { kind: 'passed', qualifiedEventId: d.qualifiedEventId ?? null, pains: d.pains ?? '', ordersPerDay: d.ordersPerDay ?? null, phone: d.phone ?? null }
+  if (d.status === 'passed') return { kind: 'passed', qualifiedEventId: null, pains: '', ordersPerDay: d.answers?.orders_bucket ?? null, phone: d.answers?.phone ?? null }
   return { kind: 'quiz', sessionId: d.sessionId, status: d.status, step: d.step, totalSteps: d.totalSteps, answers: d.answers }
 }
 
@@ -61,7 +61,7 @@ export const quizApi = {
   /** « 0 » → locked state (with the date), « none » → no_carrier, otherwise the next question. */
   answer: async (body: { step: number; value?: string; values?: string[]; other?: string; otherName?: string }) => toState(await post('/api/quiz/answer', body)),
   submit: async (identity: { shopName: string; fullName: string; city: string; phone: string; shopLink: string }) => toState(await post('/api/quiz/submit', identity)),
-  sendEmailCode: (email: string) => post('/api/auth/email-code/send', { email }) as Promise<{ ok: true; devCode?: string }>,
-  emailSignup: (email: string, code: string, password: string) =>
-    post('/api/auth/email-signup', { email, code, password }) as Promise<{ ok: true; metaEventId?: string }>,
+  /** Last page: the account in one step. Login = WhatsApp number + password (loginEmail), the email is the contact email. */
+  quizSignup: (b: { phone: string; email: string; password: string }) =>
+    post('/api/auth/quiz-signup', b) as Promise<{ ok: true; loginEmail: string; metaEventId?: string }>,
 }

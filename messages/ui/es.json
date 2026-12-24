@@ -3230,5 +3230,16 @@
  "Ouvrir Livraison": "Abrir Envío",
  "Envoyer plutôt avec {0}": "Enviar con {0} en su lugar",
  "Le problème vient du compte {0}, pas de la commande.": "El problema viene de la cuenta de {0}, no del pedido.",
- "Connecté · action requise": "Conectado · acción necesaria"
+ "Connecté · action requise": "Conectado · acción necesaria",
+ "Dernière étape : créez votre compte gratuit.": "Último paso: crea tu cuenta gratuita.",
+ "06 ou 07…": "06 o 07…",
+ "vous@exemple.com": "tu@ejemplo.com",
+ "Vous vous connecterez avec votre numéro WhatsApp et ce mot de passe.": "Iniciarás sesión con tu número de WhatsApp y esta contraseña.",
+ "Compte créé : connectez-vous avec votre numéro WhatsApp et votre mot de passe.": "Cuenta creada: inicia sesión con tu número de WhatsApp y tu contraseña.",
+ "Ce numéro a déjà un compte Sellio : connectez-vous avec votre numéro et votre mot de passe.": "Este número ya tiene una cuenta de Sellio: inicia sesión con tu número y tu contraseña.",
+ "Trop de demandes, réessayez dans quelques minutes": "Demasiadas solicitudes, inténtalo de nuevo en unos minutos",
+ "Compte créé, en attente d’activation": "Cuenta creada, pendiente de activación",
+ "Votre compte est créé !": "¡Tu cuenta está creada!",
+ "L’équipe Sellio vous contacte dans les 24 heures pour activer votre compte.": "El equipo de Sellio te contactará en las próximas 24 horas para activar tu cuenta.",
+ "Pour vous reconnecter : votre numéro WhatsApp et votre mot de passe.": "Para volver a iniciar sesión: tu número de WhatsApp y tu contraseña."
 }

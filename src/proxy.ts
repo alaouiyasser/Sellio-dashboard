@@ -2,6 +2,10 @@ import { createServerClient } from '@supabase/ssr'
 import { NextResponse, type NextRequest } from 'next/server'
 import { STORE_HOST_HEADER, STORE_ROOT_DOMAIN, storeSlugFromHost } from '@/lib/storefront-host'
 import { domainRedirectUrl, isCustomDomainHost, resolveStoreHost } from '@/lib/store-domain-host'
+import { openWhileWaiting, waitsForActivation } from '@/lib/call-first'
+
+/** This login's account is activated (or not gated): skips the call-first read below. */
+const OPEN_COOKIE = 'sellio_open'
 
 const PUBLIC_PREFIXES = ['/login', '/demarrer', '/auth', '/storefront', '/confirm/login', '/confirm/invite']
 
@@ -100,6 +104,21 @@ export async function proxy(request: NextRequest) {
 
   if (user && path === '/login') {
     return NextResponse.redirect(new URL('/orders', request.url))
+  }
+
+  // Call-first access (founder's rule): nobody sees a dashboard page before the founder has called him and pressed
+  // « Activer ». Checked here, on the server, so no page renders first (the shell's client gate stays as a backup).
+  // The merchant's own tenant row (RLS « select own »); a read error or no row never locks anyone out.
+  // Once open, an account stays open (activation is never taken back): remembered 12 h for this login, so the
+  // check costs one read per session, not one per page.
+  if (user && !isMember && !openWhileWaiting(path) && request.cookies.get(OPEN_COOKIE)?.value !== user.id) {
+    const { data: t, error } = await supabase.from('tenants').select('plan, activated_at').eq('id', user.id).maybeSingle()
+    if (!error && waitsForActivation(t)) {
+      const res = NextResponse.redirect(new URL('/en-attente', request.url))
+      supabaseResponse.cookies.getAll().forEach((c) => res.cookies.set(c))   // keep a refreshed session
+      return res
+    }
+    if (!error && t) supabaseResponse.cookies.set(OPEN_COOKIE, user.id, { httpOnly: true, sameSite: 'lax', secure: process.env.NODE_ENV === 'production', path: '/', maxAge: 12 * 3600 })
   }
 
   return supabaseResponse

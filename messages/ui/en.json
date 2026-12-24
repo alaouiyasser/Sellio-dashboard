@@ -3228,5 +3228,16 @@
  "Ouvrir Livraison": "Open Delivery",
  "Envoyer plutôt avec {0}": "Send with {0} instead",
  "Le problème vient du compte {0}, pas de la commande.": "The problem comes from the {0} account, not from the order.",
- "Connecté · action requise": "Connected · action needed"
+ "Connecté · action requise": "Connected · action needed",
+ "Dernière étape : créez votre compte gratuit.": "Last step: create your free account.",
+ "06 ou 07…": "06 or 07…",
+ "vous@exemple.com": "you@example.com",
+ "Vous vous connecterez avec votre numéro WhatsApp et ce mot de passe.": "You will sign in with your WhatsApp number and this password.",
+ "Compte créé : connectez-vous avec votre numéro WhatsApp et votre mot de passe.": "Account created: sign in with your WhatsApp number and your password.",
+ "Ce numéro a déjà un compte Sellio : connectez-vous avec votre numéro et votre mot de passe.": "This number already has a Sellio account: sign in with your number and your password.",
+ "Trop de demandes, réessayez dans quelques minutes": "Too many requests, try again in a few minutes",
+ "Compte créé, en attente d’activation": "Account created, waiting for activation",
+ "Votre compte est créé !": "Your account is created!",
+ "L’équipe Sellio vous contacte dans les 24 heures pour activer votre compte.": "The Sellio team will contact you within 24 hours to activate your account.",
+ "Pour vous reconnecter : votre numéro WhatsApp et votre mot de passe.": "To sign in again: your WhatsApp number and your password."
 }
