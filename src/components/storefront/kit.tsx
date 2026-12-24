@@ -271,7 +271,7 @@ export function LangSwitcher({ l, fg, bg, onChange }: { l: Look; fg: string; bg:
             onClick={() => { if (!on) onChange(x) }}
             style={{
               minWidth: 30, height: 28, padding: '0 7px', borderRadius: 999, border: 'none', cursor: on ? 'default' : 'pointer',
-              font: 'inherit', fontFamily: x === 'ar' ? "'Cairo', 'Noto Sans Arabic', system-ui, sans-serif" : 'inherit',
+              font: 'inherit', fontFamily: x === 'ar' ? "var(--sf-font-cairo), 'Noto Sans Arabic', system-ui, sans-serif" : 'inherit',
               fontSize: x === 'ar' ? 14 : 12, fontWeight: 700, lineHeight: 1, letterSpacing: 0, textTransform: 'none',
               background: on ? fg : 'transparent', color: on ? bg : fg, display: 'inline-grid', placeItems: 'center',
             }}>{STORE_LANG_LABELS[x].short}</button>
