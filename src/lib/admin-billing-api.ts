@@ -2,6 +2,7 @@
 // The answers are { success, data } or { success: false, error: { code, message } }.
 import { authFetch } from './api-fetch'
 import { API_BASE } from './auth-client'
+import type { PayingState, PayingStatus } from './paying'
 import type { BillingOverview, BillingQueue, SettingHistory, SettingRow, TenantBilling, WalletKind, WelcomeOffer } from './admin-billing'
 
 /** Confirmatrice seats of one merchant (Sellio Confirm): global pricing, his override, his team. */
@@ -51,6 +52,13 @@ export const adminBillingApi = {
   /** One formula change per 7 days: when this merchant last changed, and lifting it once. */
   planChange: (tenant: string) => call<PlanChangeInfo>(`/tenants/${id(tenant)}/plan-change`),
   allowPlanChange: (tenant: string) => post<PlanChangeInfo>(`/tenants/${id(tenant)}/plan-change/allow`),
+  /** « Payant »: one Purchase on Sellio's own Meta pixel, sent by the merchant's browser. */
+  paying: (tenant: string) => call<PayingState>(`/tenants/${id(tenant)}/paying`),
+  payingList: () => call<Array<{ tenantId: string; status: PayingStatus }>>('/paying'),
+  markPaying: (tenant: string, amountDh?: number) => post<PayingState>(`/tenants/${id(tenant)}/paying`, { amountDh }),
+  unmarkPaying: (tenant: string) => post<PayingState>(`/tenants/${id(tenant)}/paying/unmark`),
+  retryPurchase: (tenant: string) => post<PayingState>(`/tenants/${id(tenant)}/paying/retry`),
+  setTestAccount: (tenant: string, on: boolean) => post<PayingState>(`/tenants/${id(tenant)}/paying/test`, { on }),
   offers: () => call<WelcomeOffer[]>('/welcome-offers'),
   createOffer: (body: Record<string, unknown>) => post<WelcomeOffer>('/welcome-offers', body),
   updateOffer: (o: string, body: Record<string, unknown>) => call<WelcomeOffer>(`/welcome-offers/${id(o)}`, { method: 'PUT', body: JSON.stringify(body) }),

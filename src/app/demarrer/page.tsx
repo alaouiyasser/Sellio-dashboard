@@ -12,7 +12,7 @@ import { PasswordField } from '@/components/auth/PasswordField'
 import { useLang } from '@/components/layout/LanguageProvider'
 import Wordmark from '@/components/layout/Wordmark'
 import { tx, intlLocale } from '@/lib/i18n'
-import { sellioPageView, sellioSignupMeta, sellioTrackQualified, sellioTrackSignup } from '@/lib/sellio-pixel'
+import { sellioPageView, sellioSignupMeta, sellioTrackQualified, sellioTrackSerious, sellioTrackSignup } from '@/lib/sellio-pixel'
 import {
   ORDER_BUCKETS, ORDER_SOURCES, PAINS, WEBSITES, QuizApiError, attributionFromUrl, isMoroccanMobile, quizApi, visibleSteps,
   type QuizCarrier, type QuizState,
@@ -64,6 +64,7 @@ export default function DemarrerPage() {
     try {
       const s = await fn()
       setState(s); setShown(null)
+      if (s.kind === 'quiz' && s.seriousEventId) sellioTrackSerious(s.seriousEventId, s.answers.orders_bucket)
       if (s.kind === 'passed') void sellioTrackQualified(s.qualifiedEventId, s.ordersPerDay, s.pains)
       window.scrollTo({ top: 0 })
     } catch (e) {

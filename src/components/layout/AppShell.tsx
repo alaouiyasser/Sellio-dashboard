@@ -28,6 +28,7 @@ import { visibleInNav } from '@/lib/store-mode'
 import AssistantPanel from './AssistantPanel'
 import NavProgress from './NavProgress'
 import PressFeedback from './PressFeedback'
+import PayingEvent from './PayingEvent'
 import { sessionUser } from '@/lib/session-user'
 import AccountMenu, { type CurrentAccount } from './AccountMenu'
 import { logoutCurrent, rememberActiveAccount, watchAccountChanges } from '@/lib/account-switch'
@@ -255,6 +256,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
     <div style={{ minHeight: '100vh', background: 'var(--bg)' }}>
       <Suspense fallback={null}><NavProgress /></Suspense>
       <PressFeedback />
+      <PayingEvent />
       <TopBar
         onMenu={() => setOpen(true)} balance={modular ? null : balance} days={days} wallets={modular?.wallets ?? null}
         account={account} accounts={accounts} onAccountsChange={setAccounts} founder={founder}

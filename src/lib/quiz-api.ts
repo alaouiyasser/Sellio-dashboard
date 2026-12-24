@@ -20,7 +20,8 @@ export interface QuizAnswers {
 }
 export interface QuizView { sessionId: string; status: string; step: number; totalSteps: number; answers: QuizAnswers }
 export type QuizState =
-  | ({ kind: 'quiz' } & QuizView)
+  /** seriousEventId: only in the answer that recorded 6+ orders a day (sellioTrackSerious). */
+  | ({ kind: 'quiz'; seriousEventId: string | null } & QuizView)
   | { kind: 'locked'; until: string; instagramUrl: string | null }
   | { kind: 'no_carrier' }
   | { kind: 'passed'; qualifiedEventId: string | null; pains: string; ordersPerDay: string | null; phone: string | null }
@@ -47,7 +48,7 @@ function toState(d: Json): QuizState {
   if (d.stop === 'no_carrier') return { kind: 'no_carrier' }
   if (d.passed) return { kind: 'passed', qualifiedEventId: d.qualifiedEventId ?? null, pains: d.pains ?? '', ordersPerDay: d.ordersPerDay ?? null, phone: d.phone ?? null }
   if (d.status === 'passed') return { kind: 'passed', qualifiedEventId: null, pains: '', ordersPerDay: d.answers?.orders_bucket ?? null, phone: d.answers?.phone ?? null }
-  return { kind: 'quiz', sessionId: d.sessionId, status: d.status, step: d.step, totalSteps: d.totalSteps, answers: d.answers }
+  return { kind: 'quiz', sessionId: d.sessionId, status: d.status, step: d.step, totalSteps: d.totalSteps, answers: d.answers, seriousEventId: d.seriousEventId ?? null }
 }
 
 export const quizApi = {
