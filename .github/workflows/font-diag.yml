@@ -1,0 +1,20 @@
+name: Font diagnostic (temporary)
+on: pull_request
+jobs:
+  diag:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env: { NEXT_PUBLIC_SUPABASE_URL: 'https://ci-placeholder.supabase.co', NEXT_PUBLIC_SUPABASE_ANON_KEY: ci-placeholder, NEXT_PUBLIC_API_URL: 'https://ci-placeholder.example.com', NEXT_TELEMETRY_DISABLED: '1' }
+    steps:
+      - uses: actions/checkout@v4
+        with: { path: after }
+      - uses: actions/checkout@v4
+        with: { path: before, ref: main }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: |
+          for d in before after; do (cd $d && npm ci --no-audit --no-fund >/dev/null && npx next build > build.log 2>&1; echo "$d exit $?"; tail -3 build.log) & done; wait
+      - run: node after/.github/font-diag/diag.mjs
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: shots, path: '*.png' }

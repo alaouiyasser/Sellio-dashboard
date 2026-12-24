@@ -1,8 +1,8 @@
-// The store's font, served by the store itself (next/font, components/storefront/fonts.ts) instead of a Google Fonts
+// The store's font, served by the store itself (components/storefront/fonts.ts) instead of a Google Fonts
 // stylesheet: no extra server to reach before the page can show (it cost about 0.7 s on 4G) and only the font the
 // store uses is downloaded. Each family is a CSS variable set on the store frame (StoreShell); the merchant's choice
 // (stores.font: Cairo, Poppins, Playfair Display) picks one. Arabic text always gets Cairo after the store's font.
-// No imports: tested with `node --test` (tests/store-font-stack.test.mjs).
+// No imports: tested with `node --test` (tests/store-image.test.mjs).
 
 export const STORE_FONT_VARS: Record<string, { cssVar: string; generic: 'sans-serif' | 'serif' }> = {
   Cairo: { cssVar: '--sf-font-cairo', generic: 'sans-serif' },
