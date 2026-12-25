@@ -3324,7 +3324,7 @@
  "Le problème vient du compte {0}, pas de la commande.": "المشكل جاي من الحساب ديال {0}، ماشي من الطلبية.",
  "Connecté · action requise": "مربوط · خاصك دير شي حاجة",
  "Dernière étape : créez votre compte gratuit.": "الخطوة الأخيرة: أنشئ حسابك المجاني.",
- "06 ou 07…": "06 أو 07…",
+ "06 ou 07…": "06… / 07…",
  "vous@exemple.com": "you@example.com",
  "Vous vous connecterez avec votre numéro WhatsApp et ce mot de passe.": "ستسجّل الدخول برقم واتساب وكلمة المرور هذه.",
  "Compte créé : connectez-vous avec votre numéro WhatsApp et votre mot de passe.": "تم إنشاء الحساب: سجّل الدخول برقم واتساب وكلمة المرور.",
@@ -3358,5 +3358,10 @@
  "Ex. : Dar Lmesk": "مثال: Dar Lmesk",
  "Ex. : Sara Amrani": "مثال: سارة العمراني",
  "Ex. : Casablanca": "مثال: الدار البيضاء",
- "Instagram ou site de votre boutique": "إنستغرام أو موقع متجرك"
+ "Instagram ou site de votre boutique": "إنستغرام أو موقع متجرك",
+ "Il ne reste plus qu’à créer votre compte gratuit.": "لم يبق إلا إنشاء حسابك المجاني.",
+ "Inscription gratuite": "التسجيل مجاني",
+ "Plus qu’une étape": "بقيت خطوة واحدة",
+ "Plus que deux étapes": "بقيت خطوتان",
+ "Plus que {0} étapes": "بقيت {0} خطوات"
 }

@@ -55,7 +55,7 @@ test('last page: WhatsApp + email + password, no email code; then the waiting sc
   assert.match(wait, /tx\('L’équipe Sellio vous contacte dans les 24 heures pour activer votre compte\.'\)/)
   for (const l of ['ar', 'en', 'es']) {
     const d = JSON.parse(read(`../messages/ui/${l}.json`))
-    for (const k of ['L’équipe Sellio vous contacte dans les 24 heures pour activer votre compte.', 'Votre compte est créé !', 'Dernière étape : créez votre compte gratuit.',
+    for (const k of ['L’équipe Sellio vous contacte dans les 24 heures pour activer votre compte.', 'Votre compte est créé !', 'Il ne reste plus qu’à créer votre compte gratuit.',
       'Ce numéro a déjà un compte Sellio : connectez-vous avec votre numéro et votre mot de passe.']) assert.ok(d[k], `${l}: ${k}`)
   }
 })

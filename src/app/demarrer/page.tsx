@@ -5,7 +5,11 @@
 // WhatsApp number + email + password (no code; login = number), or Google. Then /en-attente until the founder activates it.
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { toast } from 'sonner'
-import { ArrowLeft, ArrowRight, Check, ExternalLink, Loader2, RotateCcw } from 'lucide-react'
+import {
+  ArrowLeft, ArrowRight, Ban, Boxes, Camera, Check, ChevronDown, CircleHelp, Ellipsis, ExternalLink, Gift, Globe, Keyboard, Layers, Loader2,
+  MessageCircle, MessagesSquare, Package, PenLine, Rocket, RotateCcw, ShoppingBag, ShoppingCart, Shuffle, Sprout, Store, TrendingUp, Truck,
+  type LucideIcon,
+} from 'lucide-react'
 import { createClient } from '@/lib/supabase'
 import { inputCls, primaryBtn } from '@/lib/auth-client'
 import { PasswordField } from '@/components/auth/PasswordField'
@@ -35,8 +39,24 @@ function GoogleIcon() {
 }
 
 const choiceCls = (active: boolean) =>
-  `su-item flex w-full items-center justify-between gap-3 rounded-xl border px-4 py-3.5 text-start text-sm font-medium transition duration-200 ${
+  `su-item flex w-full items-center justify-between gap-3 rounded-xl border px-3 py-3 text-start text-[15px] font-medium transition duration-200 ${
     active ? 'border-brand bg-brand/5 text-foreground ring-2 ring-brand/20' : 'border-border bg-card text-foreground hover:-translate-y-px hover:border-brand/50 hover:bg-muted/40 hover:shadow-sm'}`
+/** Generic icons of the answers (no company logos): the icon fills in when the answer is chosen. */
+const BUCKET_ICON: Record<string, LucideIcon> = { '0': Sprout, '1-5': Package, '6-15': Boxes, '16-30': TrendingUp, '30+': Rocket }
+const PAIN_ICON: Record<string, LucideIcon> = { no_site: Store, messages_overload: MessagesSquare, carrier_entry: Keyboard, disorganized: Shuffle, other: Ellipsis }
+const SOURCE_ICON: Record<string, LucideIcon> = { instagram_dm: Camera, whatsapp: MessageCircle, site: Globe, plusieurs: Layers }
+const WEBSITE_ICON: Record<string, LucideIcon> = { non: Ban, shopify: ShoppingBag, youcan: ShoppingCart, woocommerce: Store, autre: Globe }
+/** The start of a choice: its icon in a tile (brand-filled once chosen), then its label. */
+function ChoiceLabel({ icon: Icon, active, children }: { icon: LucideIcon; active: boolean; children: React.ReactNode }) {
+  return (
+    <span className="flex min-w-0 items-center gap-3">
+      <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-lg transition-colors duration-200 ${active ? 'bg-brand text-brand-foreground' : 'bg-brand/10 text-brand'}`}>
+        <Icon className="h-[18px] w-[18px]" />
+      </span>
+      <span>{children}</span>
+    </span>
+  )
+}
 /** Stagger index of a choice (.su-item in globals.css). */
 const stagger = (i: number) => ({ '--i': i } as React.CSSProperties)
 /** The end of a one-tap choice: a spinner while it is saved, the check when it is the answer, else an arrow. */
@@ -108,6 +128,7 @@ export default function DemarrerPage() {
   const step = quiz ? (shown ?? quiz.step) : 0
   const index = steps.indexOf(step)
   const back = index > 0 ? () => setShown(steps[index - 1]!) : null
+  const stepsLeft = index >= 0 ? steps.length - index - 1 : 0
   const showWelcome = !!quiz && step === 1 && !quiz.answers.orders_bucket && !welcomed && !noAccount
   /** One key per screen: a new key replays the slide-in (.su-step). */
   const screen = !state ? 'loading' : state.kind === 'quiz' ? (showWelcome ? 'welcome' : `q${step}`) : state.kind
@@ -162,7 +183,7 @@ export default function DemarrerPage() {
             {ORDER_BUCKETS.map((b, i) => (
               <button key={b} type="button" disabled={busy} className={choiceCls(quiz!.answers.orders_bucket === b || saving(1, b))} style={stagger(i)}
                 onClick={() => pick(1, b)}>
-                {tx(BUCKET_LABEL[b]!)} <ChoiceEnd active={quiz!.answers.orders_bucket === b} saving={saving(1, b)} />
+                <ChoiceLabel icon={BUCKET_ICON[b]!} active={quiz!.answers.orders_bucket === b || saving(1, b)}>{tx(BUCKET_LABEL[b]!)}</ChoiceLabel> <ChoiceEnd active={quiz!.answers.orders_bucket === b} saving={saving(1, b)} />
               </button>
             ))}
           </Question>
@@ -175,7 +196,7 @@ export default function DemarrerPage() {
             {ORDER_SOURCES.map((v, i) => (
               <button key={v} type="button" disabled={busy} className={choiceCls(quiz!.answers.order_source === v || saving(3, v))} style={stagger(i)}
                 onClick={() => pick(3, v)}>
-                {tx(SOURCE_LABEL[v]!)} <ChoiceEnd active={quiz!.answers.order_source === v} saving={saving(3, v)} />
+                <ChoiceLabel icon={SOURCE_ICON[v]!} active={quiz!.answers.order_source === v || saving(3, v)}>{tx(SOURCE_LABEL[v]!)}</ChoiceLabel> <ChoiceEnd active={quiz!.answers.order_source === v} saving={saving(3, v)} />
               </button>
             ))}
           </Question>
@@ -184,7 +205,7 @@ export default function DemarrerPage() {
             {WEBSITES.map((v, i) => (
               <button key={v} type="button" disabled={busy} className={choiceCls(quiz!.answers.website === v || saving(4, v))} style={stagger(i)}
                 onClick={() => pick(4, v)}>
-                {tx(WEBSITE_LABEL[v]!)} <ChoiceEnd active={quiz!.answers.website === v} saving={saving(4, v)} />
+                <ChoiceLabel icon={WEBSITE_ICON[v]!} active={quiz!.answers.website === v || saving(4, v)}>{tx(WEBSITE_LABEL[v]!)}</ChoiceLabel> <ChoiceEnd active={quiz!.answers.website === v} saving={saving(4, v)} />
               </button>
             ))}
           </Question>
@@ -196,6 +217,14 @@ export default function DemarrerPage() {
             onSubmit={(b) => { setAnswers((a) => ({ ...(a ?? {}), shop_name: b.shopName })); void run(() => quizApi.submit(b)) }} />
         )}
         </div>
+
+        {/* Bottom of each question: what is left (the screen no longer ends on empty space). */}
+        {quiz && !showWelcome && index >= 0 && (
+          <p className="su-item mt-auto flex items-center justify-center gap-1.5 pt-8 text-xs text-muted-foreground" style={stagger(6)}>
+            <Gift className="h-3.5 w-3.5 text-brand" /> {tx('Inscription gratuite')}
+            {stepsLeft > 0 && <><span aria-hidden>·</span> {stepsLeft === 1 ? tx('Plus qu’une étape') : stepsLeft === 2 ? tx('Plus que deux étapes') : tx('Plus que {0} étapes', [stepsLeft])}</>}
+          </p>
+        )}
       </main>
     </div>
   )
@@ -225,7 +254,7 @@ function Pains({ initial, initialOther, busy, onSubmit }: { initial: string[]; i
     <Question title={tx('Qu’est-ce qui vous bloque aujourd’hui ?')} hint={tx('Choisissez tout ce qui vous concerne.')}>
       {PAINS.map((p, i) => (
         <button key={p} type="button" className={choiceCls(sel.includes(p))} style={stagger(i)} onClick={() => toggle(p)} aria-pressed={sel.includes(p)}>
-          {tx(PAIN_LABEL[p]!)}
+          <ChoiceLabel icon={PAIN_ICON[p]!} active={sel.includes(p)}>{tx(PAIN_LABEL[p]!)}</ChoiceLabel>
           <span className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-md border ${sel.includes(p) ? 'border-brand bg-brand text-brand-foreground' : 'border-border'}`}>
             {sel.includes(p) && <Check className="su-pop h-3.5 w-3.5" />}
           </span>
@@ -252,10 +281,14 @@ function CarrierStep({ carriers, initial, initialOther, busy, onSubmit }: {
       {carriers.map((c, i) => (
         <button key={c.slug} type="button" disabled={busy} className={choiceCls(initial === c.slug || (busy && sent === c.slug))} style={stagger(i)}
           onClick={() => { setSent(c.slug); onSubmit(c.slug) }}>
-          {c.name} <ChoiceEnd active={initial === c.slug} saving={busy && sent === c.slug} />
+          <ChoiceLabel icon={Truck} active={initial === c.slug || (busy && sent === c.slug)}>{c.name}</ChoiceLabel> <ChoiceEnd active={initial === c.slug} saving={busy && sent === c.slug} />
         </button>
       ))}
-      <button type="button" className={choiceCls(other)} onClick={() => setOther(true)}>{tx('Une autre société')}</button>
+      {/* Opens the name field below (no answer is sent yet): a chevron, not the arrow of the one-tap answers. */}
+      <button type="button" className={choiceCls(other)} style={stagger(carriers.length)} onClick={() => setOther((o) => !o)} aria-expanded={other}>
+        <ChoiceLabel icon={PenLine} active={other}>{tx('Une autre société')}</ChoiceLabel>
+        <ChevronDown className={`h-4 w-4 shrink-0 text-muted-foreground transition-transform duration-200 ${other ? 'rotate-180' : ''}`} />
+      </button>
       {other && (
         <div className="flex gap-2">
           <input autoFocus maxLength={60} placeholder={tx('Nom de la société')} value={name} onChange={(e) => setName(e.target.value)} className={inputCls} />
@@ -264,8 +297,10 @@ function CarrierStep({ carriers, initial, initialOther, busy, onSubmit }: {
           </button>
         </div>
       )}
-      <button type="button" disabled={busy} className={choiceCls(initial === 'none')} onClick={() => onSubmit('none')}>
-        {tx('Je n’ai pas encore de société de livraison')}
+      <button type="button" disabled={busy} className={choiceCls(initial === 'none' || (busy && sent === 'none'))} style={stagger(carriers.length + 1)}
+        onClick={() => { setSent('none'); onSubmit('none') }}>
+        <ChoiceLabel icon={CircleHelp} active={initial === 'none' || (busy && sent === 'none')}>{tx('Je n’ai pas encore de société de livraison')}</ChoiceLabel>
+        <ChoiceEnd active={initial === 'none'} saving={busy && sent === 'none'} />
       </button>
     </Question>
   )
@@ -399,7 +434,7 @@ function Passed({ phone: quizPhone, busy: redoing, summary, onRedo }: { phone: s
       <div className="pt-2 text-center">
         <span className="su-pop su-ring mx-auto mb-3 grid h-14 w-14 place-items-center rounded-full bg-brand text-brand-foreground"><Check className="h-7 w-7" /></span>
         <h1 className="text-2xl font-extrabold text-foreground">{tx('Sellio est fait pour vous !')}</h1>
-        <p className="mt-1 text-sm text-muted-foreground">{tx('Dernière étape : créez votre compte gratuit.')}</p>
+        <p className="mt-1 text-sm text-muted-foreground">{tx('Il ne reste plus qu’à créer votre compte gratuit.')}</p>
       </div>
       {summary && <ProfileCard summary={summary} />}
       <form className="su-item flex flex-col gap-3" style={stagger(3)} onSubmit={(e) => { e.preventDefault(); if (!busy) void create() }}>

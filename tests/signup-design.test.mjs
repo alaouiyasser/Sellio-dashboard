@@ -54,3 +54,11 @@ test('sign-up styles use plain rgba: older Android browsers drop color-mix() (th
   assert.ok(su.includes('.su-glow'))
   assert.doesNotMatch(su, /color-mix\(in/)
 })
+
+test('questions: every answer has a generic icon, the one-tap rows all end the same way, the account page does not repeat « Dernière étape »', () => {
+  const page = read('../src/app/demarrer/page.tsx')
+  for (const m of ['BUCKET_ICON[b]!', 'PAIN_ICON[p]!', 'SOURCE_ICON[v]!', 'WEBSITE_ICON[v]!', 'icon={Truck}', 'icon={PenLine}', 'icon={CircleHelp}']) assert.ok(page.includes(m), m)
+  assert.match(page, /<ChoiceEnd active=\{initial === 'none'\} saving=\{busy && sent === 'none'\} \/>/)
+  assert.doesNotMatch(page, /Dernière étape : créez/)
+  assert.equal(JSON.parse(read('../messages/ui/ar.json'))['06 ou 07…'], '06… / 07…')   // read left to right in the number field
+})
