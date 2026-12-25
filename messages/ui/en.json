@@ -3239,5 +3239,8 @@
  "Compte créé, en attente d’activation": "Account created, waiting for activation",
  "Votre compte est créé !": "Your account is created!",
  "L’équipe Sellio vous contacte dans les 24 heures pour activer votre compte.": "The Sellio team will contact you within 24 hours to activate your account.",
- "Pour vous reconnecter : votre numéro WhatsApp et votre mot de passe.": "To sign in again: your WhatsApp number and your password."
+ "Pour vous reconnecter : votre numéro WhatsApp et votre mot de passe.": "To sign in again: your WhatsApp number and your password.",
+ "Votre questionnaire a expiré : répondez-y à nouveau, cela prend 2 minutes.": "Your questionnaire has expired: answer it again, it takes 2 minutes.",
+ "Inscription impossible depuis cet appareil pour le moment.": "Sign-up is not possible from this device for now.",
+ "Modifier mes réponses au questionnaire": "Change my answers to the questionnaire"
 }
