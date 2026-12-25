@@ -47,3 +47,10 @@ test('animations: transform and opacity only, off with prefers-reduced-motion, e
   const keys = [...screens.matchAll(/(?:tx\(|text: )'([^']+)'/g)].map((m) => m[1])
   assert.deepEqual(keys.filter((k) => !(k in ar)), [])
 })
+
+test('sign-up styles use plain rgba: older Android browsers drop color-mix() (the build fell back to the full brand colour)', () => {
+  const css = read('../src/app/globals.css')
+  const su = css.slice(css.indexOf('@keyframes su-in'), css.indexOf('@media (prefers-reduced-motion: reduce) { .su-step'))
+  assert.ok(su.includes('.su-glow'))
+  assert.doesNotMatch(su, /color-mix/)
+})

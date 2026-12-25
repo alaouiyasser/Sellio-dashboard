@@ -396,7 +396,7 @@ function Passed({ phone: quizPhone, busy: redoing, summary, onRedo }: { phone: s
 
   return (
     <section className="flex flex-1 flex-col justify-center gap-5">
-      <div className="text-center">
+      <div className="pt-2 text-center">
         <span className="su-pop su-ring mx-auto mb-3 grid h-14 w-14 place-items-center rounded-full bg-brand text-brand-foreground"><Check className="h-7 w-7" /></span>
         <h1 className="text-2xl font-extrabold text-foreground">{tx('Sellio est fait pour vous !')}</h1>
         <p className="mt-1 text-sm text-muted-foreground">{tx('Dernière étape : créez votre compte gratuit.')}</p>

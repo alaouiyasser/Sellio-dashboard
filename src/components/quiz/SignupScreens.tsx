@@ -16,7 +16,7 @@ export function Welcome({ onStart }: { onStart: () => void }) {
     { icon: Gift, text: tx('Inscription gratuite, en 1 minute environ. On vous appelle ensuite pour tout configurer avec vous.') },
   ]
   return (
-    <section className="su-step su-glow -mx-5 flex flex-1 flex-col justify-center gap-6 rounded-3xl px-5 py-8">
+    <section className="su-step su-glow -mx-5 flex flex-1 flex-col justify-center gap-6 px-5 py-8">
       <div className="flex flex-col items-center gap-4 text-center">
         <div className="su-float rounded-2xl border border-border bg-card px-5 py-4 shadow-sm"><Wordmark size={30} /></div>
         <div>
