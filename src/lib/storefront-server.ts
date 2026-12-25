@@ -36,14 +36,16 @@ async function ownerToken(): Promise<string | null> {
   } catch { return null }
 }
 
-async function load<T>(path: string): Promise<(T & { preview: boolean }) | null> {
+/** `owner`: the merchant's preview of a page buyers already see (a landing page he is writing): his token first. */
+async function load<T>(path: string, owner = false): Promise<(T & { preview: boolean }) | null> {
   const get = (init: RequestInit & { next?: { revalidate: number } }) =>
     fetch(`${API}${path}`, { ...init, headers: { Accept: 'application/json', ...init.headers } })
 
   let res: Response
-  try { res = await get({ next: { revalidate: PUBLIC_MAX_AGE } }) } catch { throw new StorefrontUnavailable('Boutique indisponible, réessayez') }
+  const first = owner ? await ownerToken() : null
+  try { res = await get(first ? { cache: 'no-store', headers: { Authorization: `Bearer ${first}` } } : { next: { revalidate: PUBLIC_MAX_AGE } }) } catch { throw new StorefrontUnavailable('Boutique indisponible, réessayez') }
   if (res.status === 404) {
-    const token = await ownerToken()
+    const token = first ? null : await ownerToken()
     if (!token) return null
     try { res = await get({ cache: 'no-store', headers: { Authorization: `Bearer ${token}` } }) } catch { throw new StorefrontUnavailable('Boutique indisponible, réessayez') }
     if (res.status === 404) return null
@@ -56,5 +58,5 @@ async function load<T>(path: string): Promise<(T & { preview: boolean }) | null>
 const seg = (s: string) => encodeURIComponent(String(s ?? '').toLowerCase().slice(0, 60))
 
 export const loadStorePage = (slug: string) => load<Omit<StorePageData, 'preview'>>(`/s/${seg(slug)}`)
-export const loadProductPage = (slug: string, productSlug: string) =>
-  load<Omit<ProductPageData, 'preview'>>(`/s/${seg(slug)}/products/${seg(productSlug)}`)
+export const loadProductPage = (slug: string, productSlug: string, owner = false) =>
+  load<Omit<ProductPageData, 'preview'>>(`/s/${seg(slug)}/products/${seg(productSlug)}`, owner)

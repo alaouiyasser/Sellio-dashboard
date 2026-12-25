@@ -52,6 +52,8 @@ export interface PublicProduct {
   description_doc?: unknown
   /** Published reviews of the product (Lot C), read through ratingOf(); null/absent = no review. */
   rating?: unknown
+  /** Landing page of the product (lib/store-landing.ts landingOf); absent = the normal product page. */
+  landing?: unknown
   /** What the product page may say about delivery (its mode, or the store's « produit ≥ X DH » rule). null/absent = nothing. */
   delivery?: 'free' | 'included' | null
 }
@@ -124,10 +126,15 @@ const HOME_ORDER = [
 const LANDING_ORDER = [
   'product', 'gallery', 'product_reviews', 'benefits', 'size_guide', 'how_to_use', 'order', 'how_it_works', 'delivery', 'trust', 'faq', 'footer',
 ] as const
+// A product with its own landing page (lib/store-landing.ts), on any store: its arguments, then the order form at once.
+// landing_benefits holds the merchant's arguments; his questions come first in « faq ».
+const LANDING_PAGE_ORDER = [
+  'product', 'landing_benefits', 'order', 'gallery', 'product_reviews', 'size_guide', 'how_to_use', 'benefits', 'how_it_works', 'delivery', 'trust', 'faq', 'footer',
+] as const
 // related: « Vous aimerez aussi » (other products of the store, sent by the API). Not a merchant section either.
 const PRODUCT_ORDER = ['product', 'product_reviews', 'size_guide', 'how_to_use', 'benefits', 'how_it_works', 'delivery', 'trust', 'faq', 'related', 'footer'] as const
 
-export type PageBlock = (typeof HOME_ORDER)[number] | (typeof LANDING_ORDER)[number] | (typeof PRODUCT_ORDER)[number]
+export type PageBlock = (typeof HOME_ORDER)[number] | (typeof LANDING_ORDER)[number] | (typeof LANDING_PAGE_ORDER)[number] | (typeof PRODUCT_ORDER)[number]
 
 /**
  * A product's landing (landing store home, and every product page of a landing / « both » store):
@@ -146,8 +153,16 @@ export function homeBlocks(store: PublicStore): PageBlock[] {
   return HOME_ORDER.filter((b) => b === 'catalog' || on.has(b))
 }
 
-/** Ordered blocks of a product page (boutique: product + add to cart; landing / both: the product's landing). */
-export function productBlocks(store: PublicStore): PageBlock[] {
+/**
+ * Ordered blocks of a product page (boutique: product + add to cart; landing / both: the product's landing).
+ * `page`: the product has its own landing page (`questions`: with its own questions, shown even when the store's
+ * « Questions fréquentes » section is off).
+ */
+export function productBlocks(store: PublicStore, page?: { questions: boolean } | null): PageBlock[] {
+  if (page) {
+    const on = enabledSections(store)
+    return LANDING_PAGE_ORDER.filter((b) => b === 'product' || b === 'landing_benefits' || b === 'order' || b === 'product_reviews' || (b === 'faq' && page.questions) || on.has(b))
+  }
   if (hasDirectOrder(store)) return landingBlocks(store)
   const on = enabledSections(store)
   return PRODUCT_ORDER.filter((b) => b === 'product' || b === 'product_reviews' || b === 'related' || on.has(b))

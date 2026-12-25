@@ -590,7 +590,8 @@ export function Trust({ l }: { l: Look }) {
   )
 }
 
-export function Faq({ l }: { l: Look }) {
+/** `own`: the merchant's questions of this product (its landing page), before the ones true of every store. */
+export function Faq({ l, own, ownLang }: { l: Look; own?: Array<{ q: string; a: string }>; ownLang?: StoreLang }) {
   const { store } = l
   const wa = waLink(store.whatsapp)
   const qa: Array<{ q: string; a: string }> = [
@@ -602,8 +603,8 @@ export function Faq({ l }: { l: Look }) {
   else if (wa) qa.push({ q: l.tr('Une autre question ?'), a: l.tr('Écrivez-nous sur WhatsApp, nous vous répondons.') })
   return (
     <Block l={l} id="faq" title={l.tr('Questions fréquentes')} narrow>
-      {qa.map((x) => (
-        <details key={x.q} style={{ borderBottom: `1px solid ${l.s.text}1f`, padding: '14px 0' }}>
+      {[...(own ?? []).map((x) => ({ ...x, own: true })), ...qa.map((x) => ({ ...x, own: false }))].map((x, i) => (
+        <details key={`${i}-${x.q}`} {...(x.own && ownLang && { dir: dirOf(ownLang), lang: ownLang })} style={{ borderBottom: `1px solid ${l.s.text}1f`, padding: '14px 0' }}>
           <summary style={{ cursor: 'pointer', fontWeight: 600, listStyle: 'revert' }}>{x.q}</summary>
           <p style={{ margin: '10px 0 0', opacity: 0.85, lineHeight: 1.6, whiteSpace: 'pre-line' }}>{x.a}</p>
         </details>
@@ -692,6 +693,8 @@ export function StoreStyles({ l }: { l: Look }) {
       @media (min-width: 720px) { .sf-grid { grid-template-columns: repeat(${l.theme === 'elegance' ? 3 : 4}, minmax(0, 1fr)); } }
       .sf-cards { display: grid; gap: 16px; grid-template-columns: 1fr; }
       @media (min-width: 720px) { .sf-cards { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+      .sf-args { display: grid; gap: 18px 32px; grid-template-columns: minmax(0, 1fr); }
+      @media (min-width: 720px) { .sf-args { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
       .sf-banners { display: grid; gap: 16px; grid-template-columns: 1fr; }
       @media (min-width: 720px) { .sf-banners { grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); } }
       .sf-gallery { display: grid; gap: 10px; grid-template-columns: repeat(2, minmax(0, 1fr)); }

@@ -5,6 +5,8 @@ import { Baby, Car, Droplets, Headphones, House, Leaf, Package, ShoppingBag, Shi
 import type { Motion } from './store-motion'
 import type { DomainApi, DomainView } from './store-domain'
 import { tx } from './i18n'
+import type { Landing } from './store-landing'
+import type { StoreLang } from './store-i18n'
 import { authFetch } from './api-fetch'
 import { API_BASE } from './auth-client'
 import { STORE_ROOT_DOMAIN } from './storefront-host'
@@ -77,6 +79,8 @@ export interface Product {
   size_guide_id?: string | null
   /** Rich description (Lot C); null/absent = the plain description. */
   description_doc?: unknown
+  /** Landing page, read through landingOf() (lib/store-landing.ts); null/absent = none (or an older API). */
+  landing?: unknown
   /** Quantity offers: `price` is the total for `qty` pieces (lineTotal in lib/storefront.ts). */
   bundle_offers?: Array<{ qty: number; price: number }> | null
   /** End of the product's countdown (ISO); shown only while in the future. */
@@ -96,6 +100,8 @@ export interface ProductInput {
   descriptionDoc?: DescriptionDoc | null
   /** Up to 3 quantity offers (API LIMITS.bundleOffers); [] removes them. */
   bundleOffers?: Array<{ qty: number; price: number }>
+  /** Landing page (lib/store-landing.ts landingToSave); null removes it. */
+  landing?: Landing | null
   /** ISO end date of the countdown, in the future (the API refuses a past one); null removes it. */
   countdownEndsAt?: string | null
 }
@@ -155,6 +161,9 @@ export interface ShippingSettings {
 /** freeMinItems of the API: 2 to 100. */
 export const FREE_MIN_ITEMS_MAX = 100
 
+export interface LandingStatus { ready: boolean; ai: { open: boolean; limit: number; used: number } }
+export interface LandingDraft { name: string; landing: unknown; missing: string[]; limit: number; used: number }
+
 /** GET/POST /store/activation (activationInfo() of the API): Instagram follow + screenshot on WhatsApp, no payment. */
 export interface Activation {
   /** Status of the Sellio store; null when the merchant has none (Démarrage with his own website). */
@@ -186,15 +195,16 @@ export const carrierHelpLink = (supportWhatsapp: string | null | undefined): str
 
 export class StoreApiError extends Error { constructor(public status: number, message: string) { super(message) } }
 
-async function call<T = Record<string, unknown>>(path: string, init?: RequestInit): Promise<T> {
+/** `own429`: the API's own words for a 429 (a monthly limit), instead of « réessayez dans une minute ». */
+async function call<T = Record<string, unknown>>(path: string, init?: RequestInit, own429 = false): Promise<T> {
   const res = await authFetch(`${API_BASE}/api${path}`, {
     credentials: 'include', ...init,
     // Content-Type only with a JSON body: a bodiless POST/DELETE declared as JSON is answered 400 by the API.
     headers: init?.body == null || init.body instanceof FormData ? init?.headers : { 'Content-Type': 'application/json', ...init.headers },
   })
   const data = await res.json().catch(() => ({})) as { success?: boolean; error?: string | { message?: string } }
-  if (res.status === 429) throw new StoreApiError(429, tx('Trop de demandes : réessayez dans une minute'))
   const err = typeof data?.error === 'string' ? data.error : data?.error?.message
+  if (res.status === 429 && !(own429 && typeof data?.error === 'string')) throw new StoreApiError(429, tx('Trop de demandes : réessayez dans une minute'))
   if (!res.ok || data?.success === false) throw new StoreApiError(res.status, err || tx('Erreur ({0})', [res.status]))
   return data as unknown as T
 }
@@ -250,9 +260,15 @@ export const storeApi = {
   updateSizeGuide: (id: string, b: SizeGuideInput) => call<{ sizeGuide: SizeGuide }>(`/store/size-guides/${id}`, json('PATCH', b)).then((d) => d.sizeGuide),
   deleteSizeGuide: (id: string) => call(`/store/size-guides/${id}`, { method: 'DELETE' }),
 
-  /** Draft description by AI (gpt-4o-mini) from the first photo, name, niche and options. Nothing is saved. */
+  /** Draft description by AI from the first photo, name, niche and options. Nothing is saved. */
   describeProduct: (b: { imageUrl: string; name: string; niche: StoreProfile; options: OptionDef[]; lang: string }) =>
     call<{ description: string }>('/store/products/describe', json('POST', b)).then((d) => d.description),
+
+  /** Landing pages: `ready` = the API can save them; `ai` = may the AI prepare one for this merchant, and how many are left. */
+  landingStatus: () => call<{ landing: LandingStatus }>('/store/landing').then((d) => d.landing),
+  /** The AI's draft from the photos, the price and the merchant's information. Nothing is saved, nothing goes online. */
+  draftLanding: (b: { images: string[]; name: string; price: number; options: OptionDef[]; facts: string; langs: StoreLang[]; main: StoreLang }) =>
+    call<{ draft: LandingDraft }>('/store/landing/draft', json('POST', b), true).then((d) => d.draft),
 
   shipping: () => call<{ shipping: ShippingSettings }>('/store/shipping').then((d) => d.shipping),
   /** `zones` is the complete list; with zones, `shippingFee` must be sent too (0 accepted). */

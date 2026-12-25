@@ -2,6 +2,7 @@ import { createServerClient } from '@supabase/ssr'
 import { NextResponse, type NextRequest } from 'next/server'
 import { STORE_HOST_HEADER, STORE_ROOT_DOMAIN, storeSlugFromHost } from '@/lib/storefront-host'
 import { domainRedirectUrl, isCustomDomainHost, resolveStoreHost } from '@/lib/store-domain-host'
+import { STORE_LANG_COOKIE, STORE_LANG_COOKIE_MAX_AGE, isStoreLang } from '@/lib/store-i18n'
 import { openWhileWaiting, waitsForActivation } from '@/lib/call-first'
 
 /** This login's account is activated (or not gated): skips the call-first read below. */
@@ -20,13 +21,25 @@ const OLD_HOST = 'sellio-dashboard.vercel.app'
 const PRIMARY_HOST = (process.env.DASHBOARD_PRIMARY_HOST || 'app.sellioagency.com').trim()
 const API = (process.env.SELLIO_API_URL || 'https://sellio-production-ccf6.up.railway.app').replace(/\/+$/, '')
 
+/**
+ * ?lang=ar|fr|en on a store page (the link of an ad in one language): this page is rendered in that language, and the
+ * choice is kept like the switcher's. Returns what to write on the response (nothing without the parameter).
+ */
+function storeLangFromUrl(request: NextRequest): (res: NextResponse) => NextResponse {
+  const lang = isRead(request) ? request.nextUrl.searchParams.get('lang') : null
+  if (!isStoreLang(lang)) return (res) => res
+  request.cookies.set(STORE_LANG_COOKIE, lang)
+  return (res) => { res.cookies.set(STORE_LANG_COOKIE, lang, { path: '/', maxAge: STORE_LANG_COOKIE_MAX_AGE, sameSite: 'lax' }); return res }
+}
+
 /** The store pages of `slug`, served on this host (links without the /storefront/<slug> prefix). */
 function storeRewrite(request: NextRequest, slug: string) {
   const url = request.nextUrl.clone()
   url.pathname = `/storefront/${slug}${request.nextUrl.pathname === '/' ? '' : request.nextUrl.pathname}`
+  const keepLang = storeLangFromUrl(request)
   const headers = new Headers(request.headers)
   headers.set(STORE_HOST_HEADER, '1')
-  return NextResponse.rewrite(url, { request: { headers } })
+  return keepLang(NextResponse.rewrite(url, { request: { headers } }))
 }
 const isRead = (request: NextRequest) => request.method === 'GET' || request.method === 'HEAD'
 
@@ -64,6 +77,8 @@ export async function proxy(request: NextRequest) {
     return NextResponse.redirect(url, 308)
   }
 
+  // The merchant's preview of his store on this host, in the language asked.
+  const keepLang = request.nextUrl.pathname.startsWith('/storefront/') ? storeLangFromUrl(request) : (res: NextResponse) => res
   let supabaseResponse = NextResponse.next({ request })
 
   const supabase = createServerClient(
@@ -121,7 +136,7 @@ export async function proxy(request: NextRequest) {
     if (!error && t) supabaseResponse.cookies.set(OPEN_COOKIE, user.id, { httpOnly: true, sameSite: 'lax', secure: process.env.NODE_ENV === 'production', path: '/', maxAge: 12 * 3600 })
   }
 
-  return supabaseResponse
+  return keepLang(supabaseResponse)
 }
 
 export const config = {
