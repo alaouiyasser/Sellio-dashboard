@@ -9,6 +9,9 @@ import { tx } from '@/lib/i18n'
 import { BUCKET_LABEL, SOURCE_LABEL } from '@/lib/quiz-labels'
 import type { SignupSummary } from '@/lib/signup-summary'
 
+/** sessionStorage key: « Votre profil Sellio » (signupSummary) carried from step 6 to /en-attente, this tab only. */
+export const SIGNUP_PROFILE_KEY = 'sellio_signup_profile'
+
 export function Welcome({ onStart }: { onStart: () => void }) {
   const points = [
     { icon: MessageCircle, text: tx('Vos clients confirment leur commande sur WhatsApp, en darija, en français ou en arabe') },
@@ -58,10 +61,10 @@ export function ProfileCard({ summary }: { summary: SignupSummary }) {
       <div className="flex items-center gap-2 bg-brand px-4 py-2.5 text-sm font-semibold text-brand-foreground">
         <Sparkles className="h-4 w-4" /> {summary.shop ? tx('Le profil Sellio de {0}', [summary.shop]) : tx('Votre profil Sellio')}
       </div>
-      <dl className="grid grid-cols-1 gap-x-4 gap-y-1.5 px-4 pt-3 text-sm sm:grid-cols-2">
+      <dl className="grid grid-cols-2 gap-x-4 gap-y-2.5 px-4 pt-3 text-sm">
         {summary.facts.map((f) => { const x = fact(f); return (
-          <div key={f.text} className="flex justify-between gap-3 sm:flex-col sm:justify-start sm:gap-0">
-            <dt className="text-muted-foreground">{x.label}</dt><dd className="font-semibold text-foreground">{x.value}</dd>
+          <div key={f.text} className="flex min-w-0 flex-col">
+            <dt className="text-xs text-muted-foreground">{x.label}</dt><dd className="font-semibold text-foreground">{x.value}</dd>
           </div>
         ) })}
       </dl>

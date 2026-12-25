@@ -8,7 +8,8 @@ import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
 import { CheckCircle2, KeyRound, Loader2, MessageCircle, PhoneCall } from 'lucide-react'
 import { GateShell } from '@/components/quiz/GateShell'
-import { NextSteps } from '@/components/quiz/SignupScreens'
+import { NextSteps, ProfileCard, SIGNUP_PROFILE_KEY } from '@/components/quiz/SignupScreens'
+import type { SignupSummary } from '@/lib/signup-summary'
 import { gateApi, GATE_OK_KEY, type Gate, type Moment } from '@/lib/onboarding-gate-api'
 import { CALL_MOMENTS, nextAfterGate, waitingWhatsappLink } from '@/lib/call-first'
 import { tx } from '@/lib/i18n'
@@ -21,6 +22,14 @@ export default function WaitingPage() {
   const [changing, setChanging] = useState(false)
   /** Account opened with the WhatsApp number (internal login address): it logs in again with the number. */
   const [phoneLogin, setPhoneLogin] = useState(false)
+  /** « Votre profil Sellio », built on step 6 from the merchant's own answers (this tab only, see SIGNUP_PROFILE_KEY). */
+  const [profile] = useState<SignupSummary | null>(() => {
+    try {
+      const raw = typeof window !== 'undefined' ? sessionStorage.getItem(SIGNUP_PROFILE_KEY) : null
+      const p = raw ? JSON.parse(raw) : null
+      return p && Array.isArray(p.facts) && Array.isArray(p.points) ? p as SignupSummary : null
+    } catch { return null }
+  })
 
   useEffect(() => {
     createClient().auth.getUser()
@@ -112,6 +121,7 @@ export default function WaitingPage() {
               <KeyRound className="mt-0.5 h-3.5 w-3.5 shrink-0" /> {tx('Pour vous reconnecter : votre numéro WhatsApp et votre mot de passe.')}
             </p>
           )}
+          {profile && <ProfileCard summary={profile} />}
           <p className="text-center text-xs text-muted-foreground">{tx('Cette page s’ouvre toute seule sur votre dashboard dès que votre compte est activé.')}</p>
         </div>
       )}

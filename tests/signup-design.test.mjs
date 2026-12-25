@@ -33,7 +33,7 @@ test('page: welcome screen, one key per screen (slide-in), spinner then check on
   assert.match(page, /<div key=\{screen\} className="su-step flex flex-1 flex-col">/)
   assert.match(page, /const pick = \(step: number, value: string\) => \{ setPicked/)
   assert.match(page, /<ChoiceEnd active=\{quiz!\.answers\.orders_bucket === b\} saving=\{saving\(1, b\)\} \/>/)
-  assert.match(page, /\{summary && <ProfileCard summary=\{summary\} \/>\}/)
+  assert.match(read('../src/app/en-attente/page.tsx'), /\{profile && <ProfileCard summary=\{profile\} \/>\}/)   // the profile moved to the last page
   for (const ev of ['sellioPageView()', 'sellioTrackSerious(', 'sellioTrackQualified(', 'sellioTrackSignup(']) assert.ok(page.includes(ev), ev)
   assert.match(read('../src/app/en-attente/page.tsx'), /<NextSteps \/>/)
 })
@@ -57,8 +57,15 @@ test('sign-up styles use plain rgba: older Android browsers drop color-mix() (th
 
 test('questions: every answer has a generic icon, the one-tap rows all end the same way, the account page does not repeat « Dernière étape »', () => {
   const page = read('../src/app/demarrer/page.tsx')
-  for (const m of ['BUCKET_ICON[b]!', 'PAIN_ICON[p]!', 'SOURCE_ICON[v]!', 'WEBSITE_ICON[v]!', 'icon={Truck}', 'icon={PenLine}', 'icon={CircleHelp}']) assert.ok(page.includes(m), m)
+  for (const m of ['BUCKET_ICON[b]!', 'PAIN_ICON[p]!', 'SOURCE_ICON[v]!', 'WEBSITE_ICON[v]!', 'brand={c.slug}', 'icon={PenLine}', 'icon={CircleHelp}', "sellio={v === 'non'}", "sellio={p === 'no_site'}"]) assert.ok(page.includes(m), m)
   assert.match(page, /<ChoiceEnd active=\{initial === 'none'\} saving=\{busy && sent === 'none'\} \/>/)
   assert.doesNotMatch(page, /Dernière étape : créez/)
+  assert.ok(JSON.parse(read('../messages/ui/ar.json'))['Créez votre boutique en ligne avec Sellio'])
   assert.equal(JSON.parse(read('../messages/ui/ar.json'))['06 ou 07…'], '06… / 07…')   // read left to right in the number field
+})
+
+test('logos and the Sellio S open for visitors who are not signed in (outside the proxy that sends them to /login)', () => {
+  const proxy = read('../src/proxy.ts')
+  for (const dir of ['carriers/', 'platforms/', 'brand/']) assert.ok(proxy.includes(`|${dir}`), dir)
+  assert.ok(readFileSync(new URL('../public/brand/sellio-s.svg', import.meta.url), 'utf8').includes('#1800AD'))
 })
