@@ -4,7 +4,7 @@
 // landing (hero band, photos, then the COD form; « both » can also add to the cart).
 // « Conversion » theme, boutique: no « Commander maintenant » step, the COD form is already open under the options.
 // Blocks and their order: productBlocks() in lib/storefront.ts.
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Banknote, Clock, Expand, RotateCcw, ShoppingBag, Truck, X } from 'lucide-react'
 import { colorOptionOf, galleryFor, isColorOption, swatchColors } from '@/lib/store-colors'
 import { priceView } from '@/lib/store-price'
@@ -22,7 +22,7 @@ import { tiktokProps, ttTrack } from '@/lib/tiktok-pixel'
 import RichDescription from './RichDescription'
 import Lightbox, { type LightboxLabels } from './Lightbox'
 import { useStoreLang } from './lang'
-import { hoverOrigin } from '@/lib/zoom'
+import ZoomButton, { type ZoomStart } from './ZoomButton'
 import { ProductReviews, RatingLine } from './Reviews'
 import type { PublicReview } from '@/lib/store-reviews'
 import { buyBoxLines, type BuyBoxLine } from '@/lib/store-buybox'
@@ -68,9 +68,9 @@ export default function ProductView({ store, product: p, base, preview, reviews,
   // The photo the buyer clicked, else the first one of the list.
   const [picked, setPicked] = useState<string | null>(null)
   const mainImage = (picked && images.includes(picked) ? picked : null) ?? images[0] ?? null
-  // Full-screen viewer (zoom): the list it was opened from and the photo to start on.
-  const [viewer, setViewer] = useState<{ list: string[]; at: number } | null>(null)
-  const openMain = () => { if (mainImage) setViewer({ list: images, at: Math.max(0, images.indexOf(mainImage)) }) }
+  // Full-screen viewer (zoom): the list it was opened from, the photo to start on and how it was opened (tap or pinch).
+  const [viewer, setViewer] = useState<{ list: string[]; at: number; start: ZoomStart } | null>(null)
+  const openMain = (start: ZoomStart) => { if (mainImage) setViewer({ list: images, at: Math.max(0, images.indexOf(mainImage)), start }) }
 
   const blocks = productBlocks(store)
   const on = enabledSections(store)
@@ -274,7 +274,7 @@ export default function ProductView({ store, product: p, base, preview, reviews,
       // Same photo rule as the product photos, without the variant photo (as before).
       case 'gallery': {
         const list = galleryFor(p.images, colorDef, chosenColor)
-        return <Gallery key={b} l={l} images={list} onOpen={(i) => setViewer({ list: list.slice(0, 10), at: i })} />
+        return <Gallery key={b} l={l} images={list} onOpen={(i, start) => setViewer({ list: list.slice(0, 10), at: i, start })} />
       }
       case 'order':
         return (
@@ -319,31 +319,25 @@ export default function ProductView({ store, product: p, base, preview, reviews,
   return (
     <>
       {blocks.map(render)}
-      {viewer && <Lightbox images={viewer.list} start={viewer.at} alt={p.name} accent={l.s.accentUi} labels={viewerLabels} dir={l.dir} onClose={() => setViewer(null)} />}
+      {viewer && <Lightbox images={viewer.list} start={viewer.at} from={viewer.start} alt={p.name} accent={l.s.accentUi} labels={viewerLabels} dir={l.dir} onClose={() => setViewer(null)} />}
       <StickyOrderBar l={l} price={priceView(p, variant?.price)} onOrder={orderFromBar} disabled={barDisabled} suspended={!!cart?.open || (!landing && buyNow.open)} />
     </>
   )
 }
 
-/**
- * The big product photo: click / tap opens the full-screen viewer (zoom, swipe). With a mouse, hovering
- * magnifies the photo under the cursor (CSS .sf-zoom in kit.tsx StoreStyles; never on touch screens).
- */
-function ZoomPhoto({ l, src, alt, onOpen }: { l: Look; src: string | null; alt: string; onOpen: () => void }) {
-  const box = useRef<HTMLButtonElement>(null)
+/** The big product photo: still until the buyer clicks / taps it or puts two fingers on it (ZoomButton → Lightbox). */
+function ZoomPhoto({ l, src, alt, onOpen }: { l: Look; src: string | null; alt: string; onOpen: (start: ZoomStart) => void }) {
   if (!src) return <Img l={l} src={src} photo="main" alt={alt} />
   return (
-    <button ref={box} type="button" className="sf-zoom" aria-label={l.tr('Agrandir la photo : {0}', [alt])} aria-haspopup="dialog" onClick={onOpen}
-      style={{ borderRadius: l.t.imgRadius }}
-      onMouseMove={(e) => box.current?.style.setProperty('--sf-zo', hoverOrigin(e.clientX, e.clientY, e.currentTarget.getBoundingClientRect()))}>
+    <ZoomButton label={l.tr('Agrandir la photo : {0}', [alt])} radius={l.t.imgRadius} onOpen={onOpen}>
       <Img l={l} src={src} photo="main" alt={alt} priority />
       <span className="sf-zoom-hint" aria-hidden><Expand size={16} /></span>
-    </button>
+    </ZoomButton>
   )
 }
 
 /** Landing hero band (theme look of the wizard preview): name, price, photo, « Commander ». */
-function LandingHero({ l, p, chosenPrice, image, hasReviews, onZoom }: { l: Look; p: PublicProduct; chosenPrice?: number; image: string | null; hasReviews: boolean; onZoom: () => void }) {
+function LandingHero({ l, p, chosenPrice, image, hasReviews, onZoom }: { l: Look; p: PublicProduct; chosenPrice?: number; image: string | null; hasReviews: boolean; onZoom: (start: ZoomStart) => void }) {
   const { c, s, t, theme } = l
   const bg = theme === 'impact' ? c.primary : theme === 'essentiel' ? c.secondary : c.background
   const fg = theme === 'impact' ? s.onPrimary : theme === 'essentiel' ? s.textOnSecondary : s.text

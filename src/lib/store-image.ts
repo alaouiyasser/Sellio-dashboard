@@ -28,8 +28,8 @@ export type ImageSpot = 'main' | 'card' | 'thumb' | 'banner' | 'hero'
  */
 export function imageSizes(spot: ImageSpot): string {
   switch (spot) {
-    // Desktop: the photo column is about 600 px, asked as 1000 so the hover zoom (×1.9) stays sharp.
-    case 'main': return '(min-width: 880px) 1000px, 100vw'
+    // Desktop: the photo column is about 600 px. The full-screen viewer (Lightbox) loads the original for the zoom.
+    case 'main': return '(min-width: 880px) 640px, 100vw'
     case 'card': return '(min-width: 1180px) 300px, (min-width: 720px) 34vw, 50vw'
     case 'thumb': return '80px'
     case 'banner': return '(min-width: 720px) 50vw, 100vw'
