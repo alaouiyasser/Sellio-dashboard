@@ -3242,5 +3242,18 @@
  "Pour vous reconnecter : votre numéro WhatsApp et votre mot de passe.": "To sign in again: your WhatsApp number and your password.",
  "Votre questionnaire a expiré : répondez-y à nouveau, cela prend 2 minutes.": "Your questionnaire has expired: answer it again, it takes 2 minutes.",
  "Inscription impossible depuis cet appareil pour le moment.": "Sign-up is not possible from this device for now.",
- "Modifier mes réponses au questionnaire": "Change my answers to the questionnaire"
+ "Modifier mes réponses au questionnaire": "Change my answers to the questionnaire",
+ "L’équipe Sellio vous appelle dans les 24 heures.": "The Sellio team calls you within 24 hours.",
+ "Pendant l’appel, on ouvre votre dashboard et on connecte votre société de livraison ensemble.": "During the call, we open your dashboard and connect your delivery company together.",
+ "Vous suivez ensuite toutes vos commandes dans votre dashboard Sellio.": "Then you follow all your orders in your Sellio dashboard.",
+ "Et maintenant ?": "What happens now?",
+ "L’appel dure une dizaine de minutes.": "The call takes about ten minutes.",
+ "Il ne reste plus qu’à créer votre compte gratuit.": "All that’s left: create your free account.",
+ "Inscription gratuite": "Free sign-up",
+ "Plus qu’une étape": "One step left",
+ "Plus que deux étapes": "Two steps left",
+ "Plus que {0} étapes": "{0} steps left",
+ "Créez votre compte": "Create your account",
+ "Votre compte": "Your account",
+ "Créez votre boutique en ligne avec Sellio": "Create your online store with Sellio"
 }

@@ -124,7 +124,9 @@ export async function proxy(request: NextRequest) {
   return supabaseResponse
 }
 
+// Logos (public/carriers, public/platforms, public/brand) stay outside: the signup /demarrer shows them to visitors who
+// are not signed in, who would otherwise be sent to /login for each picture (25 Dec 2026).
 export const config = {
   // storefront-api: the store pages' POST /s/<slug>/orders (next.config.ts rewrite), on every host.
-  matcher: ['/((?!api|webhook|storefront-api|_next/static|_next/image|favicon.ico|manifest.webmanifest|sw.js|confirm-manifest.webmanifest|confirm-sw.js|offline.html|icons/|apple-icon|icon.svg).*)'],
+  matcher: ['/((?!api|webhook|storefront-api|_next/static|_next/image|favicon.ico|manifest.webmanifest|sw.js|confirm-manifest.webmanifest|confirm-sw.js|offline.html|icons/|apple-icon|icon.svg|carriers/|platforms/|brand/).*)'],
 }
