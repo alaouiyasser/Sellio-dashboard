@@ -19,6 +19,7 @@ import { colorOptionOf, swatchColors } from '@/lib/store-colors'
 import { announcementHref, announcementOf, socialLinks, socialOf, type SocialNetwork } from '@/lib/store-extras'
 import Swatch from './Swatch'
 import StoreImg from './StoreImg'
+import ZoomButton, { type ZoomStart } from './ZoomButton'
 import Stars from './Stars'
 import { ratingOf } from '@/lib/store-reviews'
 import { STORE_LANGS, STORE_LANG_LABELS, dirOf, fmtMoney, fmtRatingIn, st, stApi, stn, type StoreLang } from '@/lib/store-i18n'
@@ -627,14 +628,14 @@ export function Delivery({ l }: { l: Look }) {
   )
 }
 
-export function Gallery({ l, images, onOpen }: { l: Look; images: string[]; onOpen?: (index: number) => void }) {
+export function Gallery({ l, images, onOpen }: { l: Look; images: string[]; onOpen?: (index: number, start: ZoomStart) => void }) {
   if (images.length < 2) return null
   return (
     <Block l={l} id="galerie" title={l.tr('Photos')}>
       <div className="sf-gallery">{images.slice(0, 10).map((u, i) => onOpen
-        ? <button key={u} type="button" className="sf-zoom sf-zoom-tile" aria-label={l.tr('Agrandir la photo {0}', [i + 1])} aria-haspopup="dialog" onClick={() => onOpen(i)} style={{ borderRadius: l.t.imgRadius }}>
+        ? <ZoomButton key={u} label={l.tr('Agrandir la photo {0}', [i + 1])} radius={l.t.imgRadius} onOpen={(start) => onOpen(i, start)}>
             <Img l={l} src={u} photo="card" />
-          </button>
+          </ZoomButton>
         : <Img key={u} l={l} src={u} photo="card" />)}</div>
     </Block>
   )
@@ -724,17 +725,12 @@ export function StoreStyles({ l }: { l: Look }) {
       .sf-root :where(button:not(:disabled), a[data-sf-btn]):hover { filter: brightness(1.04); }
       .sf-root :where(button)[aria-busy="true"] { cursor: progress; }
       @media (prefers-reduced-motion: reduce) { .sf-root :where(button, [role="button"], a[data-sf-btn]):active { scale: none; } }
-      /* Photo zoom (ProductView ZoomPhoto, Gallery): click opens the viewer; a mouse hover magnifies under the cursor. */
-      .sf-zoom { position: relative; display: block; width: 100%; padding: 0; margin: 0; border: 0; background: none; cursor: zoom-in; overflow: hidden; -webkit-tap-highlight-color: transparent; }
-      .sf-zoom img { transition: transform .35s cubic-bezier(.2,.7,.2,1); transform-origin: var(--sf-zo, 50% 50%); }
+      /* Product photos (ZoomButton): they never move on their own. Only a click / tap or two fingers zoom them (Lightbox).
+         touch-action: scrolling and pinching stay free, no double-tap page zoom, so a tap answers at once. */
+      .sf-zoom { position: relative; display: block; width: 100%; padding: 0; margin: 0; border: 0; background: none; cursor: zoom-in; overflow: hidden; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+      .sf-zoom:hover, .sf-zoom:active { scale: none; filter: none; }
       .sf-zoom-hint { position: absolute; inset-inline-end: 10px; bottom: 10px; width: 34px; height: 34px; display: grid; place-items: center;
-        border-radius: 999px; background: rgba(255,255,255,.88); color: #111; box-shadow: 0 2px 10px rgba(0,0,0,.15); pointer-events: none; transition: opacity .2s ease; }
-      @media (hover: hover) and (pointer: fine) {
-        .sf-zoom:not(.sf-zoom-tile):hover img { transform: scale(1.9); }
-        .sf-zoom-tile:hover img { transform: scale(1.06); }
-        .sf-zoom:hover .sf-zoom-hint { opacity: 0; }
-      }
-      @media (prefers-reduced-motion: reduce) { .sf-zoom img { transition: none; } }
+        border-radius: 999px; background: rgba(255,255,255,.88); color: #111; box-shadow: 0 2px 10px rgba(0,0,0,.15); pointer-events: none; }
     `}</style>
   )
 }
