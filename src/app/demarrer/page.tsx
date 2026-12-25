@@ -43,7 +43,7 @@ const choiceCls = (active: boolean) =>
   `su-item flex w-full items-center justify-between gap-3 rounded-xl border px-3 py-3 text-start text-[15px] font-medium transition duration-200 ${
     active ? 'border-brand bg-brand/5 text-foreground ring-2 ring-brand/20' : 'border-border bg-card text-foreground hover:-translate-y-px hover:border-brand/50 hover:bg-muted/40 hover:shadow-sm'}`
 /** Icons of the generic answers. Named companies show their own logo (public/carriers, public/platforms via BrandLogo);
- *  Instagram and WhatsApp keep a generic icon until their official files are in the repo. */
+ *  Instagram and WhatsApp: the founder's files in public/brand. */
 const BUCKET_ICON: Record<string, LucideIcon> = { '0': Sprout, '1-5': Package, '6-15': Boxes, '16-30': TrendingUp, '30+': Rocket }
 const PAIN_ICON: Record<string, LucideIcon> = { no_site: Store, messages_overload: MessagesSquare, carrier_entry: Keyboard, disorganized: Shuffle, other: Ellipsis }
 const SOURCE_ICON: Record<string, LucideIcon> = { instagram_dm: Camera, whatsapp: MessageCircle, site: Globe, plusieurs: Layers }
@@ -241,7 +241,7 @@ export default function DemarrerPage() {
             {ORDER_SOURCES.map((v, i) => (
               <button key={v} type="button" disabled={busy} className={choiceCls(quiz!.answers.order_source === v || saving(3, v))} style={stagger(i)}
                 onClick={() => pick(3, v)}>
-                <ChoiceLabel icon={SOURCE_ICON[v]!} active={quiz!.answers.order_source === v || saving(3, v)}>{tx(SOURCE_LABEL[v]!)}</ChoiceLabel> <ChoiceEnd active={quiz!.answers.order_source === v} saving={saving(3, v)} />
+                <ChoiceLabel icon={SOURCE_ICON[v]!} brand={v === 'instagram_dm' || v === 'whatsapp' ? v : undefined} active={quiz!.answers.order_source === v || saving(3, v)}>{tx(SOURCE_LABEL[v]!)}</ChoiceLabel> <ChoiceEnd active={quiz!.answers.order_source === v} saving={saving(3, v)} />
               </button>
             ))}
           </Question>

@@ -1,6 +1,6 @@
 'use client'
 
-// Carrier and store-platform logos (public/carriers/<id>.png, public/platforms/<id>.png) on a white
+// Carrier, store-platform and WhatsApp / Instagram logos (public/carriers, public/platforms, public/brand) on a white
 // tile with a 1px border (docs/REDESIGN.md §1). Unknown brands get a neutral lucide icon, never an emoji.
 
 import { useState } from 'react'
@@ -8,6 +8,8 @@ import { Plug, Store, Truck, type LucideIcon } from 'lucide-react'
 
 const CARRIERS = ['sendit', 'ozon', 'ameex', 'coliix', 'elite', 'aramex', 'forcelog', 'tawsilex', 'quicklivraison', 'olivraison', 'chronodiali', 'speedaf']
 const PLATFORMS = ['youcan', 'shopify', 'woocommerce']
+/** public/brand/<id>.png: the founder's own files (25 Dec 2026), white margins trimmed only. */
+const SOCIAL = ['whatsapp', 'instagram']
 
 const norm = (s: string | null | undefined) => String(s ?? '').toLowerCase().replace(/[^a-z0-9]/g, '')
 
@@ -18,7 +20,9 @@ export function brandLogoSrc(id: string | null | undefined): string | null {
   const carrier = CARRIERS.find((c) => k === c || k.startsWith(c))
   if (carrier) return `/carriers/${carrier}.png`
   const platform = PLATFORMS.find((p) => k === p || k.startsWith(p))
-  return platform ? `/platforms/${platform}.png` : null
+  if (platform) return `/platforms/${platform}.png`
+  const social = SOCIAL.find((x) => k === x || k.startsWith(x))
+  return social ? `/brand/${social}.png` : null
 }
 
 export default function BrandLogo({ id, name, kind, size = 24, fallbackSrc }: {

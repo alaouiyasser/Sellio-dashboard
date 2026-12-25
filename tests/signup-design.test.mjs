@@ -57,7 +57,7 @@ test('sign-up styles use plain rgba: older Android browsers drop color-mix() (th
 
 test('questions: every answer has a generic icon, the one-tap rows all end the same way, the account page does not repeat « Dernière étape »', () => {
   const page = read('../src/app/demarrer/page.tsx')
-  for (const m of ['BUCKET_ICON[b]!', 'PAIN_ICON[p]!', 'SOURCE_ICON[v]!', 'WEBSITE_ICON[v]!', 'brand={c.slug}', 'icon={PenLine}', 'icon={CircleHelp}', "sellio={v === 'non'}", "sellio={p === 'no_site'}"]) assert.ok(page.includes(m), m)
+  for (const m of ['BUCKET_ICON[b]!', 'PAIN_ICON[p]!', 'SOURCE_ICON[v]!', 'WEBSITE_ICON[v]!', 'brand={c.slug}', 'icon={PenLine}', 'icon={CircleHelp}', "sellio={v === 'non'}", "sellio={p === 'no_site'}", "brand={v === 'instagram_dm' || v === 'whatsapp' ? v : undefined}"]) assert.ok(page.includes(m), m)
   assert.match(page, /<ChoiceEnd active=\{initial === 'none'\} saving=\{busy && sent === 'none'\} \/>/)
   assert.doesNotMatch(page, /Dernière étape : créez/)
   assert.ok(JSON.parse(read('../messages/ui/ar.json'))['Créez votre boutique en ligne avec Sellio'])
