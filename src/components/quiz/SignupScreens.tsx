@@ -11,6 +11,8 @@ import type { SignupSummary } from '@/lib/signup-summary'
 
 /** sessionStorage key: « Votre profil Sellio » (signupSummary) carried from step 6 to /en-attente, this tab only. */
 export const SIGNUP_PROFILE_KEY = 'sellio_signup_profile'
+/** URL fragment set by « Commencer » when it is tapped before the page's script runs. */
+export const WELCOME_START_HASH = 'commencer'
 
 export function Welcome({ onStart }: { onStart: () => void }) {
   const points = [
@@ -37,10 +39,13 @@ export function Welcome({ onStart }: { onStart: () => void }) {
           </li>
         ))}
       </ul>
-      <div className="su-item flex flex-col gap-2" style={{ '--i': 5 } as React.CSSProperties}>
-        <button type="button" onClick={onStart} className={`${primaryBtn} py-3.5 text-base`}>
+      {/* On a phone the button stays at the bottom of the screen: in the Instagram / Facebook browser (about 360 × 640 px
+          visible) it was below the fold, and the ad's visitors left without seeing it (25 Dec 2026, 12 of 13). */}
+      <div className="su-item sticky bottom-0 z-10 -mx-5 flex flex-col gap-2 border-t border-border/60 bg-background/95 px-5 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 backdrop-blur sm:static sm:mx-0 sm:border-0 sm:bg-transparent sm:p-0 sm:backdrop-blur-none" style={{ '--i': 2 } as React.CSSProperties}>
+        {/* A link, so a tap made before the page's script is ready still counts (#commencer, read by /demarrer). */}
+        <a href={`#${WELCOME_START_HASH}`} onClick={(e) => { e.preventDefault(); onStart() }} className={`${primaryBtn} py-3.5 text-base`}>
           {tx('Commencer')} <ArrowRight className="h-4 w-4 rtl:rotate-180" />
-        </button>
+        </a>
         <p className="flex items-center justify-center gap-1.5 text-xs text-muted-foreground">
           <Clock className="h-3.5 w-3.5" /> {tx('Quelques questions rapides pour voir si Sellio est fait pour votre boutique.')}
         </p>
