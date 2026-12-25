@@ -66,6 +66,10 @@ export const STORE_DICT: Record<string, StoreTranslation> = {
     en: 'Preview: only you can see this store until it is online. Orders are disabled.',
     ar: 'معاينة: أنت وحدك ترى هذا المتجر إلى أن يصبح متاحًا على الإنترنت. الطلبات معطّلة فيه.',
   },
+  'Aperçu : seul vous voyez cette page tant qu’elle n’est pas publiée. Les commandes y sont désactivées.': {
+    en: 'Preview: only you can see this page until it is published. Orders are disabled.',
+    ar: 'معاينة: أنت وحدك ترى هذه الصفحة إلى أن يتم نشرها. الطلبات معطّلة فيها.',
+  },
   'Annonce': { en: 'Announcement', ar: 'إعلان' },
   'Nous écrire sur WhatsApp': { en: 'Message us on WhatsApp', ar: 'راسلنا على واتساب' },
   '{0} sur {1}': { en: '{0} on {1}', ar: '{0} على {1}' },

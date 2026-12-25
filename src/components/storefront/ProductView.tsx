@@ -25,6 +25,8 @@ import { useStoreLang } from './lang'
 import { hoverOrigin } from '@/lib/zoom'
 import { ProductReviews, RatingLine } from './Reviews'
 import type { PublicReview } from '@/lib/store-reviews'
+import { landingFor, landingOf } from '@/lib/store-landing'
+import { LandingBenefits, LandingPageHero, useLandingDraft } from './LandingBlocks'
 import { buyBoxLines, type BuyBoxLine } from '@/lib/store-buybox'
 import {
   Benefits, Block, Delivery, Faq, Footer, Gallery, HowItWorks, HowToUse, Img, Price, ProductRow, SizeGuide, Trust,
@@ -72,13 +74,17 @@ export default function ProductView({ store, product: p, base, preview, reviews,
   const [viewer, setViewer] = useState<{ list: string[]; at: number } | null>(null)
   const openMain = () => { if (mainImage) setViewer({ list: images, at: Math.max(0, images.indexOf(mainImage)) }) }
 
-  const blocks = productBlocks(store)
+  // The product's own landing page (merchant's texts): on any store, the page then has its hero and its order form.
+  const draft = useLandingDraft(preview)
+  const page = useMemo(() => landingOf(draft ?? p.landing), [draft, p.landing])
+  const text = page && landingFor(page, lang, p.name)
+  const blocks = productBlocks(store, text && { questions: text.faq.length > 0 })
   const on = enabledSections(store)
   // The table of the guide, with the buyer's current pick (highlighted live, wherever the selector is).
   const guideTable = sizeGuide && { guide: sizeGuide.guide, sizeLabel: sizeGuide.option.name, chosen: chosen[sizeGuide.option.name], soldOut: soldOutGuideSizes }
   // The « Guide des tailles » section shows that table on this page: the link scrolls to it instead of opening the modal.
   const tableInSection = !!guideTable && blocks.includes('size_guide')
-  const landing = hasDirectOrder(store)
+  const landing = hasDirectOrder(store) || !!text
   const withCart = hasCart(store) && !!cart
   // « Conversion » (boutique product page): the COD form is open from the start, nothing to tap before typing.
   const formOpen = l.conversion && !landing
@@ -254,6 +260,15 @@ export default function ProductView({ store, product: p, base, preview, reviews,
   const render = (b: PageBlock) => {
     switch (b) {
       case 'product':
+        if (text) return (
+          <LandingPageHero key={b} l={l} text={text} productName={p.name} photos={photos}>
+            {(reviews?.length ?? 0) > 0 && <div style={{ margin: '-4px 0 12px' }}><RatingLine rating={p.rating} size={15} href="#avis" /></div>}
+            <div style={{ marginBottom: 14 }}><Price l={l} v={priceView(p, variant?.price)} size={26} /></div>
+            <DeliveryBadge l={l} p={p} />
+            <div style={{ marginBottom: 18 }}><Countdown l={l} endsAt={p.countdown_ends_at} /></div>
+            <a href="#commander" {...{ [CTA_ATTR]: '' }} data-sf-btn="" style={btnStyle(l, { width: '100%' })}>{l.tr('Commander — paiement à la livraison')}</a>
+          </LandingPageHero>
+        )
         if (landing && on.has('hero')) return <LandingHero key={b} l={l} p={p} chosenPrice={variant?.price} image={mainImage} hasReviews={(reviews?.length ?? 0) > 0} onZoom={openMain} />
         return (
           <Block key={b} l={l} id="produit">
@@ -279,7 +294,7 @@ export default function ProductView({ store, product: p, base, preview, reviews,
       case 'order':
         return (
           <Block key={b} l={l} id="commander" tinted narrow title={l.tr('Commander')}>
-            {landing && on.has('hero') && description && <div style={{ marginBottom: 20 }}>{description}</div>}
+            {landing && (text || on.has('hero')) && description && <div style={{ marginBottom: 20 }}>{description}</div>}
             <div style={{ display: 'grid', gap: 18 }}>
               {chooser}
               {cartButton}
@@ -300,7 +315,8 @@ export default function ProductView({ store, product: p, base, preview, reviews,
       case 'how_it_works': return <HowItWorks key={b} l={l} />
       case 'delivery': return <Delivery key={b} l={l} />
       case 'trust': return <Trust key={b} l={l} />
-      case 'faq': return <Faq key={b} l={l} />
+      case 'landing_benefits': return text && <LandingBenefits key={b} l={l} text={text} />
+      case 'faq': return <Faq key={b} l={l} own={text?.faq} ownLang={text?.lang} />
       case 'related': return <ProductRow key={b} l={l} id="similaires" title={l.tr('Vous aimerez aussi')} products={related ?? []} />
       case 'footer': return <Footer key={b} l={l} />
       default: return null

@@ -78,6 +78,8 @@ export default function ProductEditor({ productId, initialCategoryId = '', requi
   const [shipMode, setShipMode] = useState<ShippingMode>('store')
   const [shipFee, setShipFee] = useState('')
   const [images, setImages] = useState<string[]>([])
+  /** A draft (a landing page not published yet) stays a draft: only « Publier » in Pages puts it on sale. */
+  const [draft, setDraft] = useState(false)
   const [categoryId, setCategoryId] = useState<string>(initialCategoryId)
   const [options, setOptions] = useState<OptionDef[]>([])
   const [rows, setRows] = useState<Record<string, Row>>({})
@@ -96,7 +98,7 @@ export default function ProductEditor({ productId, initialCategoryId = '', requi
   useEffect(() => {
     if (!productId) return
     storeApi.product(productId).then((p) => {
-      setName(p.name); setDescription(p.description ?? ''); setPrice(String(p.price ?? ''))
+      setDraft(p.status === 'draft'); setName(p.name); setDescription(p.description ?? ''); setPrice(String(p.price ?? ''))
       setDoc(normalizeDoc(p.description_doc) ?? plainToDoc(p.description)); setDocKey((k) => k + 1); setDocDirty(false)
       setCompareAt(p.compare_at_price ? String(p.compare_at_price) : ''); setShipMode(productShippingMode(p)); setShipFee(p.shipping_fee != null ? String(p.shipping_fee) : ''); setImages(p.images ?? []); setCategoryId(p.category_id ?? initialCategoryId)
       const defs = p.option_defs ?? []
@@ -230,7 +232,7 @@ export default function ProductEditor({ productId, initialCategoryId = '', requi
     } finally { setUploading(false); if (fileRef.current) fileRef.current.value = '' }
   }
 
-  /** AI draft (gpt-4o-mini) from the first photo + name + niche + options: the merchant edits it, then saves. */
+  /** AI draft from the first photo + name + niche + options: the merchant edits it, then saves. */
   async function generateDescription() {
     if (!images[0]) { toast.error(tx('Ajoutez d’abord une photo du produit')); return }
     if (name.trim().length < 2) { toast.error(tx('Donnez d’abord un nom au produit')); return }
@@ -294,7 +296,7 @@ export default function ProductEditor({ productId, initialCategoryId = '', requi
         compareAtPrice: compareAt.trim() ? num(compareAt) : null,
         bundleOffers: offerRows.map((o) => ({ qty: num(o.qty), price: num(o.price) })).sort((a, b) => a.qty - b.qty),
         countdownEndsAt: cdFuture ? new Date(cdTime).toISOString() : null,
-        shippingMode: shipMode, shippingFee: withFee ? num(shipFee) : null, categoryId: categoryId || null, status: 'active' as const,
+        shippingMode: shipMode, shippingFee: withFee ? num(shipFee) : null, categoryId: categoryId || null, status: draft ? 'draft' as const : 'active' as const,
         // Without a size option the buyer never sees the guide: it is detached. Not sent when the guides could not be loaded.
         ...(guides !== null && { sizeGuideId: sizeOption && sizeGuideId ? sizeGuideId : null }),
       }

@@ -1,10 +1,7 @@
 'use client'
-// "Pages" of the management space: the store page (its link), the product pages that already exist
-// (/products/<slug>, one per active product) and the site type.
-// « Nouvelle landing page » stays disabled: the Sellio API has no table or endpoint for landing pages
-// separate from the store (a store has one site_type; a product page is /products/<slug>). It is
-// enabled once the API offers it, never simulated here.
-import { ExternalLink, FilePlus2, Store as StoreIcon } from 'lucide-react'
+// "Pages" of the management space: the landing pages (LandingPages.tsx), the store page (its link), the product
+// pages that already exist (/products/<slug>, one per active product) and the site type.
+import { ExternalLink, Store as StoreIcon } from 'lucide-react'
 import { SITE_TYPES, productUrl, storeUrl, type Product, type SiteType } from '@/lib/store-api'
 import { tx } from '@/lib/i18n'
 import { CopyButton, btn, card, choice, h2, label, muted } from './ui'
@@ -32,13 +29,6 @@ export default function PagesPanel({ slug, siteType, products, onSiteType }: {
                 </div>}
           </>
         )}
-
-        <div style={{ marginTop: 16, paddingTop: 14, borderTop: '1px solid var(--border)' }}>
-          <button type="button" disabled style={btn('ghost', true)} aria-describedby="new-landing-hint"><FilePlus2 size={14} /> {tx('Nouvelle landing page')}</button>
-          <p id="new-landing-hint" style={{ ...muted, fontSize: 12, marginTop: 6 }}>
-            {tx('Bientôt disponible : une landing page à part, avec sa propre adresse. En attendant, choisissez « Les deux » ci-dessous : chaque produit a sa page.')}
-          </p>
-        </div>
       </div>
 
       <div style={card}>

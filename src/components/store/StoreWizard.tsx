@@ -26,6 +26,7 @@ import MessagesStep from './MessagesStep'
 import ActivateStep from './ActivateStep'
 import Celebration from './Celebration'
 import PagesPanel from './PagesPanel'
+import LandingPages from './LandingPages'
 import ShippingSettings from './ShippingSettings'
 import StoreVisitsCard from './StoreVisitsCard'
 import { CopyButton, btn, card, chip, choice, h2, input, label, muted } from './ui'
@@ -110,6 +111,9 @@ export default function StoreWizard() {
   }
   /** Product being edited: an id, or a new product in a category ('' = landing page, no category). */
   const [editing, setEditing] = useState<{ id: string | null; categoryId: string } | null>(null)
+  /** « Pages »: a landing page is open (it has its own preview). backTo: the landing page to reopen after editing its product. */
+  const [landingOpen, setLandingOpen] = useState(false)
+  const [backTo, setBackTo] = useState<string | null>(null)
   const [uploadingLogo, setUploadingLogo] = useState(false)
   const logoRef = useRef<HTMLInputElement>(null)
   const [uploadingHero, setUploadingHero] = useState(false)
@@ -480,8 +484,8 @@ export default function StoreWizard() {
           {editing ? (
             <ProductEditor key={editing.id ?? `new:${editing.categoryId}`} productId={editing.id} initialCategoryId={editing.categoryId}
               profile={d.profile} categories={categories} requireCategory={needsCategories}
-              onClose={() => setEditing(null)}
-              onSaved={async () => { setEditing(null); try { setProducts(await storeApi.products()) } catch {} }} />
+              onClose={() => { setEditing(null); if (backTo) setTab('pages') }}
+              onSaved={async () => { try { setProducts(await storeApi.products()) } catch {} setEditing(null); if (backTo) setTab('pages') }} />
           ) : !needsCategories ? (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
               {products.map((p) => <ProductRow key={p.id} p={p} onEdit={() => setEditing({ id: p.id, categoryId: p.category_id ?? '' })} onRemove={() => removeProduct(p)} />)}
@@ -568,8 +572,11 @@ export default function StoreWizard() {
       case 'products': return bodyOf(PRODUCTS)
       case 'categories': return bodyOf(CATEGORIES)
       case 'pages': return (<>
-        <PagesPanel slug={d.slug} siteType={d.siteType} products={products} onSiteType={(siteType) => set({ siteType })} />
-        {saveBar([1], ['siteType'])}
+        <LandingPages slug={d.slug} storeStatus={status} products={products} initialId={backTo} onProducts={setProducts}
+          onOpen={(open) => { setLandingOpen(open); if (open) setBackTo(null) }}
+          onEditProduct={(p) => { setBackTo(p.id); setLandingOpen(false); setEditing({ id: p.id, categoryId: p.category_id ?? '' }); setTab('products'); window.scrollTo({ top: 0 }) }} />
+        {!landingOpen && <div style={{ marginTop: 16 }}><PagesPanel slug={d.slug} siteType={d.siteType} products={products} onSiteType={(siteType) => set({ siteType })} /></div>}
+        {!landingOpen && saveBar([1], ['siteType'])}
       </>)
       case 'appearance': return (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
@@ -596,7 +603,8 @@ export default function StoreWizard() {
 
   /** Position in the 3-step first pass. */
   const pos = Math.max(0, (FLOW as readonly number[]).indexOf(step))
-  const ownPhone = mode === 'manage' ? tab === 'categories' && needsCategories : step === CATEGORIES && needsCategories
+  const writingPage = tab === 'pages' && landingOpen
+  const ownPhone = mode === 'manage' ? writingPage || (tab === 'categories' && needsCategories) : step === CATEGORIES && needsCategories
   // Phone: a floating « Aperçu » button, always in reach while scrolling the form, opens the preview over the page.
   const sidePreview = ownPhone ? null : isMobile ? (<>
     {!showPreview && (
@@ -671,11 +679,11 @@ export default function StoreWizard() {
           {TABS.map((t) => {
             const on = t.id === tab
             return (
-              <button key={t.id} type="button" role="tab" aria-selected={on} disabled={!!editing && t.id !== 'products'} onClick={() => { setTab(t.id); pointTo(TAB_FOCUS[t.id]) }}
+              <button key={t.id} type="button" role="tab" aria-selected={on} disabled={(!!editing && t.id !== 'products') || (writingPage && t.id !== 'pages')} onClick={() => { setTab(t.id); pointTo(TAB_FOCUS[t.id]) }}
                 style={{
                   flexShrink: 0, padding: '8px 14px', fontSize: 13, fontWeight: 600, background: 'none', border: 'none', cursor: 'pointer',
                   borderBottom: `2px solid ${on ? 'var(--brand)' : 'transparent'}`, color: on ? 'var(--brand)' : 'var(--text)', marginBottom: -7,
-                  opacity: editing && t.id !== 'products' ? 0.5 : 1,
+                  opacity: (editing && t.id !== 'products') || (writingPage && t.id !== 'pages') ? 0.5 : 1,
                 }}>
                 {tx(t.label)}
               </button>
@@ -793,6 +801,7 @@ function ProductRow({ p, onEdit, onRemove }: { p: Product; onEdit: () => void; o
       <div style={{ flex: 1, minWidth: 0 }}>
         <div style={{ fontSize: 14, fontWeight: 600, color: 'var(--text)' }}>{p.name}</div>
         <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
+          {p.status === 'draft' && <strong>{tx('Brouillon')} · </strong>}
           {shown.from && <>{tx('À partir de')} </>}{tx('{0} DH · {1} variantes · stock {2}', [Math.round(shown.price * 100) / 100, vs.length, stock])}
           {vs.length === 0 && <span style={{ color: 'var(--warning)' }}> · {tx('aucune variante : pas encore commandable')}</span>}
         </div>
