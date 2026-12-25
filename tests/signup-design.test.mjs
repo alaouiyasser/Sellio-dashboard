@@ -52,5 +52,5 @@ test('sign-up styles use plain rgba: older Android browsers drop color-mix() (th
   const css = read('../src/app/globals.css')
   const su = css.slice(css.indexOf('@keyframes su-in'), css.indexOf('@media (prefers-reduced-motion: reduce) { .su-step'))
   assert.ok(su.includes('.su-glow'))
-  assert.doesNotMatch(su, /color-mix/)
+  assert.doesNotMatch(su, /color-mix\(in/)
 })
