@@ -122,7 +122,7 @@ export default function DemarrerPage() {
         ) : state.kind === 'no_carrier' ? (
           <NoCarrier busy={busy} onRestart={() => run(() => quizApi.restart(attribution, lang))} />
         ) : state.kind === 'passed' ? (
-          <Passed phone={state.phone} />
+          <Passed phone={state.phone} busy={busy} onRedo={() => run(() => quizApi.restart(attribution, lang))} />
         ) : step === 1 ? (
           <>
           {!noAccount && <Intro />}
@@ -323,7 +323,7 @@ const localPhone = (p: string | null | undefined) => (p && p.startsWith('+212') 
  * the login), the contact email and a password; no email code. The account then waits for the founder's call:
  * /en-attente says the Sellio team contacts the merchant within 24 hours. Google stays as the one-click option.
  */
-function Passed({ phone: quizPhone }: { phone: string | null }) {
+function Passed({ phone: quizPhone, busy: redoing, onRedo }: { phone: string | null; busy: boolean; onRedo: () => void }) {
   const supabase = createClient()
   const [phone, setPhone] = useState(localPhone(quizPhone))
   const [email, setEmail] = useState('')
@@ -356,7 +356,9 @@ function Passed({ phone: quizPhone }: { phone: string | null }) {
       else if (err.message === 'invalid_phone') toast.error(tx('Numéro WhatsApp invalide : 06 ou 07 suivi de 8 chiffres'))
       else if (err.message === 'invalid_email') toast.error(tx('Email invalide'))
       else if (err.message === 'weak_password') toast.error(tx('Mot de passe : 8 caractères minimum'))
-      else if (err.message === 'quiz_required' || err.message === 'locked') window.location.reload()
+      // Never a silent reload (the page looked frozen, 25 Dec 2026): say what happened, then start the questions again.
+      else if (err.message === 'quiz_required') { toast.error(tx('Votre questionnaire a expiré : répondez-y à nouveau, cela prend 2 minutes.'), { duration: 8000 }); onRedo() }
+      else if (err.message === 'locked') { toast.error(tx('Inscription impossible depuis cet appareil pour le moment.')); window.location.reload() }
       else if (err.status === 429) toast.error(tx('Trop de demandes, réessayez dans quelques minutes'))
       else toast.error(tx('Création échouée, réessayez'))
       sending.current = false
@@ -397,6 +399,10 @@ function Passed({ phone: quizPhone }: { phone: string | null }) {
       <p className="text-center text-xs text-muted-foreground">
         {tx('Déjà un compte ?')}{' '}<a href="/login" className="font-medium text-brand hover:underline">{tx('Se connecter')}</a>
       </p>
+      {/* A visitor who passed the quiz earlier on this device comes back straight here: he can answer again. */}
+      <button type="button" disabled={redoing} onClick={onRedo} className="text-center text-xs text-muted-foreground underline-offset-2 hover:text-foreground hover:underline">
+        {tx('Modifier mes réponses au questionnaire')}
+      </button>
     </section>
   )
 }

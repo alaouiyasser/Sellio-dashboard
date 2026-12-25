@@ -3241,5 +3241,8 @@
  "Compte créé, en attente d’activation": "Cuenta creada, pendiente de activación",
  "Votre compte est créé !": "¡Tu cuenta está creada!",
  "L’équipe Sellio vous contacte dans les 24 heures pour activer votre compte.": "El equipo de Sellio te contactará en las próximas 24 horas para activar tu cuenta.",
- "Pour vous reconnecter : votre numéro WhatsApp et votre mot de passe.": "Para volver a iniciar sesión: tu número de WhatsApp y tu contraseña."
+ "Pour vous reconnecter : votre numéro WhatsApp et votre mot de passe.": "Para volver a iniciar sesión: tu número de WhatsApp y tu contraseña.",
+ "Votre questionnaire a expiré : répondez-y à nouveau, cela prend 2 minutes.": "Tu cuestionario ha caducado: respóndelo de nuevo, tarda 2 minutos.",
+ "Inscription impossible depuis cet appareil pour le moment.": "El registro no es posible desde este dispositivo por ahora.",
+ "Modifier mes réponses au questionnaire": "Cambiar mis respuestas al cuestionario"
 }
