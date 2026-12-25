@@ -3,14 +3,20 @@
 // The API sends the same CompleteRegistration by Conversions API with the same event id (metaEventId of the
 // signup answer), so Meta counts it once.
 import { PIXEL_ID_RE, attributionIds, installFbq, pixelActive } from './meta-pixel'
+import { automatedBrowser, testVisit } from './visitor'
 
 export const SELLIO_PIXEL_ID = (process.env.NEXT_PUBLIC_SELLIO_META_PIXEL_ID ?? '').trim()
-const enabled = () => PIXEL_ID_RE.test(SELLIO_PIXEL_ID)
+/** Never for a program or the founder's test link (/demarrer?test=1): not even the page view. */
+const enabled = () => PIXEL_ID_RE.test(SELLIO_PIXEL_ID) && !automatedBrowser() && !testVisit()
 
-/** Loads the pixel and counts the page view (once per page load). quiet: inside the dashboard (see installFbq). */
-export function sellioPageView(quiet = false): void {
+/**
+ * Loads the pixel and counts the page view (once per page load). Always quiet (see installFbq): Meta would otherwise
+ * record every button by itself and can turn « Créer mon compte » into a conversion of its own, robots included.
+ * Only the events below reach it, and the API decides who gets them.
+ */
+export function sellioPageView(): void {
   if (!enabled()) return
-  try { if (installFbq(SELLIO_PIXEL_ID, { quiet })) (window as unknown as { fbq: (...a: unknown[]) => void }).fbq('track', 'PageView') } catch { /* never breaks signup */ }
+  try { if (installFbq(SELLIO_PIXEL_ID, { quiet: true })) (window as unknown as { fbq: (...a: unknown[]) => void }).fbq('track', 'PageView') } catch { /* never breaks signup */ }
 }
 
 /** Meta cookies (_fbp, _fbc or ?fbclid=) sent with the signup, for the API's later server events. */
@@ -38,9 +44,9 @@ const PAINS_RE = /^[a-z_]+(,[a-z_]+)*$/
 const painsData = (pains: unknown) => (typeof pains === 'string' && PAINS_RE.test(pains) ? { pains } : {})
 
 /**
- * SubmitApplication (standard event) = « marchand sérieux »: he just answered 6+ orders a day at step 1 of
- * /demarrer. The event Sellio's ads optimise on, so it leaves at once, without waiting for the end of the quiz.
- * The API gives the id (sellio_serious_<quiz session id>) once per quiz, and never for « 0 » or « 1 à 5 ».
+ * SubmitApplication (standard event) = « marchand sérieux »: 6+ orders a day and a delivery company. The event Sellio's
+ * ads optimise on. The API gives the id (sellio_serious_<quiz session id>) once per visitor, when the last question is
+ * answered (or with the shop details), only if he looks real, and never for « 0 » or « 1 à 5 ».
  */
 export function sellioTrackSerious(eventId: unknown, ordersPerDay: string | null): void {
   if (!enabled() || typeof eventId !== 'string' || !/^sellio_serious_[0-9a-f-]{36}$/.test(eventId)) return
@@ -67,7 +73,7 @@ export async function sellioTrackQualified(metaEventId: unknown, ordersPerDay: s
  */
 export async function sellioTrackLead(leadEventId: unknown, pains?: string): Promise<void> {
   if (!enabled() || typeof leadEventId !== 'string' || !/^sellio_lead_[0-9a-f-]{36}$/.test(leadEventId)) return
-  sellioPageView(true)
+  sellioPageView()
   if (!pixelActive()) return
   try { (window as unknown as { fbq: (...a: unknown[]) => void }).fbq('track', 'Lead', painsData(pains), { eventID: leadEventId }) } catch { return }
   await new Promise((r) => setTimeout(r, 600))

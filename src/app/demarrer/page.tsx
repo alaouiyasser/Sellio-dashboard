@@ -23,6 +23,8 @@ import {
   type QuizCarrier, type QuizState,
 } from '@/lib/quiz-api'
 import { BUCKET_LABEL, PAIN_LABEL, SOURCE_LABEL, WEBSITE_LABEL } from '@/lib/quiz-labels'
+import { prepareTurnstile } from '@/lib/turnstile'
+import { testVisit, watchVisitor } from '@/lib/visitor'
 import { signupSummary, type SignupSummary, type SummaryAnswers } from '@/lib/signup-summary'
 import { SIGNUP_PROFILE_KEY, Welcome } from '@/components/quiz/SignupScreens'
 
@@ -102,6 +104,7 @@ export default function DemarrerPage() {
   const [answers, setAnswers] = useState<SummaryAnswers | null>(null)
   const lang: 'fr' | 'ar' = locale === 'ar' ? 'ar' : 'fr'
   const attribution = useMemo(() => (search === null ? {} : attributionFromUrl(search, sellioSignupMeta())), [search])
+  const testing = search !== null && testVisit()
   const noAccount = search !== null && new URLSearchParams(search).get('compte') === 'aucun'
 
   // The quiz exists in French and Arabic only.
@@ -109,6 +112,7 @@ export default function DemarrerPage() {
 
   useEffect(() => {
     if (search === null) return
+    watchVisitor()
     sellioPageView()
     quizApi.options().then((o) => { setCarriers(o.carriers); setInstagramUrl(o.instagramUrl) }).catch(() => {})
     quizApi.start(attribution, lang).then((s) => {
@@ -126,7 +130,7 @@ export default function DemarrerPage() {
       if (s.kind === 'quiz') setAnswers(s.answers)
       if (s.kind === 'passed' && s.answers) setAnswers(s.answers)
       setState(s); setShown(null)
-      if (s.kind === 'quiz' && s.seriousEventId) sellioTrackSerious(s.seriousEventId, s.answers.orders_bucket)
+      if (s.kind === 'quiz') sellioTrackSerious(s.seriousEventId, s.answers.orders_bucket)
       if (s.kind === 'passed') void sellioTrackQualified(s.qualifiedEventId, s.ordersPerDay, s.pains)
       window.scrollTo({ top: 0 })
     } catch (e) {
@@ -144,6 +148,7 @@ export default function DemarrerPage() {
       const s = await quizApi.submit(b)
       if (s.kind === 'passed') {
         setAnswers((a) => ({ ...(a ?? {}), shop_name: b.shopName }))
+        sellioTrackSerious(s.seriousEventId, s.ordersPerDay)
         void sellioTrackQualified(s.qualifiedEventId, s.ordersPerDay, s.pains)
         setState({ ...s, answers: quiz ? { ...quiz.answers, shop_name: b.shopName, full_name: b.fullName, city: b.city, phone: s.phone, shop_link: b.shopLink } : null })
       } else { setState(s); setShown(null); window.scrollTo({ top: 0 }) }
@@ -170,6 +175,8 @@ export default function DemarrerPage() {
   const showWelcome = !!quiz && step === 1 && !quiz.answers.orders_bucket && !welcomed && !noAccount
   /** Step 6 = the shop details and the account on one page; a passed visitor (identity already saved) lands there too. */
   const accountScreen = state?.kind === 'passed' || (!!quiz && !showWelcome && step === 6)
+  // The invisible check is ready before the last question is answered and before the shop is sent (off without its key).
+  useEffect(() => { if (step === 5 || accountScreen) prepareTurnstile() }, [step, accountScreen])
   const passedSteps = visibleSteps(state?.kind === 'passed' ? (state.answers?.pains ?? answers?.pains) : null)
   const progress = quiz && !showWelcome ? { index, total: steps.length } : state?.kind === 'passed' ? { index: passedSteps.length - 1, total: passedSteps.length } : null
   /** One key per screen: a new key replays the slide-in (.su-step). */
@@ -200,6 +207,12 @@ export default function DemarrerPage() {
               <div className="su-bar h-full rounded-full bg-brand transition-all duration-500 ease-out" style={{ width: `${((progress.index + 1) / progress.total) * 100}%` }} />
             </div>
           </div>
+        )}
+
+        {testing && (
+          <p className="mb-4 rounded-lg border border-dashed border-border bg-muted/40 px-3 py-2 text-center text-xs text-muted-foreground">
+            {tx('Mode test : rien n’est envoyé à Meta.')}
+          </p>
         )}
 
         {noAccount && quiz && step === 1 && (
@@ -501,6 +514,7 @@ function AccountStep({ initial, passed, redoing, summary, onIdentity, onRedo }: 
     try {
       if (!(await saveShop())) return
       keepProfile()
+      if (!passed) await new Promise((r) => setTimeout(r, 600))   // the events of the shop details leave before the page does
       const { error } = await supabase.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: window.location.origin + '/auth/callback' } })
       if (error) toast.error(error.message)
       else return   // leaving for Google
