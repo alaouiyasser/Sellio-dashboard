@@ -45,7 +45,7 @@ test('last page: WhatsApp + email + password, no email code; then the waiting sc
   assert.match(page, /signInWithPassword\(\{ email: r\.loginEmail, password \}\)/)
   assert.match(page, /window\.location\.href = '\/en-attente'/)
   assert.doesNotMatch(page, /sendEmailCode|emailSignup|Recevoir le code/)
-  assert.match(page, /<Passed phone=\{state\.phone\} busy=\{busy\} onRedo=\{\(\) => run\(\(\) => quizApi\.restart\(attribution, lang\)\)\} \/>/)
+  assert.match(page, /<Passed phone=\{state\.phone\} busy=\{busy\} summary=\{signupSummary\(answers, carriers\)\} onRedo=\{\(\) => run\(\(\) => quizApi\.restart\(attribution, lang\)\)\} \/>/)
   // an expired or refused quiz is said in words, never a silent reload (25 Dec 2026)
   assert.doesNotMatch(page, /err\.message === 'quiz_required' \|\| err\.message === 'locked'\) window\.location\.reload\(\)/)
   assert.match(page, /err\.message === 'quiz_required'\) \{ toast\.error\(/)

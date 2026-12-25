@@ -1,0 +1,49 @@
+// /demarrer redesign (25 Dec 2026): welcome screen, animated steps, one-tap reaction, « Votre profil Sellio » from the
+// merchant's own answers, « Et maintenant ? » on the waiting screen. Run: npm test
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import * as S from '../src/lib/signup-summary.ts'
+
+const read = (p) => readFileSync(new URL(p, import.meta.url), 'utf8')
+const CARRIERS = [{ slug: 'ozon', name: 'Ozon Express' }, { slug: 'sendit', name: 'Sendit' }]
+
+test('profile: only from the answers, facts of the product, at most 4 points', () => {
+  assert.equal(S.signupSummary(null, CARRIERS), null)
+  assert.equal(S.signupSummary({ orders_bucket: null }, CARRIERS), null)
+  const s = S.signupSummary({ orders_bucket: '16-30', order_source: 'whatsapp', carrier_choice: 'ozon', website: 'shopify', pains: ['carrier_entry'], shop_name: ' Dar Lmesk ' }, CARRIERS)
+  assert.equal(s.shop, 'Dar Lmesk')
+  assert.deepEqual(s.facts, [{ text: 'Volume', vars: ['16-30'] }, { text: 'Commandes', vars: ['whatsapp'] }, { text: 'Livraison', vars: ['Ozon Express'] }])
+  assert.deepEqual(s.points.map((p) => p.text), [
+    'Vos clients confirment leur commande sur WhatsApp, en darija, en français ou en arabe',
+    'Les commandes confirmées partent chez {0}, sans les ressaisir',
+    'Vos commandes {0} arrivent dans Sellio toutes seules',
+    'Le colis se crée tout seul chez {0} dès que la commande est confirmée',
+  ])
+  // a carrier Sellio does not ship with by API: never « sans les ressaisir », never « tout seul »
+  const other = S.signupSummary({ orders_bucket: '1-5', carrier_choice: 'autre', carrier_other_name: 'Speedaf', pains: ['carrier_entry'] }, CARRIERS)
+  assert.ok(!other.points.some((p) => /ressaisir|tout seul/.test(p.text)))
+  assert.deepEqual(other.facts.at(-1), { text: 'Livraison', vars: ['Speedaf'] })
+  // no number or promise anywhere in the texts
+  for (const p of read('../src/lib/signup-summary.ts').matchAll(/text: '([^']+)'/g)) assert.doesNotMatch(p[1], /\d+ ?%|\d+ (DH|MAD)|garanti/i, p[1])
+})
+
+test('page: welcome screen, one key per screen (slide-in), spinner then check on a tap, profile on the last page; pixel events kept', () => {
+  const page = read('../src/app/demarrer/page.tsx')
+  assert.match(page, /<div key=\{screen\} className="su-step flex flex-1 flex-col">/)
+  assert.match(page, /const pick = \(step: number, value: string\) => \{ setPicked/)
+  assert.match(page, /<ChoiceEnd active=\{quiz!\.answers\.orders_bucket === b\} saving=\{saving\(1, b\)\} \/>/)
+  assert.match(page, /\{summary && <ProfileCard summary=\{summary\} \/>\}/)
+  for (const ev of ['sellioPageView()', 'sellioTrackSerious(', 'sellioTrackQualified(', 'sellioTrackSignup(']) assert.ok(page.includes(ev), ev)
+  assert.match(read('../src/app/en-attente/page.tsx'), /<NextSteps \/>/)
+})
+
+test('animations: transform and opacity only, off with prefers-reduced-motion, every new line in Arabic', () => {
+  const css = read('../src/app/globals.css')
+  assert.match(css, /@media \(prefers-reduced-motion: reduce\) \{ \.su-step, \.su-item, \.su-pop, \.su-float, \.su-ring, \.su-bar \{ animation: none; \} \}/)
+  assert.doesNotMatch(css.slice(css.indexOf('@keyframes su-in')), /filter: blur/)
+  const ar = JSON.parse(read('../messages/ui/ar.json'))
+  const screens = read('../src/components/quiz/SignupScreens.tsx') + read('../src/lib/signup-summary.ts').replace(/text: 'Volume'|text: 'Commandes'|text: 'Livraison'/g, '')
+  const keys = [...screens.matchAll(/(?:tx\(|text: )'([^']+)'/g)].map((m) => m[1])
+  assert.deepEqual(keys.filter((k) => !(k in ar)), [])
+})

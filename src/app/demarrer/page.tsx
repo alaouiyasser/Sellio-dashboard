@@ -18,6 +18,8 @@ import {
   type QuizCarrier, type QuizState,
 } from '@/lib/quiz-api'
 import { BUCKET_LABEL, PAIN_LABEL, SOURCE_LABEL, WEBSITE_LABEL } from '@/lib/quiz-labels'
+import { signupSummary, type SignupSummary, type SummaryAnswers } from '@/lib/signup-summary'
+import { ProfileCard, Welcome } from '@/components/quiz/SignupScreens'
 
 const noSubscribe = () => () => {}
 
@@ -33,8 +35,17 @@ function GoogleIcon() {
 }
 
 const choiceCls = (active: boolean) =>
-  `flex w-full items-center justify-between gap-3 rounded-xl border px-4 py-3.5 text-start text-sm font-medium transition ${
-    active ? 'border-brand bg-brand/5 text-foreground ring-2 ring-brand/20' : 'border-border bg-card text-foreground hover:border-brand/50 hover:bg-muted/40'}`
+  `su-item flex w-full items-center justify-between gap-3 rounded-xl border px-4 py-3.5 text-start text-sm font-medium transition duration-200 ${
+    active ? 'border-brand bg-brand/5 text-foreground ring-2 ring-brand/20' : 'border-border bg-card text-foreground hover:-translate-y-px hover:border-brand/50 hover:bg-muted/40 hover:shadow-sm'}`
+/** Stagger index of a choice (.su-item in globals.css). */
+const stagger = (i: number) => ({ '--i': i } as React.CSSProperties)
+/** The end of a one-tap choice: a spinner while it is saved, the check when it is the answer, else an arrow. */
+function ChoiceEnd({ active, saving }: { active: boolean; saving: boolean }) {
+  if (saving) return <Loader2 className="h-4 w-4 shrink-0 animate-spin text-brand" />
+  if (active) return <span className="su-pop grid h-5 w-5 shrink-0 place-items-center rounded-full bg-brand text-brand-foreground"><Check className="h-3.5 w-3.5" /></span>
+  return <ArrowRight className="h-4 w-4 shrink-0 text-muted-foreground rtl:rotate-180" />
+}
+const WELCOMED_KEY = 'sellio_quiz_welcomed'
 
 export default function DemarrerPage() {
   const { locale, setLocale } = useLang()
@@ -44,6 +55,12 @@ export default function DemarrerPage() {
   const [carriers, setCarriers] = useState<QuizCarrier[]>([])
   const [instagramUrl, setInstagramUrl] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+  /** The one-tap answer being saved: its button shows a spinner, then its check. */
+  const [picked, setPicked] = useState<string | null>(null)
+  /** The welcome screen is shown once per tab, before question 1. */
+  const [welcomed, setWelcomed] = useState(() => { try { return typeof window !== 'undefined' && sessionStorage.getItem(WELCOMED_KEY) === '1' } catch { return false } })
+  /** The answers so far, kept for « Votre profil Sellio » on the account page (the submit answer carries none). */
+  const [answers, setAnswers] = useState<SummaryAnswers | null>(null)
   const lang: 'fr' | 'ar' = locale === 'ar' ? 'ar' : 'fr'
   const attribution = useMemo(() => (search === null ? {} : attributionFromUrl(search, sellioSignupMeta())), [search])
   const noAccount = search !== null && new URLSearchParams(search).get('compte') === 'aucun'
@@ -55,7 +72,11 @@ export default function DemarrerPage() {
     if (search === null) return
     sellioPageView()
     quizApi.options().then((o) => { setCarriers(o.carriers); setInstagramUrl(o.instagramUrl) }).catch(() => {})
-    quizApi.start(attribution, lang).then(setState).catch(() => toast.error(tx('Réessayez dans un instant')))
+    quizApi.start(attribution, lang).then((s) => {
+      if (s.kind === 'quiz') setAnswers(s.answers)
+      if (s.kind === 'passed' && s.answers) setAnswers(s.answers)
+      setState(s)
+    }).catch(() => toast.error(tx('Réessayez dans un instant')))
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [search])
 
@@ -63,6 +84,8 @@ export default function DemarrerPage() {
     setBusy(true)
     try {
       const s = await fn()
+      if (s.kind === 'quiz') setAnswers(s.answers)
+      if (s.kind === 'passed' && s.answers) setAnswers(s.answers)
       setState(s); setShown(null)
       if (s.kind === 'quiz' && s.seriousEventId) sellioTrackSerious(s.seriousEventId, s.answers.orders_bucket)
       if (s.kind === 'passed') void sellioTrackQualified(s.qualifiedEventId, s.ordersPerDay, s.pains)
@@ -73,14 +96,21 @@ export default function DemarrerPage() {
         toast.error(tx('Votre session a expiré, on reprend.'))
         setState(await quizApi.start(attribution, lang).catch(() => null)); setShown(null)
       } else toast.error(tx(err.message))
-    } finally { setBusy(false) }
+    } finally { setBusy(false); setPicked(null) }
   }
+  /** A one-tap answer: its button reacts at once (spinner, then check), then the next screen slides in. */
+  const pick = (step: number, value: string) => { setPicked(`${step}:${value}`); void run(() => quizApi.answer({ step, value })) }
+  const saving = (step: number, value: string) => busy && picked === `${step}:${value}`
+  function start() { try { sessionStorage.setItem(WELCOMED_KEY, '1') } catch {} ; setWelcomed(true); window.scrollTo({ top: 0 }) }
 
   const quiz = state?.kind === 'quiz' ? state : null
   const steps = visibleSteps(quiz?.answers.pains)
   const step = quiz ? (shown ?? quiz.step) : 0
   const index = steps.indexOf(step)
   const back = index > 0 ? () => setShown(steps[index - 1]!) : null
+  const showWelcome = !!quiz && step === 1 && !quiz.answers.orders_bucket && !welcomed && !noAccount
+  /** One key per screen: a new key replays the slide-in (.su-step). */
+  const screen = !state ? 'loading' : state.kind === 'quiz' ? (showWelcome ? 'welcome' : `q${step}`) : state.kind
 
   return (
     <div className="flex min-h-screen flex-col bg-background">
@@ -93,7 +123,7 @@ export default function DemarrerPage() {
       </header>
 
       <main className="mx-auto flex w-full max-w-md flex-1 flex-col px-5 pb-10">
-        {quiz && (
+        {quiz && !showWelcome && (
           <div className="mb-6">
             <div className="mb-2 flex items-center justify-between text-xs text-muted-foreground">
               {back ? (
@@ -104,7 +134,7 @@ export default function DemarrerPage() {
               <span>{tx('Étape {0} sur {1}', [index + 1, steps.length])}</span>
             </div>
             <div className="h-1.5 overflow-hidden rounded-full bg-muted">
-              <div className="h-full rounded-full bg-brand transition-all" style={{ width: `${((index + 1) / steps.length) * 100}%` }} />
+              <div className="su-bar h-full rounded-full bg-brand transition-all duration-500 ease-out" style={{ width: `${((index + 1) / steps.length) * 100}%` }} />
             </div>
           </div>
         )}
@@ -115,6 +145,7 @@ export default function DemarrerPage() {
           </p>
         )}
 
+        <div key={screen} className="su-step flex flex-1 flex-col">
         {!state ? (
           <div className="flex flex-1 items-center justify-center"><Loader2 className="h-6 w-6 animate-spin text-brand" /></div>
         ) : state.kind === 'locked' ? (
@@ -122,15 +153,16 @@ export default function DemarrerPage() {
         ) : state.kind === 'no_carrier' ? (
           <NoCarrier busy={busy} onRestart={() => run(() => quizApi.restart(attribution, lang))} />
         ) : state.kind === 'passed' ? (
-          <Passed phone={state.phone} busy={busy} onRedo={() => run(() => quizApi.restart(attribution, lang))} />
+          <Passed phone={state.phone} busy={busy} summary={signupSummary(answers, carriers)} onRedo={() => run(() => quizApi.restart(attribution, lang))} />
+        ) : showWelcome ? (
+          <Welcome onStart={start} />
         ) : step === 1 ? (
           <>
-          {!noAccount && <Intro />}
           <Question title={tx('Combien de commandes recevez-vous par jour ?')} hint={tx('En moyenne, toutes plateformes confondues. Il n’y a pas de mauvaise réponse.')}>
-            {ORDER_BUCKETS.map((b) => (
-              <button key={b} type="button" disabled={busy} className={choiceCls(quiz!.answers.orders_bucket === b)}
-                onClick={() => run(() => quizApi.answer({ step: 1, value: b }))}>
-                {tx(BUCKET_LABEL[b]!)} <ArrowRight className="h-4 w-4 text-muted-foreground rtl:rotate-180" />
+            {ORDER_BUCKETS.map((b, i) => (
+              <button key={b} type="button" disabled={busy} className={choiceCls(quiz!.answers.orders_bucket === b || saving(1, b))} style={stagger(i)}
+                onClick={() => pick(1, b)}>
+                {tx(BUCKET_LABEL[b]!)} <ChoiceEnd active={quiz!.answers.orders_bucket === b} saving={saving(1, b)} />
               </button>
             ))}
           </Question>
@@ -140,19 +172,19 @@ export default function DemarrerPage() {
             onSubmit={(values, other) => run(() => quizApi.answer({ step: 2, values, ...(values.includes('other') ? { other } : {}) }))} />
         ) : step === 3 ? (
           <Question title={tx('D’où viennent vos commandes ?')}>
-            {ORDER_SOURCES.map((v) => (
-              <button key={v} type="button" disabled={busy} className={choiceCls(quiz!.answers.order_source === v)}
-                onClick={() => run(() => quizApi.answer({ step: 3, value: v }))}>
-                {tx(SOURCE_LABEL[v]!)} <ArrowRight className="h-4 w-4 text-muted-foreground rtl:rotate-180" />
+            {ORDER_SOURCES.map((v, i) => (
+              <button key={v} type="button" disabled={busy} className={choiceCls(quiz!.answers.order_source === v || saving(3, v))} style={stagger(i)}
+                onClick={() => pick(3, v)}>
+                {tx(SOURCE_LABEL[v]!)} <ChoiceEnd active={quiz!.answers.order_source === v} saving={saving(3, v)} />
               </button>
             ))}
           </Question>
         ) : step === 4 ? (
           <Question title={tx('Avez-vous un site ?')}>
-            {WEBSITES.map((v) => (
-              <button key={v} type="button" disabled={busy} className={choiceCls(quiz!.answers.website === v)}
-                onClick={() => run(() => quizApi.answer({ step: 4, value: v }))}>
-                {tx(WEBSITE_LABEL[v]!)} <ArrowRight className="h-4 w-4 text-muted-foreground rtl:rotate-180" />
+            {WEBSITES.map((v, i) => (
+              <button key={v} type="button" disabled={busy} className={choiceCls(quiz!.answers.website === v || saving(4, v))} style={stagger(i)}
+                onClick={() => pick(4, v)}>
+                {tx(WEBSITE_LABEL[v]!)} <ChoiceEnd active={quiz!.answers.website === v} saving={saving(4, v)} />
               </button>
             ))}
           </Question>
@@ -160,34 +192,18 @@ export default function DemarrerPage() {
           <CarrierStep key="carrier" carriers={carriers} initial={quiz!.answers.carrier_choice} initialOther={quiz!.answers.carrier_other_name ?? ''}
             busy={busy} onSubmit={(value, otherName) => run(() => quizApi.answer({ step: 5, value, ...(otherName ? { otherName } : {}) }))} />
         ) : (
-          <Identity key="identity" busy={busy} initial={quiz!.answers} onSubmit={(b) => run(() => quizApi.submit(b))} />
+          <Identity key="identity" busy={busy} initial={quiz!.answers}
+            onSubmit={(b) => { setAnswers((a) => ({ ...(a ?? {}), shop_name: b.shopName })); void run(() => quizApi.submit(b)) }} />
         )}
+        </div>
       </main>
     </div>
   )
 }
 
-/** Above question 1 only: what Sellio does and what signing up costs, before asking anything (21-23 Dec: visitors
- *  from the ads left on a bare « how many orders a day? »). Every line is a fact of the product. */
-function Intro() {
-  const points = [
-    tx('Vos clients confirment leur commande sur WhatsApp, en darija, en français ou en arabe'),
-    tx('Les commandes confirmées partent chez votre société de livraison, sans les ressaisir'),
-    tx('Inscription gratuite, en 1 minute environ. On vous appelle ensuite pour tout configurer avec vous.'),
-  ]
-  return (
-    <section className="mb-6 rounded-2xl border border-brand/20 bg-brand/5 p-4">
-      <p className="text-base font-bold leading-snug text-foreground">{tx('Moins d’appels, moins de retours : Sellio confirme vos commandes COD à votre place.')}</p>
-      <ul className="mt-3 flex flex-col gap-2">
-        {points.map((p) => (
-          <li key={p} className="flex items-start gap-2 text-sm text-foreground/90">
-            <Check className="mt-0.5 h-4 w-4 shrink-0 text-brand" /> <span>{p}</span>
-          </li>
-        ))}
-      </ul>
-      <p className="mt-3 text-xs text-muted-foreground">{tx('Quelques questions rapides pour voir si Sellio est fait pour votre boutique.')}</p>
-    </section>
-  )
+/** A labelled field (the label stays visible while the merchant types), coming in after the one above it. */
+function Field({ label, i, children }: { label: string; i: number; children: React.ReactNode }) {
+  return <label className="su-item flex flex-col gap-1.5 text-sm font-medium text-foreground" style={stagger(i)}>{label}{children}</label>
 }
 
 function Question({ title, hint, children }: { title: string; hint?: string; children: React.ReactNode }) {
@@ -207,11 +223,11 @@ function Pains({ initial, initialOther, busy, onSubmit }: { initial: string[]; i
   const otherOk = !sel.includes('other') || (other.trim().length >= 2 && other.trim().length <= 120)
   return (
     <Question title={tx('Qu’est-ce qui vous bloque aujourd’hui ?')} hint={tx('Choisissez tout ce qui vous concerne.')}>
-      {PAINS.map((p) => (
-        <button key={p} type="button" className={choiceCls(sel.includes(p))} onClick={() => toggle(p)} aria-pressed={sel.includes(p)}>
+      {PAINS.map((p, i) => (
+        <button key={p} type="button" className={choiceCls(sel.includes(p))} style={stagger(i)} onClick={() => toggle(p)} aria-pressed={sel.includes(p)}>
           {tx(PAIN_LABEL[p]!)}
           <span className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-md border ${sel.includes(p) ? 'border-brand bg-brand text-brand-foreground' : 'border-border'}`}>
-            {sel.includes(p) && <Check className="h-3.5 w-3.5" />}
+            {sel.includes(p) && <Check className="su-pop h-3.5 w-3.5" />}
           </span>
         </button>
       ))}
@@ -230,11 +246,13 @@ function CarrierStep({ carriers, initial, initialOther, busy, onSubmit }: {
 }) {
   const [other, setOther] = useState(initial === 'autre')
   const [name, setName] = useState(initialOther)
+  const [sent, setSent] = useState<string | null>(null)
   return (
     <Question title={tx('Avec quelle société de livraison travaillez-vous ?')}>
-      {carriers.map((c) => (
-        <button key={c.slug} type="button" disabled={busy} className={choiceCls(initial === c.slug)} onClick={() => onSubmit(c.slug)}>
-          {c.name} <ArrowRight className="h-4 w-4 text-muted-foreground rtl:rotate-180" />
+      {carriers.map((c, i) => (
+        <button key={c.slug} type="button" disabled={busy} className={choiceCls(initial === c.slug || (busy && sent === c.slug))} style={stagger(i)}
+          onClick={() => { setSent(c.slug); onSubmit(c.slug) }}>
+          {c.name} <ChoiceEnd active={initial === c.slug} saving={busy && sent === c.slug} />
         </button>
       ))}
       <button type="button" className={choiceCls(other)} onClick={() => setOther(true)}>{tx('Une autre société')}</button>
@@ -271,12 +289,22 @@ function Identity({ initial, busy, onSubmit }: {
     onSubmit({ shopName: shopName.trim(), fullName: fullName.trim(), city: city.trim(), phone: phone.trim(), shopLink: shopLink.trim() })
   }
   return (
-    <Question title={tx('Dernière étape : votre boutique')}>
-      <input maxLength={60} autoComplete="organization" placeholder={tx('Nom de la boutique')} value={shopName} onChange={(e) => setShopName(e.target.value)} className={inputCls} />
-      <input maxLength={80} autoComplete="name" placeholder={tx('Nom et prénom')} value={fullName} onChange={(e) => setFullName(e.target.value)} className={inputCls} />
-      <input maxLength={60} autoComplete="address-level2" placeholder={tx('Ville')} value={city} onChange={(e) => setCity(e.target.value)} className={inputCls} />
-      <input type="tel" dir="ltr" autoComplete="tel" placeholder={tx('WhatsApp (06 ou 07…)')} value={phone} onChange={(e) => setPhone(e.target.value)} className={`${inputCls} rtl:text-right`} />
-      <input dir="ltr" maxLength={300} placeholder={tx('Instagram (@maboutique) ou lien de votre site')} value={shopLink} onChange={(e) => setShopLink(e.target.value)} className={`${inputCls} rtl:text-right`} />
+    <Question title={tx('Votre boutique')} hint={tx('Pour que l’équipe Sellio vous appelle et prépare votre compte.')}>
+      <Field label={tx('Nom de la boutique')} i={0}>
+        <input maxLength={60} autoComplete="organization" placeholder={tx('Ex. : Dar Lmesk')} value={shopName} onChange={(e) => setShopName(e.target.value)} className={inputCls} />
+      </Field>
+      <Field label={tx('Nom et prénom')} i={1}>
+        <input maxLength={80} autoComplete="name" placeholder={tx('Ex. : Sara Amrani')} value={fullName} onChange={(e) => setFullName(e.target.value)} className={inputCls} />
+      </Field>
+      <Field label={tx('Ville')} i={2}>
+        <input maxLength={60} autoComplete="address-level2" placeholder={tx('Ex. : Casablanca')} value={city} onChange={(e) => setCity(e.target.value)} className={inputCls} />
+      </Field>
+      <Field label={tx('Numéro WhatsApp')} i={3}>
+        <input type="tel" dir="ltr" autoComplete="tel" inputMode="tel" placeholder={tx('06 ou 07…')} value={phone} onChange={(e) => setPhone(e.target.value)} className={`${inputCls} rtl:text-right`} />
+      </Field>
+      <Field label={tx('Instagram ou site de votre boutique')} i={4}>
+        <input dir="ltr" maxLength={300} placeholder="@maboutique" value={shopLink} onChange={(e) => setShopLink(e.target.value)} className={`${inputCls} rtl:text-right`} />
+      </Field>
       <button type="button" disabled={busy} onClick={submit} className={`${primaryBtn} mt-2`}>
         {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : tx('Continuer')}
       </button>
@@ -323,7 +351,7 @@ const localPhone = (p: string | null | undefined) => (p && p.startsWith('+212') 
  * the login), the contact email and a password; no email code. The account then waits for the founder's call:
  * /en-attente says the Sellio team contacts the merchant within 24 hours. Google stays as the one-click option.
  */
-function Passed({ phone: quizPhone, busy: redoing, onRedo }: { phone: string | null; busy: boolean; onRedo: () => void }) {
+function Passed({ phone: quizPhone, busy: redoing, summary, onRedo }: { phone: string | null; busy: boolean; summary: SignupSummary | null; onRedo: () => void }) {
   const supabase = createClient()
   const [phone, setPhone] = useState(localPhone(quizPhone))
   const [email, setEmail] = useState('')
@@ -369,11 +397,12 @@ function Passed({ phone: quizPhone, busy: redoing, onRedo }: { phone: string | n
   return (
     <section className="flex flex-1 flex-col justify-center gap-5">
       <div className="text-center">
-        <span className="mx-auto mb-3 grid h-12 w-12 place-items-center rounded-full bg-brand/10 text-brand"><Check className="h-6 w-6" /></span>
-        <h1 className="text-xl font-bold text-foreground">{tx('Sellio est fait pour vous !')}</h1>
+        <span className="su-pop su-ring mx-auto mb-3 grid h-14 w-14 place-items-center rounded-full bg-brand text-brand-foreground"><Check className="h-7 w-7" /></span>
+        <h1 className="text-2xl font-extrabold text-foreground">{tx('Sellio est fait pour vous !')}</h1>
         <p className="mt-1 text-sm text-muted-foreground">{tx('Dernière étape : créez votre compte gratuit.')}</p>
       </div>
-      <form className="flex flex-col gap-3" onSubmit={(e) => { e.preventDefault(); if (!busy) void create() }}>
+      {summary && <ProfileCard summary={summary} />}
+      <form className="su-item flex flex-col gap-3" style={stagger(3)} onSubmit={(e) => { e.preventDefault(); if (!busy) void create() }}>
         <label className="flex flex-col gap-1.5 text-sm font-medium text-foreground">
           {tx('Numéro WhatsApp')}
           <input type="tel" dir="ltr" autoComplete="tel" inputMode="tel" placeholder={tx('06 ou 07…')} value={phone} onChange={(e) => setPhone(e.target.value)} className={`${inputCls} rtl:text-right`} />

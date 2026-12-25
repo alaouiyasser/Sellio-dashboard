@@ -24,7 +24,7 @@ export type QuizState =
   | ({ kind: 'quiz'; seriousEventId: string | null } & QuizView)
   | { kind: 'locked'; until: string; instagramUrl: string | null }
   | { kind: 'no_carrier' }
-  | { kind: 'passed'; qualifiedEventId: string | null; pains: string; ordersPerDay: string | null; phone: string | null }
+  | { kind: 'passed'; qualifiedEventId: string | null; pains: string; ordersPerDay: string | null; phone: string | null; answers?: QuizAnswers | null }
 export interface QuizCarrier { slug: string; name: string }
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -47,7 +47,7 @@ function toState(d: Json): QuizState {
   if (d.locked) return { kind: 'locked', until: d.until, instagramUrl: d.instagramUrl ?? null }
   if (d.stop === 'no_carrier') return { kind: 'no_carrier' }
   if (d.passed) return { kind: 'passed', qualifiedEventId: d.qualifiedEventId ?? null, pains: d.pains ?? '', ordersPerDay: d.ordersPerDay ?? null, phone: d.phone ?? null }
-  if (d.status === 'passed') return { kind: 'passed', qualifiedEventId: null, pains: '', ordersPerDay: d.answers?.orders_bucket ?? null, phone: d.answers?.phone ?? null }
+  if (d.status === 'passed') return { kind: 'passed', qualifiedEventId: null, pains: '', ordersPerDay: d.answers?.orders_bucket ?? null, phone: d.answers?.phone ?? null, answers: d.answers ?? null }
   return { kind: 'quiz', sessionId: d.sessionId, status: d.status, step: d.step, totalSteps: d.totalSteps, answers: d.answers, seriousEventId: d.seriousEventId ?? null }
 }
 

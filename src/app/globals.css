@@ -326,3 +326,22 @@ input:-webkit-autofill:focus {
 /* ── SELLIO logo (components/layout/Wordmark.tsx): blue letters on light, white on dark and on blue ── */
 .sellio-wordmark { color: #1800AD; }
 [data-theme="dark"] .sellio-wordmark, .sellio-wordmark-on-brand { color: #FFFFFF; }
+
+/* ── Signup /demarrer and the waiting screen (components/quiz/SignupScreens.tsx): each screen slides in, choices
+   come in one after the other, a picked answer pops its check. Transform + opacity only (cheap on low-end phones);
+   prefers-reduced-motion turns every animation off (rule at the top of this file). Mirrored in right-to-left. ── */
+@keyframes su-in { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+@keyframes su-pop { 0% { transform: scale(.4); opacity: 0; } 60% { transform: scale(1.15); opacity: 1; } 100% { transform: scale(1); } }
+@keyframes su-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
+@keyframes su-ring { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--brand) 45%, transparent); } 100% { box-shadow: 0 0 0 18px transparent; } }
+@keyframes su-shine { from { background-position: -60% 0; } to { background-position: 160% 0; } }
+.su-step { animation: su-in .42s cubic-bezier(.2,.8,.2,1) both; }
+.su-item { animation: su-in .38s cubic-bezier(.2,.8,.2,1) both; animation-delay: calc(var(--i, 0) * 55ms + 60ms); }
+.su-pop { animation: su-pop .38s cubic-bezier(.2,.8,.2,1) both; }
+.su-float { animation: su-float 3.6s ease-in-out infinite; }
+.su-ring { animation: su-ring 1.6s ease-out infinite; }
+.su-bar { background-image: linear-gradient(90deg, transparent 0, color-mix(in srgb, #fff 45%, transparent) 50%, transparent 100%); background-size: 40% 100%; background-repeat: no-repeat; animation: su-shine 1.8s ease-in-out infinite; }
+.su-glow { background:
+  radial-gradient(60% 45% at 85% 0%, color-mix(in srgb, var(--brand) 16%, transparent), transparent 70%),
+  radial-gradient(50% 40% at 0% 100%, color-mix(in srgb, #D9A532 14%, transparent), transparent 70%); }
+@media (prefers-reduced-motion: reduce) { .su-step, .su-item, .su-pop, .su-float, .su-ring, .su-bar { animation: none; } }

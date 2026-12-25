@@ -8,6 +8,7 @@ import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
 import { CheckCircle2, KeyRound, Loader2, MessageCircle, PhoneCall } from 'lucide-react'
 import { GateShell } from '@/components/quiz/GateShell'
+import { NextSteps } from '@/components/quiz/SignupScreens'
 import { gateApi, GATE_OK_KEY, type Gate, type Moment } from '@/lib/onboarding-gate-api'
 import { CALL_MOMENTS, nextAfterGate, waitingWhatsappLink } from '@/lib/call-first'
 import { tx } from '@/lib/i18n'
@@ -65,12 +66,16 @@ export default function WaitingPage() {
   return (
     <GateShell subtitle={tx('Compte créé, en attente d’activation')}>
       {!gate ? <div className="flex justify-center py-6"><Loader2 className="h-5 w-5 animate-spin text-brand" /></div> : (
-        <div className="flex flex-col gap-5">
+        <div className="su-step flex flex-col gap-5">
           <div className="flex flex-col items-center gap-2 text-center">
-            <span className="grid h-12 w-12 place-items-center rounded-full bg-brand/10 text-brand"><PhoneCall className="h-6 w-6" /></span>
-            <p className="text-lg font-semibold text-foreground">{tx('Votre compte est créé !')}</p>
-            <p className="text-sm text-foreground">{tx('L’équipe Sellio vous contacte dans les 24 heures pour activer votre compte.')}</p>
-            <p className="text-sm text-muted-foreground">{tx('Pendant l’appel, on ouvre votre dashboard et on connecte votre société de livraison ensemble. Ça prend une dizaine de minutes.')}</p>
+            <span className="su-pop su-ring grid h-14 w-14 place-items-center rounded-full bg-brand text-brand-foreground"><CheckCircle2 className="h-7 w-7" /></span>
+            <p className="su-item text-xl font-extrabold text-foreground" style={{ '--i': 0 } as React.CSSProperties}>{tx('Votre compte est créé !')}</p>
+            <p className="su-item text-sm text-foreground" style={{ '--i': 1 } as React.CSSProperties}>{tx('L’équipe Sellio vous contacte dans les 24 heures pour activer votre compte.')}</p>
+          </div>
+          <div className="rounded-xl border border-border p-4">
+            <p className="mb-3 text-sm font-semibold text-foreground">{tx('Et maintenant ?')}</p>
+            <NextSteps />
+            <p className="mt-3 flex items-center gap-1.5 text-xs text-muted-foreground"><PhoneCall className="h-3.5 w-3.5" /> {tx('L’appel dure une dizaine de minutes.')}</p>
           </div>
 
           {chosen && !changing ? (
