@@ -24,7 +24,7 @@ import {
 } from '@/lib/quiz-api'
 import { BUCKET_LABEL, PAIN_LABEL, SOURCE_LABEL, WEBSITE_LABEL } from '@/lib/quiz-labels'
 import { signupSummary, type SignupSummary, type SummaryAnswers } from '@/lib/signup-summary'
-import { SIGNUP_PROFILE_KEY, Welcome } from '@/components/quiz/SignupScreens'
+import { SIGNUP_PROFILE_KEY, WELCOME_START_HASH, Welcome } from '@/components/quiz/SignupScreens'
 
 const noSubscribe = () => () => {}
 
@@ -97,7 +97,15 @@ export default function DemarrerPage() {
   /** The one-tap answer being saved: its button shows a spinner, then its check. */
   const [picked, setPicked] = useState<string | null>(null)
   /** The welcome screen is shown once per tab, before question 1. */
-  const [welcomed, setWelcomed] = useState(() => { try { return typeof window !== 'undefined' && sessionStorage.getItem(WELCOMED_KEY) === '1' } catch { return false } })
+  // Read like `search` (false while pre-rendering and hydrating), so the pre-rendered welcome screen and the browser's
+  // first render match.
+  // « Commencer » tapped before the script was ready leaves #commencer in the address: it counts as pressed.
+  const welcomedBefore = useSyncExternalStore(noSubscribe, () => {
+    if (window.location.hash === `#${WELCOME_START_HASH}`) return true
+    try { return sessionStorage.getItem(WELCOMED_KEY) === '1' } catch { return false }
+  }, () => false)
+  const [startedNow, setStartedNow] = useState(false)
+  const welcomed = welcomedBefore || startedNow
   /** The answers so far, kept for « Votre profil Sellio » on the account page (the submit answer carries none). */
   const [answers, setAnswers] = useState<SummaryAnswers | null>(null)
   const lang: 'fr' | 'ar' = locale === 'ar' ? 'ar' : 'fr'
@@ -160,20 +168,22 @@ export default function DemarrerPage() {
   /** A one-tap answer: its button reacts at once (spinner, then check), then the next screen slides in. */
   const pick = (step: number, value: string) => { setPicked(`${step}:${value}`); void run(() => quizApi.answer({ step, value })) }
   const saving = (step: number, value: string) => busy && picked === `${step}:${value}`
-  function start() { try { sessionStorage.setItem(WELCOMED_KEY, '1') } catch {} ; setWelcomed(true); window.scrollTo({ top: 0 }) }
+  function start() { try { sessionStorage.setItem(WELCOMED_KEY, '1') } catch {} ; setStartedNow(true); window.scrollTo({ top: 0 }) }
 
   const quiz = state?.kind === 'quiz' ? state : null
   const steps = visibleSteps(quiz?.answers.pains)
   const step = quiz ? (shown ?? quiz.step) : 0
   const index = steps.indexOf(step)
   const back = index > 0 ? () => setShown(steps[index - 1]!) : null
-  const showWelcome = !!quiz && step === 1 && !quiz.answers.orders_bucket && !welcomed && !noAccount
+  // The welcome screen needs nothing from the API: it shows at once, in the pre-rendered page, while the session loads
+  // (a phone on a slow connection saw only a spinner for 4 to 9 s). A returning visitor's answers replace it on arrival.
+  const showWelcome = !welcomed && !noAccount && (!state || (!!quiz && step === 1 && !quiz.answers.orders_bucket))
   /** Step 6 = the shop details and the account on one page; a passed visitor (identity already saved) lands there too. */
   const accountScreen = state?.kind === 'passed' || (!!quiz && !showWelcome && step === 6)
   const passedSteps = visibleSteps(state?.kind === 'passed' ? (state.answers?.pains ?? answers?.pains) : null)
   const progress = quiz && !showWelcome ? { index, total: steps.length } : state?.kind === 'passed' ? { index: passedSteps.length - 1, total: passedSteps.length } : null
   /** One key per screen: a new key replays the slide-in (.su-step). */
-  const screen = !state ? 'loading' : accountScreen ? 'account' : state.kind === 'quiz' ? (showWelcome ? 'welcome' : `q${step}`) : state.kind
+  const screen = showWelcome ? 'welcome' : !state ? 'loading' : accountScreen ? 'account' : state.kind === 'quiz' ? (showWelcome ? 'welcome' : `q${step}`) : state.kind
 
   return (
     <div className="flex min-h-screen flex-col bg-background">
@@ -209,7 +219,9 @@ export default function DemarrerPage() {
         )}
 
         <div key={screen} className="su-step flex flex-1 flex-col">
-        {!state ? (
+        {showWelcome ? (
+          <Welcome onStart={start} />
+        ) : !state ? (
           <div className="flex flex-1 items-center justify-center"><Loader2 className="h-6 w-6 animate-spin text-brand" /></div>
         ) : state.kind === 'locked' ? (
           <Locked until={state.until} instagramUrl={state.instagramUrl ?? instagramUrl} />
@@ -220,8 +232,6 @@ export default function DemarrerPage() {
             initial={state.kind === 'passed' ? (state.answers ?? null) : quiz!.answers}
             summary={signupSummary(answers, carriers)} onIdentity={saveIdentity}
             onRedo={() => run(() => quizApi.restart(attribution, lang))} />
-        ) : showWelcome ? (
-          <Welcome onStart={start} />
         ) : step === 1 ? (
           <>
           <Question title={tx('Combien de commandes recevez-vous par jour ?')} hint={tx('En moyenne, toutes plateformes confondues. Il n’y a pas de mauvaise réponse.')}>
