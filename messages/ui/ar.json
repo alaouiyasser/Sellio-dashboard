@@ -3333,7 +3333,6 @@
  "Compte créé, en attente d’activation": "تم إنشاء الحساب، في انتظار التفعيل",
  "Votre compte est créé !": "تم إنشاء حسابك!",
  "L’équipe Sellio vous contacte dans les 24 heures pour activer votre compte.": "سيتواصل معك فريق Sellio خلال 24 ساعة لتفعيل حسابك.",
- "Pour vous reconnecter : votre numéro WhatsApp et votre mot de passe.": "لتسجيل الدخول مرة أخرى: رقم واتساب وكلمة المرور.",
  "Votre questionnaire a expiré : répondez-y à nouveau, cela prend 2 minutes.": "انتهت صلاحية الاستبيان: أجب عنه مرة أخرى، الأمر يستغرق دقيقتين.",
  "Inscription impossible depuis cet appareil pour le moment.": "التسجيل غير ممكن من هذا الجهاز حالياً.",
  "Modifier mes réponses au questionnaire": "تعديل أجوبتي على الاستبيان",
@@ -3366,5 +3365,6 @@
  "Plus que {0} étapes": "بقيت {0} خطوات",
  "Créez votre compte": "أنشئ حسابك",
  "Votre compte": "حسابك",
- "Créez votre boutique en ligne avec Sellio": "أنشئ متجرك الإلكتروني مع Sellio"
+ "Créez votre boutique en ligne avec Sellio": "أنشئ متجرك الإلكتروني مع Sellio",
+ "Pour vous reconnecter : votre numéro WhatsApp ou votre email, et votre mot de passe.": "لتسجيل الدخول مرة أخرى: رقم واتساب أو البريد الإلكتروني، وكلمة المرور."
 }
