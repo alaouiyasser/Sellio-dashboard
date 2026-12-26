@@ -38,7 +38,7 @@ test('a scripted bot, simulated: clicks by code count for nothing, a driver pres
   for (let i = 0; i < 7; i++) press({ clientX: 170, clientY: 130 })
   assert.deepEqual([V.visitorProof().taps, V.visitorProof().centered], [7, 7])
   fakeBrowser({ webdriver: true }); assert.equal((await load()).visitorProof().automated, true)
-  for (const ua of ['Mozilla/5.0 (X11; Linux x86_64) HeadlessChrome/158.0', 'Mozilla/5.0 Chrome/145.0 (compatible; meta-externalads/1.1; +https://x)', 'facebookexternalhit/1.1', 'SomeBot/2.0']) {
+  for (const ua of ['Mozilla/5.0 (X11; Linux x86_64) HeadlessChrome/158.0', 'Mozilla/5.0 Chrome/145.0 (compatible; meta-externalads/1.1; +https://x)', 'facebookexternalhit/1.1', 'SomeBot/2.0', 'Dalvik/2.1.0 (Linux; U; Android 14; SM-A065F)']) {
     fakeBrowser({ ua }); assert.equal((await load()).automatedBrowser(), true, ua)
   }
   for (const ua of [PHONE, 'Mozilla/5.0 (Linux; Android 9; CUBOT) Chrome/120.0 Mobile', 'Mozilla/5.0 (Linux; Android 16; SM-A546E; wv) Chrome/158.0 Mobile [FB_IAB/FB4A]']) {

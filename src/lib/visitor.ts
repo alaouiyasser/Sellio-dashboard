@@ -19,7 +19,7 @@ export function testVisit(): boolean {
 }
 
 /** A browser that says it is a program. Real phones and in-app browsers (Instagram, Facebook) never do. */
-const PROGRAM = /compatible;|headless|externalhit|meta-external|(?<!cu)bot[/;)]/i
+const PROGRAM = /compatible;|^dalvik\/|headless|externalhit|meta-external|(?<!cu)bot[/;)]/i
 export function automatedBrowser(): boolean {
   try { return navigator.webdriver === true || PROGRAM.test(navigator.userAgent) } catch { return false }
 }
