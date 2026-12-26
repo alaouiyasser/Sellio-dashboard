@@ -3267,5 +3267,16 @@
  "Ce lien a déjà servi ou a expiré. Connectez-vous avec votre numéro WhatsApp ou votre email et votre mot de passe, ou demandez un nouveau lien à l’équipe Sellio.": "Este enlace ya se usó o ha caducado. Inicia sesión con tu número de WhatsApp o tu email y tu contraseña, o pide un enlace nuevo al equipo de Sellio.",
  "Ce lien est incomplet. Ouvrez-le en entier depuis le message WhatsApp de l’équipe Sellio, ou connectez-vous avec votre numéro WhatsApp ou votre email et votre mot de passe.": "Este enlace está incompleto. Ábrelo entero desde el mensaje de WhatsApp del equipo de Sellio, o inicia sesión con tu número de WhatsApp o tu email y tu contraseña.",
  "Ce lien ouvre votre compte sur ce téléphone, sans mot de passe. Il ne marche qu’une fois : ensuite, vous restez connecté ici.": "Este enlace abre tu cuenta en este teléfono, sin contraseña. Solo funciona una vez: después sigues conectado aquí.",
- "Ouvrir mon compte Sellio": "Abrir mi cuenta Sellio"
+ "Ouvrir mon compte Sellio": "Abrir mi cuenta Sellio",
+ "Vos commandes attendent, sans message au client, tant qu’aucune formule n’est active.": "Tus pedidos esperan, sin ningún mensaje al cliente, mientras no haya un plan activo.",
+ "Choisir ma formule": "Elegir mi plan",
+ "Choisissez votre formule : vos commandes attendent, sans message au client, tant qu’aucune formule n’est active.": "Elige tu plan: tus pedidos esperan, sin ningún mensaje al cliente, mientras no haya un plan activo.",
+ "Connectez {0}": "Conecta {0}",
+ "Collez la clé API de votre compte {0} : Sellio lui envoie vos commandes confirmées, sans saisie à la main.": "Pega la clave API de tu cuenta {0}: Sellio le envía tus pedidos confirmados, sin escribir nada a mano.",
+ "« {0} » n’est pas encore reliée à Sellio : Sellio ne peut pas lui envoyer vos commandes. Choisissez une société reliée ({1}) ou demandez à l’équipe de vous aider.": "«{0}» todavía no está conectada a Sellio: Sellio no puede enviarle tus pedidos. Elige una empresa conectada ({1}) o pide ayuda al equipo.",
+ "Votre société de livraison n’est pas encore reliée à Sellio. Choisissez une société reliée ({1}) ou demandez à l’équipe de vous aider.": "Tu empresa de envíos todavía no está conectada a Sellio. Elige una empresa conectada ({1}) o pide ayuda al equipo.",
+ "Voir les sociétés reliées": "Ver las empresas conectadas",
+ "Être aidé par l’équipe": "Recibir ayuda del equipo",
+ "Votre société de livraison": "Tu empresa de envíos",
+ "Plus tard : ouvrir mon dashboard": "Más tarde: abrir mi panel"
 }

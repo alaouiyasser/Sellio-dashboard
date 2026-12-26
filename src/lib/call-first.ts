@@ -14,12 +14,13 @@ interface GateLike { needsActivation?: boolean; needsPhone: boolean; needsEmail:
 
 /**
  * Where the waiting screen sends the merchant, or null to stay. The phone and email come first (the founder
- * calls that number); once activated, Livraison opens to connect the delivery company during the call.
+ * calls that number); once activated, straight into the dashboard (founder, 26 Dec 2026): the delivery company is
+ * the first step of « Démarrer avec Sellio » there, never a page in front of it.
  */
 export function nextAfterGate(g: GateLike): string | null {
   if (g.needsPhone || g.needsEmail) return '/completer-profil'
   if (g.needsActivation) return null
-  return g.needsCarrier ? '/configuration/livraison' : '/livraison'
+  return '/dashboard'
 }
 
 /** wa.me link to Sellio's support number (digits from the API), or null when none is set. */
