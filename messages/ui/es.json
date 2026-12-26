@@ -3258,5 +3258,14 @@
  "Votre compte": "Tu cuenta",
  "Créez votre boutique en ligne avec Sellio": "Crea tu tienda online con Sellio",
  "Pour vous reconnecter : votre numéro WhatsApp ou votre email, et votre mot de passe.": "Para volver a entrar: tu número de WhatsApp o tu email, y tu contraseña.",
- "Instagram de votre boutique": "Instagram de tu tienda"
+ "Instagram de votre boutique": "Instagram de tu tienda",
+ "Dernière utilisation": "Último uso",
+ "Avec votre numéro": "Con tu número",
+ "Avec votre email": "Con tu email",
+ "Pas de visite depuis {0} jours : reconnectez-vous.": "Sin visitas desde hace {0} días: vuelve a iniciar sesión.",
+ "Votre compte Sellio": "Tu cuenta Sellio",
+ "Ce lien a déjà servi ou a expiré. Connectez-vous avec votre numéro WhatsApp ou votre email et votre mot de passe, ou demandez un nouveau lien à l’équipe Sellio.": "Este enlace ya se usó o ha caducado. Inicia sesión con tu número de WhatsApp o tu email y tu contraseña, o pide un enlace nuevo al equipo de Sellio.",
+ "Ce lien est incomplet. Ouvrez-le en entier depuis le message WhatsApp de l’équipe Sellio, ou connectez-vous avec votre numéro WhatsApp ou votre email et votre mot de passe.": "Este enlace está incompleto. Ábrelo entero desde el mensaje de WhatsApp del equipo de Sellio, o inicia sesión con tu número de WhatsApp o tu email y tu contraseña.",
+ "Ce lien ouvre votre compte sur ce téléphone, sans mot de passe. Il ne marche qu’une fois : ensuite, vous restez connecté ici.": "Este enlace abre tu cuenta en este teléfono, sin contraseña. Solo funciona una vez: después sigues conectado aquí.",
+ "Ouvrir mon compte Sellio": "Abrir mi cuenta Sellio"
 }

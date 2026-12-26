@@ -13,6 +13,7 @@ import { tx } from '@/lib/i18n'
 import { displayIdentifier, type SavedAccount } from '@/lib/accounts'
 import { forgetAccount, loadAccounts, openSavedAccount } from '@/lib/account-switch'
 import { Avatar } from '@/components/layout/AccountMenu'
+import { INACTIVITY_DAYS, readLastLogin, staleSaved, writeLastLogin, type LastLogin } from '@/lib/session-policy'
 function GoogleIcon() {
   return (
     <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
@@ -22,6 +23,10 @@ function GoogleIcon() {
       <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84C6.71 7.31 9.14 5.38 12 5.38z" />
     </svg>
   )
+}
+
+function LastUsedPill() {
+  return <span className="shrink-0 rounded-full bg-brand/10 px-2 py-0.5 text-[10.5px] font-semibold text-brand">{tx('Dernière utilisation')}</span>
 }
 
 export default function LoginPage() {
@@ -40,6 +45,11 @@ export default function LoginPage() {
   const [saved, setSaved] = useState<SavedAccount[]>(() => (typeof window !== 'undefined' ? loadAccounts() : []))
   const [opening, setOpening] = useState<string | null>(null)
   const [hint, setHint] = useState<SavedAccount | null>(null)
+  /** « Dernière utilisation » on this device: the account and the way in used last (never a password). */
+  const [last] = useState<LastLogin | null>(() => (typeof window !== 'undefined' ? readLastLogin() : null))
+  const lastAccountId = last?.userId ?? saved[0]?.id ?? null
+  /** A saved session left unused INACTIVITY_DAYS days opens with its login again, not in one tap. */
+  const isExpired = (a: SavedAccount) => a.expired || !a.session || staleSaved(a.lastUsedAt)
 
   useEffect(() => {
     const { data: sub } = supabase.auth.onAuthStateChange((event) => {
@@ -52,6 +62,7 @@ export default function LoginPage() {
 
   useEffect(() => {
     const e = new URLSearchParams(window.location.search).get('e')
+    if (new URLSearchParams(window.location.search).get('inactif') === '1') toast(tx('Pas de visite depuis {0} jours : reconnectez-vous.', [String(INACTIVITY_DAYS)]))
     if (e === 'email') toast.error(tx('Cet email a déjà un compte Sellio : connectez-vous avec votre mot de passe.'))
     else if (e === 'phone') toast.error(tx('Votre compte Sellio a été créé avec votre numéro de téléphone : entrez votre numéro et votre mot de passe ci-dessous.'), { duration: 12000 })
     else if (e === 'signup') toast.error(tx('Création échouée, réessayez'))
@@ -79,6 +90,7 @@ export default function LoginPage() {
     // Several accounts on this device: Google shows its account chooser instead of reusing the last Google account.
     const many = adding || saved.length > 0
     const loginHint = hint?.kind === 'google' ? hint.email : null
+    writeLastLogin('google')   // the account id is added once it opens (AppShell)
     const { error } = await supabase.auth.signInWithOAuth({
       provider: 'google',
       options: {
@@ -92,7 +104,7 @@ export default function LoginPage() {
   /** A saved account: opens in one tap; when its session expired, its login is filled in below. */
   async function pickSaved(a: SavedAccount) {
     if (opening) return
-    if (a.session && !a.expired) {
+    if (!isExpired(a)) {
       setOpening(a.id)
       const r = await openSavedAccount(a.id)
       if (r === 'ok') { window.location.assign(afterLoginPath()); return }
@@ -126,7 +138,11 @@ export default function LoginPage() {
       }
     }
     if (error) toast.error(tx("Identifiant ou mot de passe incorrect"))
-    else window.location.href = afterLoginPath()
+    else {
+      const { data: me } = await supabase.auth.getUser()
+      writeLastLogin(login.endsWith('@phone.sellioagency.com') ? 'phone' : 'email', me.user?.id ?? null)
+      window.location.href = afterLoginPath()
+    }
     setLoading(false)
   }
 
@@ -152,14 +168,18 @@ export default function LoginPage() {
         <div className="mb-5">
           <ul className="flex flex-col overflow-hidden rounded-xl border border-border">
             {saved.map((a) => {
-              const expired = a.expired || !a.session
+              const expired = isExpired(a)
+              const lastHere = a.id === lastAccountId
               return (
                 <li key={a.id} className="flex items-center border-b border-border last:border-b-0">
                   <button type="button" onClick={() => pickSaved(a)} disabled={!!opening}
                     className={`flex min-w-0 flex-1 items-center gap-3 px-3 py-2.5 text-start transition hover:bg-muted/50 ${hint?.id === a.id ? 'bg-muted/50' : ''}`}>
                     <Avatar label={a.label} url={a.avatarUrl} size={34} />
                     <span className="min-w-0 flex-1">
-                      <span className="block truncate text-sm font-semibold text-foreground">{a.label}</span>
+                      <span className="flex items-center gap-2">
+                        <span className="truncate text-sm font-semibold text-foreground">{a.label}</span>
+                        {lastHere && <LastUsedPill />}
+                      </span>
                       <span dir="ltr" className="block truncate text-xs text-muted-foreground rtl:text-right">
                         {expired ? tx('Session expirée · reconnectez-vous') : displayIdentifier(a.email)}
                       </span>
@@ -185,6 +205,7 @@ export default function LoginPage() {
       <button onClick={googleLogin}
         className="mb-4 flex w-full items-center justify-center gap-2 rounded-lg border border-border bg-background py-2.5 text-sm font-medium text-foreground transition hover:bg-muted/50">
         <GoogleIcon /> {tx("Continuer avec Google")}
+        {last?.method === 'google' && <LastUsedPill />}
       </button>
 
       <div className="mb-4 flex items-center gap-3 text-xs text-muted-foreground">
@@ -192,6 +213,11 @@ export default function LoginPage() {
       </div>
 
       <div className="flex flex-col gap-2">
+        {(last?.method === 'phone' || last?.method === 'email') && (
+          <div className="flex items-center gap-2 text-xs text-muted-foreground">
+            {last.method === 'phone' ? tx('Avec votre numéro') : tx('Avec votre email')} <LastUsedPill />
+          </div>
+        )}
         <input type="text" inputMode="email" autoComplete="username" placeholder={tx("Email ou téléphone")} value={email}
           onChange={(e) => setEmail(e.target.value)} className={inputCls} />
         <PasswordField value={password} onChange={setPassword} placeholder={tx("Mot de passe")} onEnter={emailLogin} />

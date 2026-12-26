@@ -1,0 +1,58 @@
+// Stay signed in (30 days without a visit), « Dernière utilisation », and the founder's one-time login link (26 Dec 2026).
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import * as P from '../src/lib/session-policy.ts'
+const read = (p) => readFileSync(new URL(p, import.meta.url), 'utf8')
+const DAY = 86_400_000
+
+test('inactivity: signed out only after 30 days without a visit; a missing or odd cookie never signs anyone out', () => {
+  const now = Date.parse('2026-12-27T00:00:00Z')
+  assert.equal(P.INACTIVITY_DAYS, 30)
+  assert.equal(P.inactiveTooLong(String(now - 29 * DAY), now), false)
+  assert.equal(P.inactiveTooLong(String(now - 31 * DAY), now), true)
+  for (const v of [undefined, null, '', 'abc', '0', String(now + 5 * DAY)]) assert.equal(P.inactiveTooLong(v, now), false, String(v))
+  assert.equal(P.seenNeedsRefresh(undefined, now), true)
+  assert.equal(P.seenNeedsRefresh(String(now - 2 * 3600_000), now), false)       // written at most once a day
+  assert.equal(P.seenNeedsRefresh(String(now - 2 * DAY), now), true)
+  assert.equal(P.staleSaved(now - 31 * DAY, now), true)
+  assert.equal(P.staleSaved(now - DAY, now), false)
+  assert.equal(P.staleSaved(0, now), false)
+})
+
+test('« Dernière utilisation »: the way in and the account, never a password; junk ignored', () => {
+  assert.deepEqual(P.parseLastLogin(JSON.stringify({ method: 'phone', at: 5, userId: '11111111-1111-4111-8111-111111111111', password: 'x' })),
+    { method: 'phone', at: 5, userId: '11111111-1111-4111-8111-111111111111' })
+  assert.equal(P.parseLastLogin('{"method":"sms","at":1}'), null)
+  assert.equal(P.parseLastLogin('not json'), null)
+  assert.deepEqual(P.parseLastLogin('{"method":"google","at":1,"userId":"<script>"}'), { method: 'google', at: 1 })
+  const src = read('../src/lib/session-policy.ts')
+  assert.doesNotMatch(src.replace(/\/\/.*$/gm, ''), /password/i)
+})
+
+test('login link token: only from the #fragment, only the expected characters', () => {
+  assert.equal(P.linkToken('#t=' + 'a1'.repeat(28)), 'a1'.repeat(28))
+  assert.equal(P.linkToken('#t=abc'), null)
+  assert.equal(P.linkToken('#t=' + 'a'.repeat(40) + '&x=1'), null)
+  assert.equal(P.linkToken(''), null)
+  const page = read('../src/app/(auth)/auth/lien/page.tsx')
+  assert.match(page, /window\.history\.replaceState\(null, '', window\.location\.pathname\)/)   // out of the address bar first
+  assert.doesNotMatch(page, /useEffect/)                                                      // never spent on load (link previews)
+  const sw = read('../src/lib/account-switch.ts')
+  assert.match(sw, /detachedClient\(\)\s*\n\s*const \{ data, error \} = await probe\.auth\.verifyOtp\(\{ token_hash: tokenHash, type: 'magiclink' \}\)/)
+})
+
+test('the server asks the login again after 30 days and keeps /auth links out of it; the founder gets the link at hand', () => {
+  const proxy = read('../src/proxy.ts')
+  assert.match(proxy, /if \(user && !path\.startsWith\('\/auth'\) && inactiveTooLong\(seen\)\)/)
+  assert.match(proxy, /new URL\('\/login\?inactif=1', request\.url\)/)
+  const login = read('../src/app/(auth)/login/page.tsx')
+  assert.match(login, /const isExpired = \(a: SavedAccount\) => a\.expired \|\| !a\.session \|\| staleSaved\(a\.lastUsedAt\)/)
+  assert.match(login, /writeLastLogin\(login\.endsWith\('@phone\.sellioagency\.com'\) \? 'phone' : 'email'/)
+  assert.match(login, /\{lastHere && <LastUsedPill \/>\}/)
+  const calls = read('../src/app/admin/stores/page.tsx')
+  assert.match(calls, /<LoginLinkButton tenantId=\{a\.tenantId\} compact \/>/)
+  const card = read('../src/components/admin/LoginLinkButton.tsx')
+  assert.match(card, /\$\{base\}\?text=\$\{encodeURIComponent\(text\)\}/)
+  for (const l of ['ar', 'en', 'es']) assert.ok(JSON.parse(read(`../messages/ui/${l}.json`))['Ouvrir mon compte Sellio'], l)
+})

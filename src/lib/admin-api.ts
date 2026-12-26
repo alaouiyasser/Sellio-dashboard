@@ -209,6 +209,8 @@ export const adminApi = {
   rejectActivation: (id: string, reason: string) =>
     call<{ ok: true }>(`/stores/activations/${encodeURIComponent(id)}/reject`, { method: 'POST', body: JSON.stringify({ reason }) }),
   overview: (days: number) => call<Overview>(`/overview?days=${days}`),
+  /** Personal one-time login link for this merchant (never a founder or team login): the founder sends it himself. */
+  loginLink: (tenantId: string) => call<{ url: string; name: string; phone: string | null; activated: boolean }>(`/merchants/${encodeURIComponent(tenantId)}/login-link`, { method: 'POST' }),
   merchants: (days: number) => call<{ period: Overview['period']; merchants: MerchantLine[] }>(`/merchants?days=${days}`),
   merchant: (id: string, days: number) => call<MerchantDetail>(`/merchants/${encodeURIComponent(id)}?days=${days}`),
   grantCredits: (id: string, amount: number) =>

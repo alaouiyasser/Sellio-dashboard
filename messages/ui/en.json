@@ -3256,5 +3256,14 @@
  "Votre compte": "Your account",
  "Créez votre boutique en ligne avec Sellio": "Create your online store with Sellio",
  "Pour vous reconnecter : votre numéro WhatsApp ou votre email, et votre mot de passe.": "To log in again: your WhatsApp number or your email, and your password.",
- "Instagram de votre boutique": "Your shop’s Instagram"
+ "Instagram de votre boutique": "Your shop’s Instagram",
+ "Dernière utilisation": "Last used",
+ "Avec votre numéro": "With your number",
+ "Avec votre email": "With your email",
+ "Pas de visite depuis {0} jours : reconnectez-vous.": "No visit for {0} days: please log in again.",
+ "Votre compte Sellio": "Your Sellio account",
+ "Ce lien a déjà servi ou a expiré. Connectez-vous avec votre numéro WhatsApp ou votre email et votre mot de passe, ou demandez un nouveau lien à l’équipe Sellio.": "This link was already used or has expired. Log in with your WhatsApp number or email and your password, or ask the Sellio team for a new link.",
+ "Ce lien est incomplet. Ouvrez-le en entier depuis le message WhatsApp de l’équipe Sellio, ou connectez-vous avec votre numéro WhatsApp ou votre email et votre mot de passe.": "This link is incomplete. Open it in full from the Sellio team’s WhatsApp message, or log in with your WhatsApp number or email and your password.",
+ "Ce lien ouvre votre compte sur ce téléphone, sans mot de passe. Il ne marche qu’une fois : ensuite, vous restez connecté ici.": "This link opens your account on this phone, with no password. It works only once: after that, you stay logged in here.",
+ "Ouvrir mon compte Sellio": "Open my Sellio account"
 }

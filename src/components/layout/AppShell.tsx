@@ -32,6 +32,7 @@ import PayingEvent from './PayingEvent'
 import { sessionUser } from '@/lib/session-user'
 import AccountMenu, { type CurrentAccount } from './AccountMenu'
 import { logoutCurrent, rememberActiveAccount, watchAccountChanges } from '@/lib/account-switch'
+import { attachLastLoginUser } from '@/lib/session-policy'
 import { displayIdentifier, safeAvatar, type SavedAccount } from '@/lib/accounts'
 
 type NavItem = { href: string; icon: LucideIcon; label: string; soon?: boolean; badge?: 'orders' | 'reviews' }
@@ -198,6 +199,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
       const name = String(tn?.company_name || tn?.name || '').trim()
       // This account goes first in « Changer de compte » (its session stays in the cookies only).
       const list = rememberActiveAccount(user, name, tn?.owner_name)
+      attachLastLoginUser(user.id)   // « Dernière utilisation »: a Google login learns its account here
       setAccounts(list)
       const me = list.find((a) => a.id === user.id)
       setAccount({
