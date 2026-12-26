@@ -117,8 +117,10 @@ export default function LoginPage() {
     let { error } = await supabase.auth.signInWithPassword({ email: login, password })
     // Accounts opened on /demarrer log in with an address built from their WhatsApp number; the email typed at
     // signup is their contact email. The API finds that account and signs in on the server (26 Dec 2026).
-    if (error && !login.endsWith('@phone.sellioagency.com')) {
-      const { res, data } = await apiPost('/api/auth/password-login', { login, password }).catch(() => ({ res: null, data: null }))
+    // A number also goes there: the founder's test numbers move to their newest account, whose address is tagged.
+    if (error) {
+      const typed = login.endsWith('@phone.sellioagency.com') ? email.trim() : login
+      const { res, data } = await apiPost('/api/auth/password-login', { login: typed, password }).catch(() => ({ res: null, data: null }))
       if (res?.ok && data?.access_token && data?.refresh_token) {
         ({ error } = await supabase.auth.setSession({ access_token: data.access_token, refresh_token: data.refresh_token }))
       }

@@ -423,7 +423,7 @@ function AccountStep({ initial, passed, redoing, summary, onIdentity, onRedo }: 
   const supabase = createClient()
   const [v, setV] = useState<Record<FieldKey, string>>({
     shopName: initial?.shop_name ?? '', fullName: initial?.full_name ?? '', city: initial?.city ?? '',
-    phone: localPhone(initial?.phone), shopLink: initial?.shop_link ?? '', email: '', password: '',
+    phone: localPhone(initial?.phone), shopLink: (initial?.shop_link ?? '').replace(/^https:\/\/instagram\.com\//, ''), email: '', password: '',
   })
   const [err, setErr] = useState<Partial<Record<FieldKey, string>>>({})
   const [busy, setBusy] = useState<null | 'create' | 'google'>(null)
@@ -440,7 +440,7 @@ function AccountStep({ initial, passed, redoing, summary, onIdentity, onRedo }: 
       if (n < 2 || n > 60) e.shopName = tx('Nom de la boutique : 2 à 60 caractères')
       if (v.fullName.trim().length < 2) e.fullName = tx('Entrez votre nom complet')
       if (v.city.trim().length < 2) e.city = tx('Entrez votre ville')
-      if (v.shopLink.trim().length < 3) e.shopLink = tx('Lien Instagram ou site invalide')
+      // The Instagram never blocks (founder's rule, 26 Dec 2026): the API keeps the username out of whatever is typed.
     }
     if (!isMoroccanMobile(v.phone)) e.phone = tx('Numéro WhatsApp invalide : 06 ou 07 suivi de 8 chiffres')
     return e
@@ -540,9 +540,13 @@ function AccountStep({ initial, passed, redoing, summary, onIdentity, onRedo }: 
               onChange={(e) => set('city')(e.target.value)} className={cls('city') + lockedCls} />
           </AField>
         </div>
-        <AField id="su-shopLink" label={tx('Instagram ou site de votre boutique')} error={err.shopLink} i={4}>
-          <input id="su-shopLink" dir="ltr" maxLength={300} placeholder="@maboutique" value={v.shopLink} readOnly={passed}
-            onChange={(e) => set('shopLink')(e.target.value)} className={`${cls('shopLink')}${lockedCls} rtl:text-right`} />
+        <AField id="su-shopLink" label={tx('Instagram de votre boutique')} error={err.shopLink} i={4}>
+          <div className="relative" dir="ltr">
+            <span className="pointer-events-none absolute inset-y-0 left-3.5 flex items-center text-sm text-muted-foreground">@</span>
+            <input id="su-shopLink" dir="ltr" maxLength={300} placeholder="maboutique" value={v.shopLink} readOnly={passed}
+              autoCapitalize="none" autoCorrect="off" spellCheck={false}
+              onChange={(e) => set('shopLink')(e.target.value)} className={`${cls('shopLink')}${lockedCls} pl-8`} />
+          </div>
         </AField>
 
         <p className="su-item mt-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground" style={stagger(5)}>{tx('Votre compte')}</p>

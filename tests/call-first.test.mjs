@@ -49,7 +49,7 @@ test('founder call list: hot leads first with an alert, call summary, quiz passe
   assert.match(admin, /navigator\.clipboard\.writeText\(it\.summaryText\)/)
   assert.match(admin, /const isOpen = \(it: CallItem\) => open\[it\.key\] \?\? it\.priority === 'hot'/)
   // Modular billing: no free deliveries at activation, the merchant then chooses his plan.
-  assert.match(admin, /modular === true \? 'il choisit ensuite sa formule' : 'il reçoit 20 livraisons offertes'/)
+  assert.match(admin, /modular === true \? 'sa formule s’active avec' : 'il reçoit 20 livraisons offertes'/)
   assert.match(admin, /Son dashboard s’ouvre et \$\{gift\}/)
   const api = read('../src/lib/admin-api.ts')
   assert.match(api, /calls: \(\) => call<CallQueue>\('\/calls'\)/)
