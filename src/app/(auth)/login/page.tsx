@@ -114,10 +114,16 @@ export default function LoginPage() {
     const login = loginIdentifier(email)
     if (!login) { toast.error(tx("Email ou numéro de téléphone invalide")); return }
     setLoading(true)
-    const { error } = await supabase.auth.signInWithPassword({ email: login, password })
-    // Accounts opened with a phone number log in with the number, not with the email typed at signup.
-    if (error) toast.error(login.includes('@phone.sellioagency.com') ? tx("Identifiant ou mot de passe incorrect")
-      : tx("Identifiant ou mot de passe incorrect. Compte créé avec un numéro de téléphone ? Entrez votre numéro."))
+    let { error } = await supabase.auth.signInWithPassword({ email: login, password })
+    // Accounts opened on /demarrer log in with an address built from their WhatsApp number; the email typed at
+    // signup is their contact email. The API finds that account and signs in on the server (26 Dec 2026).
+    if (error && !login.endsWith('@phone.sellioagency.com')) {
+      const { res, data } = await apiPost('/api/auth/password-login', { login, password }).catch(() => ({ res: null, data: null }))
+      if (res?.ok && data?.access_token && data?.refresh_token) {
+        ({ error } = await supabase.auth.setSession({ access_token: data.access_token, refresh_token: data.refresh_token }))
+      }
+    }
+    if (error) toast.error(tx("Identifiant ou mot de passe incorrect"))
     else window.location.href = afterLoginPath()
     setLoading(false)
   }
