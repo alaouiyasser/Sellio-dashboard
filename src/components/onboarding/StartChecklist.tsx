@@ -12,7 +12,7 @@ import { tx } from '@/lib/i18n'
 import { storeUrl } from '@/lib/store-api'
 import { fetchChecklist } from '@/lib/checklist-api'
 import {
-  CHOOSE_OPTIONS, HIDDEN_KEY, PENDING_HINT, SHARE_MESSAGE, STEP_COPY, isHidden, showChecklist, whatsappShareUrl, withHidden,
+  CHOOSE_OPTIONS, HIDDEN_KEY, PENDING_HINT, SHARE_MESSAGE, STEP_COPY, carrierStepCopy, isHidden, showChecklist, whatsappShareUrl, withHidden,
   type Checklist, type ChecklistStep,
 } from '@/lib/checklist'
 import { CopyButton, btn, card } from '@/components/store/ui'
@@ -72,6 +72,12 @@ export default function StartChecklist({ where }: { where: 'dashboard' | 'orders
       </div>
 
       {c.path === 'choose' ? (
+        <>
+        {c.steps.length > 0 && (
+          <ol style={{ listStyle: 'none', padding: 0, margin: '8px 0 0' }}>
+            {c.steps.map((s, i) => <Step key={s.id} step={s} index={i} isNext={c.next === s.id} slug={c.storeSlug} last={i === c.steps.length - 1} carrierChoice={c.carrierChoice ?? null} />)}
+          </ol>
+        )}
         <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : '1fr 1fr', gap: 10, marginTop: 16 }}>
           {CHOOSE_OPTIONS.map((o) => (
             <Link key={o.id} href={o.href} style={{
@@ -82,6 +88,7 @@ export default function StartChecklist({ where }: { where: 'dashboard' | 'orders
             </Link>
           ))}
         </div>
+        </>
       ) : (
         <>
           <div role="progressbar" aria-valuemin={0} aria-valuemax={c.total} aria-valuenow={c.done}
@@ -89,7 +96,7 @@ export default function StartChecklist({ where }: { where: 'dashboard' | 'orders
             <div style={{ width: `${pct}%`, height: '100%', background: 'var(--brand)', transition: 'width .3s' }} />
           </div>
           <ol style={{ listStyle: 'none', padding: 0, margin: 0 }}>
-            {c.steps.map((s, i) => <Step key={s.id} step={s} index={i} isNext={c.next === s.id} slug={c.storeSlug} last={i === c.steps.length - 1} />)}
+            {c.steps.map((s, i) => <Step key={s.id} step={s} index={i} isNext={c.next === s.id} slug={c.storeSlug} last={i === c.steps.length - 1} carrierChoice={c.carrierChoice ?? null} />)}
           </ol>
         </>
       )}
@@ -97,8 +104,14 @@ export default function StartChecklist({ where }: { where: 'dashboard' | 'orders
   )
 }
 
-function Step({ step, index, isNext, slug, last }: { step: ChecklistStep; index: number; isNext: boolean; slug: string | null; last: boolean }) {
-  const copy = STEP_COPY[step.id]
+function Step({ step, index, isNext, slug, last, carrierChoice }: {
+  step: ChecklistStep; index: number; isNext: boolean; slug: string | null; last: boolean; carrierChoice: Checklist['carrierChoice'] | null
+}) {
+  const base = STEP_COPY[step.id]
+  const carrier = step.id === 'carrier' ? carrierStepCopy(carrierChoice ?? null) : null
+  const title = carrier ? tx(carrier.title, carrier.titleVars) : tx(base.title)
+  const hint = carrier ? tx(carrier.hint, carrier.hintVars) : tx(base.hint)
+  const action = carrier ? carrier.action : base.action
   const done = step.state === 'done'
   const pending = step.state === 'pending'
   const link = step.id === 'share' && slug ? storeUrl(slug) : null
@@ -115,14 +128,20 @@ function Step({ step, index, isNext, slug, last }: { step: ChecklistStep; index:
           fontSize: 14, fontWeight: isNext ? 700 : 600,
           color: done ? 'var(--text-muted)' : 'var(--text)', textDecoration: done ? 'line-through' : 'none',
         }}>
-          {tx(copy.title)}
+          {/* Every step left to do opens its page, not only the next one: nothing waits behind another step. */}
+          {!done && !pending && !isNext && action
+            ? <Link href={action.href} style={{ color: 'inherit', textDecoration: 'none' }}>{title} <span aria-hidden style={{ color: 'var(--brand)' }}>›</span></Link>
+            : title}
           <span className="sr-only">{done ? ` (${tx('fait')})` : pending ? ` (${tx('en attente')})` : ''}</span>
         </div>
         {pending && <p style={{ fontSize: 12.5, color: 'var(--text-muted)', margin: '3px 0 0', lineHeight: 1.5 }}>{tx(PENDING_HINT)}</p>}
         {isNext && (
           <>
-            <p style={{ fontSize: 12.5, color: 'var(--text-muted)', margin: '3px 0 10px', lineHeight: 1.5 }}>{tx(copy.hint)}</p>
-            {copy.action && <Link href={copy.action.href} style={{ ...btn('primary'), textDecoration: 'none' }}>{tx(copy.action.label)}</Link>}
+            <p style={{ fontSize: 12.5, color: 'var(--text-muted)', margin: '3px 0 10px', lineHeight: 1.5 }}>{hint}</p>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+              {action && <Link href={action.href} style={{ ...btn('primary'), textDecoration: 'none' }}>{tx(action.label)}</Link>}
+              {carrier?.help && <Link href={carrier.help.href} style={{ ...btn('ghost'), textDecoration: 'none' }}>{tx(carrier.help.label)}</Link>}
+            </div>
             {link && (
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
                 <code dir="ltr" style={{ fontSize: 12.5, padding: '8px 10px', borderRadius: 8, background: 'var(--bg)', border: '1px solid var(--border)', maxWidth: '100%', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{link}</code>

@@ -3367,5 +3367,16 @@
  "Votre compte": "حسابك",
  "Créez votre boutique en ligne avec Sellio": "أنشئ متجرك الإلكتروني مع Sellio",
  "Pour vous reconnecter : votre numéro WhatsApp ou votre email, et votre mot de passe.": "لتسجيل الدخول مرة أخرى: رقم واتساب أو البريد الإلكتروني، وكلمة المرور.",
- "Instagram de votre boutique": "إنستغرام متجرك"
+ "Instagram de votre boutique": "إنستغرام متجرك",
+ "Vos commandes attendent, sans message au client, tant qu’aucune formule n’est active.": "طلباتك تنتظر، بدون أي رسالة للزبون، ما دامت لا توجد باقة مفعّلة.",
+ "Choisir ma formule": "اختيار باقتي",
+ "Choisissez votre formule : vos commandes attendent, sans message au client, tant qu’aucune formule n’est active.": "اختر باقتك: طلباتك تنتظر، بدون أي رسالة للزبون، ما دامت لا توجد باقة مفعّلة.",
+ "Connectez {0}": "اربط {0}",
+ "Collez la clé API de votre compte {0} : Sellio lui envoie vos commandes confirmées, sans saisie à la main.": "الصق مفتاح API لحسابك في {0}: يرسل لها Sellio طلباتك المؤكدة بدون إدخال يدوي.",
+ "« {0} » n’est pas encore reliée à Sellio : Sellio ne peut pas lui envoyer vos commandes. Choisissez une société reliée ({1}) ou demandez à l’équipe de vous aider.": "«{0}» غير مربوطة بـ Sellio بعد: لا يستطيع Sellio أن يرسل لها طلباتك. اختر شركة مربوطة ({1}) أو اطلب مساعدة الفريق.",
+ "Votre société de livraison n’est pas encore reliée à Sellio. Choisissez une société reliée ({1}) ou demandez à l’équipe de vous aider.": "شركة التوصيل ديالك غير مربوطة بـ Sellio بعد. اختر شركة مربوطة ({1}) أو اطلب مساعدة الفريق.",
+ "Voir les sociétés reliées": "عرض الشركات المربوطة",
+ "Être aidé par l’équipe": "مساعدة من الفريق",
+ "Votre société de livraison": "شركة التوصيل ديالك",
+ "Plus tard : ouvrir mon dashboard": "لاحقاً: فتح لوحة التحكم"
 }

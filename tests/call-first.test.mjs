@@ -8,11 +8,13 @@ import * as C from '../src/lib/call-first.ts'
 const read = (p) => readFileSync(new URL(p, import.meta.url), 'utf8')
 const g = (o = {}) => ({ needsActivation: false, needsPhone: false, needsEmail: false, needsCarrier: false, ...o })
 
-test('waiting screen: phone and email first, stay while not activated, then Livraison', () => {
+test('waiting screen: phone and email first, stay while not activated, then straight into the dashboard', () => {
   assert.equal(C.nextAfterGate(g({ needsActivation: true, needsPhone: true })), '/completer-profil')
   assert.equal(C.nextAfterGate(g({ needsActivation: true })), null)
-  assert.equal(C.nextAfterGate(g()), '/livraison')
-  assert.equal(C.nextAfterGate(g({ needsCarrier: true })), '/configuration/livraison')
+  assert.equal(C.nextAfterGate(g()), '/dashboard')
+  // No delivery company yet: the dashboard all the same (founder, 26 Dec 2026), the carrier is its first step.
+  assert.equal(C.nextAfterGate(g({ needsCarrier: true })), '/dashboard')
+  assert.doesNotMatch(read('../src/components/layout/AppShell.tsx'), /needsCarrier\) \{/)
   for (const p of ['completer-profil', 'configuration/livraison']) assert.ok(existsSync(new URL(`../src/app/${p}/page.tsx`, import.meta.url)), p)
   assert.ok(existsSync(new URL('../src/app/(dashboard)/livraison/page.tsx', import.meta.url)))
 })

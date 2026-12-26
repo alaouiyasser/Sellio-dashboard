@@ -64,7 +64,7 @@ export default function WaitingPage() {
       setGate(g); setChanging(false)
       toast.success(tx('C’est noté : nous vous appelons {0}.', [tx(CALL_MOMENTS.find((x) => x.id === m)!.when)]))
     } catch (e) {
-      if ((e as { status?: number }).status === 409) { window.location.replace('/livraison'); return }   // activated meanwhile
+      if ((e as { status?: number }).status === 409) { window.location.replace('/dashboard'); return }   // activated meanwhile
       toast.error(tx((e as Error).message))
     } finally { setBusy(null) }
   }

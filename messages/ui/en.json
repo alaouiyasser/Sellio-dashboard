@@ -3256,5 +3256,16 @@
  "Votre compte": "Your account",
  "Créez votre boutique en ligne avec Sellio": "Create your online store with Sellio",
  "Pour vous reconnecter : votre numéro WhatsApp ou votre email, et votre mot de passe.": "To log in again: your WhatsApp number or your email, and your password.",
- "Instagram de votre boutique": "Your shop’s Instagram"
+ "Instagram de votre boutique": "Your shop’s Instagram",
+ "Vos commandes attendent, sans message au client, tant qu’aucune formule n’est active.": "Your orders wait, with no message to the customer, until a plan is active.",
+ "Choisir ma formule": "Choose my plan",
+ "Choisissez votre formule : vos commandes attendent, sans message au client, tant qu’aucune formule n’est active.": "Choose your plan: your orders wait, with no message to the customer, until a plan is active.",
+ "Connectez {0}": "Connect {0}",
+ "Collez la clé API de votre compte {0} : Sellio lui envoie vos commandes confirmées, sans saisie à la main.": "Paste the API key of your {0} account: Sellio sends it your confirmed orders, with no typing by hand.",
+ "« {0} » n’est pas encore reliée à Sellio : Sellio ne peut pas lui envoyer vos commandes. Choisissez une société reliée ({1}) ou demandez à l’équipe de vous aider.": "“{0}” is not linked to Sellio yet: Sellio cannot send it your orders. Choose a linked company ({1}) or ask the team to help you.",
+ "Votre société de livraison n’est pas encore reliée à Sellio. Choisissez une société reliée ({1}) ou demandez à l’équipe de vous aider.": "Your delivery company is not linked to Sellio yet. Choose a linked company ({1}) or ask the team to help you.",
+ "Voir les sociétés reliées": "See the linked companies",
+ "Être aidé par l’équipe": "Get help from the team",
+ "Votre société de livraison": "Your delivery company",
+ "Plus tard : ouvrir mon dashboard": "Later: open my dashboard"
 }

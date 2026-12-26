@@ -45,7 +45,7 @@ export default function DeliverySetupPage() {
   const choice = gate?.carrierChoice && gate.carrierChoice !== 'autre' && gate.carrierChoice !== 'none' ? gate.carrierChoice : null
 
   return (
-    <GateShell subtitle={tx('Dernière étape : la livraison')}>
+    <GateShell subtitle={tx('Votre société de livraison')}>
       {!gate ? <div className="flex justify-center py-6"><Loader2 className="h-5 w-5 animate-spin text-brand" /></div> : sent ? (
         <div className="flex flex-col items-center gap-3 text-center">
           <CheckCircle2 className="h-10 w-10 text-brand" />
@@ -81,6 +81,9 @@ export default function DeliverySetupPage() {
               {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : tx('Envoyer ma demande')}
             </button>
           </div>
+          <button type="button" onClick={() => { window.location.href = '/dashboard' }} className="text-sm font-medium text-muted-foreground transition hover:text-brand">
+            {tx('Plus tard : ouvrir mon dashboard')}
+          </button>
         </div>
       )}
     </GateShell>
