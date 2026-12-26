@@ -16,10 +16,15 @@ export const CALLS_CHANGED_EVENT = 'sellio:calls-changed'
 export async function activateSignup(it: CallItem): Promise<boolean> {
   if (!it.requestId) return false
   const modular = await modularEnabled().catch(() => null)
-  const gift = modular === true ? 'il choisit ensuite sa formule' : 'il reçoit 20 livraisons offertes'
+  // Modular billing: with no plan yet (quiz sign-ups) the account opens on the plan picker (« later »); to pick the
+  // plan with him during the call, the founder uses « Liste d'appels ».
+  const noPlan = modular === true && !it.planChoice
+  const gift = modular !== true ? 'il reçoit 20 livraisons offertes'
+    : noPlan ? 'il y choisit sa formule (vous activez son choix dans Facturation ; pour la choisir avec lui, passez par « Liste d’appels »)'
+    : 'sa formule s’active avec'
   if (!confirm(`Activer « ${it.name} » ? Son dashboard s’ouvre et ${gift} : faites-le pendant l’appel, puis connectez sa société de livraison ensemble.`)) return false
   try {
-    await adminApi.approveActivation(it.requestId)
+    await adminApi.approveActivation(it.requestId, noPlan ? 'later' : undefined)
     toast.success(`« ${it.name} » est activé`)
     window.dispatchEvent(new Event(CALLS_CHANGED_EVENT))
     return true
