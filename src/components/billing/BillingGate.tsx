@@ -1,18 +1,17 @@
 'use client'
 // What wraps every dashboard page (technical spec « Dashboard »): with the legacy billing, today's capacity
-// banner; with the modular billing, the plan picker while there is no plan, the block screen while the
+// banner; with the modular billing, a « Choisissez votre formule » bar while there is no plan, the block screen while the
 // subscription is blocked (Billing stays reachable), else the billing banner above the page.
 // Essentiel merchants (lib/store-mode.ts) never see the Sellio store pages: those paths go to /ma-boutique.
 import { useEffect } from 'react'
 import { usePathname, useRouter } from 'next/navigation'
+import Link from 'next/link'
 import { Loader2 } from 'lucide-react'
 import { storeRedirect } from '@/lib/store-mode'
 import CapacityBanner from '@/components/credits/CapacityBanner'
-import PageHeader from '@/components/layout/PageHeader'
 import { tx } from '@/lib/i18n'
 import { useBilling } from './useBilling'
 import BillingBanner from './BillingBanner'
-import PlanPicker from './PlanPicker'
 import SubscriptionBlock from './SubscriptionBlock'
 import { useStoreMode } from './useStoreMode'
 
@@ -35,14 +34,23 @@ export default function BillingGate({ children }: { children: React.ReactNode })
   }
   if (!state || state.model === 'legacy') return <><CapacityBanner />{children}</>
   const open = ALWAYS_OPEN.some((p) => pathname === p || pathname.startsWith(p + '/'))
-  if (!open && modular && modular.state === 'none' && prices) {
+  // No plan yet (the founder activated the account and let the merchant choose it): the dashboard opens anyway
+  // (founder, 26 Dec 2026), with this bar on top and « Choisissez votre formule » as the first step of « Démarrer ».
+  // Only an activated account gets here (the proxy keeps the others on /en-attente).
+  if (!open && modular && modular.state === 'none') {
     return (
-      <div style={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
-        <PageHeader title={tx('Choisissez votre formule')} subtitle={tx('Sellio s’active dès que l’équipe a validé votre choix.')} />
-        <div style={{ flex: 1, overflow: 'auto', padding: 24 }}>
-          <PlanPicker prices={prices} current={null} signupHasSite={modular.signupHasSite} onDone={reload} />
+      <>
+        <div role="status" style={{
+          display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap', padding: '10px 16px', margin: '12px 16px 0', borderRadius: 12,
+          border: '1px solid color-mix(in srgb, var(--warning) 40%, var(--border))', background: 'color-mix(in srgb, var(--warning) 8%, var(--card))',
+        }}>
+          <span style={{ flex: 1, minWidth: 220, fontSize: 13, color: 'var(--text)' }}>
+            {tx('Choisissez votre formule : vos commandes attendent, sans message au client, tant qu’aucune formule n’est active.')}
+          </span>
+          <Link href="/billing" style={{ fontSize: 13, fontWeight: 700, color: 'var(--brand)', textDecoration: 'none', whiteSpace: 'nowrap' }}>{tx('Choisir ma formule')}</Link>
         </div>
-      </div>
+        {children}
+      </>
     )
   }
   if (!open && modular && modular.state === 'blocked') return <SubscriptionBlock banner={modular.banner} prices={prices} priceDh={modular.subscription?.price_dh} onDone={reload} />

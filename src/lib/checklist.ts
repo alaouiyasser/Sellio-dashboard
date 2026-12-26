@@ -2,7 +2,7 @@
 // checklist.ts) and what each step says and opens. Pure, no imports (tests/checklist.test.mjs).
 
 export type ChecklistPath = 'store' | 'site' | 'choose'
-export type StepId = 'store' | 'product' | 'carrier' | 'online' | 'share' | 'site' | 'first_order'
+export type StepId = 'plan' | 'store' | 'product' | 'carrier' | 'online' | 'share' | 'site' | 'first_order'
 export type StepState = 'done' | 'todo' | 'pending'
 
 export interface ChecklistStep { id: StepId; state: StepState }
@@ -15,6 +15,8 @@ export interface Checklist {
   next: StepId | null
   storeSlug: string | null
   site: string | null
+  /** The delivery company he named in the quiz while none is connected (older API: absent). */
+  carrierChoice?: { slug: string | null; name: string | null; supported: boolean } | null
 }
 
 export interface StepCopy {
@@ -26,6 +28,11 @@ export interface StepCopy {
 
 /** French source strings (keys of messages/ui/*.json). */
 export const STEP_COPY: Record<StepId, StepCopy> = {
+  plan: {
+    title: 'Choisissez votre formule',
+    hint: 'Vos commandes attendent, sans message au client, tant qu’aucune formule n’est active.',
+    action: { label: 'Choisir ma formule', href: '/billing' },
+  },
   store: {
     title: 'Créez votre boutique',
     hint: 'Votre site de vente Sellio, prêt en quelques minutes, sans rien installer.',
@@ -61,6 +68,36 @@ export const STEP_COPY: Record<StepId, StepCopy> = {
     hint: 'Elle s’affiche dans Commandes et votre client reçoit sa confirmation sur WhatsApp.',
     action: null,
   },
+}
+
+/** Delivery companies Sellio sends orders to (API AUTO_PUSH_CARRIERS: ozon, sendit, ameex, coliix, elite). */
+export const LINKED_CARRIERS = 'Ozon Express, Sendit, Ameex, Coliix, Elite Delivery'
+
+/**
+ * The delivery step, said with the company he named in the quiz (26 Dec 2026): a linked one is named in the step;
+ * one Sellio does not work with (Olivraison, Digylog…) is said plainly, with the linked ones and the team's help,
+ * so the merchant never ends on a page that cannot connect his company. Pure; French source strings + values.
+ */
+export function carrierStepCopy(choice: Checklist['carrierChoice']): { title: string; titleVars?: string[]; hint: string; hintVars?: string[]; action: { label: string; href: string }; help: { label: string; href: string } | null } {
+  if (choice?.supported && choice.name) {
+    return {
+      title: 'Connectez {0}', titleVars: [choice.name],
+      hint: 'Collez la clé API de votre compte {0} : Sellio lui envoie vos commandes confirmées, sans saisie à la main.', hintVars: [choice.name],
+      action: { label: 'Connecter ma livraison', href: '/livraison' }, help: null,
+    }
+  }
+  if (choice && !choice.supported) {
+    return {
+      title: STEP_COPY.carrier.title,
+      hint: choice.name
+        ? '« {0} » n’est pas encore reliée à Sellio : Sellio ne peut pas lui envoyer vos commandes. Choisissez une société reliée ({1}) ou demandez à l’équipe de vous aider.'
+        : 'Votre société de livraison n’est pas encore reliée à Sellio. Choisissez une société reliée ({1}) ou demandez à l’équipe de vous aider.',
+      hintVars: [choice.name ?? '', LINKED_CARRIERS],
+      action: { label: 'Voir les sociétés reliées', href: '/livraison' },
+      help: { label: 'Être aidé par l’équipe', href: '/configuration/livraison' },
+    }
+  }
+  return { title: STEP_COPY.carrier.title, hint: STEP_COPY.carrier.hint, action: STEP_COPY.carrier.action!, help: null }
 }
 
 export const PENDING_HINT = 'Activation demandée : notre équipe vérifie votre boutique. Vous serez prévenu ici.'
