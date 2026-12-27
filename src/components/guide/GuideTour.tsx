@@ -342,7 +342,8 @@ function Choosing({ t, advised, onChosen, onLeave }: { t: T; advised: ReturnType
       const m = mark.current
       if (!m) return
       // Under a window of the page (confirmation, payment): the mark leaves the place to it.
-      if (!el || document.querySelector('[role="dialog"][aria-modal="true"]')) { m.style.display = 'none'; return }
+      // Nor once the plan is chosen: its card then says « Votre formule » and has no button left.
+      if (!el || !el.querySelector('button') || document.querySelector('[role="dialog"][aria-modal="true"]')) { m.style.display = 'none'; return }
       const r = el.getBoundingClientRect()
       m.style.display = 'block'
       m.style.left = `${r.left - 3}px`; m.style.top = `${r.top - 3}px`; m.style.width = `${r.width + 6}px`; m.style.height = `${r.height + 6}px`
