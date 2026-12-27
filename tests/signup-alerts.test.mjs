@@ -39,9 +39,10 @@ test('server gate: a Démarrage account not activated reaches only the waiting s
   assert.match(proxy, /if \(!error && waitsForActivation\(t\)\) \{\s*const res = NextResponse\.redirect\(new URL\('\/en-attente', request\.url\)\)/)
 })
 
-test('step 6: shop details + WhatsApp + email + password on one page, no email code; then the waiting screen with the 24 h message', () => {
+test('step 6: shop details + WhatsApp + password on one page (5 fields, no city, no email: 27 Dec 2026), no email code; then the waiting screen with the 24 h message', () => {
   const page = read('../src/app/demarrer/page.tsx')
-  assert.match(page, /quizApi\.quizSignup\(\{ phone: v\.phone\.trim\(\), email: v\.email\.trim\(\), password: v\.password \}\)/)
+  assert.match(page, /quizApi\.quizSignup\(\{ phone: v\.phone\.trim\(\), password: v\.password \}\)/)
+  assert.doesNotMatch(page, /id="su-email"|id="su-city"/)
   assert.match(page, /signInWithPassword\(\{ email: r\.loginEmail, password: v\.password \}\)/)
   assert.match(page, /window\.location\.href = '\/en-attente'/)
   assert.doesNotMatch(page, /sendEmailCode|emailSignup|Recevoir le code/)
@@ -52,7 +53,7 @@ test('step 6: shop details + WhatsApp + email + password on one page, no email c
   assert.equal((page.match(/<input id="su-phone"/g) ?? []).length, 1)
   // an expired or refused quiz is said in words, never a silent reload (25 Dec 2026)
   assert.doesNotMatch(page, /err\.message === 'quiz_required' \|\| err\.message === 'locked'\) window\.location\.reload\(\)/)
-  assert.match(page, /err\.message === 'quiz_required'\) \{ toast\.error\(/)
+  assert.match(page, /err\.message === 'quiz_required'\) \{ trackForm\('error', null, 'expired'\); toast\.error\(/)
   assert.match(page, /tx\('Modifier mes réponses au questionnaire'\)/)
   assert.match(read('../src/lib/quiz-api.ts'), /post\('\/api\/auth\/quiz-signup', b\)/)
   const wait = read('../src/app/en-attente/page.tsx')

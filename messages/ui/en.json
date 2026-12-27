@@ -3323,5 +3323,7 @@
  "C’est noté : nous vous écrivons sur WhatsApp {0}.": "Noted: we will message you on WhatsApp {0}.",
  "Choisissez WhatsApp ou un appel": "Choose WhatsApp or a call",
  "Choisissez le moment qui vous convient": "Choose the time that suits you",
- "Ce moment est passé : choisissez-en un autre": "This time has passed: choose another one"
+ "Ce moment est passé : choisissez-en un autre": "This time has passed: choose another one",
+ "Pour vous reconnecter : votre numéro WhatsApp et votre mot de passe.": "To sign in again: your WhatsApp number and your password.",
+ "Compte créé avec votre numéro WhatsApp ?": "Account created with your WhatsApp number?"
 }

@@ -13,6 +13,7 @@ import type { SignupSummary } from '@/lib/signup-summary'
 import { gateApi, GATE_OK_KEY, type Gate, type Moment } from '@/lib/onboarding-gate-api'
 import { CALL_MOMENTS, nextAfterGate, waitingWhatsappLink } from '@/lib/call-first'
 import ContactChoice from '@/components/quiz/ContactChoice'
+import { SIGNUP_DRAFT_KEY } from '@/lib/signup-form-events'
 import { tx } from '@/lib/i18n'
 import { createClient } from '@/lib/supabase'
 import { PHONE_LOGIN_DOMAIN } from '@/lib/accounts'
@@ -32,6 +33,8 @@ export default function WaitingPage() {
     } catch { return null }
   })
 
+  // The account exists: what was typed on the sign-up page no longer needs to stay on this phone.
+  useEffect(() => { try { localStorage.removeItem(SIGNUP_DRAFT_KEY) } catch {} }, [])
   useEffect(() => {
     createClient().auth.getUser()
       .then(({ data }) => setPhoneLogin(String(data.user?.email ?? '').toLowerCase().endsWith(`@${PHONE_LOGIN_DOMAIN}`)))
@@ -116,7 +119,7 @@ export default function WaitingPage() {
           </>)}
           {phoneLogin && (
             <p className="flex items-start gap-2 rounded-lg bg-muted/50 px-3 py-2.5 text-xs text-muted-foreground">
-              <KeyRound className="mt-0.5 h-3.5 w-3.5 shrink-0" /> {tx('Pour vous reconnecter : votre numéro WhatsApp ou votre email, et votre mot de passe.')}
+              <KeyRound className="mt-0.5 h-3.5 w-3.5 shrink-0" /> {gate.needsEmail ? tx('Pour vous reconnecter : votre numéro WhatsApp et votre mot de passe.') : tx('Pour vous reconnecter : votre numéro WhatsApp ou votre email, et votre mot de passe.')}
             </p>
           )}
           {profile && <ProfileCard summary={profile} />}

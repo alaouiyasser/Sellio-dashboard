@@ -18,9 +18,17 @@ export function visibleSteps(pains: string[] | null | undefined): number[] {
   return (pains ?? []).includes('no_site') ? [1, 2, 3, 5, 6] : [1, 2, 3, 4, 5, 6]
 }
 
+/** Same as the API: Arabic-Indic and Persian digits become 0-9, the marks of a number copied from the contacts are dropped. */
+export function latinDigits(input: string): string {
+  return input
+    .replace(/[\u0660-\u0669]/g, (d) => String(d.charCodeAt(0) - 0x0660))
+    .replace(/[\u06f0-\u06f9]/g, (d) => String(d.charCodeAt(0) - 0x06f0))
+    .replace(/[\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff]/g, '')
+}
+
 /** Same check as the API (06 / 07 + 8 digits, every usual spelling). */
 export function isMoroccanMobile(input: string): boolean {
-  let s = input.replace(/[\s().\-]/g, '')
+  let s = latinDigits(input).replace(/[\s().\-]/g, '')
   if (s.startsWith('+')) s = s.slice(1)
   if (s.startsWith('00')) s = s.slice(2)
   if (s.startsWith('212')) s = s.slice(3)
