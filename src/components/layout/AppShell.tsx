@@ -387,7 +387,9 @@ function TopBar({ onMenu, balance, days, account, accounts, onAccountsChange, fo
             color: 'var(--text)', fontSize: 12.5, fontWeight: 700, textDecoration: 'none', whiteSpace: 'nowrap',
           }}>
             <span style={{ width: 8, height: 8, borderRadius: '50%', background: 'var(--brand-accent)', flexShrink: 0 }} />
-            {tx('{0} confirmations IA', [wallets.aiConfirmationsLeft])}
+            {/* Short on small phones: the long label pushed the account button off the screen (Arabic: the page scrolled sideways). */}
+            <span className="shell-pill-long">{tx('{0} confirmations IA', [wallets.aiConfirmationsLeft])}</span>
+            <span className="shell-pill-short">{tx('{0} IA', [wallets.aiConfirmationsLeft])}</span>
             <span className="shell-desktop-only" style={{ fontWeight: 500, color: 'var(--text-muted)' }}>· {tx('{0} actions', [wallets.actions.toLocaleString(intlLocale())])}</span>
           </Link>
         )}

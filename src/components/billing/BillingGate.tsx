@@ -54,5 +54,5 @@ export default function BillingGate({ children }: { children: React.ReactNode })
     )
   }
   if (!open && modular && modular.state === 'blocked') return <SubscriptionBlock banner={modular.banner} prices={prices} priceDh={modular.subscription?.price_dh} onDone={reload} />
-  return <>{modular && <BillingBanner banner={modular.banner} />}{children}</>
+  return <>{modular && <BillingBanner banner={modular.banner} activated={!!modular.accountActivated} />}{children}</>
 }

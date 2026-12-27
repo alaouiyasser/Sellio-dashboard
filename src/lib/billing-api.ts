@@ -56,7 +56,7 @@ export const billingApi = {
     call<{ id: string; status: string; total_dh: number | string }>('/api/billing/transfers', { method: 'POST', body: JSON.stringify(body) })
       .finally(() => { statePromise = null }),
   choosePlan: (plan: Plan, confirm?: string | null) =>
-    call<{ action: string; from?: string | null }>('/api/billing/subscription', { method: 'POST', body: JSON.stringify({ plan, ...(confirm && { confirm }) }) })
+    call<{ action: string; from?: string | null; pay?: boolean }>('/api/billing/subscription', { method: 'POST', body: JSON.stringify({ plan, ...(confirm && { confirm }) }) })
       .finally(() => { statePromise = null }),
   /** « Annuler ma demande »: a choice not activated yet, a planned switch or an Essentiel → Site request. */
   cancelPendingPlan: () =>

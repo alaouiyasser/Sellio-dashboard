@@ -2,6 +2,7 @@
 // One banner listing every billing reason the merchant should act on, with its count and its link
 // (technical spec « BillingBanner »). Replaces CapacityBanner when the billing is modular.
 import Link from 'next/link'
+import { usePathname } from 'next/navigation'
 import { AlertTriangle, Info } from 'lucide-react'
 import { bannerLines, type Banner } from '@/lib/billing'
 import { tx } from '@/lib/i18n'
@@ -9,8 +10,12 @@ import { fmtDate } from '@/lib/tz'
 
 const COLOR = { danger: 'var(--destructive)', warning: 'var(--warning)', info: 'var(--brand)' } as const
 
-export default function BillingBanner({ banner }: { banner: Banner }) {
-  const lines = bannerLines(banner)
+// On Facturation the plan section comes first and says the same: no line about choosing or activating the plan there.
+const SAID_ON_BILLING = new Set(['plan_required', 'plan_pending_activation'])
+
+export default function BillingBanner({ banner, activated = false }: { banner: Banner; activated?: boolean }) {
+  const onBilling = usePathname() === '/billing'
+  const lines = bannerLines(banner, activated).filter((l) => !(onBilling && SAID_ON_BILLING.has(l.reason)))
   if (!lines.length) return null
   const worst = lines.some((l) => l.tone === 'danger') ? 'danger' : lines.some((l) => l.tone === 'warning') ? 'warning' : 'info'
   const Icon = worst === 'info' ? Info : AlertTriangle
