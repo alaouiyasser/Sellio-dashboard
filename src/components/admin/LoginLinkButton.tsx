@@ -10,24 +10,26 @@ import { waLink, waNumber } from '@/lib/storefront'
 import { formatPhone } from '@/lib/account-profile'
 import { btn } from '@/components/admin/ui'
 
-/** The WhatsApp message in the founder's name. Pure. */
-export function loginLinkMessage(name: string, url: string): string {
+/** The WhatsApp message in the founder's name. Pure. `days`: how long the link works (null: Supabase's short link,
+ *  before docs/sql/2026-12-27-login-links.sql). The dashboard's address for later is always in it. */
+export function loginLinkMessage(name: string, url: string, days: number | null = null): string {
   // French and professional, like every message from Sellio (founder, 27 Dec 2026); he can change it before sending.
-  return `Bonjour${name.trim() ? ` ${name.trim()}` : ''}, votre compte Sellio est prêt. Ouvrez ce lien pour entrer directement, sans mot de passe (il ne fonctionne qu’une fois) :\n${url}`
+  const valid = days ? `valable ${days} jours, une seule fois` : 'il ne fonctionne qu’une fois'
+  return `Bonjour${name.trim() ? ` ${name.trim()}` : ''}, votre compte Sellio est prêt. Ouvrez ce lien pour entrer directement, sans mot de passe (${valid}) :\n${url}\n\nEnsuite, votre dashboard est toujours sur app.sellioagency.com`
 }
 
 export default function LoginLinkButton({ tenantId, compact = false }: { tenantId: string; compact?: boolean }) {
   const [busy, setBusy] = useState(false)
-  const [link, setLink] = useState<{ url: string; text: string; wa: string | null; name: string; phone: string | null } | null>(null)
+  const [link, setLink] = useState<{ url: string; text: string; wa: string | null; name: string; phone: string | null; days: number | null } | null>(null)
 
   async function make() {
     setBusy(true)
     try {
       const r = await adminApi.loginLink(tenantId)
-      const text = loginLinkMessage(r.name, r.url)
+      const text = loginLinkMessage(r.name, r.url, r.days ?? null)
       const base = r.phone ? waLink(r.phone) : null
       const n = waNumber(r.phone)
-      setLink({ url: r.url, text, wa: base ? `${base}?text=${encodeURIComponent(text)}` : null, name: r.name, phone: n ? formatPhone(`+${n}`) : null })
+      setLink({ url: r.url, text, wa: base ? `${base}?text=${encodeURIComponent(text)}` : null, name: r.name, phone: n ? formatPhone(`+${n}`) : null, days: r.days ?? null })
     } catch (e) { toast.error((e as Error).message) } finally { setBusy(false) }
   }
   async function copy() {
@@ -56,7 +58,11 @@ export default function LoginLinkButton({ tenantId, compact = false }: { tenantI
         </a>
       )}
       <button type="button" onClick={copy} style={{ ...btn('ghost'), ...pad }}><Copy size={14} /> Copier le message</button>
-      <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>Vérifiez le numéro. Une seule fois et il expire vite : envoyez-le maintenant, sans l’ouvrir vous-même. Un nouveau lien remplace l’ancien.</span>
+      <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>
+        {link.days
+          ? `Vérifiez le numéro. Le lien marche ${link.days} jours, une seule fois : ne l’ouvrez pas vous-même. Un nouveau lien remplace l’ancien.`
+          : 'Vérifiez le numéro. Une seule fois et il expire vite : envoyez-le maintenant, sans l’ouvrir vous-même. Un nouveau lien remplace l’ancien.'}
+      </span>
     </span>
   )
 }

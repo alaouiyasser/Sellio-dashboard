@@ -38,13 +38,21 @@ test('login link token: only from the #fragment, only the expected characters', 
   const page = read('../src/app/(auth)/auth/lien/page.tsx')
   assert.match(page, /window\.history\.replaceState\(null, '', window\.location\.pathname\)/)   // out of the address bar first
   // Never spent on load (link previews): the token is used only inside open(), which only the button calls.
-  const effects = page.match(/useEffect\(\(\) => \{[\s\S]*?\n  \}, \[\]\)/g) ?? []
-  assert.ok(effects.every((e) => !/openWithLoginLink|verifyOtp|token/.test(e)))
+  // The page's effect only asks what the link is (/check), never spends it (/use, verifyOtp).
+  const effects = page.match(/useEffect\(\(\) => \{[\s\S]*?\n  \}, \[[^\]]*\]\)/g) ?? []
+  assert.ok(effects.length >= 1)
+  assert.ok(effects.every((e) => !/openWithLoginLink|verifyOtp|login-link\/use/.test(e)))
+  assert.match(page, /login-link\/check/)
   assert.equal((page.match(/openWithLoginLink\(/g) ?? []).length, 1)
   assert.match(page, /async function open\(\) \{[\s\S]*openWithLoginLink\(token\)/)
   assert.match(page, /onClick=\{open\}/)
   const sw = read('../src/lib/account-switch.ts')
-  assert.match(sw, /detachedClient\(\)\s*\n\s*const \{ data, error \} = await probe\.auth\.verifyOtp\(\{ token_hash: tokenHash, type: 'magiclink' \}\)/)
+  // Checked with a client that touches nothing here first, so a dead link never signs anyone out.
+  assert.match(sw, /const probe = detachedClient\(\)/)
+  assert.match(sw, /probe\.auth\.verifyOtp\(\{ token_hash: token, type: 'magiclink' \}\)/)
+  assert.match(sw, /\/api\/auth\/login-link\/use/)
+  const open = sw.slice(sw.indexOf('export async function openWithLoginLink'))
+  assert.ok(open.indexOf('sessionFromLink(token)') < open.indexOf('parkActive()'))
 })
 
 test('the server asks the login again after 30 days and keeps /auth links out of it; the founder gets the link at hand', () => {
@@ -66,4 +74,10 @@ test('the WhatsApp message for the login link is French and professional, the li
   const src = (await import('node:fs')).readFileSync(new URL('../src/components/admin/LoginLinkButton.tsx', import.meta.url), 'utf8')
   assert.match(src, /Bonjour\$\{name\.trim\(\) \? ` \$\{name\.trim\(\)\}` : ''\}, votre compte Sellio est prêt\./)
   assert.doesNotMatch(src, /Salam|dyalek|7el had/)
+})
+
+test('the WhatsApp message gives 7 days and app.sellioagency.com for later', () => {
+  const src = read('../src/components/admin/LoginLinkButton.tsx')
+  assert.match(src, /valable \$\{days\} jours, une seule fois/)
+  assert.match(src, /Ensuite, votre dashboard est toujours sur app\.sellioagency\.com/)
 })

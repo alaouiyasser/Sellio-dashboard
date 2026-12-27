@@ -254,27 +254,47 @@ export async function logoutAll(): Promise<void> {
   window.location.href = '/login'
 }
 
+/** Why a login link opened nothing (the page says it plainly). */
+export type LinkResult = 'ok' | 'failed' | 'used' | 'expired'
+
+/** The session a login link opens, checked with a client that touches nothing here (a dead link signs nobody out).
+ *  Sellio's own link (s1_…, 7 days) is spent by the API, which returns the session; an older link is Supabase's. */
+async function sessionFromLink(token: string): Promise<{ access_token: string; refresh_token: string; userId: string } | Exclude<LinkResult, 'ok'>> {
+  const probe = detachedClient()
+  if (token.startsWith('s1_')) {
+    const { API_BASE } = await import('./auth-client')
+    const res = await fetch(`${API_BASE}/api/auth/login-link/use`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token }) }).catch(() => null)
+    if (!res) return 'failed'
+    if (res.status === 410) return 'used'
+    const b = await res.json().catch(() => null) as { access_token?: string; refresh_token?: string } | null
+    if (!res.ok || !b?.access_token || !b.refresh_token) return 'failed'
+    const { data, error } = await probe.auth.setSession({ access_token: b.access_token, refresh_token: b.refresh_token })
+    const s = data?.session
+    return error || !s ? 'failed' : { access_token: s.access_token, refresh_token: s.refresh_token, userId: s.user.id }
+  }
+  const { data, error } = await probe.auth.verifyOtp({ token_hash: token, type: 'magiclink' })
+  const s = data?.session
+  return error || !s ? 'failed' : { access_token: s.access_token, refresh_token: s.refresh_token, userId: s.user.id }
+}
+
 /**
- * « Lien de connexion » the founder sent on WhatsApp (page /auth/lien): spends the one-time token and opens that
+ * « Lien de connexion » the founder sent on WhatsApp (page /auth/lien): spends the one-time link and opens that
  * account. An account already open on this device is kept aside (« Changer de compte »), like « Ajouter un compte ».
- * 'failed': the link was already used, expired or is wrong; nothing changed on this device.
+ * Anything but 'ok': nothing changed on this device.
  */
-export async function openWithLoginLink(tokenHash: string): Promise<'ok' | 'failed'> {
+export async function openWithLoginLink(token: string): Promise<LinkResult> {
   const supabase = createClient()
   const { data: cur } = await supabase.auth.getSession()
-  // Check the link first with a client that touches nothing here, so a dead link never signs anyone out.
-  const probe = detachedClient()
-  const { data, error } = await probe.auth.verifyOtp({ token_hash: tokenHash, type: 'magiclink' })
-  const s = data?.session
-  if (error || !s) return 'failed'
-  if (cur.session && cur.session.user.id !== s.user.id) {
+  const s = await sessionFromLink(token)
+  if (typeof s === 'string') return s
+  if (cur.session && cur.session.user.id !== s.userId) {
     await removePushOnLogout()
     await parkActive()
   }
   const { data: set, error: setErr } = await supabase.auth.setSession({ access_token: s.access_token, refresh_token: s.refresh_token })
-  if (setErr || set.session?.user.id !== s.user.id) return 'failed'
-  saveAccounts(loadAccounts().map((a) => (a.id === s.user.id ? { ...a, session: null, expired: false, lastUsedAt: Date.now() } : a)))
+  if (setErr || set.session?.user.id !== s.userId) return 'failed'
+  saveAccounts(loadAccounts().map((a) => (a.id === s.userId ? { ...a, session: null, expired: false, lastUsedAt: Date.now() } : a)))
   clearAccountCaches()
-  announce(s.user.id)
+  announce(s.userId)
   return 'ok'
 }
