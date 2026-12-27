@@ -251,9 +251,9 @@ function navLabel(href: string): string | null {
   return document.querySelector(`.shell-nav nav a[href="${href}"] span`)?.textContent?.trim() || null
 }
 const MENU: Partial<Record<GuideStepId, string[]>> = {
-  'menu-sales': ['/orders', '/logs', '/returns', '/equipe'],
-  'menu-clients': ['/clients', '/avis', '/blacklist', '/agent-ia'],
-  'menu-store': ['/store', '/ma-boutique', '/stock', '/offers', '/coupons'],
+  'menu-sales': ['/orders', '/offers', '/coupons', '/equipe'],
+  'menu-clients': ['/clients', '/avis', '/blacklist', '/agent-ia', '/logs'],
+  'menu-store': ['/store', '/ma-boutique', '/stock', '/returns'],
   'menu-money': ['/cash', '/profit', '/billing', '/credits', '/analytics'],
 }
 

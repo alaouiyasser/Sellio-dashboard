@@ -82,6 +82,8 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   const essentiel = storeMode === 'essentiel'
 
   // 4 groups (Dec 2026 UX review: 19 flat items, « Ma boutique » was 11th). Daily work first, then the store.
+  // 27 Dec 2026 (founder): Messages with the AI agent (they are his conversations), Offres and Codes promo with the sales,
+  // Retours with the store.
   // Each page is listed once; visibleInNav() drops the ones of the other store mode (lib/store-mode.ts).
   const groups: { title: string | null; guide?: string; items: NavItem[] }[] = ([
     { title: null, items: [
@@ -89,8 +91,8 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
     ] },
     { title: tx('Ventes'), guide: 'nav-sales', items: [
       { href: '/orders', icon: Package, label: t('nav.orders'), badge: 'orders' },
-      { href: '/logs', icon: MessageSquare, label: t('nav.messages') },
-      { href: '/returns', icon: Undo2, label: tx('Retours') },
+      { href: '/offers', icon: Tag, label: t('nav.offers') },
+      { href: '/coupons', icon: TicketPercent, label: tx('Codes promo') },
       // Users of the team (roles, permissions) and the phone app « Sellio Team » (20 Dec 2026).
       { href: '/equipe', icon: Headset, label: tx('Équipe') },
     ] },
@@ -101,13 +103,13 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
     ] },
     { title: tx('Agent IA'), guide: 'nav-agent', items: [
       { href: '/agent-ia', icon: Sparkles, label: tx('Agent IA') },
+      { href: '/logs', icon: MessageSquare, label: t('nav.messages') },
     ] },
     { title: essentiel ? tx('Mon site') : tx('Boutique'), guide: 'nav-store', items: [
       { href: '/ma-boutique', icon: Store, label: tx('Ma boutique') },
       { href: '/store', icon: Store, label: t('nav.store') },
       { href: '/stock', icon: Boxes, label: tx('Stock') },
-      { href: '/offers', icon: Tag, label: t('nav.offers') },
-      { href: '/coupons', icon: TicketPercent, label: tx('Codes promo') },
+      { href: '/returns', icon: Undo2, label: tx('Retours') },
     ] },
     { title: tx('Argent'), guide: 'nav-money', items: [
       { href: '/cash', icon: Banknote, label: tx('Encaissements') },
