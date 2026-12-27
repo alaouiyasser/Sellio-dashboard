@@ -2,19 +2,12 @@
 import { authFetch } from '@/lib/api-fetch'
 import { useState, useEffect } from 'react'
 import { createClient } from '@/lib/supabase'
-import { fetchIntegrations, connectIntegration, updateIntegration, initialFormValues, missingFields, readStoreReturn, type IntegrationItem } from '@/lib/integrations-api'
+import { fetchIntegrations, connectIntegration, updateIntegration, initialFormValues, missingFields, type IntegrationItem } from '@/lib/integrations-api'
 import IntegrationFields from '@/components/integrations/IntegrationFields'
-import StoreOneClick from '@/components/integrations/StoreOneClick'
 import { toast } from 'sonner'
-import { NICHE_LABEL, SOURCE_LABEL, VOLUME_LABEL } from '@/lib/merchant-profile'
 import { fetchWaMode, type WaMode } from '@/lib/whatsapp-mode'
 import OfficialNumberCard from '@/components/OfficialNumberCard'
-import TestOrderStep from '@/components/onboarding/TestOrderStep'
-import {
-  ShoppingBag, ShoppingCart, Store, KeyRound, Truck, Package, Rocket,
-  Phone, Smartphone, QrCode, Copy, Info, Check, ArrowLeft, ArrowRight,
-  Sparkles, MapPin, BarChart3,
-} from 'lucide-react'
+import { Truck, Phone, Smartphone, QrCode, Info, Check, ArrowLeft, ArrowRight } from 'lucide-react'
 
 import { tx } from '@/lib/i18n'
 const API = typeof window !== 'undefined' && window.location.hostname !== 'localhost' ? '' : 'http://localhost:3001'
@@ -48,47 +41,23 @@ const backBtn: React.CSSProperties = {
   display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 6,
 }
 const h2: React.CSSProperties = { display: 'flex', alignItems: 'center', gap: 9, fontSize: 18, fontWeight: 700, color: 'var(--text)', marginBottom: 6 }
-const fieldLabel: React.CSSProperties = { fontSize: 12, color: 'var(--text-muted)', display: 'block', marginBottom: 8 }
 
-/** carrierOnly (/livraison): carrier → WhatsApp. Profile and store platform stay in the full wizard.
- *  testOrder (first onboarding only): once set up, the merchant can receive a demo order on their WhatsApp. */
-interface Props { tenantId: string; onComplete: () => void; carrierOnly?: boolean; testOrder?: boolean }
+/**
+ * First setup on /livraison: the delivery company, then WhatsApp.
+ * The questions about the merchant (how he heard of Sellio, city, products, volume) and the website steps were removed
+ * on 27 Dec 2026 (founder): the sign-up already asks enough, and a website is connected straight from « Sites ».
+ */
+interface Props { tenantId: string; onComplete: () => void }
 
-export default function WizardOnboarding({ tenantId, onComplete, carrierOnly = false, testOrder = false }: Props) {
-  const [step, setStep] = useState(carrierOnly ? 4 : 1)
-
-  const [source, setSource] = useState<string | null>(null)
-  const [city, setCity] = useState('')
-  const [niche, setNiche] = useState<string | null>(null)
-  const [volume, setVolume] = useState<string | null>(null)
-
-  const [storeType, setStoreType] = useState<'shopify' | 'youcan' | 'woocommerce' | null>(null)
-  const [storeForm, setStoreForm] = useState<Record<string, string>>({})
+export default function WizardOnboarding({ tenantId, onComplete }: Props) {
+  const [step, setStep] = useState<'carrier' | 'whatsapp' | 'qr'>('carrier')
 
   const [deliveryProvider, setDeliveryProvider] = useState<string | null>(null)
   const [carrierForm, setCarrierForm] = useState<Record<string, string>>({})
-  // Store and carrier both go through the integrations hub: same fields, same
-  // credential check, and they show up in Intégrations afterwards.
+  // The carrier goes through the integrations hub: same fields, same credential check, and it shows up in Livraison.
   const [catalog, setCatalog] = useState<IntegrationItem[]>([])
   useEffect(() => { fetchIntegrations(tenantId).then(setCatalog).catch(() => {}) }, [tenantId])
   const carriers = catalog.filter((i) => i.category === 'carrier' && i.status !== 'coming_soon')
-  const storeItem = catalog.find((i) => i.slug === storeType && i.category === 'ecommerce')
-  const [storeManual, setStoreManual] = useState(false)
-
-  // Back from YouCan / WooCommerce approval: resume at the carrier step (or retry the store).
-  useEffect(() => {
-    if (carrierOnly) return                       // no store step to resume
-    const r = readStoreReturn()
-    if (!r) return
-    setStoreType(r.store)
-    if (r.ok) {
-      toast.success(r.store === 'woocommerce' ? tx('Boutique WooCommerce autorisée') : tx('Boutique {0} connectée', [r.store === 'shopify' ? 'Shopify' : 'YouCan']))
-      setStep(4)
-    } else {
-      toast.error(r.message ?? tx('Connexion de la boutique échouée'))
-      setStep(3)
-    }
-  }, [carrierOnly])
 
   const [waPhone, setWaPhone] = useState('')
   const [waAge, setWaAge] = useState<string | null>(null)
@@ -112,10 +81,6 @@ export default function WizardOnboarding({ tenantId, onComplete, carrierOnly = f
   }
   const [loading, setLoading] = useState(false)
 
-  const SOURCES = Object.entries(SOURCE_LABEL).map(([v, label]) => ({ v, label }))
-  const NICHES = Object.entries(NICHE_LABEL).map(([v, label]) => ({ v, label }))
-  const VOLUMES = Object.entries(VOLUME_LABEL).map(([v, label]) => ({ v, label }))
-
   const AGES = [
     { v: 'new',         label: tx("Nouveau (< 1 semaine)"),  limit: 30  },
     { v: '1_2_weeks',   label: tx("1-2 semaines"),           limit: 80  },
@@ -123,36 +88,7 @@ export default function WizardOnboarding({ tenantId, onComplete, carrierOnly = f
     { v: 'established', label: tx("Etabli (+ 1 mois)"),      limit: 300 },
   ]
 
-  async function handleSaveProfile() {
-    if (!source || !city.trim() || !niche || !volume) { toast.error(tx("Remplissez tous les champs")); return }
-    setLoading(true)
-    try {
-      const supabase = createClient()
-      const { error } = await supabase.from('tenants').update({
-        acquisition_source: source,
-        city: city.trim(),
-        niche,
-        monthly_volume: volume,
-      }).eq('id', tenantId)
-      if (error) throw error
-      setStep(2)
-    } catch (e: any) { toast.error(e.message) } finally { setLoading(false) }
-  }
-
   function validatePhone(phone: string): boolean { return /^\+[1-9]\d{7,14}$/.test(phone.trim()) }
-
-  async function handleSaveStore() {
-    if (!storeType || !storeItem) return
-    const missing = missingFields(storeItem, storeForm)
-    if (missing.length) { toast.error(tx("Champs requis : {0}", [missing.map((f) => f.label).join(', ')])); return }
-    setLoading(true)
-    try {
-      // The API opens the store with these credentials before saving them.
-      const r: any = await connectIntegration(tenantId, storeType, storeForm)
-      toast.success(r?.detail ?? tx('Boutique connectée'))
-      setStep(4)
-    } catch (e: any) { toast.error(e.message) } finally { setLoading(false) }
-  }
 
   async function handleSaveDelivery() {
     if (!deliveryProvider) return
@@ -172,7 +108,7 @@ export default function WizardOnboarding({ tenantId, onComplete, carrierOnly = f
       const supabase = createClient()
       await supabase.from('tenants').update({ delivery_provider: deliveryProvider }).eq('id', tenantId)
       toast.success(tx("Livraison configurée"))
-      setStep(6)
+      setStep('whatsapp')
     } catch (e: any) { toast.error(tx(e.message)) } finally { setLoading(false) }
   }
 
@@ -181,9 +117,7 @@ export default function WizardOnboarding({ tenantId, onComplete, carrierOnly = f
       const supabase = createClient()
       await supabase.from('tenants').update({ onboarding_completed: true }).eq('id', tenantId)
     } catch {}
-    // Setup is saved either way: the test order is an optional last look at Sellio working.
-    if (testOrder && !carrierOnly) setStep(8)
-    else onComplete()
+    onComplete()
   }
 
   async function handleWhatsApp() {
@@ -197,19 +131,17 @@ export default function WizardOnboarding({ tenantId, onComplete, carrierOnly = f
         body: JSON.stringify({ phone_number: waPhone, daily_limit: waLimit, number_age: waAge }),
       })
       const data = await res.json()
-      if (data.ok && data.qrcode?.base64) { setQrCode(data.qrcode.base64); setStep(7) }
+      if (data.ok && data.qrcode?.base64) { setQrCode(data.qrcode.base64); setStep('qr') }
       else if (data.ok) { toast.success(tx("WhatsApp connecté")); finishOnboarding() }
       else { toast.error(data.error ?? 'Erreur WhatsApp') }
     } catch (e: any) { toast.error(e.message) } finally { setLoading(false) }
   }
 
-  const TOTAL = carrierOnly ? 2 : 5
+  const TOTAL = 2
   // Filled segments of the progress bar.
-  const progress = !carrierOnly ? step : step >= 6 ? 2 : 1
+  const progress = step === 'carrier' ? 1 : 2
 
-  if (step === 8) return <div style={card}><TestOrderStep onDone={onComplete} /></div>
-
-  if (step === 7 && qrCode) return (
+  if (step === 'qr' && qrCode) return (
     <div style={card}>
       <div style={{ textAlign: 'center', marginBottom: 24 }}>
         <div style={{ display: 'flex', justifyContent: 'center', marginBottom: 8 }}><Smartphone size={32} strokeWidth={1.8} color="var(--brand)" /></div>
@@ -239,111 +171,9 @@ export default function WizardOnboarding({ tenantId, onComplete, carrierOnly = f
         ))}
       </div>
 
-      {step === 1 && (
+      {step === 'carrier' && (
         <div>
           <div style={{ fontSize: 13, color: 'var(--brand)', fontWeight: 600, marginBottom: 6 }}>{tx("ÉTAPE 1 /")} {TOTAL}</div>
-          <h2 style={h2}><Sparkles size={20} strokeWidth={2.2} color="var(--brand)" /> {tx("A propos de vous")}</h2>
-          <p style={{ fontSize: 13, color: 'var(--text-muted)', marginBottom: 20 }}>{tx("Aidez-nous a mieux vous connaitre")}</p>
-
-          <label style={fieldLabel}>{tx("Comment avez-vous connu Sellio ?")}</label>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 18 }}>
-            {SOURCES.map(s => (
-              <button key={s.v} onClick={() => setSource(s.v)} style={{ ...pill(source === s.v), padding: '8px 14px', fontSize: 13 }}>{tx(s.label)}</button>
-            ))}
-          </div>
-
-          <label style={fieldLabel}><MapPin size={13} strokeWidth={2.2} style={{ display: 'inline', verticalAlign: -2, marginRight: 4 }} />{tx("Ville")}</label>
-          <input value={city} onChange={e => setCity(e.target.value)} placeholder={tx("Casablanca, Tanger...")} style={input} />
-
-          <label style={fieldLabel}><ShoppingBag size={13} strokeWidth={2.2} style={{ display: 'inline', verticalAlign: -2, marginRight: 4 }} />{tx("Type de produit")}</label>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 18 }}>
-            {NICHES.map(n => (
-              <button key={n.v} onClick={() => setNiche(n.v)} style={{ ...pill(niche === n.v), padding: '8px 14px', fontSize: 13 }}>{tx(n.label)}</button>
-            ))}
-          </div>
-
-          <label style={fieldLabel}><BarChart3 size={13} strokeWidth={2.2} style={{ display: 'inline', verticalAlign: -2, marginRight: 4 }} />{tx("Commandes / mois")}</label>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 24 }}>
-            {VOLUMES.map(vl => (
-              <button key={vl.v} onClick={() => setVolume(vl.v)} style={{ ...pill(volume === vl.v), padding: '8px 18px', fontSize: 13 }}>{vl.label}</button>
-            ))}
-          </div>
-
-          <button onClick={handleSaveProfile} disabled={loading || !source || !city.trim() || !niche || !volume}
-            style={{ ...nextBtn(!!source && !!city.trim() && !!niche && !!volume && !loading), width: '100%' }}>
-            {loading ? tx("Enregistrement...") : <>{tx("Suivant")} <ArrowRight size={15} /></>}
-          </button>
-        </div>
-      )}
-
-      {step === 2 && (
-        <div>
-          <div style={{ fontSize: 13, color: 'var(--brand)', fontWeight: 600, marginBottom: 6 }}>{tx("ÉTAPE 2 /")} {TOTAL}</div>
-          <h2 style={h2}><ShoppingBag size={20} strokeWidth={2.2} color="var(--brand)" /> {tx("Votre plateforme e-commerce")}</h2>
-          <p style={{ fontSize: 13, color: 'var(--text-muted)', marginBottom: 20 }}>{tx("Choisissez la plateforme de votre boutique")}</p>
-          <div style={{ display: 'flex', gap: 12, marginBottom: 24 }}>
-            <button onClick={() => setStoreType('shopify')} style={pill(storeType === 'shopify')}><ShoppingCart size={16} strokeWidth={2.2} /> {tx("Shopify")}</button>
-            <button onClick={() => setStoreType('youcan')} style={pill(storeType === 'youcan')}><Store size={16} strokeWidth={2.2} /> {tx("YouCan")}</button>
-            <button onClick={() => setStoreType('woocommerce')} style={pill(storeType === 'woocommerce')}><ShoppingBag size={16} strokeWidth={2.2} /> {tx("WooCommerce")}</button>
-          </div>
-          <div style={{ display: 'flex', gap: 10 }}>
-            <button onClick={() => setStep(1)} style={backBtn}><ArrowLeft size={15} /> {tx("Retour")}</button>
-            <button onClick={() => {
-              const item = catalog.find((i) => i.slug === storeType)
-              setStoreForm(item ? initialFormValues(item) : {})
-              setStep(3)
-            }} disabled={!storeType} style={nextBtn(!!storeType)}>{tx("Suivant")} <ArrowRight size={15} /></button>
-          </div>
-        </div>
-      )}
-
-      {step === 3 && (
-        <div>
-          <div style={{ fontSize: 13, color: 'var(--brand)', fontWeight: 600, marginBottom: 6 }}>{tx("ÉTAPE 3 /")} {TOTAL}</div>
-          <h2 style={h2}><KeyRound size={20} strokeWidth={2.2} color="var(--brand)" /> {tx("Integration")} {storeType === 'shopify' ? tx("Shopify") : storeType === 'youcan' ? tx("YouCan") : tx("WooCommerce")}</h2>
-          <p style={{ fontSize: 13, color: 'var(--text-muted)', marginBottom: 20 }}>{tx("Ces infos permettent a Sellio de recevoir vos commandes")}</p>
-
-          {storeItem?.oneClick && !storeManual ? (
-            <div style={{ marginBottom: 20 }}>
-              <StoreOneClick item={storeItem} tenantId={tenantId} returnTo="onboarding"
-                onManual={storeItem.oneClick !== 'youcan-oauth' ? () => setStoreManual(true) : undefined} />
-              <div style={{ marginTop: 16 }}>
-                <button onClick={() => setStep(2)} style={{ ...backBtn, width: '100%' }}><ArrowLeft size={15} /> {tx("Retour")}</button>
-              </div>
-            </div>
-          ) : (<>
-          {storeItem
-            ? <div style={{ marginBottom: 16 }}><IntegrationFields item={storeItem} form={storeForm} onChange={(k, v) => setStoreForm((f) => ({ ...f, [k]: v }))} /></div>
-            : <p style={{ fontSize: 13, color: 'var(--text-muted)', marginBottom: 16 }}>{tx("Chargement…")}</p>}
-
-          <div style={{ padding: 12, borderRadius: 10, background: 'color-mix(in srgb, var(--brand) 5%, transparent)', border: '1px solid color-mix(in srgb, var(--brand) 15%, transparent)', marginBottom: 20, fontSize: 12, color: 'var(--text-muted)' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}><Info size={14} strokeWidth={2.2} /> {tx("Webhook URL a configurer dans")} {storeType === 'shopify' ? tx("Shopify") : storeType === 'youcan' ? tx("YouCan") : tx("WooCommerce")}:</div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 6 }}>
-              <code style={{ color: 'var(--brand)', fontSize: 11, flex: 1, wordBreak: 'break-all' }}>
-                {tx("https://sellio-production-ccf6.up.railway.app/webhook/")}{tenantId}/{storeType}
-              </code>
-              <button onClick={() => {
-                navigator.clipboard.writeText(`https://sellio-production-ccf6.up.railway.app/webhook/${tenantId}/${storeType}`)
-                toast.success(tx("Copie"))
-              }} style={{ display: 'inline-flex', alignItems: 'center', gap: 4, padding: '4px 10px', borderRadius: 6, border: '1px solid var(--brand)', background: 'transparent', color: 'var(--brand)', fontSize: 11, cursor: 'pointer', flexShrink: 0, whiteSpace: 'nowrap' }}>
-                <Copy size={12} strokeWidth={2.2} /> {tx("Copier")}
-              </button>
-            </div>
-          </div>
-
-          <div style={{ display: 'flex', gap: 10 }}>
-            <button onClick={() => setStep(2)} style={backBtn}><ArrowLeft size={15} /> {tx("Retour")}</button>
-            <button onClick={handleSaveStore} disabled={loading || !storeItem} style={nextBtn(!!storeItem && !loading)}>
-              {loading ? tx("Vérification de la boutique...") : <>{tx("Vérifier et continuer")} <ArrowRight size={15} /></>}
-            </button>
-          </div>
-          </>)}
-        </div>
-      )}
-
-      {step === 4 && (
-        <div>
-          <div style={{ fontSize: 13, color: 'var(--brand)', fontWeight: 600, marginBottom: 6 }}>{carrierOnly ? tx("ÉTAPE 1 /") : tx("ÉTAPE 4 /")} {TOTAL}</div>
           <h2 style={h2}><Truck size={20} strokeWidth={2.2} color="var(--brand)" /> {tx("Société de livraison")}</h2>
           <p style={{ fontSize: 13, color: 'var(--text-muted)', marginBottom: 20 }}>{tx("Choisissez votre partenaire de livraison")}</p>
           <select
@@ -387,7 +217,6 @@ export default function WizardOnboarding({ tenantId, onComplete, carrierOnly = f
           })()}
 
           <div style={{ display: 'flex', gap: 10, marginTop: 8 }}>
-            {!carrierOnly && <button onClick={() => setStep(3)} style={backBtn}><ArrowLeft size={15} /> {tx("Retour")}</button>}
             <button onClick={handleSaveDelivery} disabled={loading || !deliveryProvider} style={nextBtn(!!deliveryProvider && !loading)}>
               {loading ? tx("Enregistrement...") : <>{tx("Suivant")} <ArrowRight size={15} /></>}
             </button>
@@ -395,9 +224,9 @@ export default function WizardOnboarding({ tenantId, onComplete, carrierOnly = f
         </div>
       )}
 
-      {step === 6 && waMode?.provider === 'cloud' && (
+      {step === 'whatsapp' && waMode?.provider === 'cloud' && (
         <div>
-          <div style={{ fontSize: 13, color: 'var(--brand)', fontWeight: 600, marginBottom: 6 }}>{carrierOnly ? tx("ÉTAPE 2 /") : tx("ÉTAPE 5 /")} {TOTAL}</div>
+          <div style={{ fontSize: 13, color: 'var(--brand)', fontWeight: 600, marginBottom: 6 }}>{tx("ÉTAPE 2 /")} {TOTAL}</div>
           <h2 style={h2}><Smartphone size={20} strokeWidth={2.2} color="var(--brand)" /> {tx("WhatsApp")}</h2>
           <div style={{ margin: '12px 0 16px' }}><OfficialNumberCard displayNumber={waMode.displayNumber} /></div>
           {alertPhone && (
@@ -406,7 +235,7 @@ export default function WizardOnboarding({ tenantId, onComplete, carrierOnly = f
             </p>
           )}
           <div style={{ display: 'flex', gap: 10 }}>
-            <button onClick={() => setStep(4)} style={backBtn}><ArrowLeft size={15} /> {tx("Retour")}</button>
+            <button onClick={() => setStep('carrier')} style={backBtn}><ArrowLeft size={15} /> {tx("Retour")}</button>
             <button onClick={finishCloud} disabled={loading} style={nextBtn(!loading)}>
               {loading ? tx("Finalisation...") : <>{tx("Terminer")} <Check size={15} /></>}
             </button>
@@ -414,9 +243,9 @@ export default function WizardOnboarding({ tenantId, onComplete, carrierOnly = f
         </div>
       )}
 
-      {step === 6 && waMode?.provider !== 'cloud' && (
+      {step === 'whatsapp' && waMode?.provider !== 'cloud' && (
         <div>
-          <div style={{ fontSize: 13, color: 'var(--brand)', fontWeight: 600, marginBottom: 6 }}>{carrierOnly ? tx("ÉTAPE 2 /") : tx("ÉTAPE 5 /")} {TOTAL}</div>
+          <div style={{ fontSize: 13, color: 'var(--brand)', fontWeight: 600, marginBottom: 6 }}>{tx("ÉTAPE 2 /")} {TOTAL}</div>
           <h2 style={h2}><Smartphone size={20} strokeWidth={2.2} color="var(--brand)" /> {tx("Connexion WhatsApp")}</h2>
           <p style={{ fontSize: 13, color: 'var(--text-muted)', marginBottom: 16 }}>{tx("Numero WhatsApp dedie a votre boutique")}</p>
 
@@ -434,7 +263,7 @@ export default function WizardOnboarding({ tenantId, onComplete, carrierOnly = f
           </div>
 
           <div style={{ display: 'flex', gap: 10 }}>
-            <button onClick={() => setStep(4)} style={backBtn}><ArrowLeft size={15} /> {tx("Retour")}</button>
+            <button onClick={() => setStep('carrier')} style={backBtn}><ArrowLeft size={15} /> {tx("Retour")}</button>
             <button onClick={handleWhatsApp} disabled={loading || !waPhone || !waAge} style={{ ...nextBtn(!!waPhone && !!waAge && !loading), background: waPhone && waAge && !loading ? '#25D366' : 'var(--border)' }}>
               {loading ? tx("Connexion...") : <><QrCode size={16} strokeWidth={2.2} /> {tx("Scanner QR")}</>}
             </button>

@@ -11,6 +11,7 @@ import {
 } from '@/lib/integrations-api'
 import IntegrationFields from './IntegrationFields'
 import StoreOneClick from './StoreOneClick'
+import SitePicker from './SitePicker'
 import StockSyncPanel from './StockSyncPanel'
 import { toast } from 'sonner'
 import { sellioTrackLead } from '@/lib/sellio-pixel'
@@ -130,8 +131,8 @@ export default function IntegrationsManager({ scope = 'stores', embedded = false
     const r = readStoreReturn()
     if (!r) return
     const name = r.store === 'youcan' ? 'YouCan' : r.store === 'shopify' ? 'Shopify' : 'WooCommerce'
-    if (!r.ok) { toast.error(`${name} : ${r.message ?? 'connexion échouée'}`); return }
-    toast.success(r.store === 'woocommerce' ? 'Autorisation reçue, Sellio configure votre boutique…' : `Boutique ${name} connectée`)
+    if (!r.ok) { toast.error(`${name} : ${tx(r.message ?? 'Connexion de la boutique échouée')}`); return }
+    toast.success(r.store === 'woocommerce' ? tx('Autorisation reçue, Sellio configure votre boutique…') : tx('Boutique {0} connectée', [name]))
     load(tid)
     // WooCommerce finishes the webhook in the background: refresh once more.
     if (r.store === 'woocommerce') setTimeout(() => load(tid), 6000)
@@ -144,7 +145,7 @@ export default function IntegrationsManager({ scope = 'stores', embedded = false
     if (!shop) return
     startShopifyConnect(tid, shop, 'integrations')
       .then((url) => { window.location.href = url })
-      .catch((e) => toast.error(e?.message || 'Connexion Shopify impossible'))
+      .catch((e) => toast.error(tx(e?.message || 'Connexion Shopify impossible')))
   }, [tid])
   async function submitConnect() {
     if (!tid || !modal) return
@@ -259,11 +260,15 @@ export default function IntegrationsManager({ scope = 'stores', embedded = false
   if (loading) return <div style={{ minHeight: '50vh', display: 'grid', placeItems: 'center', color: 'var(--text-muted)' }}>{tx("Chargement...")}</div>
 
   return (
-    <div>
+    <div data-guide={embedded ? undefined : 'connect'}>
       {!embedded && <PageHeader title={tx(HEADER[scope].title)} subtitle={tx(HEADER[scope].subtitle)} />}
       <div style={embedded ? undefined : { padding: '20px 24px 64px', maxWidth: 900, margin: '0 auto' }}>
       {scope === 'carriers' && tid && <ShipModeCard tenantId={tid} />}
-      {scope === 'stores' && (
+      {/* No website yet: the platforms themselves, one tap from the connection. */}
+      {scope === 'stores' && !connected('ecommerce').length && available('ecommerce').length > 0 && (
+        <SitePicker items={available('ecommerce')} onPick={openConnect} />
+      )}
+      {scope === 'stores' && (connected('ecommerce').length > 0 || !available('ecommerce').length) && (
         <ConnectedSection
           icon={Store}
           title={tx("Plateforme e-commerce")}

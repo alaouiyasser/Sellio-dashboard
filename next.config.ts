@@ -15,6 +15,11 @@ const nextConfig: NextConfig = {
   async headers() {
     return [{ source: '/:path*', headers: securityHeaders }]
   },
+  async redirects() {
+    // The setup questionnaire is gone (27 Dec 2026). A merchant who left for YouCan / Shopify / WooCommerce from it comes
+    // back here with ?store=…&status=…: the query is kept.
+    return [{ source: '/onboarding', destination: '/integrations', permanent: false }]
+  },
   async rewrites() {
     return [
       {

@@ -205,6 +205,11 @@ input:-webkit-autofill:focus {
 .shell-nav-item { transition: background var(--ease), color var(--ease); }
 .shell-nav-item:hover { background: var(--separator); }
 .shell-nav-item[aria-current="page"], .shell-nav-item[aria-current="page"]:hover { background: var(--brand-tint); }
+/* « Sites », nothing connected yet: one card per platform (components/integrations/SitePicker.tsx). */
+.site-pick { display: flex; align-items: center; gap: 14px; width: 100%; padding: 14px; border-radius: 12px; border: 1px solid var(--border); background: var(--bg); color: var(--text); text-align: start; cursor: pointer; transition: border-color var(--ease), background var(--ease); }
+.site-pick:hover, .site-pick:focus-visible { border-color: var(--brand); background: var(--brand-tint); }
+.site-pick-go { display: inline-flex; align-items: center; gap: 4px; flex-shrink: 0; font-size: 13px; font-weight: 650; color: var(--brand); white-space: nowrap; }
+@media (max-width: 480px) { .site-pick { padding: 11px 12px; gap: 12px; } .site-pick-label { display: none; } }
 .shell-icon-btn { transition: background var(--ease); }
 .shell-icon-btn:hover { background: var(--separator); }
 .shell-pill-short { display: none; }
