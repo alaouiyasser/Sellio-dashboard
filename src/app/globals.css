@@ -209,6 +209,8 @@ input:-webkit-autofill:focus {
 .shell-icon-btn:hover { background: var(--separator); }
 .shell-pill-short { display: none; }
 @media (max-width: 480px) { .shell-pill-long { display: none; } .shell-pill-short { display: inline; } }
+/* Small phones: the notifications panel spans the screen under the top bar (anchored to the bell it was cut off). */
+@media (max-width: 480px) { .bell-panel { position: fixed !important; top: calc(var(--topbar-h) + 6px) !important; left: 10px !important; right: 10px !important; width: auto !important; max-height: 70vh !important; } }
 @media (max-width: 768px) {
   .shell-burger { display: inline-flex !important; }
   .shell-search, .shell-desktop-only { display: none !important; }
