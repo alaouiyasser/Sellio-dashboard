@@ -64,6 +64,8 @@ export interface MerchantLine {
   steps: Step[]; progress: number; funnel: Funnel
   revenue: number; cashIn: number; msgCostMad: number; messages: number; margin: number
   msgPerOrder: number | null; costPerDelivered: number | null; lastOrderAt: string | null; flags: string[]
+  /** « Nouveau marchand »: activated, no delivered order yet, 14 days at most after the activation (API isNewMerchant). */
+  newMerchant?: boolean; activatedAt?: string | null
   profile?: { ownerName: string | null; city: string | null; niche: string | null; source: string | null; volume: string | null }
 }
 export interface MerchantDetail {
@@ -145,13 +147,25 @@ export interface CallItem {
   signupHasSite?: boolean | null
   summary: { facts: { label: string; value: string }[]; talkingPoints: string[] }
   summaryText: string
+  /** What came of the founder's calls to this phone (null until docs/sql/2026-12-27-call-results.sql has run). */
+  calls?: CallState | null
+}
+/** Call results (API modules/leads/call-queue.ts CALL_OUTCOMES): the founder's own notes, never sent to the merchant. */
+export type CallOutcome = 'injoignable' | 'rappeler' | 'interesse' | 'parle_sans_suite' | 'whatsapp_envoye'
+  | 'pas_interesse' | 'pas_serieux' | 'mauvais_numero' | 'retire'
+export interface CallResultRow { outcome: CallOutcome; at: string; callbackAt: string | null; note: string | null }
+export interface CallState {
+  history: CallResultRow[]; attempts: number; last: CallResultRow | null
+  callbackAt: string | null; callbackDue: boolean; closed: boolean
 }
 export type ApprovePlan = 'essentiel' | 'site_pct' | 'site_flat' | 'later'
 
 export interface CallQueue {
   items: CallItem[]
-  counts: { total: number; hot: number; warm: number; quizOnly: number; hotQuizOnly: number }
+  counts: { total: number; hot: number; warm: number; quizOnly: number; hotQuizOnly: number; callbacksDue?: number }
   marksReady: boolean
+  /** false until docs/sql/2026-12-27-call-results.sql has run. Optional: older API. */
+  resultsReady?: boolean
 }
 export type CallDismissReason = 'appele' | 'injoignable' | 'pas_interesse' | 'doublon' | 'autre'
 
@@ -197,6 +211,8 @@ export const adminApi = {
   me: () => call<{ founder: boolean }>('/me'),
   activations: () => call<{ requests: ActivationRequest[] }>('/stores/activations?status=pending'),
   calls: () => call<CallQueue>('/calls'),
+  callResult: (b: { phone: string; tenantId: string | null; sessionId: string | null; outcome: CallOutcome; callbackAt?: string | null; note?: string | null }) =>
+    call<{ ok: true; calls: CallState }>('/calls/result', { method: 'POST', body: JSON.stringify(b) }),
   dismissCall: (sessionId: string, reason: CallDismissReason) =>
     call<{ ok: true }>(`/calls/quiz/${encodeURIComponent(sessionId)}/dismiss`, { method: 'POST', body: JSON.stringify({ reason }) }),
   tickets: (status?: 'received' | 'done') => call<{ tickets: MerchantTicket[] }>(`/tickets${status ? `?status=${status}` : ''}`),
