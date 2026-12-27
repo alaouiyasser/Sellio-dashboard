@@ -1,37 +1,29 @@
 'use client'
-// The welcome: the Sellio logo writes itself, its gear drops in turning, then the merchant is greeted by name.
-// About a second in all, Enter starts the visit even during the animation, and
-// prefers-reduced-motion shows the same screen still.
-import { useEffect, useRef } from 'react'
-import { WORDMARK_GEAR, WORDMARK_GEAR_HOLE, WORDMARK_LETTERS, WORDMARK_VIEWBOX } from '@/components/layout/wordmark-paths'
+// The welcome, one shot: the logo comes from far away in depth, its gear lands on it with a glint, the merchant is
+// greeted by name; then « Commencer » takes the camera through the gear and out onto his dashboard (stage.ts goes on
+// from there). Every button answers from the first image; Enter starts the visit even during the animation.
+// prefers-reduced-motion: the same screen, still.
+import { useEffect, useLayoutEffect, useRef } from 'react'
 import LangSwitcher from '@/components/layout/LangSwitcher'
 import { useLang } from '@/components/layout/LanguageProvider'
+import { clamp01, dive } from '@/lib/guide-motion'
 import { guideText, type GuideKey } from '@/lib/guide-texts'
+import { GEAR_HOLE, Logo3D } from './Logo3D'
 
-const { w, h } = WORDMARK_VIEWBOX
+const OPENS_MS = 900
+/** Specks of light at several depths (x %, y %, z px, size px): they give the space its depth when the camera moves. */
+const DUST = [[8, 18, -300, 3], [22, 62, 120, 4], [34, 9, -120, 2], [47, 78, -260, 3], [61, 14, 180, 3], [72, 55, -80, 2], [86, 26, -220, 4], [93, 70, 90, 3], [15, 88, -160, 3], [55, 40, -420, 3], [79, 90, 200, 2], [4, 45, 60, 2], [40, 30, -500, 4], [66, 74, -340, 3]] as const
 
-function Logo() {
-  return (
-    <svg role="img" aria-label="Sellio" viewBox={`0 -10 ${w} ${h + 10}`} className="gw-logo">
-      <path d={WORDMARK_LETTERS} fill="#fff" className="gw-letters" />
-      <g className="gw-drop"><g className="gw-spin" style={{ transformOrigin: `${WORDMARK_GEAR_HOLE.cx}px ${WORDMARK_GEAR_HOLE.cy}px` }}>
-        <g fill="none" stroke="#FFDE59" strokeWidth={7} strokeLinejoin="round">
-          <path d={WORDMARK_GEAR} /><circle cx={WORDMARK_GEAR_HOLE.cx} cy={WORDMARK_GEAR_HOLE.cy} r={WORDMARK_GEAR_HOLE.r} />
-        </g>
-      </g></g>
-    </svg>
-  )
-}
-
-export default function GuideWelcome({ name, shop, steps, onStart, onSkip }: {
-  name: string | null; shop: string | null; steps: number | null; onStart: () => void; onSkip: () => void
+export default function GuideWelcome({ name, shop, steps, leaving, onStart, onSkip, onGone }: {
+  name: string | null; shop: string | null; steps: number | null; leaving: boolean; onStart: () => void; onSkip: () => void; onGone: () => void
 }) {
   const { locale } = useLang()
   const t = (k: GuideKey, v?: Record<string, string | number>) => guideText(locale, k, v)
   const box = useRef<HTMLDivElement>(null)
-  useEffect(() => { box.current?.focus({ preventScroll: true }) }, [])
+  useEffect(() => { if (!leaving) box.current?.focus({ preventScroll: true }) }, [leaving])
   // The page under it does not scroll, and Tab stays here.
   useEffect(() => {
+    if (leaving) return
     const before = document.body.style.overflow
     document.body.style.overflow = 'hidden'
     const key = (e: KeyboardEvent) => {
@@ -46,59 +38,57 @@ export default function GuideWelcome({ name, shop, steps, onStart, onSkip }: {
     }
     document.addEventListener('keydown', key)
     return () => { document.body.style.overflow = before; document.removeEventListener('keydown', key) }
-  }, [onSkip, onStart])
+  }, [leaving, onSkip, onStart])
+
+  // Through the gear: its hole grows until it is the whole screen, and the dashboard is behind it.
+  useLayoutEffect(() => {
+    const el = box.current
+    if (!leaving || !el) return
+    const gear = el.querySelector<HTMLElement>('.l3-gear')!.getBoundingClientRect()
+    const x = gear.left + gear.width / 2, y = gear.top + gear.height / 2, hole = Math.max(3, gear.width * GEAR_HOLE)
+    const far = Math.hypot(Math.max(x, window.innerWidth - x), Math.max(y, window.innerHeight - y)) / hole
+    const moved = [...el.querySelectorAll<HTMLElement>('.gw-world')].map((e) => { const r = e.getBoundingClientRect(); e.style.transformOrigin = `${x - r.left}px ${y - r.top}px`; return e })
+    const letters = el.querySelectorAll<HTMLElement>('.l3-letters svg'), rest = el.querySelectorAll<HTMLElement>('.g3 svg,.gw-space i')
+    let raf = 0, first = 0
+    const frame = (now: number) => {
+      raf = requestAnimationFrame(frame)
+      if (!first) first = now
+      const p = clamp01((now - first) / OPENS_MS), near = dive(p, far * 1.06)
+      const mask = `radial-gradient(circle at ${x}px ${y}px, transparent ${(hole * near - 1).toFixed(1)}px, #000 ${(hole * near + 1 + near * 0.12).toFixed(1)}px)`
+      el.style.setProperty('mask-image', mask); el.style.setProperty('-webkit-mask-image', mask)
+      for (const e of moved) { e.style.transform = `scale(${Math.min(near, 40).toFixed(4)})` }
+      // The letters pass beside the camera and are gone before they get coarse; the gear goes last.
+      for (const l of letters) { l.style.animation = 'none'; l.style.opacity = clamp01((7 - near) / 4).toFixed(3) }
+      for (const g of rest) { g.style.animation = 'none'; g.style.opacity = clamp01((28 - near) / 14).toFixed(3) }
+      if (p >= 1) { cancelAnimationFrame(raf); onGone() }
+    }
+    raf = requestAnimationFrame(frame)
+    return () => cancelAnimationFrame(raf)
+  }, [leaving]) // eslint-disable-line react-hooks/exhaustive-deps -- one way out
 
   const who = name ?? shop
+  const hello = who ? t('hello.name', { name: who }) : t('hello.none')
+  // The greeting, then the name: one block each, so an Arabic sentence with a Latin name keeps its order.
+  const parts = hello.split(/[\u2068\u2069]/).map((s) => s.trim()).filter(Boolean)
   return (
-    <div ref={box} role="dialog" tabIndex={-1} aria-modal="true" aria-labelledby="gw-hello" aria-describedby="gw-body" className="gw">
-      <span className="gw-ring gw-ring1" aria-hidden /><span className="gw-ring gw-ring2" aria-hidden />
+    <div ref={box} role="dialog" tabIndex={-1} aria-modal={!leaving} aria-hidden={leaving} inert={leaving} aria-labelledby="gw-hello" aria-describedby="gw-body" className="gw" data-leaving={leaving}>
+      <i className="gw-beam" aria-hidden />
+      <div className="gw-space" aria-hidden><div className="gw-world">
+        {DUST.map(([x, y, z, s], i) => <i key={i} style={{ left: `${x}%`, top: `${y}%`, width: s, height: s, transform: `translateZ(${z}px)` }}><b style={{ animationDelay: `${-i * 0.9}s`, background: i % 3 ? '#fff' : '#FFDE59' }} /></i>)}
+      </div></div>
       <div className="gw-in">
-        <Logo />
-        <h1 id="gw-hello" className="gw-hello">{who ? t('hello.name', { name: who }) : t('hello.none')}</h1>
-        <p className="gw-shop">{name && shop && shop !== name ? t('hello.shop', { shop }) : t('hello.ready')}</p>
-        <p id="gw-body" className="gw-body">{steps ? t('hello.body', { n: steps }) : '\u00a0'}</p>
-        <div className="gw-actions">
-          <button type="button" className="gw-start" onClick={onStart}>{t('hello.start')}</button>
-          <button type="button" className="gw-skip" onClick={onSkip}>{t('hello.skip')}</button>
+        <div className="gw-scene"><div className="gw-world"><div className="gw-sway"><Logo3D /></div></div></div>
+        <div className="gw-words">
+          <h1 id="gw-hello" className="gw-hello">{parts.map((s, i) => <span key={i} className={`gw-r${parts.length > 1 && s === who ? ' gw-name' : ''}`} style={{ animationDelay: `${0.72 + i * 0.13}s` }}>{i > 0 && ' '}{s}</span>)}</h1>
+          <p className="gw-shop gw-r" style={{ animationDelay: '1.02s' }}>{name && shop && shop !== name ? t('hello.shop', { shop }) : t('hello.ready')}</p>
+          <p id="gw-body" className="gw-body gw-r" style={{ animationDelay: '1.1s' }}>{steps ? t('hello.body', { n: steps }) : '\u00a0'}</p>
+          <div className="gw-actions gw-r" style={{ animationDelay: '1.2s' }}>
+            <button type="button" className="gw-start" onClick={onStart}>{t('hello.start')}</button>
+            <button type="button" className="gw-skip" onClick={onSkip}>{t('hello.skip')}</button>
+          </div>
+          <div className="gw-lang gw-r" style={{ animationDelay: '1.32s' }}><LangSwitcher inline /></div>
         </div>
-        <div className="gw-lang"><LangSwitcher inline /></div>
       </div>
-      <style>{CSS}</style>
     </div>
   )
 }
-
-const CSS = `
-.gw{position:fixed;inset:0;z-index:1000;display:flex;overflow:auto;background:radial-gradient(120% 90% at 50% 18%,#2f13d8 0%,#1800AD 52%,#0f0070 100%);color:#fff;animation:gw-fade .35s ease-out both}
-.gw-in{position:relative;margin:auto;width:100%;max-width:440px;box-sizing:border-box;padding:28px 22px calc(24px + env(safe-area-inset-bottom));text-align:center;display:flex;flex-direction:column;align-items:center}
-.gw-logo{width:min(62vw,250px);height:auto;overflow:visible;display:block}
-.gw-letters{animation:gw-rise .6s cubic-bezier(.2,.8,.2,1) .1s both}
-.gw-drop{animation:gw-drop .75s cubic-bezier(.3,1.35,.5,1) .5s both}
-.gw-spin{animation:gw-spin 1.5s cubic-bezier(.2,.7,.2,1) .5s both,gw-turn 14s linear 2s infinite}
-.gw-hello{margin:30px 0 0;font-size:clamp(25px,7.4vw,34px);line-height:1.22;font-weight:800;letter-spacing:-.01em;overflow-wrap:anywhere;animation:gw-rise .55s cubic-bezier(.2,.8,.2,1) .8s both}
-[dir="rtl"] .gw-hello{letter-spacing:0;line-height:1.4}
-.gw-hello::after{content:"";display:block;width:64px;height:5px;border-radius:9px;background:#FFDE59;margin:14px auto 0;transform-origin:center;animation:gw-line .5s ease-out 1.15s both}
-.gw-shop{margin:16px 0 0;font-size:16.5px;font-weight:650;line-height:1.5;animation:gw-rise .5s ease-out .98s both}
-.gw-body{margin:8px 0 0;font-size:15px;line-height:1.6;color:rgba(255,255,255,.84);animation:gw-rise .5s ease-out 1.08s both}
-.gw-actions{width:100%;margin-top:26px;display:flex;flex-direction:column;gap:6px;animation:gw-rise .5s ease-out 1.18s both}
-.gw-start{height:54px;border:0;border-radius:14px;background:#FFDE59;color:#14141A;font:inherit;font-size:16.5px;font-weight:800;cursor:pointer;box-shadow:0 10px 30px rgba(0,0,0,.28)}
-.gw-start:active{transform:scale(.985)}
-.gw-skip{height:44px;border:0;background:none;color:rgba(255,255,255,.86);font:inherit;font-size:14.5px;font-weight:600;cursor:pointer;text-decoration:underline;text-underline-offset:4px;text-decoration-color:rgba(255,255,255,.4)}
-.gw button:focus-visible{outline:3px solid #fff;outline-offset:3px}
-.gw-lang{width:210px;margin-top:14px;animation:gw-fade .5s ease-out 1.3s both}
-.gw-lang [role=radiogroup]{background:rgba(255,255,255,.13)!important}
-.gw-lang [aria-checked=false]{color:rgba(255,255,255,.86)!important}
-.gw-lang [aria-checked=true]{background:#fff!important;color:#1800AD!important}
-.gw-ring{position:absolute;left:50%;top:26%;width:300px;height:300px;margin:-150px 0 0 -150px;border-radius:50%;border:2px solid rgba(255,222,89,.55);opacity:0;pointer-events:none;animation:gw-ring 1.5s ease-out .95s both}
-.gw-ring2{border-color:rgba(255,255,255,.35);animation-delay:1.15s}
-@media (max-height:620px){.gw-in{padding-top:18px}.gw-hello{margin-top:18px}.gw-actions{margin-top:16px}.gw-logo{width:170px}}
-@media (max-height:430px){.gw-in{max-width:640px;padding:10px 20px}.gw-logo{width:118px}.gw-hello{margin-top:8px;font-size:23px}.gw-hello::after{margin-top:7px;height:4px}.gw-shop{margin-top:8px;font-size:15px}.gw-body{margin-top:2px;font-size:13.5px}.gw-actions{margin-top:10px;flex-direction:row;justify-content:center;gap:14px}.gw-start{height:46px;padding:0 28px}.gw-lang{margin-top:8px}}
-@keyframes gw-fade{from{opacity:0}to{opacity:1}}
-@keyframes gw-rise{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}
-@keyframes gw-drop{from{opacity:0;transform:translateY(-190px)}30%{opacity:1}to{opacity:1;transform:none}}
-@keyframes gw-spin{from{transform:rotate(-300deg)}to{transform:rotate(0)}}
-@keyframes gw-turn{from{transform:rotate(0)}to{transform:rotate(360deg)}}
-@keyframes gw-line{from{transform:scaleX(0)}to{transform:none}}
-@keyframes gw-ring{0%{opacity:0;transform:scale(.35)}25%{opacity:1}100%{opacity:0;transform:scale(1.9)}}
-@media (prefers-reduced-motion:reduce){.gw,.gw *,.gw *::after{animation:none!important}.gw-ring{display:none}}
-`

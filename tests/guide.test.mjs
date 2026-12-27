@@ -4,6 +4,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import * as G from '../src/lib/guide.ts'
+import * as M from '../src/lib/guide-motion.ts'
 import { GUIDE_TEXTS, guideText } from '../src/lib/guide-texts.ts'
 const read = (p) => readFileSync(new URL(p, import.meta.url), 'utf8')
 
@@ -81,6 +82,25 @@ test('geometry: message whole on the screen, never over the frame, arrow from on
   assert.equal(G.place({ left: 0, top: 120, right: 232, bottom: 300 }, { w: 372, h: 260 }, 1280, 800, 58).side, 'right')
 })
 
+test('motion: no bounce, same path at any image rate, a new goal in the middle of a move bends it without a jump', () => {
+  const run = (fps, ms, goal = 400) => { const s = M.spring(0); for (let i = 0; i < Math.round((ms / 1000) * fps); i++) M.step(s, goal, M.SPEED.light, 1 / fps); return s }
+  for (const ms of [100, 300, 500]) assert.ok(Math.abs(run(60, ms).x - run(120, ms).x) < 0.01 && Math.abs(run(60, ms).x - run(20, ms).x) < 0.01, `${ms}`)
+  let before = 0; const s = M.spring(0)
+  for (let i = 0; i < 90; i++) { M.step(s, 400, M.SPEED.light, 1 / 60); assert.ok(s.x >= before - 1e-9 && s.x <= 400, 'bounce'); before = s.x }
+  assert.ok(M.landed(run(60, 1000), 400, 0.4) && run(60, 550).x > 395, 'about half a second')
+  // Tapped again half way: place and speed go on from where they are.
+  const t = run(60, 150), x = t.x, v = t.v
+  M.step(t, -300, M.SPEED.light, 1 / 60)
+  assert.ok(Math.abs(t.x - x) <= Math.abs(v) / 60 + 25 && Math.abs(t.x - x) < 40)
+  // At rest the page is flat (sharp text); it only leans back while moving or behind the menu.
+  assert.equal(M.pose(false, false, 1), M.FLAT)
+  assert.ok(M.pose(true, false, 1).s < 1 && M.pose(false, true, 1).s < 1 && M.pose(false, true, -1).ry === -M.pose(false, true, 1).ry)
+  // Through the gear: from its hole to the whole screen, always closer.
+  let near = 0
+  for (let p = 0; p <= 1.001; p += 0.05) { const n = M.dive(p, 200); assert.ok(n > near); near = n }
+  assert.ok(Math.abs(M.dive(0, 200) - 1) < 1e-9 && Math.abs(near - 200) < 1e-6)
+})
+
 test('on screen: a closed phone menu or something scrolled away is not', () => {
   assert.equal(G.onScreen({ left: -232, top: 60, right: 0, bottom: 200 }, 360, 640, 58), false)
   assert.equal(G.onScreen({ left: 10, top: -400, right: 300, bottom: 50 }, 360, 640, 58), false)
@@ -120,6 +140,6 @@ test('every step points at something marked in the pages; the visit is loaded on
   assert.match(host, /dynamic\(\(\) => import\('\.\/GuideTour'\)/)
   assert.doesNotMatch(host, /guide-texts|from '\.\/GuideTour'/)
   // It explains, it never decides: no plan, payment or connection call in the guide.
-  const tour = read('../src/components/guide/GuideTour.tsx') + host + read('../src/components/guide/GuideWelcome.tsx')
+  const tour = read('../src/components/guide/GuideTour.tsx') + host + read('../src/components/guide/GuideWelcome.tsx') + read('../src/components/guide/stage.ts')
   assert.doesNotMatch(tour, /choosePlan|\.transfer\(|declarePayment|\.recharge\(|connectIntegration/)
 })

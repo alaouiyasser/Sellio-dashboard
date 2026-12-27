@@ -5,6 +5,7 @@
 // Never a trap:
 // - what is framed stays usable: using it hands the page to the merchant and leaves a small « Reprendre » behind;
 // - the frame, the message and the arrow follow the real element at every frame (scroll, menu, rotation, late data);
+//   one light and one message glide from step to step (stage.ts), and « Suivant » answers at once, even mid-move;
 // - an element that is not there shows the message alone; a page he opens himself pauses the visit;
 // - « Passer la visite » is on every step, Escape pauses, and « Aide » starts it again.
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
@@ -19,21 +20,22 @@ import { pctText, PLAN_NAME, type BillingState, type Prices } from '@/lib/billin
 import { fetchChecklist } from '@/lib/checklist-api'
 import { LINKED_CARRIERS, STEP_COPY, carrierStepCopy, type Checklist } from '@/lib/checklist'
 import { saveGuide } from '@/lib/guide-api'
+import { RUN } from '@/lib/guide-motion'
 import { guideText, type GuideKey } from '@/lib/guide-texts'
 import {
-  advisedPlan, breakEvenOrder, breakEvenSales, dh, guideSteps, onScreen, place, resumeIndex, union,
-  clipTo, type Box, type GuideStep, type GuideStepId,
+  advisedPlan, breakEvenOrder, breakEvenSales, dh, guideSteps, resumeIndex, type GuideStep, type GuideStepId,
 } from '@/lib/guide'
 import type { GuideRun } from './GuideHost'
 import GuideWelcome from './GuideWelcome'
+import { CSS } from './guide-css'
+import { runLight, sheet } from './light'
+import { Gear3D } from './Logo3D'
+import { PHONE, bow, leanBack, reduced, runStage, targetsOf, type Live } from './stage'
 
 interface Facts { checklist: Checklist | null; billing: BillingState | null; prices: Prices | null }
 type T = (k: GuideKey, v?: Record<string, string | number>) => string
 
 const modularOf = (b: BillingState | null) => (b?.model === 'modular' ? b : null)
-const reduced = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
-const PHONE = 768
-const TOPBAR = 56
 
 /** What he has done and what he pays: read when the visit starts or resumes, so a finished step is not shown again. */
 async function loadFacts(): Promise<Facts> {
@@ -78,15 +80,21 @@ export default function GuideTour({ run, setRun, onMenu, onOver }: {
   useEffect(() => { if (mode === 'visit' && !step && now) go(now.id) }, [mode, step, now, go])
   const finish = useCallback((next: 'choosing' | 'end') => { onMenu(false); saveGuide('done', now?.id ?? step); onOver(); setRun({ info, mode: next, step: now?.id ?? step }) }, [info, now, onMenu, onOver, setRun, step])
 
+  // The welcome opens onto the dashboard: it stays a moment over the first step while the camera goes through it.
+  const [opening, setOpening] = useState(false)
+  const leaveWelcome = (then: () => void) => { if (!reduced()) setOpening(true); then() }
+  const welcome = mode === 'welcome' || opening
+    ? <GuideWelcome key="welcome" name={info.name} shop={info.shop} steps={steps?.length ?? null} leaving={mode !== 'welcome'} onGone={() => setOpening(false)} onSkip={skip}
+        onStart={() => leaveWelcome(() => { if (steps) go(steps[0]!.id); else setRun({ info, mode: 'visit', step: null }) })} />
+    : null
+
   let body: React.ReactNode = null
-  if (mode === 'welcome') {
-    body = <GuideWelcome name={info.name} shop={info.shop} steps={steps?.length ?? null} onSkip={skip}
-      onStart={() => { if (steps) go(steps[0]!.id); else setRun({ info, mode: 'visit', step: null }) }} />
-  } else if (mode === 'paused') {
+  if (mode === 'welcome') body = null
+  else if (mode === 'paused') {
     body = <Resume t={t} high={pathname.startsWith('/store')} onResume={() => { setFacts(null); setRun({ info, mode: 'visit', step }) }} onClose={skip} />
   } else if (mode === 'visit') {
     body = now && steps
-      ? <Visit key={now.id} t={t} step={now} index={index} total={steps.length} facts={facts!} advised={advised} bucket={info.ordersBucket} onMenu={onMenu}
+      ? <Visit key="visit" t={t} step={now} index={index} total={steps.length} facts={facts!} advised={advised} bucket={info.ordersBucket} opening={opening} ahead={steps[index + 1]?.path ?? null} onMenu={onMenu}
           onNext={index < steps.length - 1 ? () => go(steps[index + 1]!.id) : () => finish(now.id === 'plan' && modular?.state === 'none' ? 'choosing' : 'end')}
           onBack={index > 0 ? () => go(steps[index - 1]!.id) : null}
           onUse={() => (now.id === 'plan' ? finish('choosing') : pause())} onPause={pause} onSkip={skip} />
@@ -96,122 +104,72 @@ export default function GuideTour({ run, setRun, onMenu, onOver }: {
   } else {
     body = <End t={t} name={info.name} onClose={() => setRun(null)} />
   }
-  return createPortal(<div className="gt">{body}<style>{CSS}</style></div>, document.body)
+  return createPortal(<div className="gt">{body}{welcome}<style data-guide-css="">{CSS}</style></div>, document.body)
 }
 
 // ─── One step ────────────────────────────────────────────────────────────────────────────────────
 
-const boxOf = (el: Element): Box => { const r = el.getBoundingClientRect(); return { left: r.left, top: r.top, right: r.right, bottom: r.bottom } }
-/** The elements of the first target list that has something drawn on the page. */
-function targetsOf(step: GuideStep): HTMLElement[] {
-  for (const list of step.targets) {
-    const els = list.flatMap((id) => [...document.querySelectorAll<HTMLElement>(`[data-guide="${id}"]`)]).filter((e) => e.offsetWidth > 0 && e.offsetHeight > 0)
-    if (els.length) return els
-  }
-  return []
-}
 const USABLE = 'a,button,input,select,textarea,label,[role="button"]'
 
-function Visit({ t, step, index, total, facts, advised, bucket, onMenu, onNext, onBack, onUse, onPause, onSkip }: {
+function Visit({ t, step, index, total, facts, advised, bucket, opening, ahead, onMenu, onNext, onBack, onUse, onPause, onSkip }: {
   t: T; step: GuideStep; index: number; total: number; facts: Facts; advised: ReturnType<typeof advisedPlan>; bucket: string | null
+  /** The welcome is still opening onto the page. */
+  opening: boolean
+  /** The page of the next step, loaded in advance. */
+  ahead: string | null
   onMenu: (open: boolean) => void; onNext: () => void; onBack: (() => void) | null; onUse: () => void; onPause: () => void; onSkip: () => void
 }) {
   const { locale } = useLang()
   const router = useRouter()
   const pathname = usePathname()
   const here = pathname === step.path
-  /** wait: page or element not there yet; on: framed; alone: the element never came, the message stands alone. */
-  const [phase, setPhase] = useState<'wait' | 'on' | 'alone'>('wait')
+  const [shown, setShown] = useState(false)
   const [slow, setSlow] = useState(false)
+  const root = useRef<HTMLDivElement>(null)
   const bubble = useRef<HTMLDivElement>(null)
-  const ring = useRef<HTMLDivElement>(null)
-  const line = useRef<SVGPathElement>(null)
-  const head = useRef<SVGPathElement>(null)
-  const walls = useRef<(HTMLDivElement | null)[]>([])
-  const arrived = useRef(false)
+  const content = useRef<HTMLDivElement>(null)
+  const arrived = useRef<GuideStepId | null>(null)
+  const asked = useRef({ path: '', at: 0 })
 
   // The page of the step; a page the merchant opens himself afterwards pauses the visit instead of pulling him back.
   useEffect(() => {
-    if (here) { arrived.current = true; return }
-    if (arrived.current) onPause()
-    else router.push(step.path)
-  }, [here]) // eslint-disable-line react-hooks/exhaustive-deps -- one move per step
-  useEffect(() => { const id = setTimeout(() => setSlow(true), 450); return () => clearTimeout(id) }, [])
+    if (here) { arrived.current = step.id; return }
+    // A page asked for by an earlier step that only comes now (« Suivant » pressed quickly) is not his.
+    const late = asked.current.path === pathname && Date.now() - asked.current.at < 5000
+    if (arrived.current === step.id && !late) { onPause(); return }
+    if (!late) asked.current = { path: step.path, at: Date.now() }
+    router.push(step.path)
+  }, [here, step.id]) // eslint-disable-line react-hooks/exhaustive-deps -- one move per step
+  useEffect(() => { if (ahead) router.prefetch(ahead) }, [ahead, router])
+  useEffect(() => { const id = setTimeout(() => setSlow(true), 900); return () => clearTimeout(id) }, [])
 
   // On a phone the menu opens for its steps and closes for the others (the shell closes it on each page change).
   useEffect(() => { if (here) onMenu(!!step.menu && window.innerWidth <= PHONE) }, [here, step.menu, onMenu])
 
-  // The frame, the message and the arrow follow the element. Nothing is written while nothing moves.
+  // The light, the message, the arrow and the camera (stage.ts): one loop for the whole visit, told of each new step.
+  const live = useRef<Live>({ step, here, rtl: locale === 'ar', onMenu, onShown: () => setShown(true) })
+  useLayoutEffect(() => { live.current = { step, here, rtl: locale === 'ar', onMenu, onShown: () => setShown(true) } })
   useLayoutEffect(() => {
-    if (!here) return
-    let raf = 0, last = '', shown = false, scrolled = false, lostAt = 0, goneAt = 0, still = 0, lastStay = ''
-    const began = performance.now()
-    const bring = (els: HTMLElement[]) => {
-      const first = els[0]!
-      first.style.scrollMarginTop = `${step.menu ? 10 : TOPBAR + 18}px`
-      first.scrollIntoView({ block: 'start', inline: 'nearest', behavior: reduced() ? 'auto' : 'smooth' })
-    }
-    const frame = () => {
-      raf = requestAnimationFrame(frame)
-      const b = bubble.current
-      if (!b) return
-      const vw = document.documentElement.clientWidth, vh = window.innerHeight
-      const phone = window.innerWidth <= PHONE
-      const top = step.menu && phone ? 4 : TOPBAR + 2
-      const els = targetsOf(step)
-      // The menu scrolls inside itself: only its visible part is framed, never the bar under it.
-      const nav = step.menu ? els[0]?.closest('nav') : null
-      const raw = union(els.map(boxOf)), box = clipTo(raw, nav ? boxOf(nav) : null)
-      const size = { w: b.offsetWidth, h: b.offsetHeight }
-      if (!box) {
-        // Not there yet, or gone for a moment while the page draws its data.
-        if (!goneAt) goneAt = performance.now()
-        if (performance.now() - (shown ? goneAt : began) < (shown ? 1500 : 6000)) return
-        if (last !== 'alone') { last = 'alone'; setPhase('alone'); b.style.left = `${(vw - size.w) / 2}px`; b.style.top = `${Math.max(12, (vh - size.h) / 2)}px` }
-        return
-      }
-      goneAt = 0
-      if (last === 'alone') { shown = false; scrolled = false }
-      if (!scrolled) {
-        scrolled = true
-        const p = place(box, size, vw, vh, top)
-        const whole = p.hole.top <= box.top && p.hole.bottom >= box.bottom
-        if (!whole || !onScreen(box, vw, vh, top)) bring(els)
-      }
-      const seen = onScreen(box, vw, vh, top)
-      // Scrolled away (or the menu closed): bring it back once it has been out of sight for a moment.
-      if (seen) lostAt = 0
-      else if (!lostAt) lostAt = performance.now()
-      else if (performance.now() - lostAt > 900) { lostAt = 0; if (step.menu && phone) onMenu(true); bring(els) }
-      if (!shown) {
-        // Shown once it has stopped moving (page scrolled to it, menu sliding in), so the message never jumps sides.
-        const stay = `${Math.round(box.left)}|${Math.round(raw!.top)}`
-        still = seen && stay === lastStay ? still + 1 : 0
-        lastStay = stay
-        if (still < 5) return
-        shown = true; setPhase('on')
-      }
-      const key = `${box.left}|${box.top}|${box.right}|${box.bottom}|${size.w}|${size.h}|${vw}|${vh}`
-      if (key === last) return
-      last = key
-      const { hole, bubble: at, arrow } = place(box, size, vw, vh, top)
-      b.style.left = `${at.left}px`; b.style.top = `${at.top}px`
-      const set = (e: HTMLElement | null, x: number, y: number, w: number, h: number) => {
-        if (e) { e.style.left = `${x}px`; e.style.top = `${y}px`; e.style.width = `${Math.max(0, w)}px`; e.style.height = `${Math.max(0, h)}px` }
-      }
-      set(ring.current, hole.left, hole.top, hole.right - hole.left, hole.bottom - hole.top)
-      set(walls.current[0]!, 0, 0, vw + 20, hole.top)
-      set(walls.current[1]!, 0, hole.bottom, vw + 20, vh - hole.bottom)
-      set(walls.current[2]!, 0, hole.top, hole.left, hole.bottom - hole.top)
-      set(walls.current[3]!, hole.right, hole.top, vw + 20 - hole.right, hole.bottom - hole.top)
-      const { x1, y1, cx, cy, x2, y2 } = arrow
-      line.current?.setAttribute('d', `M${x1} ${y1} Q${cx} ${cy} ${x2} ${y2}`)
-      const a = Math.atan2(y2 - cy, x2 - cx), wing = (d: number) => `${x2 - 13 * Math.cos(a + d)} ${y2 - 13 * Math.sin(a + d)}`
-      head.current?.setAttribute('d', `M${wing(0.55)} L${x2} ${y2} L${wing(-0.55)}`)
-    }
-    raf = requestAnimationFrame(frame)
-    return () => cancelAnimationFrame(raf)
-  }, [here, step, onMenu])
+    const at = <E extends Element>(q: string) => root.current!.querySelector<E>(q)!
+    return runStage({
+      root: root.current!, ring: at('.gt-ring'), veil: at('.gt-veil'), shield: at('.gt-shield'), shade: at('.gt-shade'), walls: [...root.current!.querySelectorAll<HTMLElement>('.gt-wall')], lines: at('.gt-lines'),
+      bubble: bubble.current!, top: at('.gt-top'), content: at('.gt-text'), foot: at('.gt-actions'),
+    }, live, opening && !reduced() ? 420 : 0)
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps -- one loop
+
+  // The text of the step before fades out over the new one.
+  const said = useRef<HTMLElement | null>(null)
+  useLayoutEffect(() => {
+    const old = said.current, now = content.current!.querySelector<HTMLElement>('.gt-say')
+    said.current = now
+    if (!old || old === now || reduced()) return
+    const ghost = old.cloneNode(true) as HTMLElement
+    ghost.classList.replace('gt-say', 'gt-said'); ghost.setAttribute('aria-hidden', 'true')
+    for (const e of [ghost, ...ghost.querySelectorAll('[id]')]) e.removeAttribute('id')
+    content.current!.append(ghost)
+    const gone = setTimeout(() => ghost.remove(), 200)
+    return () => { clearTimeout(gone); ghost.remove() }
+  }, [step.id])
 
   // Using what is framed = the merchant takes over.
   useEffect(() => {
@@ -226,8 +184,8 @@ function Visit({ t, step, index, total, facts, advised, bucket, onMenu, onNext, 
   }, [step, onUse])
 
   // Keyboard: the focus goes to the message (read out by screen readers) and stays in it; Enter and arrows move, Escape pauses.
-  const ready = phase !== 'wait'
-  useEffect(() => { if (ready) bubble.current?.focus({ preventScroll: true }) }, [ready])
+  const ready = shown
+  useEffect(() => { if (ready) bubble.current?.focus({ preventScroll: true }) }, [ready, step.id])
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
       const ahead = locale === 'ar' ? 'ArrowLeft' : 'ArrowRight', behind = locale === 'ar' ? 'ArrowRight' : 'ArrowLeft'
@@ -250,24 +208,30 @@ function Visit({ t, step, index, total, facts, advised, bucket, onMenu, onNext, 
   const m = message(step, { t, facts, advised, bucket })
   const Fwd = locale === 'ar' ? ArrowLeft : ArrowRight
   return (
-    <>
-      <div className="gt-dim" data-off={phase === 'on'} />
-      {[0, 1, 2, 3].map((i) => <div key={i} ref={(e) => { walls.current[i] = e }} className="gt-wall" />)}
-      <div ref={ring} className="gt-ring" data-on={phase === 'on'} aria-hidden />
-      <svg className="gt-arrow" data-on={phase === 'on'} aria-hidden><path ref={line} className="gt-line" /><path ref={head} className="gt-head" /></svg>
-      {phase === 'wait' && slow && <Loading t={t} onSkip={onSkip} />}
-      <div ref={bubble} role="dialog" tabIndex={-1} aria-labelledby="gt-title" aria-describedby="gt-body" className="gt-bubble" data-on={ready} data-step={step.id}>
+    <div ref={root} className="gt-stage">
+      <div className="gt-veil" aria-hidden />
+      <div className="gt-ring" data-on={false} aria-hidden />
+      {[0, 1, 2, 3].map((i) => <div key={i} className="gt-wall" />)}
+      <div className="gt-shield" />
+      <div className="gt-shade" aria-hidden />
+      <canvas className="gt-lines" aria-hidden />
+      {!shown && slow && <Loading t={t} onSkip={onSkip} />}
+      <div ref={bubble} role="dialog" tabIndex={-1} aria-labelledby="gt-title" aria-describedby="gt-body" className="gt-card gt-bubble" data-step={step.id}>
         <div className="gt-top">
           <span className="gt-count">{t('ui.step', { i: index + 1, n: total })}</span>
           <button type="button" className="gt-x" onClick={onSkip}>{t('ui.skip')}</button>
+          <div className="gt-bar" aria-hidden><span style={{ transform: `scaleX(${(index + 1) / total})` }} /></div>
         </div>
-        <div className="gt-bar" aria-hidden><span style={{ width: `${((index + 1) / total) * 100}%` }} /></div>
-        <h2 id="gt-title">{m.title}</h2>
-        <div id="gt-body">
-          {m.body && <p>{m.body}</p>}
-          {m.items && <ul>{m.items.map((i) => <li key={i.label}><b>{i.label}</b> : {i.text}</li>)}</ul>}
-          {m.note && <p className="gt-note">{m.note}</p>}
-        </div>
+        <div className="gt-mid"><div ref={content} className="gt-text">
+          <div key={step.id} className="gt-say">
+            <h2 id="gt-title">{m.title}</h2>
+            <div id="gt-body">
+              {m.body && <p>{m.body}</p>}
+              {m.items && <ul>{m.items.map((i) => <li key={i.label}><b>{i.label}</b> : {i.text}</li>)}</ul>}
+              {m.note && <p className="gt-note">{m.note}</p>}
+            </div>
+          </div>
+        </div></div>
         <div className="gt-actions">
           {onBack && <button type="button" className="gt-back" onClick={onBack} aria-label={t('ui.back')}>{locale === 'ar' ? <ArrowRight size={18} /> : <ArrowLeft size={18} />}</button>}
           {step.doable && (m.help
@@ -276,7 +240,7 @@ function Visit({ t, step, index, total, facts, advised, bucket, onMenu, onNext, 
           <button type="button" className="gt-next" onClick={onNext}>{m.next ?? t('ui.next')}{!m.next && <Fwd size={17} aria-hidden />}</button>
         </div>
       </div>
-    </>
+    </div>
   )
 }
 
@@ -361,14 +325,18 @@ function Resume({ t, high, onResume, onClose }: { t: T; high: boolean; onResume:
   )
 }
 
+/** Room around the mark for the glow of its light. */
+const MARGIN = 12
 /** He chooses on the page itself; the advised plan keeps its mark. Once a plan is chosen, the last card. */
 function Choosing({ t, advised, onChosen, onLeave }: { t: T; advised: ReturnType<typeof advisedPlan>; onChosen: () => void; onLeave: () => void }) {
   const pathname = usePathname()
   const mark = useRef<HTMLDivElement>(null)
+  const light = useRef<HTMLCanvasElement>(null)
   useEffect(() => { if (pathname !== '/billing') onLeave() }, [pathname]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     let raf = 0
-    const frame = () => {
+    const calm = reduced()
+    const frame = (now: number) => {
       raf = requestAnimationFrame(frame)
       const el = advised ? document.querySelector<HTMLElement>(`[data-guide="plan-${advised}"]`) : null
       const m = mark.current
@@ -378,6 +346,8 @@ function Choosing({ t, advised, onChosen, onLeave }: { t: T; advised: ReturnType
       const r = el.getBoundingClientRect()
       m.style.display = 'block'
       m.style.left = `${r.left - 3}px`; m.style.top = `${r.top - 3}px`; m.style.width = `${r.width + 6}px`; m.style.height = `${r.height + 6}px`
+      const ctx = calm ? null : light.current && sheet(light.current, r.width + 6 + 2 * MARGIN, r.height + 6 + 2 * MARGIN)
+      if (ctx) runLight(ctx, MARGIN, MARGIN, r.width + 6, r.height + 6, 16, (now / 1000) * RUN, 1, true)
     }
     raf = requestAnimationFrame(frame)
     return () => cancelAnimationFrame(raf)
@@ -395,7 +365,12 @@ function Choosing({ t, advised, onChosen, onLeave }: { t: T; advised: ReturnType
     return () => { alive = false; clearInterval(id) }
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
   if (!advised) return null
-  return <div ref={mark} className="gt-mark" style={{ display: 'none' }}><span>{t('plan.badge')}</span></div>
+  return (
+    <div ref={mark} className="gt-mark" style={{ display: 'none' }}>
+      <canvas ref={light} aria-hidden />
+      <span>{t('plan.badge')}</span>
+    </div>
+  )
 }
 
 function End({ t, name, onClose }: { t: T; name: string | null; onClose: () => void }) {
@@ -417,6 +392,9 @@ function End({ t, name, onClose }: { t: T; name: string | null; onClose: () => v
     document.addEventListener('keydown', key)
     return () => document.removeEventListener('keydown', key)
   }, [onClose])
+  const ready = !!f
+  useEffect(() => (ready ? leanBack() : undefined), [ready])
+  useLayoutEffect(() => { const el = box.current; return ready && el ? () => bow(el) : undefined }, [ready])
   if (!f) return <div className="gt-dim" />
   const b = modularOf(f.billing)
   const plan = b?.subscription?.plan ?? null
@@ -427,7 +405,10 @@ function End({ t, name, onClose }: { t: T; name: string | null; onClose: () => v
     <>
       <div className="gt-dim" />
       <div ref={box} role="dialog" tabIndex={-1} aria-modal="true" aria-labelledby="gt-title" className="gt-end">
-        <svg viewBox="0 0 64 64" width="64" height="64" aria-hidden><circle cx="32" cy="32" r="30" fill="#FFDE59" /><path d="M19 33.5 28.5 43 46 23.5" fill="none" stroke="#1800AD" strokeWidth="6" strokeLinecap="round" strokeLinejoin="round" pathLength={1} /></svg>
+        <div className="gt-trophy" aria-hidden>
+          <i className="gt-halo" />{[...'12345678'].map((n) => <i key={n} className="gt-mote" />)}
+          <Gear3D solid><path d="M521 45.5 533.5 58 557 32" fill="none" stroke="#1800AD" strokeWidth="9" strokeLinecap="round" strokeLinejoin="round" pathLength={1} className="gt-check" /></Gear3D>
+        </div>
         <h2 id="gt-title">{name ? t('end.title', { name }) : t('end.title.none')}</h2>
         <p>{plan && b?.state === 'active' ? `${t('end.active', { plan: tx(PLAN_NAME[plan]) })} ` : plan && b?.state === 'setup' && plan !== 'site_pct' ? `${t('end.pay', { plan: tx(PLAN_NAME[plan]) })} ` : ''}{t('end.body')}</p>
         {copy && action && <p className="gt-nextstep">{t('end.next', { step: tx(copy.title, copy.titleVars) })}</p>}
@@ -439,63 +420,3 @@ function End({ t, name, onClose }: { t: T; name: string | null; onClose: () => v
     </>
   )
 }
-
-const CSS = `
-.gt{font-size:15px;color:var(--text)}
-.gt button{font-family:inherit;cursor:pointer}
-.gt [role=dialog]{outline:none}
-.gt button:focus-visible{outline:3px solid #FFDE59;outline-offset:2px}
-.gt-dim{position:fixed;inset:0;z-index:990;background:rgba(13,4,66,.66);transition:opacity .2s}
-.gt-dim[data-off=true]{opacity:0;pointer-events:none}
-.gt-wall{position:fixed;z-index:991}
-.gt-ring{position:fixed;z-index:992;border-radius:16px;pointer-events:none;opacity:0;box-shadow:0 0 0 3px #FFDE59,0 0 0 200vmax rgba(13,4,66,.66)}
-.gt-ring[data-on=true]{opacity:1}
-.gt-ring::after{content:"";position:absolute;inset:-3px;border-radius:18px;box-shadow:0 0 0 3px rgba(255,222,89,.55);animation:gt-pulse 1.7s ease-out infinite}
-.gt-arrow{position:fixed;inset:0;width:100%;height:100%;z-index:993;pointer-events:none}
-.gt-arrow path{fill:none;stroke:#FFDE59;stroke-width:5;stroke-linecap:round;stroke-linejoin:round;filter:drop-shadow(0 1px 2px rgba(0,0,0,.35))}
-.gt-arrow[data-on=false]{visibility:hidden}
-.gt-line{stroke-dasharray:9 9;animation:gt-flow .7s linear infinite}
-.gt-bubble{max-height:calc(100dvh - 24px);overflow-y:auto;position:fixed;left:12px;top:12px;z-index:994;width:min(372px,calc(100vw - 24px));box-sizing:border-box;padding:14px 16px 16px;border-radius:18px;background:var(--card);box-shadow:0 18px 50px rgba(0,0,0,.34);text-align:start;visibility:hidden}
-.gt-bubble[data-on=true]{visibility:visible;animation:gt-in .28s cubic-bezier(.2,.8,.2,1) both}
-.gt-top{display:flex;align-items:center;justify-content:space-between;gap:10px}
-.gt-count{font-size:12.5px;font-weight:700;color:var(--brand)}
-.gt-x{border:0;background:none;padding:8px;margin:-8px;font-size:12.5px;font-weight:600;color:var(--text-muted);text-decoration:underline;text-underline-offset:3px}
-.gt-bar{height:4px;border-radius:9px;background:var(--border);overflow:hidden;margin:9px 0 12px}
-.gt-bar span{display:block;height:100%;border-radius:9px;background:var(--brand)}
-.gt-bubble h2,.gt-end h2{margin:0;font-size:17px;line-height:1.35;font-weight:800;overflow-wrap:anywhere}
-.gt-bubble p{margin:6px 0 0;font-size:14.5px;line-height:1.5;color:var(--text)}
-.gt-bubble ul{margin:7px 0 0;padding:0;list-style:none;display:flex;flex-direction:column;gap:4px;font-size:14px;line-height:1.4}
-.gt-bubble li b{color:var(--brand);font-weight:700}
-.gt-bubble .gt-note{font-size:13px;color:var(--text-muted)}
-.gt-actions{display:flex;align-items:center;gap:8px;margin-top:14px}
-.gt-next{flex:1;min-height:46px;padding:8px 14px;border:0;border-radius:12px;background:#1800AD;color:#fff;font-weight:750;font-size:15px;line-height:1.25;display:inline-flex;align-items:center;justify-content:center;gap:7px}
-.gt-ghost{flex:1;min-height:46px;padding:8px 10px;border:1px solid var(--border);border-radius:12px;background:transparent;color:var(--text);font-weight:650;font-size:14px;line-height:1.25}
-.gt-back{width:46px;height:46px;flex-shrink:0;border:1px solid var(--border);border-radius:12px;background:transparent;color:var(--text);display:grid;place-items:center}
-.gt-wait{position:fixed;z-index:994;left:50%;top:50%;transform:translate(-50%,-50%);display:flex;align-items:center;gap:10px;padding:14px 18px;border-radius:14px;background:var(--card);font-weight:600;white-space:nowrap;max-width:calc(100vw - 24px)}
-.gt-pill{position:fixed;z-index:96;bottom:calc(16px + env(safe-area-inset-bottom));inset-inline-start:calc(var(--sidenav-w) + 20px);display:flex;align-items:center;gap:10px;padding:8px 8px 8px 14px;border-radius:999px;background:#1800AD;color:#fff;box-shadow:0 10px 28px rgba(24,0,173,.34);font-size:14px;font-weight:650;animation:gt-in .3s ease-out both}
-[dir="rtl"] .gt-pill{padding:8px 14px 8px 8px}
-.gt-pill svg{flex-shrink:0;color:#FFDE59}
-.gt-pill span{white-space:nowrap}
-.gt-resume{height:36px;padding:0 15px;border:0;border-radius:999px;background:#FFDE59;color:#14141A;font-weight:750}
-.gt-close{width:34px;height:36px;border:0;background:none;color:#fff;display:grid;place-items:center}
-.gt-close svg{color:#fff}
-@media (max-width:768px){.gt-pill{inset-inline-start:12px;max-width:calc(100vw - 84px);box-sizing:border-box;gap:8px;font-size:13px;padding-block:6px}.gt-pill>svg{display:none}.gt-pill span{overflow:hidden;text-overflow:ellipsis}.gt-pill[data-high=true]{bottom:calc(74px + env(safe-area-inset-bottom))}}
-.gt-mark{position:fixed;z-index:50;border-radius:18px;pointer-events:none;box-shadow:0 0 0 3px #FFDE59}
-.gt-mark span{position:absolute;inset-inline-start:14px;top:-15px;padding:4px 11px;border-radius:999px;background:#FFDE59;color:#14141A;font-size:12.5px;font-weight:750;white-space:nowrap;box-shadow:0 3px 10px rgba(0,0,0,.14)}
-.gt-end{position:fixed;z-index:994;left:50%;top:50%;transform:translate(-50%,-50%);width:min(400px,calc(100vw - 24px));max-height:calc(100dvh - 24px);overflow:auto;box-sizing:border-box;padding:26px 20px 20px;border-radius:22px;background:var(--card);text-align:center;box-shadow:0 24px 60px rgba(0,0,0,.36);animation:gt-pop .35s cubic-bezier(.2,1.2,.4,1) both}
-.gt-end svg{display:block;margin:0 auto}
-.gt-end svg path{stroke-dasharray:1;animation:gt-draw .5s ease-out .25s both}
-.gt-end h2{margin-top:14px;font-size:21px}
-.gt-end p{margin:8px 0 0;font-size:15px;line-height:1.5;color:var(--text-muted)}
-.gt-end .gt-nextstep{color:var(--text);font-weight:700}
-.gt-endactions{display:flex;flex-direction:column;gap:8px;margin-top:18px}
-.gt-endactions button{flex:none}
-@media (max-height:430px){.gt-bubble{width:min(330px,calc(100vw - 24px));padding:10px 14px 12px}.gt-bar{margin:6px 0 8px}.gt-bubble p{font-size:13.5px;line-height:1.4}.gt-actions{margin-top:8px}}
-@media print{.gt{display:none}}
-@keyframes gt-in{from{opacity:0}to{opacity:1}}
-@keyframes gt-pop{from{opacity:0;transform:translate(-50%,-44%) scale(.94)}to{opacity:1;transform:translate(-50%,-50%)}}
-@keyframes gt-draw{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
-@keyframes gt-flow{to{stroke-dashoffset:-18}}
-@keyframes gt-pulse{0%{opacity:1;transform:none}100%{opacity:0;transform:scale(1.025)}}
-@media (prefers-reduced-motion:reduce){.gt *,.gt *::after{animation:none;transition:none}}
-`

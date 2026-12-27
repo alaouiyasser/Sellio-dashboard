@@ -126,7 +126,7 @@ export function dh(n: number, locale: string): string {
 
 export interface Box { left: number; top: number; right: number; bottom: number }
 export type Side = 'below' | 'above' | 'right' | 'left'
-export interface Placement { hole: Box; bubble: { left: number; top: number }; side: Side; arrow: { x1: number; y1: number; cx: number; cy: number; x2: number; y2: number } }
+export interface Placement { hole: Box; bubble: { left: number; top: number }; side: Side; arrow: Arrow }
 
 const PAD = 6, EDGE = 12
 const clamp = (v: number, a: number, b: number) => Math.min(Math.max(v, a), Math.max(a, b))
@@ -175,18 +175,22 @@ export function place(t: Box, size: { w: number; h: number }, vw: number, vh: nu
   const horizontal = side === 'right' || side === 'left'
   const left = side === 'right' ? hole.right + gap : side === 'left' ? hole.left - gap - w : clamp(mx - w / 2, EDGE, vw - w - EDGE)
   const y = horizontal ? clamp(my - h / 2, EDGE, vh - h - EDGE) : side === 'below' ? Math.min(hole.bottom + gap, vh - h - EDGE) : Math.max(EDGE, hole.top - gap - h)
-  // The arrow leaves the message a little to the side and bends into the middle of the frame.
-  let arrow: Placement['arrow']
-  if (horizontal) {
-    const x1 = side === 'right' ? left - 4 : left + w + 4, x2 = side === 'right' ? hole.right + 6 : hole.left - 6
-    const y2 = clamp(my, hole.top + 8, hole.bottom - 8), y1 = clamp(y2 + 34, y + 20, y + h - 20)
-    arrow = { x1, y1, cx: (x1 + x2) / 2, cy: y1, x2, y2 }
-  } else {
-    const y1 = side === 'below' ? y - 4 : y + h + 4, y2 = side === 'below' ? hole.bottom + 6 : hole.top - 6
-    const x2 = clamp(mx, Math.max(hole.left + 10, 16), Math.min(hole.right - 10, vw - 16))
-    const lean = x2 > vw / 2 ? -34 : 34
-    const x1 = clamp(x2 + lean, left + 20, left + w - 20)
-    arrow = { x1, y1, cx: x1, cy: (y1 + y2) / 2, x2, y2 }
+  const at: Box = { left, top: y, right: left + w, bottom: y + h }
+  return { hole, bubble: { left, top: y }, side, arrow: arrowOf(hole, at, side, vw) }
+}
+
+export interface Arrow { x1: number; y1: number; cx: number; cy: number; x2: number; y2: number }
+/** From the message (`at`) into the middle of the frame: it leaves a little to the side and bends. */
+export function arrowOf(hole: Box, at: Box, side: Side, vw: number): Arrow {
+  const mx = (hole.left + hole.right) / 2, my = (hole.top + hole.bottom) / 2
+  if (side === 'right' || side === 'left') {
+    const x1 = side === 'right' ? at.left - 4 : at.right + 4, x2 = side === 'right' ? hole.right + 6 : hole.left - 6
+    const y2 = clamp(my, hole.top + 8, hole.bottom - 8), y1 = clamp(y2 + 34, at.top + 20, at.bottom - 20)
+    return { x1, y1, cx: (x1 + x2) / 2, cy: y1, x2, y2 }
   }
-  return { hole, bubble: { left, top: y }, side, arrow }
+  const y1 = side === 'below' ? at.top - 4 : at.bottom + 4, y2 = side === 'below' ? hole.bottom + 6 : hole.top - 6
+  const x2 = clamp(mx, Math.max(hole.left + 10, 16), Math.min(hole.right - 10, vw - 16))
+  const lean = x2 > vw / 2 ? -34 : 34
+  const x1 = clamp(x2 + lean, at.left + 20, at.right - 20)
+  return { x1, y1, cx: x1, cy: (y1 + y2) / 2, x2, y2 }
 }
