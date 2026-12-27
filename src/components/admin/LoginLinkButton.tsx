@@ -11,7 +11,8 @@ import { btn } from '@/components/admin/ui'
 
 /** The WhatsApp message in the founder's name. Pure. */
 export function loginLinkMessage(name: string, url: string): string {
-  return `Salam ${name.trim() || ''}`.trim() + `, compte Sellio dyalek wajed. 7el had l-lien bach tdkhol direct, bla mot de passe (kaykhdem mra wa7da): ${url}`
+  // French and professional, like every message from Sellio (founder, 27 Dec 2026); he can change it before sending.
+  return `Bonjour${name.trim() ? ` ${name.trim()}` : ''}, votre compte Sellio est prêt. Ouvrez ce lien pour entrer directement, sans mot de passe (il ne fonctionne qu’une fois) :\n${url}`
 }
 
 export default function LoginLinkButton({ tenantId, compact = false }: { tenantId: string; compact?: boolean }) {

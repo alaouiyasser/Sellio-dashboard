@@ -56,3 +56,9 @@ test('the server asks the login again after 30 days and keeps /auth links out of
   assert.match(card, /\$\{base\}\?text=\$\{encodeURIComponent\(text\)\}/)
   for (const l of ['ar', 'en', 'es']) assert.ok(JSON.parse(read(`../messages/ui/${l}.json`))['Ouvrir mon compte Sellio'], l)
 })
+
+test('the WhatsApp message for the login link is French and professional, the link on its own line', async () => {
+  const src = (await import('node:fs')).readFileSync(new URL('../src/components/admin/LoginLinkButton.tsx', import.meta.url), 'utf8')
+  assert.match(src, /Bonjour\$\{name\.trim\(\) \? ` \$\{name\.trim\(\)\}` : ''\}, votre compte Sellio est prêt\./)
+  assert.doesNotMatch(src, /Salam|dyalek|7el had/)
+})
