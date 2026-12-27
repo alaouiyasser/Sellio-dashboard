@@ -3305,5 +3305,12 @@
  "{0} IA": "{0} AI",
  "Revoir la visite guidée": "Replay the guided tour",
  "un compte Sellio": "a Sellio account",
- "Ce téléphone est déjà connecté à « {0} ». Si ce lien ouvre un autre compte, « {0} » reste disponible dans « Changer de compte ».": "This phone is already signed in to « {0} ». If this link opens another account, « {0} » stays available in « Switch account »."
+ "Ce téléphone est déjà connecté à « {0} ». Si ce lien ouvre un autre compte, « {0} » reste disponible dans « Changer de compte ».": "This phone is already signed in to « {0} ». If this link opens another account, « {0} » stays available in « Switch account ».",
+ "Connectez-vous avec votre numéro WhatsApp ou votre email et votre mot de passe.": "Sign in with your WhatsApp number or your email and your password.",
+ "Ce lien a déjà servi pour ouvrir votre compte sur un autre téléphone.": "This link has already been used to open your account on another phone.",
+ "Ce lien a expiré : il marche 7 jours.": "This link has expired: it works for 7 days.",
+ "Ou demandez un nouveau lien à l’équipe Sellio.": "Or ask the Sellio team for a new link.",
+ "Ce lien a été remplacé par un plus récent.": "This link has been replaced by a newer one.",
+ "Ouvrez le dernier lien reçu sur WhatsApp, ou connectez-vous avec votre numéro WhatsApp ou votre email et votre mot de passe.": "Open the latest link you received on WhatsApp, or sign in with your WhatsApp number or your email and your password.",
+ "Ensuite, votre dashboard est toujours sur app.sellioagency.com": "After that, your dashboard is always at app.sellioagency.com"
 }
