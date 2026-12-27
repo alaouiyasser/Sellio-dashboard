@@ -260,7 +260,9 @@ export default function AdminCallListPage() {
                             <a href={telLink(ph)} style={{ display: 'inline-flex', alignItems: 'center', gap: 4, color: 'var(--text)', fontWeight: 600, textDecoration: 'none' }}><Phone size={13} /> Appeler</a>
                           </span>
                         ))}
-                        <span>Appel : {it.callMoment ? CALL_MOMENT[it.callMoment] : 'pas encore choisi'}</span>
+                        {it.contact
+                          ? <span style={{ fontWeight: 650, color: 'var(--text)' }}>{it.contact.channel === 'whatsapp' ? 'Préfère WhatsApp' : 'Préfère un appel'} : {dateFr(it.contact.at, true)}</span>
+                          : <span>Appel : {it.callMoment ? CALL_MOMENT[it.callMoment] : 'pas encore choisi'}</span>}
                         <span>{it.kind === 'quiz' ? `Quiz passé le ${dateFr(it.quizPassedAt ?? it.waitingSince, true)}` : `Inscrit le ${dateFr(it.signupAt ?? it.waitingSince, true)}`}</span>
                         {it.store && <span>Boutique : {it.store.name} ({it.store.slug})</span>}
                       </div>

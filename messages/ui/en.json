@@ -1062,7 +1062,7 @@
  "Échec": "Failed",
  "Échec d'envoi du code": "Failed to send the code",
  "Échec de la révocation": "Revocation failed",
- "Écrire sur WhatsApp": "Write on WhatsApp",
+ "Écrire sur WhatsApp": "Message us on WhatsApp",
  "Électronique": "Electronics",
  "Élégance": "Élégance",
  "Étape {0} sur {1}": "Step {0} of {1}",
@@ -3312,5 +3312,16 @@
  "Ou demandez un nouveau lien à l’équipe Sellio.": "Or ask the Sellio team for a new link.",
  "Ce lien a été remplacé par un plus récent.": "This link has been replaced by a newer one.",
  "Ouvrez le dernier lien reçu sur WhatsApp, ou connectez-vous avec votre numéro WhatsApp ou votre email et votre mot de passe.": "Open the latest link you received on WhatsApp, or sign in with your WhatsApp number or your email and your password.",
- "Ensuite, votre dashboard est toujours sur app.sellioagency.com": "After that, your dashboard is always at app.sellioagency.com"
+ "Ensuite, votre dashboard est toujours sur app.sellioagency.com": "After that, your dashboard is always at app.sellioagency.com",
+ "{0} h – {1} h": "{0}:00 – {1}:00",
+ "Demain": "Tomorrow",
+ "Message WhatsApp prévu": "WhatsApp message planned",
+ "Appel prévu": "Call planned",
+ "Comment préférez-vous être contacté ?": "How would you like us to contact you?",
+ "Appel": "Call",
+ "Quand cela vous convient-il ?": "When suits you?",
+ "C’est noté : nous vous écrivons sur WhatsApp {0}.": "Noted: we will message you on WhatsApp {0}.",
+ "Choisissez WhatsApp ou un appel": "Choose WhatsApp or a call",
+ "Choisissez le moment qui vous convient": "Choose the time that suits you",
+ "Ce moment est passé : choisissez-en un autre": "This time has passed: choose another one"
 }

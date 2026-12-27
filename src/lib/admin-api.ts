@@ -149,6 +149,8 @@ export interface CallItem {
   summaryText: string
   /** What came of the founder's calls to this phone (null until docs/sql/2026-12-27-call-results.sql has run). */
   calls?: CallState | null
+  /** What the merchant chose at the end of the sign-up: WhatsApp or a call, and when (null if he skipped it). */
+  contact?: { channel: 'whatsapp' | 'appel'; at: string; chosenAt: string } | null
 }
 /** Call results (API modules/leads/call-queue.ts CALL_OUTCOMES): the founder's own notes, never sent to the merchant. */
 export type CallOutcome = 'injoignable' | 'rappeler' | 'interesse' | 'parle_sans_suite' | 'whatsapp_envoye'
