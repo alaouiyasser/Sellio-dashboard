@@ -267,6 +267,8 @@ input:-webkit-autofill:focus {
   .assistant-fab span { display: none; }
   .assistant-fab { width: 48px; height: 48px !important; padding: 0 !important; justify-content: center; }
 }
+/* « Aide » never sits on the buttons of an open window (e.g. « Choisir cette formule » on phone). */
+body:has([aria-modal="true"]:not([class*="gt-"], [class*="gw-"])) .assistant-fab { visibility: hidden; }
 @media print { .assistant-fab, .assistant-panel { display: none !important; } }
 
 /* ── Page loading bar (components/layout/NavProgress.tsx): thin glowing bar in Sellio's brand blue (#1800AD,
