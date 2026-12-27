@@ -21,6 +21,7 @@ import { modularEnabled } from '@/lib/admin-billing-api'
 import { Badge, Card, PageHead, Skeleton, ErrorBox, dateFr, btn, inputStyle } from '@/components/admin/ui'
 import StoreImagesCard from '@/components/admin/StoreImagesCard'
 import StoreDomainCard from '@/components/admin/StoreDomainCard'
+import LoginLinkButton from '@/components/admin/LoginLinkButton'
 import { CALLS_CHANGED_EVENT } from '@/components/admin/SignupCard'
 
 /** The time the merchant picked on his waiting screen (call-first access). */
@@ -75,6 +76,8 @@ export default function AdminCallListPage() {
   useEffect(() => { modularEnabled().then(setModular) }, [])
   /** The account being activated with no plan yet: its plan is picked under the card before anything is sent. */
   const [choosing, setChoosing] = useState<{ key: string; plan: ApprovePlan | null } | null>(null)
+  /** Accounts activated from this page: their login link stays at hand at the top (to send during the call). */
+  const [activated, setActivated] = useState<{ tenantId: string; name: string }[]>([])
   const [prices, setPrices] = useState<Prices | null>(null)
   useEffect(() => { if (choosing && !prices) billingApi.prices().then(setPrices).catch(() => { /* labels without prices */ }) }, [choosing, prices])
 
@@ -115,6 +118,8 @@ export default function AdminCallListPage() {
     } finally { setBusy(null) }
   }
 
+  const justActivated = (it: CallItem) => { if (it.tenantId) setActivated((l) => [{ tenantId: it.tenantId!, name: it.name }, ...l.filter((x) => x.tenantId !== it.tenantId)].slice(0, 5)) }
+
   function approve(it: CallItem) {
     if (!it.requestId) return
     setRefusing(null); setRemoving(null)
@@ -122,14 +127,14 @@ export default function AdminCallListPage() {
     if (modular === true && !it.planChoice) { setChoosing({ key: it.key, plan: null }); return }
     const gift = modular === true ? 'sa formule s’active avec' : 'il reçoit 20 livraisons offertes'
     if (!confirm(`Activer « ${it.name} » ? Son dashboard s’ouvre et ${gift} : faites-le pendant l’appel, puis connectez sa société de livraison ensemble.`)) return
-    act(it, () => adminApi.approveActivation(it.requestId!), `« ${it.name} » est activé`)
+    act(it, () => adminApi.approveActivation(it.requestId!).then(() => justActivated(it)), `« ${it.name} » est activé`)
   }
 
   function approveWithPlan(e: React.FormEvent, it: CallItem) {
     e.preventDefault()
     const plan = choosing?.key === it.key ? choosing.plan : null
     if (!it.requestId || !plan || busy !== null) return
-    act(it, () => adminApi.approveActivation(it.requestId!, plan), `« ${it.name} » est activé`)
+    act(it, () => adminApi.approveActivation(it.requestId!, plan).then(() => justActivated(it)), `« ${it.name} » est activé`)
   }
 
   function reject(e: React.FormEvent, it: CallItem) {
@@ -158,6 +163,14 @@ export default function AdminCallListPage() {
         right={<button type="button" onClick={load} style={btn('ghost')}><RefreshCw size={14} /> Actualiser</button>} />
 
       {error && <ErrorBox message={error} onRetry={load} />}
+
+      {activated.map((a) => (
+        <div key={a.tenantId} style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap', padding: '12px 16px', borderRadius: 14, border: '1px solid color-mix(in srgb, var(--success) 40%, var(--border))', background: 'var(--card)' }}>
+          <CheckCircle2 size={18} color="var(--success)" />
+          <span style={{ fontSize: 13.5, fontWeight: 650, color: 'var(--text)' }}>« {a.name} » est activé : envoyez-lui son lien pour entrer sans mot de passe.</span>
+          <LoginLinkButton tenantId={a.tenantId} compact />
+        </div>
+      ))}
 
       {c && c.hot > 0 && (
         <div role="alert" style={{

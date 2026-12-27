@@ -3367,6 +3367,15 @@
  "Créez votre boutique en ligne avec Sellio": "أنشئ متجرك الإلكتروني مع Sellio",
  "Pour vous reconnecter : votre numéro WhatsApp ou votre email, et votre mot de passe.": "لتسجيل الدخول مرة أخرى: رقم واتساب أو البريد الإلكتروني، وكلمة المرور.",
  "Instagram de votre boutique": "إنستغرام متجرك",
+ "Dernière utilisation": "آخر استعمال",
+ "Avec votre numéro": "برقمك",
+ "Avec votre email": "ببريدك الإلكتروني",
+ "Pas de visite depuis {0} jours : reconnectez-vous.": "لم تدخل منذ {0} يوماً: سجّل الدخول من جديد.",
+ "Votre compte Sellio": "حسابك في Sellio",
+ "Ce lien a déjà servi ou a expiré. Connectez-vous avec votre numéro WhatsApp ou votre email et votre mot de passe, ou demandez un nouveau lien à l’équipe Sellio.": "هذا الرابط استُعمل من قبل أو انتهت صلاحيته. سجّل الدخول برقم واتساب أو بريدك الإلكتروني وكلمة المرور، أو اطلب رابطاً جديداً من فريق Sellio.",
+ "Ce lien est incomplet. Ouvrez-le en entier depuis le message WhatsApp de l’équipe Sellio, ou connectez-vous avec votre numéro WhatsApp ou votre email et votre mot de passe.": "هذا الرابط ناقص. افتحه كاملاً من رسالة واتساب من فريق Sellio، أو سجّل الدخول برقم واتساب أو بريدك الإلكتروني وكلمة المرور.",
+ "Ce lien ouvre votre compte sur ce téléphone, sans mot de passe. Il ne marche qu’une fois : ensuite, vous restez connecté ici.": "هذا الرابط يفتح حسابك على هذا الهاتف بدون كلمة مرور. يعمل مرة واحدة فقط، وبعدها تبقى متصلاً هنا.",
+ "Ouvrir mon compte Sellio": "افتح حسابي في Sellio",
  "Vos commandes attendent, sans message au client, tant qu’aucune formule n’est active.": "طلباتك تنتظر، بدون أي رسالة للزبون، ما دامت لا توجد باقة مفعّلة.",
  "Choisir ma formule": "اختيار باقتي",
  "Choisissez votre formule : vos commandes attendent, sans message au client, tant qu’aucune formule n’est active.": "اختر باقتك: طلباتك تنتظر، بدون أي رسالة للزبون، ما دامت لا توجد باقة مفعّلة.",
@@ -3396,5 +3405,7 @@
  "Votre demande : {0}. Activez-la maintenant : rien à payer.": "طلبك: {0}. فعّلها الآن: لا شيء للدفع.",
  "Activer maintenant": "فعّلها الآن",
  "{0} IA": "{0} تأكيد",
- "Revoir la visite guidée": "إعادة الجولة التعريفية"
+ "Revoir la visite guidée": "إعادة الجولة التعريفية",
+ "un compte Sellio": "حساب Sellio",
+ "Ce téléphone est déjà connecté à « {0} ». Si ce lien ouvre un autre compte, « {0} » reste disponible dans « Changer de compte ».": "هاد التيليفون فيه حساب « {0} » مفتوح. إلا كان هاد الرابط كيفتح حساب آخر، « {0} » كيبقى فـ« تبديل الحساب »."
 }
