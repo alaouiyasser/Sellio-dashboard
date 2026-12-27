@@ -81,7 +81,8 @@ export interface IntegrationItem {
 export const fetchIntegrations = (tid: string) =>
   req(`/api/integrations/${tid}`).then((d) => d.integrations as IntegrationItem[])
 
-export type StoreReturnTo = 'onboarding' | 'integrations'
+/** Page the platform sends him back to. (The API also knows 'onboarding', the old questionnaire: next.config sends it here.) */
+export type StoreReturnTo = 'integrations'
 
 /** YouCan approval page URL (the API also sets the state cookie for the callback). */
 export const startYouCanConnect = (tid: string, returnTo: StoreReturnTo) =>

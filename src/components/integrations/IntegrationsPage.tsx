@@ -9,20 +9,27 @@ import { toast } from 'sonner'
 import { tx } from '@/lib/i18n'
 import { sessionUser } from '@/lib/session-user'
 
-/** Shared by /integrations (Connexions → Sites) and /livraison: the guided setup first, then the manager. */
+/** /integrations (Connexions → Sites): straight to the platforms. /livraison: the guided setup first, then the manager. */
 export default function IntegrationsPage({ scope }: { scope: 'stores' | 'carriers' }) {
-  const router = useRouter()
-  const [tenantId, setTenantId] = useState<string | null>(null)
-  const [done, setDone] = useState<boolean | null>(null)
+  return scope === 'stores' ? <Sites /> : <Livraison />
+}
 
+/** No question and no setup flag here (founder, 27 Dec 2026): a merchant who opens « Sites » connects his website. */
+function Sites() {
+  const router = useRouter()
   // Old links: /integrations#livraison now lives at /livraison, the pixels at /pixels, WhatsApp at /agent-ia.
   useEffect(() => {
-    if (scope !== 'stores') return
     const h = window.location.hash.toLowerCase()
     if (h === '#livraison') router.replace('/livraison')
     else if (h.includes('pixel') || h.includes('tiktok') || h.includes('meta')) router.replace('/pixels')
     else if (h.includes('whatsapp')) router.replace('/agent-ia')
-  }, [scope, router])
+  }, [router])
+  return <IntegrationsManager scope="stores" />
+}
+
+function Livraison() {
+  const [tenantId, setTenantId] = useState<string | null>(null)
+  const [done, setDone] = useState<boolean | null>(null)
 
   useEffect(() => {
     const supabase = createClient()
@@ -35,7 +42,7 @@ export default function IntegrationsPage({ scope }: { scope: 'stores' | 'carrier
         .single()
       if (tenant) {
         setTenantId(tenant.id)
-        setDone(!!(tenant as any).onboarding_completed)
+        setDone(!!(tenant as { onboarding_completed?: boolean | null }).onboarding_completed)
       }
     })
   }, [])
@@ -47,13 +54,12 @@ export default function IntegrationsPage({ scope }: { scope: 'stores' | 'carrier
   )
 
   // Onboarding terminé → tableau de gestion
-  if (done) return <div data-guide="connect"><IntegrationsManager scope={scope} /></div>
+  if (done) return <IntegrationsManager scope="carriers" />
 
   // Premier setup → assistant guidé
   return (
     <div style={{ padding: '28px 16px 64px' }}>
       <div data-guide="connect" style={{ maxWidth: 560, margin: '0 auto' }}><WizardOnboarding
-        carrierOnly={scope === 'carriers'}
         tenantId={tenantId}
         onComplete={() => { toast.success(tx("Configuration terminée")); setDone(true) }}
       /></div>

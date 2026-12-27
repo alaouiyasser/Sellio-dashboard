@@ -1,4 +1,5 @@
-// Answers to onboarding step 1, shared by the wizard (choices) and the founder console (labels).
+// Answers to the first step of the old setup questionnaire (removed on 27 Dec 2026), read by the founder console: the
+// accounts that answered it keep their answers.
 export const SOURCE_LABEL: Record<string, string> = {
   instagram: 'Instagram', facebook: 'Facebook', tiktok: 'TikTok', ai: 'IA (ChatGPT, Claude)',
   google: 'Google', referral: 'Recommandation', youtube: 'YouTube', other: 'Autre',

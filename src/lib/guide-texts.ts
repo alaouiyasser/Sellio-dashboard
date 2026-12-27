@@ -64,7 +64,7 @@ const fr = {
   'store.title': 'À faire : créez votre boutique',
   'store.body': 'Dites ce que vous vendez, ajoutez un premier produit, puis le nom et les infos de votre boutique. Trois étapes, et elle est prête.',
   'site.title': 'À faire : connectez votre site',
-  'site.body': 'Suivez les étapes à l’écran : elles relient votre site YouCan, Shopify ou WooCommerce. Ensuite, vos commandes arrivent toutes seules dans Sellio.',
+  'site.body': 'Touchez votre plateforme : YouCan, Shopify ou WooCommerce. Vous autorisez Sellio sur votre site, puis vos commandes arrivent ici toutes seules.',
   'help.title': 'Une question ? « {help} » est toujours là',
   'help.body': 'L’assistant vous répond tout de suite, et l’équipe Sellio vous répond sur WhatsApp. Vous pouvez aussi y revoir cette visite.',
 
@@ -154,7 +154,7 @@ const en: Record<GuideKey, string> = {
   'store.title': 'To do: create your store',
   'store.body': 'Say what you sell, add a first product, then the name and details of your store. Three steps, and it is ready.',
   'site.title': 'To do: connect your website',
-  'site.body': 'Follow the steps on the screen: they link your YouCan, Shopify or WooCommerce website. After that, your orders arrive in Sellio by themselves.',
+  'site.body': 'Pick your platform: YouCan, Shopify or WooCommerce. You authorise Sellio on your website, then your orders arrive here by themselves.',
   'help.title': 'A question? “{help}” is always here',
   'help.body': 'The assistant answers right away, and the Sellio team answers you on WhatsApp. You can also replay this tour from there.',
 
@@ -243,7 +243,7 @@ const ar: Record<GuideKey, string> = {
   'store.title': 'خطوة مطلوبة: أنشئ متجرك',
   'store.body': 'حدّد ما تبيعه، أضف أول منتج، ثم اسم متجرك ومعلوماته. ثلاث خطوات ويصبح جاهزًا.',
   'site.title': 'خطوة مطلوبة: اربط موقعك',
-  'site.body': 'اتبع الخطوات على الشاشة لربط موقعك على YouCan أو Shopify أو WooCommerce. بعدها تصل طلباتك إلى Sellio تلقائيًا.',
+  'site.body': 'اختر منصتك: YouCan أو Shopify أو WooCommerce. تمنح Sellio الإذن على موقعك، ثم تصل طلباتك إلى هنا تلقائيًا.',
   'help.title': 'لديك سؤال؟ «{help}» دائمًا هنا',
   'help.body': 'يجيبك المساعد فورًا، ويجيبك فريق Sellio على واتساب. ويمكنك أيضًا إعادة هذه الجولة من هناك.',
 
@@ -332,7 +332,7 @@ const es: Record<GuideKey, string> = {
   'store.title': 'Por hacer: cree su tienda',
   'store.body': 'Indique qué vende, añada un primer producto y después el nombre y los datos de su tienda. Tres pasos y está lista.',
   'site.title': 'Por hacer: conecte su sitio',
-  'site.body': 'Siga los pasos en pantalla: conectan su sitio YouCan, Shopify o WooCommerce. Después, sus pedidos llegan solos a Sellio.',
+  'site.body': 'Elija su plataforma: YouCan, Shopify o WooCommerce. Usted autoriza a Sellio en su sitio y sus pedidos llegan aquí solos.',
   'help.title': '¿Una pregunta? «{help}» siempre está aquí',
   'help.body': 'El asistente le responde al momento y el equipo de Sellio le responde por WhatsApp. También puede volver a ver esta visita desde ahí.',
 

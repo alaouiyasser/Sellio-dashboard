@@ -41,7 +41,7 @@ export default function StoreOneClick({ item, tenantId, returnTo, onManual }: {
           : await wooAuthorizeUrl(tenantId, storeUrl.trim(), returnTo)
       window.location.href = url
     } catch (e: any) {
-      toast.error(e?.message || 'Connexion impossible')
+      toast.error(tx(e?.message || 'Connexion impossible'))
       setBusy(false)
     }
   }

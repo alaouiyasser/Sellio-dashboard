@@ -577,10 +577,10 @@ export const CROISSANCE_WELCOME_CREDITS_DH = 250
 export const PLAN_MIN_RECHARGE_DH: Record<Plan, number> = { demarrage: 100, croissance: 250 }
 /**
  * Where a new account lands: Démarrage without a website → its Sellio store; with a website
- * (Démarrage or Croissance) → onboarding, to connect Shopify / YouCan / WooCommerce.
+ * (Démarrage or Croissance) → « Sites », to connect Shopify / YouCan / WooCommerce.
  */
-export const signupRedirect = (plan: Plan, hasSite: boolean | null): '/store' | '/onboarding' =>
-  plan === 'demarrage' && !hasSite ? '/store' : '/onboarding'
+export const signupRedirect = (plan: Plan, hasSite: boolean | null): '/store' | '/integrations' =>
+  plan === 'demarrage' && !hasSite ? '/store' : '/integrations'
 /**
  * Plans a NEW account can pick at signup. Croissance is « Bientôt » (closed to new accounts; the API
  * refuses it too unless CROISSANCE_SIGNUP_OPEN=true). Existing Croissance accounts are unchanged.
