@@ -70,7 +70,15 @@ test('founder console: the bell polls new signups, opens a popup with « Activer
   assert.match(bell, /setInterval\(loadSignups, 30_000\)/)
   assert.match(bell, /if \(prev === null\) \{ saveSeenSignups/)   // first visit: no popup storm for old accounts
   const card = read('../src/components/admin/SignupCard.tsx')
-  assert.match(card, /await adminApi\.approveActivation\(it\.requestId\)/)
+  assert.match(card, /await adminApi\.approveActivation\(it\.requestId, noPlan \? 'later' : undefined\)/)
   assert.match(card, /if \(!confirm\(/)
   assert.match(read('../src/app/admin/stores/page.tsx'), /window\.addEventListener\(CALLS_CHANGED_EVENT, load\)/)
+})
+
+test('the Instagram field never blocks: no client error, an @ shown in front, the username kept', () => {
+  const page = readFileSync(new URL('../src/app/demarrer/page.tsx', import.meta.url), 'utf8')
+  assert.doesNotMatch(page, /e\.shopLink = /)
+  assert.match(page, /label=\{tx\('Instagram de votre boutique'\)\}/)
+  assert.match(page, /placeholder="maboutique"/)
+  assert.match(page, /autoCapitalize="none"/)
 })

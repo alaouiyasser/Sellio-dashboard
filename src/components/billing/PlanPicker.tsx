@@ -9,7 +9,7 @@
 //   Site → Essentiel: at once (paid Site days not refunded; refused while the store is online);
 //   Essentiel → Site au pourcentage: at once (paid Essentiel days not refunded);
 //   Essentiel → Site forfait: a request the founder approves (cancellable until then).
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { Check, Clock, Loader2 } from 'lucide-react'
 import {
@@ -36,16 +36,21 @@ type Pending = { kind: 'plan'; plan: Plan; title: Msg; lines: Msg[]; cta: string
 
 const errText = (e: unknown) => (e instanceof BillingApiError ? e.message : tx('Impossible pour le moment, réessayez'))
 
-export default function PlanPicker({ prices, current, state = 'none', pendingPlan = null, pendingFrom = null, periodEnd = null, paymentDeclared = false, nextChangeAt = null, signupHasSite, onDone }: {
+export default function PlanPicker({ prices, current, state = 'none', pendingPlan = null, pendingFrom = null, periodEnd = null, paymentDeclared = false, nextChangeAt = null, signupHasSite, activated = false, onPay, onDone }: {
   prices: Prices; current: Plan | null; state?: PlanState; pendingPlan?: Plan | null; pendingFrom?: string | null
-  periodEnd?: string | null; paymentDeclared?: boolean; nextChangeAt?: string | null; signupHasSite: boolean | null; onDone: () => void
+  periodEnd?: string | null; paymentDeclared?: boolean; nextChangeAt?: string | null; signupHasSite: boolean | null
+  /** The founder activated the account: Site 0,5 % starts on the click, a monthly plan opens its payment (onPay). */
+  activated?: boolean; onPay?: () => void; onDone: () => void
 }) {
   const [dialog, setDialog] = useState<Pending | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  // Set after a choice that is paid first: the cart opens once the page shows the new choice (its price comes with it).
+  const payNext = useRef(false)
+  useEffect(() => { if (payNext.current && state === 'setup' && current) { payNext.current = false; onPay?.() } }, [state, current, onPay])
   const loc = intlLocale()
   const fmt: PlanFmt = { dh: (n) => fmtDh(n, loc), date: (d) => fmtDate(dayOnly(d)), pct: (r) => pctText(r, loc) }
-  const ctx: PlanCtx = { state: current ? state : 'none', plan: current, pendingPlan, periodEnd, paymentDeclared, nextChangeAt, today: maDay(new Date()) }
+  const ctx: PlanCtx = { state: current ? state : 'none', plan: current, pendingPlan, periodEnd, paymentDeclared, nextChangeAt, activated, today: maDay(new Date()) }
   const setup = ctx.state === 'setup'
   const blocked = planChangeBlocked(ctx)
   // One change per 7 days: the plan buttons wait until this moment (cancelling a request stays possible).
@@ -68,8 +73,8 @@ export default function PlanPicker({ prices, current, state = 'none', pendingPla
   }
 
   /** After a call: what happened, with « Annuler » when a click can put it back. */
-  function report(action: string, plan: Plan, from: string | null | undefined, previous: Plan | null) {
-    const m = planActionText(action, plan, from, fmt)
+  function report(action: string, plan: Plan, from: string | null | undefined, previous: Plan | null, pay = false) {
+    const m = planActionText(action, plan, from, fmt, pay)
     if (!m) return
     const undo = planUndo(action, plan, previous, current)
     toast.success(txMsg(m), {
@@ -93,7 +98,9 @@ export default function PlanPicker({ prices, current, state = 'none', pendingPla
         report(r.action, r.plan, null, setup ? r.plan : current)
       } else {
         const r = await billingApi.choosePlan(dialog.plan, dialog.confirm)
-        report(r.action, dialog.plan, r.from ?? null, current)
+        report(r.action, dialog.plan, r.from ?? null, current, !!r.pay)
+        // A monthly plan after the founder's activation: its payment opens right away (founder, 26 Dec 2026).
+        if (r.pay) payNext.current = true
       }
       setDialog(null)
       onDone()
@@ -103,21 +110,43 @@ export default function PlanPicker({ prices, current, state = 'none', pendingPla
   }
 
   const ghost: React.CSSProperties = { height: 38, padding: '0 14px', borderRadius: 10, border: '1px solid var(--border)', background: 'transparent', color: 'var(--text)', fontWeight: 600, cursor: 'pointer' }
-  const notice = (icon: React.ReactNode, title: string, body: string | null) => (
+  const notice = (icon: React.ReactNode, title: string, body: string | null, action?: React.ReactNode) => (
     <div style={{ padding: 16, borderRadius: 16, border: '1px solid color-mix(in srgb, var(--warning) 45%, var(--border))', background: 'color-mix(in srgb, var(--warning) 7%, var(--card))', display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap', marginBottom: 14 }}>
       {icon}
       <div style={{ flex: '1 1 220px', textAlign: 'start' }}>
         <div style={{ fontWeight: 700 }}>{title}</div>
         {body && <div style={{ fontSize: 13, color: 'var(--text-muted)', marginTop: 2 }}>{body}</div>}
       </div>
+      {action}
       {cancel && !blocked && <button type="button" onClick={openCancel} disabled={busy} style={ghost}>{tx(cancel.cta)}</button>}
     </div>
   )
 
+  /** A Site 0,5 % that waited from before (activated account): started by choosing it again. */
+  async function startPct() {
+    setBusy(true)
+    try {
+      const r = await billingApi.choosePlan('site_pct', null)
+      report(r.action, 'site_pct', r.from ?? null, current)
+      onDone()
+    } catch (e) { toast.error(errText(e)) } finally { setBusy(false) }
+  }
+
   return (
     <div>
-      {setup && current && notice(<Clock size={22} color="var(--warning)" aria-hidden />, tx('En attente d’activation'),
-        tx('Votre demande : {0}. L’équipe Sellio vous appelle pour l’activer. Rien n’est payé avant.', [tx(PLAN_NAME[current])]))}
+      {setup && current && (activated && current !== 'site_pct'
+        ? (paymentDeclared
+          ? notice(<Clock size={22} color="var(--warning)" aria-hidden />, tx('Paiement en vérification'),
+            tx('Votre virement pour {0} est entre les mains de l’équipe Sellio. La formule s’active dès qu’il est vérifié.', [tx(PLAN_NAME[current])]))
+          : notice(<Clock size={22} color="var(--warning)" aria-hidden />, tx('Paiement à faire'),
+            tx('Votre formule {0} s’active dès que l’équipe Sellio a vérifié votre virement du premier mois.', [tx(PLAN_NAME[current])]),
+            onPay && <button type="button" onClick={onPay} style={{ height: 38, padding: '0 16px', borderRadius: 10, border: 0, background: 'var(--brand)', color: '#fff', fontWeight: 700, cursor: 'pointer' }}>{tx('Payer maintenant')}</button>))
+        : activated
+          // Site 0,5 % chosen before it started on the click: it starts now on « Activer maintenant ».
+          ? notice(<Clock size={22} color="var(--warning)" aria-hidden />, tx('Formule pas encore active'), tx('Votre demande : {0}. Activez-la maintenant : rien à payer.', [tx(PLAN_NAME[current])]),
+            <button type="button" disabled={busy} onClick={() => void startPct()} style={{ height: 38, padding: '0 16px', borderRadius: 10, border: 0, background: 'var(--brand)', color: '#fff', fontWeight: 700, cursor: busy ? 'wait' : 'pointer' }}>{tx('Activer maintenant')}</button>)
+          : notice(<Clock size={22} color="var(--warning)" aria-hidden />, tx('En attente d’activation'),
+            tx('Votre demande : {0}. L’équipe Sellio vous appelle pour l’activer. Rien n’est payé avant.', [tx(PLAN_NAME[current])])))}
       {!setup && current && pendingPlan && notice(<Clock size={22} color="var(--warning)" aria-hidden />,
         pendingFrom ? tx('Passe en {0} le {1}', [tx(PLAN_NAME[pendingPlan]), fmt.date(pendingFrom)])
           : tx('Demande de passage en {0} : en attente de l’équipe Sellio', [tx(PLAN_NAME[pendingPlan])]), null)}
@@ -137,7 +166,7 @@ export default function PlanPicker({ prices, current, state = 'none', pendingPla
           const change = !blocked && !lockedUntil ? planChange(ctx, p, prices, fmt) : null
           const label = !current ? tx('Choisir') : setup ? tx('Choisir à la place') : tx('Changer pour cette formule')
           return (
-            <div key={p} style={{ padding: 18, borderRadius: 16, background: 'var(--card)', textAlign: 'start',
+            <div key={p} data-guide={`plan-${p}`} style={{ padding: 18, borderRadius: 16, background: 'var(--card)', textAlign: 'start',
               border: `1px solid ${mine ? (setup ? 'var(--warning)' : 'var(--brand)') : 'var(--border)'}`, display: 'flex', flexDirection: 'column', gap: 8,
               transition: 'border-color .2s' }}>
               <div style={{ fontWeight: 700, fontSize: 15 }}>{tx(PLAN_NAME[p])}</div>

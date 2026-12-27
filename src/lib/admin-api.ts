@@ -7,6 +7,9 @@ export class AdminError extends Error {
   constructor(public status: number, message: string) { super(message) }
 }
 
+/** Fired when the API refuses the founder console (401 / 403): the layout checks the account again. */
+export const ADMIN_ACCESS_LOST_EVENT = 'sellio:admin-access-lost'
+
 async function call<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await authFetch(`${API_BASE}/api/admin${path}`, {
     ...init,
@@ -14,6 +17,9 @@ async function call<T>(path: string, init?: RequestInit): Promise<T> {
     headers: init?.body ? { 'Content-Type': 'application/json' } : {},
   })
   const body = await res.json().catch(() => ({}))
+  // Signed out, or signed in with another account (e.g. a merchant test account in another tab): the console
+  // stops showing a page whose buttons would all fail, and says which account is open (app/admin/layout.tsx).
+  if ((res.status === 401 || res.status === 403) && typeof window !== 'undefined') window.dispatchEvent(new Event(ADMIN_ACCESS_LOST_EVENT))
   if (!res.ok) throw new AdminError(res.status, body?.error || body?.message || `Erreur ${res.status}`)
   return body as T
 }
@@ -133,9 +139,15 @@ export interface CallItem {
   /** activation: the account's contact email (null for quiz leads). */
   email?: string | null
   zeroOrders: boolean
+  /** activation: the plan already chosen, or null (quiz sign-up): « Activer » then asks which plan. Optional: older API. */
+  planChoice?: { plan: string; status: string } | null
+  /** activation: the merchant said in the quiz that he has his own site (Essentiel possible); null = unknown. */
+  signupHasSite?: boolean | null
   summary: { facts: { label: string; value: string }[]; talkingPoints: string[] }
   summaryText: string
 }
+export type ApprovePlan = 'essentiel' | 'site_pct' | 'site_flat' | 'later'
+
 export interface CallQueue {
   items: CallItem[]
   counts: { total: number; hot: number; warm: number; quizOnly: number; hotQuizOnly: number }
@@ -189,7 +201,10 @@ export const adminApi = {
     call<{ ok: true }>(`/calls/quiz/${encodeURIComponent(sessionId)}/dismiss`, { method: 'POST', body: JSON.stringify({ reason }) }),
   tickets: (status?: 'received' | 'done') => call<{ tickets: MerchantTicket[] }>(`/tickets${status ? `?status=${status}` : ''}`),
   closeTicket: (id: string, reply: string) => call<{ ok: true }>(`/tickets/${encodeURIComponent(id)}/done`, { method: 'POST', body: JSON.stringify({ reply }) }),
-  approveActivation: (id: string) => call<{ ok: true }>(`/stores/activations/${encodeURIComponent(id)}/approve`, { method: 'POST' }),
+  /** plan: for an account with no plan yet (quiz sign-ups), the plan picked with the merchant during the call,
+   *  or 'later' (the account opens and the merchant picks it on his dashboard's first screen). */
+  approveActivation: (id: string, plan?: ApprovePlan) => call<{ ok: true }>(`/stores/activations/${encodeURIComponent(id)}/approve`,
+    plan ? { method: 'POST', body: JSON.stringify({ plan }) } : { method: 'POST' }),
   /** The reason (3 characters at least, cut at 500) is shown to the merchant; the store goes back to draft. */
   rejectActivation: (id: string, reason: string) =>
     call<{ ok: true }>(`/stores/activations/${encodeURIComponent(id)}/reject`, { method: 'POST', body: JSON.stringify({ reason }) }),

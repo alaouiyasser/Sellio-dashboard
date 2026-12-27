@@ -64,7 +64,7 @@ export default function WaitingPage() {
       setGate(g); setChanging(false)
       toast.success(tx('C’est noté : nous vous appelons {0}.', [tx(CALL_MOMENTS.find((x) => x.id === m)!.when)]))
     } catch (e) {
-      if ((e as { status?: number }).status === 409) { window.location.replace('/livraison'); return }   // activated meanwhile
+      if ((e as { status?: number }).status === 409) { window.location.replace('/dashboard'); return }   // activated meanwhile
       toast.error(tx((e as Error).message))
     } finally { setBusy(null) }
   }
@@ -118,7 +118,7 @@ export default function WaitingPage() {
           )}
           {phoneLogin && (
             <p className="flex items-start gap-2 rounded-lg bg-muted/50 px-3 py-2.5 text-xs text-muted-foreground">
-              <KeyRound className="mt-0.5 h-3.5 w-3.5 shrink-0" /> {tx('Pour vous reconnecter : votre numéro WhatsApp et votre mot de passe.')}
+              <KeyRound className="mt-0.5 h-3.5 w-3.5 shrink-0" /> {tx('Pour vous reconnecter : votre numéro WhatsApp ou votre email, et votre mot de passe.')}
             </p>
           )}
           {profile && <ProfileCard summary={profile} />}

@@ -13,7 +13,9 @@ import {
   AlertTriangle, BarChart3, CheckCircle2, ChevronDown, ChevronUp, Clock, Copy, EyeOff, Flame, Loader2, MessageCircle, Phone, RefreshCw,
   Repeat, Sprout, UserX, XCircle, type LucideIcon,
 } from 'lucide-react'
-import { adminApi, type CallDismissReason, type CallItem, type CallPriority, type CallQueue } from '@/lib/admin-api'
+import { adminApi, type ApprovePlan, type CallDismissReason, type CallItem, type CallPriority, type CallQueue } from '@/lib/admin-api'
+import { billingApi } from '@/lib/billing-api'
+import { plansOffered, pctText, type Prices } from '@/lib/billing'
 import { waLink } from '@/lib/storefront'
 import { modularEnabled } from '@/lib/admin-billing-api'
 import { Badge, Card, PageHead, Skeleton, ErrorBox, dateFr, btn, inputStyle } from '@/components/admin/ui'
@@ -40,6 +42,23 @@ const DISMISS: { id: CallDismissReason; label: string }[] = [
   { id: 'autre', label: 'Autre' },
 ]
 
+/** « Activer » on an account with no plan yet (every quiz sign-up): the plan picked with the merchant during the
+ *  call, or « later ». What each choice does is said before it is sent (rules: API store-builder approveActivation). */
+function planOptions(it: CallItem, prices: Prices | null): { id: ApprovePlan; label: string; detail: string }[] {
+  const dh = (n: number | undefined) => (typeof n === 'number' ? `${n} DH par mois` : 'Abonnement mensuel')
+  const rate = prices ? pctText(prices.siteCommissionRate) : 'Un pourcentage'
+  const paid = 'payé par virement : le compte s’ouvre quand le premier mois est enregistré dans Facturation (ou offert)'
+  const all: Record<Exclude<ApprovePlan, 'later'>, { label: string; detail: string }> = {
+    site_pct: { label: 'Site au pourcentage', detail: `${rate} sur chaque commande de sa boutique Sellio, pas d’abonnement : le compte s’ouvre tout de suite.` },
+    site_flat: { label: 'Site forfait', detail: `${dh(prices?.plans.site_flat)}, ${paid}.` },
+    essentiel: { label: 'Essentiel', detail: `${dh(prices?.plans.essentiel)}, ${paid}.` },
+  }
+  return [
+    ...plansOffered(it.signupHasSite).map((id) => ({ id, ...all[id] })),
+    { id: 'later', label: 'Il choisira lui-même', detail: 'Son compte s’ouvre sur le choix de la formule ; Sellio ne fait rien avant que vous activiez son choix dans Facturation.' },
+  ]
+}
+
 const telLink = (p: string) => `tel:${p.replace(/[^\d+]/g, '')}`
 
 export default function AdminCallListPage() {
@@ -54,6 +73,10 @@ export default function AdminCallListPage() {
   const [open, setOpen] = useState<Record<string, boolean>>({})
   const [modular, setModular] = useState<boolean | null>(null)
   useEffect(() => { modularEnabled().then(setModular) }, [])
+  /** The account being activated with no plan yet: its plan is picked under the card before anything is sent. */
+  const [choosing, setChoosing] = useState<{ key: string; plan: ApprovePlan | null } | null>(null)
+  const [prices, setPrices] = useState<Prices | null>(null)
+  useEffect(() => { if (choosing && !prices) billingApi.prices().then(setPrices).catch(() => { /* labels without prices */ }) }, [choosing, prices])
 
   const load = useCallback(() => {
     adminApi.calls().then((q) => { setQueue(q); setError(null) }).catch((e) => setError(e.message))
@@ -83,6 +106,7 @@ export default function AdminCallListPage() {
       drop(it)
       setRefusing((x) => (x?.key === it.key ? null : x))
       setRemoving((x) => (x?.key === it.key ? null : x))
+      setChoosing((x) => (x?.key === it.key ? null : x))
       toast.success(done)
       load() // counts and order come from the API
     } catch (e) {
@@ -93,10 +117,19 @@ export default function AdminCallListPage() {
 
   function approve(it: CallItem) {
     if (!it.requestId) return
-    const gift = modular === true ? 'il choisit ensuite sa formule' : 'il reçoit 20 livraisons offertes'
+    setRefusing(null); setRemoving(null)
+    // Modular billing and no plan yet (quiz sign-ups): the plan is asked under the card, during the call.
+    if (modular === true && !it.planChoice) { setChoosing({ key: it.key, plan: null }); return }
+    const gift = modular === true ? 'sa formule s’active avec' : 'il reçoit 20 livraisons offertes'
     if (!confirm(`Activer « ${it.name} » ? Son dashboard s’ouvre et ${gift} : faites-le pendant l’appel, puis connectez sa société de livraison ensemble.`)) return
-    setRefusing(null)
     act(it, () => adminApi.approveActivation(it.requestId!), `« ${it.name} » est activé`)
+  }
+
+  function approveWithPlan(e: React.FormEvent, it: CallItem) {
+    e.preventDefault()
+    const plan = choosing?.key === it.key ? choosing.plan : null
+    if (!it.requestId || !plan || busy !== null) return
+    act(it, () => adminApi.approveActivation(it.requestId!, plan), `« ${it.name} » est activé`)
   }
 
   function reject(e: React.FormEvent, it: CallItem) {
@@ -219,9 +252,9 @@ export default function AdminCallListPage() {
                       {it.kind === 'activation' ? (
                         <>
                           <button type="button" onClick={() => approve(it)} disabled={busy !== null} style={{ ...btn('primary'), opacity: busy !== null ? 0.6 : 1 }}>
-                            {busy === it.key && refusing?.key !== it.key ? <Loader2 size={14} className="animate-spin" /> : <CheckCircle2 size={14} />} Activer
+                            {busy === it.key && refusing?.key !== it.key && choosing?.key !== it.key ? <Loader2 size={14} className="animate-spin" /> : <CheckCircle2 size={14} />} Activer
                           </button>
-                          <button type="button" onClick={() => { setRemoving(null); setRefusing({ key: it.key, reason: '' }) }} disabled={busy !== null || refusing?.key === it.key}
+                          <button type="button" onClick={() => { setRemoving(null); setChoosing(null); setRefusing({ key: it.key, reason: '' }) }} disabled={busy !== null || refusing?.key === it.key}
                             style={{ ...btn('danger'), opacity: busy !== null || refusing?.key === it.key ? 0.6 : 1 }}>
                             <XCircle size={14} /> Refuser
                           </button>
@@ -236,6 +269,36 @@ export default function AdminCallListPage() {
                       )}
                     </div>
                   </div>
+
+                  {choosing?.key === it.key && (
+                    <form onSubmit={(e) => approveWithPlan(e, it)} style={{ padding: '0 18px 16px', display: 'flex', flexDirection: 'column', gap: 10, maxWidth: 620 }}>
+                      <fieldset style={{ border: 0, margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: 8 }} disabled={busy !== null}>
+                        <legend style={{ fontWeight: 650, fontSize: 13, marginBottom: 8 }}>Activer « {it.name} » : quelle formule a-t-il choisie avec vous ?</legend>
+                        {planOptions(it, prices).map((o) => {
+                          const on = choosing.plan === o.id
+                          return (
+                            <label key={o.id} style={{
+                              display: 'flex', gap: 10, alignItems: 'flex-start', padding: '10px 12px', borderRadius: 12, cursor: 'pointer',
+                              border: `1.5px solid ${on ? 'var(--brand)' : 'var(--border)'}`, background: on ? 'color-mix(in srgb, var(--brand) 7%, var(--card))' : 'var(--card)',
+                            }}>
+                              <input type="radio" name={`plan-${it.key}`} value={o.id} checked={on} onChange={() => setChoosing({ key: it.key, plan: o.id })}
+                                style={{ marginTop: 3, accentColor: 'var(--brand)', width: 16, height: 16, flexShrink: 0 }} />
+                              <span style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+                                <span style={{ fontSize: 13.5, fontWeight: 650, color: 'var(--text)' }}>{o.label}</span>
+                                <span style={{ fontSize: 12.5, color: 'var(--text-muted)', lineHeight: 1.45 }}>{o.detail}</span>
+                              </span>
+                            </label>
+                          )
+                        })}
+                      </fieldset>
+                      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                        <button type="submit" disabled={busy !== null || !choosing.plan} style={{ ...btn('primary'), opacity: busy !== null || !choosing.plan ? 0.6 : 1 }}>
+                          {busy === it.key ? <Loader2 size={14} className="animate-spin" /> : <CheckCircle2 size={14} />} Activer le compte
+                        </button>
+                        <button type="button" onClick={() => setChoosing(null)} disabled={busy !== null} style={btn('ghost')}>Annuler</button>
+                      </div>
+                    </form>
+                  )}
 
                   {refusing?.key === it.key && (
                     <form onSubmit={(e) => reject(e, it)} style={{ padding: '0 18px 16px', display: 'flex', flexDirection: 'column', gap: 10, maxWidth: 560 }}>

@@ -198,7 +198,7 @@ export default function WizardOnboarding({ tenantId, onComplete, carrierOnly = f
       })
       const data = await res.json()
       if (data.ok && data.qrcode?.base64) { setQrCode(data.qrcode.base64); setStep(7) }
-      else if (data.ok) { toast.success(tx("WhatsApp connecte")); finishOnboarding() }
+      else if (data.ok) { toast.success(tx("WhatsApp connecté")); finishOnboarding() }
       else { toast.error(data.error ?? 'Erreur WhatsApp') }
     } catch (e: any) { toast.error(e.message) } finally { setLoading(false) }
   }
@@ -241,7 +241,7 @@ export default function WizardOnboarding({ tenantId, onComplete, carrierOnly = f
 
       {step === 1 && (
         <div>
-          <div style={{ fontSize: 13, color: 'var(--brand)', fontWeight: 600, marginBottom: 6 }}>{tx("ETAPE 1 /")} {TOTAL}</div>
+          <div style={{ fontSize: 13, color: 'var(--brand)', fontWeight: 600, marginBottom: 6 }}>{tx("ÉTAPE 1 /")} {TOTAL}</div>
           <h2 style={h2}><Sparkles size={20} strokeWidth={2.2} color="var(--brand)" /> {tx("A propos de vous")}</h2>
           <p style={{ fontSize: 13, color: 'var(--text-muted)', marginBottom: 20 }}>{tx("Aidez-nous a mieux vous connaitre")}</p>
 
@@ -278,7 +278,7 @@ export default function WizardOnboarding({ tenantId, onComplete, carrierOnly = f
 
       {step === 2 && (
         <div>
-          <div style={{ fontSize: 13, color: 'var(--brand)', fontWeight: 600, marginBottom: 6 }}>{tx("ETAPE 2 /")} {TOTAL}</div>
+          <div style={{ fontSize: 13, color: 'var(--brand)', fontWeight: 600, marginBottom: 6 }}>{tx("ÉTAPE 2 /")} {TOTAL}</div>
           <h2 style={h2}><ShoppingBag size={20} strokeWidth={2.2} color="var(--brand)" /> {tx("Votre plateforme e-commerce")}</h2>
           <p style={{ fontSize: 13, color: 'var(--text-muted)', marginBottom: 20 }}>{tx("Choisissez la plateforme de votre boutique")}</p>
           <div style={{ display: 'flex', gap: 12, marginBottom: 24 }}>
@@ -299,7 +299,7 @@ export default function WizardOnboarding({ tenantId, onComplete, carrierOnly = f
 
       {step === 3 && (
         <div>
-          <div style={{ fontSize: 13, color: 'var(--brand)', fontWeight: 600, marginBottom: 6 }}>{tx("ETAPE 3 /")} {TOTAL}</div>
+          <div style={{ fontSize: 13, color: 'var(--brand)', fontWeight: 600, marginBottom: 6 }}>{tx("ÉTAPE 3 /")} {TOTAL}</div>
           <h2 style={h2}><KeyRound size={20} strokeWidth={2.2} color="var(--brand)" /> {tx("Integration")} {storeType === 'shopify' ? tx("Shopify") : storeType === 'youcan' ? tx("YouCan") : tx("WooCommerce")}</h2>
           <p style={{ fontSize: 13, color: 'var(--text-muted)', marginBottom: 20 }}>{tx("Ces infos permettent a Sellio de recevoir vos commandes")}</p>
 
@@ -334,7 +334,7 @@ export default function WizardOnboarding({ tenantId, onComplete, carrierOnly = f
           <div style={{ display: 'flex', gap: 10 }}>
             <button onClick={() => setStep(2)} style={backBtn}><ArrowLeft size={15} /> {tx("Retour")}</button>
             <button onClick={handleSaveStore} disabled={loading || !storeItem} style={nextBtn(!!storeItem && !loading)}>
-              {loading ? tx("Verification de la boutique...") : <>{tx("Verifier et continuer")} <ArrowRight size={15} /></>}
+              {loading ? tx("Vérification de la boutique...") : <>{tx("Vérifier et continuer")} <ArrowRight size={15} /></>}
             </button>
           </div>
           </>)}
@@ -343,10 +343,11 @@ export default function WizardOnboarding({ tenantId, onComplete, carrierOnly = f
 
       {step === 4 && (
         <div>
-          <div style={{ fontSize: 13, color: 'var(--brand)', fontWeight: 600, marginBottom: 6 }}>{carrierOnly ? tx("ETAPE 1 /") : tx("ETAPE 4 /")} {TOTAL}</div>
-          <h2 style={h2}><Truck size={20} strokeWidth={2.2} color="var(--brand)" /> {tx("Societe de livraison")}</h2>
+          <div style={{ fontSize: 13, color: 'var(--brand)', fontWeight: 600, marginBottom: 6 }}>{carrierOnly ? tx("ÉTAPE 1 /") : tx("ÉTAPE 4 /")} {TOTAL}</div>
+          <h2 style={h2}><Truck size={20} strokeWidth={2.2} color="var(--brand)" /> {tx("Société de livraison")}</h2>
           <p style={{ fontSize: 13, color: 'var(--text-muted)', marginBottom: 20 }}>{tx("Choisissez votre partenaire de livraison")}</p>
           <select
+            data-guide="connect-carrier"
             value={deliveryProvider ?? ''}
             onChange={(e) => {
               const slug = e.target.value || null
@@ -371,7 +372,7 @@ export default function WizardOnboarding({ tenantId, onComplete, carrierOnly = f
           {deliveryProvider && carriers.find((c) => c.slug === deliveryProvider)?.method !== 'api' && (
             <div style={{ display: 'flex', alignItems: 'flex-start', gap: 7, fontSize: 12, color: 'var(--text-muted)', padding: '10px 12px', borderRadius: 8, background: 'var(--bg)', border: '1px solid var(--border)', marginBottom: 12 }}>
               <Info size={14} strokeWidth={2.2} style={{ flexShrink: 0, marginTop: 1 }} />
-              <span>{tx("Vous exporterez vos commandes en Excel, votre transporteur remplira les statuts, puis vous importerez le fichier. Ideal pour les transporteurs marocains sans API.")}</span>
+              <span>{tx("Vous exporterez vos commandes en Excel, votre transporteur remplira les statuts, puis vous importerez le fichier. Idéal pour les transporteurs marocains sans API.")}</span>
             </div>
           )}
 
@@ -396,7 +397,7 @@ export default function WizardOnboarding({ tenantId, onComplete, carrierOnly = f
 
       {step === 6 && waMode?.provider === 'cloud' && (
         <div>
-          <div style={{ fontSize: 13, color: 'var(--brand)', fontWeight: 600, marginBottom: 6 }}>{carrierOnly ? tx("ETAPE 2 /") : tx("ETAPE 5 /")} {TOTAL}</div>
+          <div style={{ fontSize: 13, color: 'var(--brand)', fontWeight: 600, marginBottom: 6 }}>{carrierOnly ? tx("ÉTAPE 2 /") : tx("ÉTAPE 5 /")} {TOTAL}</div>
           <h2 style={h2}><Smartphone size={20} strokeWidth={2.2} color="var(--brand)" /> {tx("WhatsApp")}</h2>
           <div style={{ margin: '12px 0 16px' }}><OfficialNumberCard displayNumber={waMode.displayNumber} /></div>
           {alertPhone && (
@@ -415,7 +416,7 @@ export default function WizardOnboarding({ tenantId, onComplete, carrierOnly = f
 
       {step === 6 && waMode?.provider !== 'cloud' && (
         <div>
-          <div style={{ fontSize: 13, color: 'var(--brand)', fontWeight: 600, marginBottom: 6 }}>{carrierOnly ? tx("ETAPE 2 /") : tx("ETAPE 5 /")} {TOTAL}</div>
+          <div style={{ fontSize: 13, color: 'var(--brand)', fontWeight: 600, marginBottom: 6 }}>{carrierOnly ? tx("ÉTAPE 2 /") : tx("ÉTAPE 5 /")} {TOTAL}</div>
           <h2 style={h2}><Smartphone size={20} strokeWidth={2.2} color="var(--brand)" /> {tx("Connexion WhatsApp")}</h2>
           <p style={{ fontSize: 13, color: 'var(--text-muted)', marginBottom: 16 }}>{tx("Numero WhatsApp dedie a votre boutique")}</p>
 

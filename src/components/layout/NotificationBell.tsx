@@ -85,7 +85,7 @@ export default function NotificationBell() {
       </button>
 
       {open && (
-        <div role="dialog" aria-label={tx("Notifications")} style={{
+        <div role="dialog" aria-label={tx("Notifications")} className="bell-panel" style={{
           position: 'absolute', top: 42, insetInlineEnd: 0, width: 'min(360px, calc(100vw - 32px))', maxHeight: 460, overflow: 'auto', zIndex: 50,
           background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 14, boxShadow: '0 12px 32px rgba(0,0,0,0.18)',
         }}>
@@ -101,7 +101,11 @@ export default function NotificationBell() {
                 background: n.read_at ? 'transparent' : 'color-mix(in srgb, var(--brand) 6%, transparent)' }}>
               <div dir="auto" style={{ fontSize: 13, fontWeight: n.read_at ? 500 : 650, color: n.urgent ? 'var(--destructive)' : 'var(--text)', lineHeight: 1.4 }}>{n.title}</div>
               {n.body && <div dir="auto" style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 3, lineHeight: 1.5, whiteSpace: 'pre-line' }}>{n.body}</div>}
-              <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 4 }}>{ago(n.created_at)}</div>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginTop: 4 }}>
+                <span style={{ fontSize: 11, color: 'var(--text-muted)' }}>{ago(n.created_at)}</span>
+                {/* The notification opens its page (no link written in the text, 26 Dec 2026). */}
+                {n.link && <span style={{ fontSize: 12, fontWeight: 650, color: 'var(--brand)' }}>{tx('Ouvrir')}</span>}
+              </div>
             </button>
           ))}
         </div>

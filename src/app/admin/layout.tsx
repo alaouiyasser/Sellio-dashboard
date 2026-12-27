@@ -4,7 +4,10 @@ import { Suspense, useEffect, useState } from 'react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { LayoutDashboard, Store, Receipt, ArrowLeft, ShieldCheck, Lock, Menu, X, Sun, Moon, Calculator, Bot, UserCheck, BrainCircuit, Target, Filter, Headset, Wallet } from 'lucide-react'
-import { adminApi, AdminError } from '@/lib/admin-api'
+import { adminApi, AdminError, ADMIN_ACCESS_LOST_EVENT } from '@/lib/admin-api'
+import { createClient } from '@/lib/supabase'
+import { accountLabel } from '@/lib/accounts'
+import { addAccount, loadAccounts, switchToAccount } from '@/lib/account-switch'
 import { useTheme } from '@/components/layout/ThemeProvider'
 import { useIsMobile } from '@/hooks/useIsMobile'
 import { btn } from '@/components/admin/ui'
@@ -35,11 +38,29 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   /** Hot leads waiting on « Liste d’appels » (GET /admin/calls), shown as a red count in the menu. */
   const [hotCalls, setHotCalls] = useState(0)
 
+  /** Who is signed in when the console is refused (null = nobody): said plainly, with a way back to the founder account. */
+  const [who, setWho] = useState<{ label: string; id: string } | null>(null)
+  const [others, setOthers] = useState<{ id: string; label: string }[]>([])
+
   useEffect(() => {
-    adminApi.me()
+    const check = () => adminApi.me()
       .then(() => setState('ok'))
       .catch((e) => setState(e instanceof AdminError && (e.status === 401 || e.status === 403) ? 'forbidden' : 'error'))
+    check()
+    // A refused call while the console is open (signed out, or another account opened in another tab): check again,
+    // so the page never stays on a list whose buttons all answer « Founder access only ».
+    window.addEventListener(ADMIN_ACCESS_LOST_EVENT, check)
+    return () => window.removeEventListener(ADMIN_ACCESS_LOST_EVENT, check)
   }, [])
+
+  useEffect(() => {
+    if (state !== 'forbidden') return
+    createClient().auth.getUser().then(({ data }) => {
+      const u = data.user
+      setWho(u ? { id: u.id, label: accountLabel(u) } : null)
+      setOthers(loadAccounts().filter((a) => a.id !== u?.id && !a.expired).map((a) => ({ id: a.id, label: a.label })))
+    }).catch(() => { setWho(null); setOthers([]) })
+  }, [state])
 
   useEffect(() => { setOpen(false) }, [pathname])
 
@@ -66,10 +87,25 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
             </h1>
             <p style={{ fontSize: 13, color: 'var(--text-muted)', margin: '0 0 20px', lineHeight: 1.6 }}>
               {state === 'forbidden'
-                ? 'Cet espace est réservé à l’équipe Sellio.'
+                ? (who
+                  ? <>Cet espace est réservé à l’équipe Sellio. Compte ouvert sur cet appareil : <strong style={{ color: 'var(--text)' }}>{who.label}</strong>.</>
+                  : 'Cet espace est réservé à l’équipe Sellio. Aucun compte n’est ouvert sur cet appareil.')
                 : 'Impossible de joindre l’API pour le moment. Réessayez dans un instant.'}
             </p>
-            <Link href="/dashboard" style={{ ...btn('primary'), textDecoration: 'none' }}><ArrowLeft size={15} /> Retour au dashboard</Link>
+            {state === 'forbidden' && (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 12 }}>
+                {others.map((a) => (
+                  <button key={a.id} type="button" style={btn('primary')}
+                    onClick={() => switchToAccount(a.id, pathname || '/admin').then((r) => { if (r !== 'ok') addAccount() })}>
+                    Revenir à « {a.label} »
+                  </button>
+                ))}
+                <button type="button" style={btn(others.length ? 'ghost' : 'primary')} onClick={() => addAccount()}>
+                  Se connecter avec le compte fondateur
+                </button>
+              </div>
+            )}
+            <Link href="/dashboard" style={{ ...btn('ghost'), textDecoration: 'none' }}><ArrowLeft size={15} /> Retour au dashboard</Link>
           </div>
         )}
       </div>

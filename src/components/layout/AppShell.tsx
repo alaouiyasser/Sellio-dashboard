@@ -4,7 +4,7 @@
 // pill, bell, avatar) and a 232px left menu: Tableau de bord, Ventes, Clients, Agent IA, Boutique (« Mon site » for
 // Essentiel), Argent, Analyse, Connexions, Paramètres. On a phone the menu is a drawer.
 
-import { Fragment, Suspense, useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { Suspense, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
 import {
@@ -29,6 +29,7 @@ import AssistantPanel from './AssistantPanel'
 import NavProgress from './NavProgress'
 import PressFeedback from './PressFeedback'
 import PayingEvent from './PayingEvent'
+import GuideHost from '@/components/guide/GuideHost'
 import { sessionUser } from '@/lib/session-user'
 import AccountMenu, { type CurrentAccount } from './AccountMenu'
 import { logoutCurrent, rememberActiveAccount, watchAccountChanges } from '@/lib/account-switch'
@@ -81,39 +82,39 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
 
   // 4 groups (Dec 2026 UX review: 19 flat items, « Ma boutique » was 11th). Daily work first, then the store.
   // Each page is listed once; visibleInNav() drops the ones of the other store mode (lib/store-mode.ts).
-  const groups: { title: string | null; items: NavItem[] }[] = ([
+  const groups: { title: string | null; guide?: string; items: NavItem[] }[] = ([
     { title: null, items: [
       { href: '/dashboard', icon: LayoutGrid, label: t('nav.dashboard') },
     ] },
-    { title: tx('Ventes'), items: [
+    { title: tx('Ventes'), guide: 'nav-sales', items: [
       { href: '/orders', icon: Package, label: t('nav.orders'), badge: 'orders' },
       { href: '/logs', icon: MessageSquare, label: t('nav.messages') },
       { href: '/returns', icon: Undo2, label: tx('Retours') },
       // Users of the team (roles, permissions) and the phone app « Sellio Team » (20 Dec 2026).
       { href: '/equipe', icon: Headset, label: tx('Équipe') },
     ] },
-    { title: tx('Clients'), items: [
+    { title: tx('Clients'), guide: 'nav-clients', items: [
       { href: '/clients', icon: Users, label: tx('Analyse clients') },
       { href: '/avis', icon: Star, label: tx('Avis clients'), badge: 'reviews' },
       { href: '/blacklist', icon: UserX, label: tx('Clients bloqués') },
     ] },
-    { title: tx('Agent IA'), items: [
+    { title: tx('Agent IA'), guide: 'nav-agent', items: [
       { href: '/agent-ia', icon: Sparkles, label: tx('Agent IA') },
     ] },
-    { title: essentiel ? tx('Mon site') : tx('Boutique'), items: [
+    { title: essentiel ? tx('Mon site') : tx('Boutique'), guide: 'nav-store', items: [
       { href: '/ma-boutique', icon: Store, label: tx('Ma boutique') },
       { href: '/store', icon: Store, label: t('nav.store') },
       { href: '/stock', icon: Boxes, label: tx('Stock') },
       { href: '/offers', icon: Tag, label: t('nav.offers') },
       { href: '/coupons', icon: TicketPercent, label: tx('Codes promo') },
     ] },
-    { title: tx('Argent'), items: [
+    { title: tx('Argent'), guide: 'nav-money', items: [
       { href: '/cash', icon: Banknote, label: tx('Encaissements') },
       { href: '/profit', icon: Coins, label: t('nav.profit') },
       // Frozen balances: « Facturation » shows them and links to the credits.
       modular || frozenWallets ? { href: '/billing', icon: Wallet, label: tx('Facturation') } : { href: '/credits', icon: Wallet, label: t('nav.credits') },
     ] },
-    { title: tx('Analyse'), items: [
+    { title: tx('Analyse'), guide: 'nav-analysis', items: [
       { href: '/analytics', icon: BarChart3, label: t('nav.analytics') },
       { href: '/forecast', icon: TrendingUp, label: tx('Prévisions') },
       { href: '/ai-coach', icon: Bot, label: t('nav.aicoach') },
@@ -126,7 +127,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
     { title: null, items: [
       { href: '/settings', icon: Settings, label: t('nav.settings') },
     ] },
-  ] as { title: string | null; items: NavItem[] }[]).map((g) => ({ ...g, items: g.items.filter((i) => visibleInNav(i.href, storeMode)) }))
+  ] as { title: string | null; guide?: string; items: NavItem[] }[]).map((g) => ({ ...g, items: g.items.filter((i) => visibleInNav(i.href, storeMode)) }))
 
   useEffect(() => {
     if (!open) return
@@ -150,7 +151,9 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   }, [])
 
   // Blocking steps before the dashboard (API /onboarding/gate): missing WhatsApp / real email → « Complétez
-  // votre profil »; Démarrage account not activated by the founder yet → /en-attente (call-first access); quiz account without a delivery company or setup request → /configuration/livraison
+  // votre profil »; Démarrage account not activated by the founder yet → /en-attente (call-first access). Once activated
+  // the merchant goes straight into his dashboard (founder, 26 Dec 2026): the delivery company, the store or the site
+  // are steps of « Démarrer avec Sellio » (StartChecklist), never a page that blocks the dashboard
   // (Intégrations stays reachable to connect one). « Nothing to do » is remembered for the tab; an API
   // error never blocks the merchant.
   useEffect(() => {
@@ -159,7 +162,6 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
       .then((g) => {
         if (g.needsPhone || g.needsEmail) { window.location.replace('/completer-profil'); return }
         if (g.needsActivation) { window.location.replace('/en-attente'); return }
-        if (g.needsCarrier) { if (!pathname.startsWith('/integrations')) window.location.replace('/configuration/livraison'); return }
         try { sessionStorage.setItem(GATE_OK_KEY, '1') } catch {}
       })
       .catch(() => {})
@@ -273,7 +275,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
           </div>
           <nav style={{ flex: 1, overflowY: 'auto', padding: '12px 10px', display: 'flex', flexDirection: 'column', gap: 2 }}>
             {groups.filter((g) => g.items.length > 0).map((g, gi) => (
-              <Fragment key={g.title ?? `group-${gi}`}>
+              <div key={g.title ?? `group-${gi}`} data-guide={g.guide} style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
                 {!g.title && gi > 0 && <div aria-hidden style={{ height: 14 }} />}
                 {g.title && (
                   <div style={{ margin: '16px 10px 6px', fontSize: 11, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '.06em', color: 'var(--text-tertiary)' }}>
@@ -281,7 +283,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
                   </div>
                 )}
                 {g.items.map(renderItem)}
-              </Fragment>
+              </div>
             ))}
             {founder && (
               <Link href="/admin" className="shell-nav-item" style={{ display: 'flex', alignItems: 'center', gap: 10, height: 36, padding: '0 10px', marginTop: 14, borderRadius: 'var(--radius-control)', fontSize: 13, fontWeight: 600, color: 'var(--brand)', textDecoration: 'none', border: '1px dashed var(--border)' }}>
@@ -299,6 +301,8 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
         </aside>
         <main ref={mainRef} className="shell-main"><BillingGate><Suspense fallback={null}>{children}</Suspense></BillingGate></main>
         <Suspense fallback={null}><AssistantPanel /></Suspense>
+        {/* First-visit guide (founder, 27 Dec 2026): draws nothing unless this merchant has a visit to see. */}
+        <GuideHost onMenu={setOpen} />
       </div>
     </div>
   )
@@ -384,7 +388,9 @@ function TopBar({ onMenu, balance, days, account, accounts, onAccountsChange, fo
             color: 'var(--text)', fontSize: 12.5, fontWeight: 700, textDecoration: 'none', whiteSpace: 'nowrap',
           }}>
             <span style={{ width: 8, height: 8, borderRadius: '50%', background: 'var(--brand-accent)', flexShrink: 0 }} />
-            {tx('{0} confirmations IA', [wallets.aiConfirmationsLeft])}
+            {/* Short on small phones: the long label pushed the account button off the screen (Arabic: the page scrolled sideways). */}
+            <span className="shell-pill-long">{tx('{0} confirmations IA', [wallets.aiConfirmationsLeft])}</span>
+            <span className="shell-pill-short">{tx('{0} IA', [wallets.aiConfirmationsLeft])}</span>
             <span className="shell-desktop-only" style={{ fontWeight: 500, color: 'var(--text-muted)' }}>· {tx('{0} actions', [wallets.actions.toLocaleString(intlLocale())])}</span>
           </Link>
         )}

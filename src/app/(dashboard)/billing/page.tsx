@@ -88,11 +88,14 @@ export default function BillingPage() {
   const flat = plan === 'site_flat'
   // Months of the plan can go in the cart: Essentiel and Site forfait, once activated, no transfer declared alone.
   const subPrice = Number(modular.subscription?.price_dh ?? (plan === 'essentiel' ? prices.plans.essentiel : plan === 'site_flat' ? prices.plans.site_flat : 0))
-  const cartPlan: CartPlan | null = (plan === 'essentiel' || plan === 'site_flat') && sub.state !== 'setup' && !sub.paymentDeclared && subPrice > 0
+  // After the founder's activation, a monthly plan just chosen (setup) is paid right away: its first month goes in the cart.
+  const activated = !!modular.accountActivated
+  const cartPlan: CartPlan | null = (plan === 'essentiel' || plan === 'site_flat') && (sub.state !== 'setup' || activated) && !sub.paymentDeclared && subPrice > 0
     ? { plan, priceDh: subPrice } : null
   const card: React.CSSProperties = { background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 16, padding: 20, textAlign: 'start' }
   const cartSeats: CartSeats | null = team?.pricing.billed ? { priceDh: team.pricing.seatPriceDh, seats: team.seats.paid } : null
   const today = casablancaToday()
+  function openPlanPayment() { setRecharge({ kind: null, months: 1 }) }
   const walletCards: { kind: WalletKind; main: string; second?: string; note?: string; show: boolean }[] = [
     { kind: 'ai_confirmation', main: tx('{0} confirmations', [w.aiConfirmationsLeft]), second: fmtDh(w.ai_confirmation, loc), show: true },
     { kind: 'actions', main: tx('{0} actions', [new Intl.NumberFormat(loc).format(w.actions)]), second: tx('{0} par action', [fmtDh(prices.actionPriceDh, loc)]), show: true },
@@ -104,22 +107,11 @@ export default function BillingPage() {
       <PageHeader title={tx('Facturation')} subtitle={tx('Vos soldes, votre formule et chaque mouvement')} />
       <div style={{ flex: 1, overflow: 'auto', padding: 24, display: 'flex', flexDirection: 'column', gap: 20 }}>
 
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(230px, 1fr))', gap: 14 }}>
-          {walletCards.filter((c) => c.show).map((c) => (
-            <div key={c.kind} style={card}>
-              <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>{tx(WALLET_NAME[c.kind])}</div>
-              <div style={{ fontSize: 28, fontWeight: 800, marginTop: 6 }}>{c.main}</div>
-              {c.second && <div style={{ fontSize: 13, color: 'var(--text-muted)' }}>{c.second}</div>}
-              {c.note && <div style={{ fontSize: 12, color: 'var(--warning)', marginTop: 6 }}>{c.note}</div>}
-              <button onClick={() => setRecharge({ kind: c.kind, months: 0 })} style={{ marginTop: 14, height: 38, width: '100%', borderRadius: 10, border: 0, background: 'var(--brand)', color: '#fff', fontWeight: 700, cursor: 'pointer' }}>{tx('Recharger')}</button>
-            </div>
-          ))}
-        </div>
-
-        <section style={card}>
+        {/* The plan first, then the balances (founder, 26 Dec 2026): a merchant with no plan chooses it here without scrolling. */}
+        <section style={card} data-guide="plan">
           <div style={{ display: 'flex', alignItems: 'baseline', gap: 10, flexWrap: 'wrap' }}>
             <div style={{ fontWeight: 700, fontSize: 15, flex: 1 }}>{tx('Votre formule')}</div>
-            <span style={{ fontSize: 12, fontWeight: 700, color: sub.state === 'active' ? 'var(--success)' : sub.state === 'setup' ? 'var(--warning)' : 'var(--destructive)' }}>{tx(STATE_TEXT[sub.state] ?? sub.state)}</span>
+            <span style={{ fontSize: 12, fontWeight: 700, color: sub.state === 'active' ? 'var(--success)' : sub.state === 'setup' ? 'var(--warning)' : 'var(--destructive)' }}>{tx(sub.state === 'setup' && activated && plan !== 'site_pct' ? (sub.paymentDeclared ? 'Paiement en vérification' : 'Paiement à faire') : (STATE_TEXT[sub.state] ?? sub.state))}</span>
           </div>
           {plan && (
             <div style={{ fontSize: 14, marginTop: 6 }}>
@@ -143,9 +135,21 @@ export default function BillingPage() {
             {/* The plan, a choice waiting for activation or a planned change: change it or cancel it from here. */}
             <PlanPicker prices={prices} current={plan} state={sub.state} pendingPlan={modular.banner.pendingPlanChange?.plan ?? null}
               pendingFrom={modular.banner.pendingPlanChange?.from ?? null} periodEnd={sub.periodEnd} paymentDeclared={sub.paymentDeclared} nextChangeAt={sub.nextChangeAt ?? null}
-              signupHasSite={modular.signupHasSite} onDone={reload} />
+              signupHasSite={modular.signupHasSite} activated={activated} onPay={openPlanPayment} onDone={reload} />
           </div>
         </section>
+
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(230px, 1fr))', gap: 14 }}>
+          {walletCards.filter((c) => c.show).map((c) => (
+            <div key={c.kind} style={card}>
+              <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>{tx(WALLET_NAME[c.kind])}</div>
+              <div style={{ fontSize: 28, fontWeight: 800, marginTop: 6 }}>{c.main}</div>
+              {c.second && <div style={{ fontSize: 13, color: 'var(--text-muted)' }}>{c.second}</div>}
+              {c.note && <div style={{ fontSize: 12, color: 'var(--warning)', marginTop: 6 }}>{c.note}</div>}
+              <button onClick={() => setRecharge({ kind: c.kind, months: 0 })} style={{ marginTop: 14, height: 38, width: '100%', borderRadius: 10, border: 0, background: 'var(--brand)', color: '#fff', fontWeight: 700, cursor: 'pointer' }}>{tx('Recharger')}</button>
+            </div>
+          ))}
+        </div>
 
         {cartSeats && team && (
           <section style={card}>
