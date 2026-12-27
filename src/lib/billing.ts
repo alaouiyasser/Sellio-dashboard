@@ -29,7 +29,9 @@ export interface Banner {
 export type BillingState =
   /** wallets: flag off again after the launch while a balance is not 0 (shown read only). */
   | { model: 'legacy'; wallets?: Wallets }
-  | { model: 'modular'; wallets: Wallets; state: PlanState; subscription: Subscription | null; banner: Banner; signupHasSite: boolean | null; siteWelcomeLeft: number }
+  | { model: 'modular'; wallets: Wallets; state: PlanState; subscription: Subscription | null; banner: Banner; signupHasSite: boolean | null; siteWelcomeLeft: number
+      /** The founder activated the account: Site 0,5 % starts on the merchant's choice, a monthly plan is paid right away. */
+      accountActivated?: boolean }
 export interface Prices {
   plans: { essentiel: number; site_flat: number; site_pct_rate: number }
   siteCommissionRate: number
@@ -166,13 +168,18 @@ export function cartPayload(c: CartInput): { transfer_ref: string; lines: CartLi
 
 export interface BannerLine { reason: BannerReason; text: string; vars: (string | number)[]; href: string; tone: 'danger' | 'warning' | 'info' }
 /** One line per reason, most urgent first, as the API orders them. */
-export function bannerLines(b: Banner | null | undefined): BannerLine[] {
+export function bannerLines(b: Banner | null | undefined, activated = false): BannerLine[] {
   if (!b) return []
   const s = b.subscription
   const out: BannerLine[] = []
   for (const r of b.reasons) {
     if (r === 'plan_required') out.push({ reason: r, text: 'Choisissez votre formule pour continuer', vars: [], href: '/billing', tone: 'danger' })
-    else if (r === 'plan_pending_activation') out.push({ reason: r, text: 'Formule choisie : en attente d’activation par l’équipe Sellio', vars: [], href: '/billing', tone: 'info' })
+    else if (r === 'plan_pending_activation') {
+      // Activated account: a monthly plan waits for its payment (the founder checks the transfer), not for a call.
+      if (activated && s.paymentDeclared) out.push({ reason: r, text: 'Paiement de votre formule en vérification par l’équipe Sellio', vars: [], href: '/billing', tone: 'info' })
+      else if (activated) out.push({ reason: r, text: 'Payez le premier mois de votre formule pour l’activer', vars: [], href: '/billing?pay=plan', tone: 'warning' })
+      else out.push({ reason: r, text: 'Formule choisie : en attente d’activation par l’équipe Sellio', vars: [], href: '/billing', tone: 'info' })
+    }
     else if (r === 'subscription_expiring') out.push({ reason: r, text: s.daysLeft === 0 ? 'Votre abonnement se termine aujourd’hui' : 'Votre abonnement expire dans {0} jour(s)', vars: s.daysLeft ? [s.daysLeft] : [], href: '/billing?pay=plan', tone: 'warning' })
     else if (r === 'subscription_grace') out.push({ reason: r, text: 'Abonnement expiré : renouvelez avant le {0} pour ne pas être bloqué', vars: [s.graceEnd ?? ''], href: '/billing?pay=plan', tone: 'danger' })
     else if (r === 'subscription_blocked') out.push({ reason: r, text: 'Compte bloqué : renouvelez votre abonnement', vars: [], href: '/billing?pay=plan', tone: 'danger' })
@@ -203,6 +210,8 @@ export function pctText(rate: unknown, locale = 'fr-MA'): string {
 export interface Msg { msg: string; vars?: (string | number)[] }
 export interface PlanCtx {
   state: PlanState; plan: Plan | null; pendingPlan?: Plan | null; periodEnd?: string | null
+  /** The founder activated the account (founder, 26 Dec 2026): Site 0,5 % starts at once, a monthly plan is paid first. */
+  activated?: boolean
   /** A plan transfer waits for the founder: the plan cannot change before it is validated or refused. */
   paymentDeclared?: boolean
   /** One formula change per 7 days (ISO of the next allowed change, null = now). */
@@ -249,17 +258,22 @@ export function planChange(ctx: PlanCtx, to: Plan, prices: Pick<Prices, 'plans' 
   const name = (p: Plan) => PLAN_NAME[p]
   const cost = planCostLine(to, prices, f)
   const paidUntil = ctx.periodEnd && ctx.periodEnd >= ctx.today ? ctx.periodEnd : null
+  // After the founder's activation: when the plan starts (Site 0,5 % now, a monthly plan once its transfer is checked).
+  const startLines = (p: Plan): Msg[] => p === 'site_pct'
+    ? [{ msg: 'La formule commence tout de suite : vous pouvez travailler avec Sellio et publier votre boutique.' }]
+    : [{ msg: 'Vous payez le premier mois maintenant, par virement.' }, { msg: 'La formule s’active dès que l’équipe Sellio a vérifié votre virement.' }]
+  const ctaFor = (p: Plan, base: string) => (ctx.activated && p !== 'site_pct' ? 'Choisir et payer' : base)
   if (!ctx.plan || ctx.state === 'none') {
-    return { kind: 'choose', confirm: null, tone: 'brand', cta: 'Choisir cette formule',
+    return { kind: 'choose', confirm: null, tone: 'brand', cta: ctaFor(to, 'Choisir cette formule'),
       title: { msg: 'Choisir la formule {0} ?', vars: [name(to)] },
-      lines: [cost, { msg: 'Rien n’est payé maintenant : l’équipe Sellio vous appelle pour activer la formule.' }] }
+      lines: [cost, ...(ctx.activated ? startLines(to) : [{ msg: 'Rien n’est payé maintenant : l’équipe Sellio vous appelle pour activer la formule.' }])] }
   }
   if (to === ctx.plan || to === ctx.pendingPlan) return null
   if (ctx.state === 'setup') {
-    return { kind: 'replace_choice', confirm: null, tone: 'brand', cta: 'Remplacer ma demande',
+    return { kind: 'replace_choice', confirm: null, tone: 'brand', cta: ctaFor(to, 'Remplacer ma demande'),
       title: { msg: 'Remplacer {0} par {1} ?', vars: [name(ctx.plan), name(to)] },
       lines: [cost, { msg: 'Votre demande {0} est annulée. Rien n’a été payé.', vars: [name(ctx.plan)] },
-        { msg: 'L’équipe Sellio vous appelle pour activer la nouvelle formule.' }] }
+        ...(ctx.activated ? startLines(to) : [{ msg: 'L’équipe Sellio vous appelle pour activer la nouvelle formule.' }])] }
   }
   if (ctx.plan !== 'essentiel' && to === 'essentiel') {
     const lines: Msg[] = [cost, { msg: 'L’Essentiel commence aujourd’hui.' }]
@@ -302,10 +316,13 @@ export function pendingCancel(ctx: PlanCtx): { title: Msg; lines: Msg[]; cta: st
 }
 
 /** The message after a plan call (choosePlan / cancelPending), by the API's action. */
-export function planActionText(action: string, plan: Plan, from: string | null | undefined, f: Pick<PlanFmt, 'date'>): Msg | null {
+export function planActionText(action: string, plan: Plan, from: string | null | undefined, f: Pick<PlanFmt, 'date'>, pay = false): Msg | null {
   switch (action) {
-    case 'chosen': return { msg: 'Formule {0} choisie : l’équipe Sellio vous appelle pour l’activer.', vars: [PLAN_NAME[plan]] }
-    case 'pending_changed': return { msg: 'Demande remplacée par {0}. Rien n’a été payé.', vars: [PLAN_NAME[plan]] }
+    case 'activated': return { msg: 'Formule {0} active : vous pouvez travailler avec Sellio.', vars: [PLAN_NAME[plan]] }
+    case 'chosen': return pay ? { msg: 'Formule {0} choisie : payez le premier mois pour l’activer.', vars: [PLAN_NAME[plan]] }
+      : { msg: 'Formule {0} choisie : l’équipe Sellio vous appelle pour l’activer.', vars: [PLAN_NAME[plan]] }
+    case 'pending_changed': return pay ? { msg: 'Demande remplacée par {0} : payez le premier mois pour l’activer.', vars: [PLAN_NAME[plan]] }
+      : { msg: 'Demande remplacée par {0}. Rien n’a été payé.', vars: [PLAN_NAME[plan]] }
     case 'choice_canceled': return { msg: 'Demande {0} annulée. Rien n’a été payé.', vars: [PLAN_NAME[plan]] }
     case 'switch_requested': return from ? { msg: 'Passage à {0} prévu le {1}.', vars: [PLAN_NAME[plan], f.date(from)] } : { msg: 'Changement prévu le 1er du mois prochain.' }
     case 'switch_cleared': return { msg: 'Changement annulé : vous gardez votre formule.' }

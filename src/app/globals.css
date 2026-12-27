@@ -207,6 +207,8 @@ input:-webkit-autofill:focus {
 .shell-nav-item[aria-current="page"], .shell-nav-item[aria-current="page"]:hover { background: var(--brand-tint); }
 .shell-icon-btn { transition: background var(--ease); }
 .shell-icon-btn:hover { background: var(--separator); }
+.shell-pill-short { display: none; }
+@media (max-width: 480px) { .shell-pill-long { display: none; } .shell-pill-short { display: inline; } }
 @media (max-width: 768px) {
   .shell-burger { display: inline-flex !important; }
   .shell-search, .shell-desktop-only { display: none !important; }
