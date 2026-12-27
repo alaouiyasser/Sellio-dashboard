@@ -178,7 +178,7 @@ export default function OverviewPage() {
         {loading ? (
           <div style={{ padding: 60, textAlign: 'center', color: 'var(--text-muted)' }}>{tx("Chargement...")}</div>
         ) : (<>
-        <div style={{ width: '100%', display: 'grid', gridTemplateColumns: isMobile ? 'repeat(2, 1fr)' : 'repeat(4, 1fr)', gap: isMobile ? 8 : 14, marginBottom: 16 }}>
+        <div data-guide="kpis" style={{ width: '100%', display: 'grid', gridTemplateColumns: isMobile ? 'repeat(2, 1fr)' : 'repeat(4, 1fr)', gap: isMobile ? 8 : 14, marginBottom: 16 }}>
           {kpiCards.map((k) => {
             const Icon = k.icon
             const strong = 'strong' in k && k.strong

@@ -10,9 +10,10 @@
 
 import { Fragment, useCallback, useEffect, useRef, useState } from 'react'
 import { usePathname, useSearchParams } from 'next/navigation'
-import { Headset, Loader2, MessageCircleQuestion, Send, X, ChevronLeft, CheckCircle2, Inbox, RotateCcw } from 'lucide-react'
+import { Compass, Headset, Loader2, MessageCircleQuestion, Send, X, ChevronLeft, CheckCircle2, Inbox, RotateCcw } from 'lucide-react'
 import { tx, intlLocale } from '@/lib/i18n'
 import { assistantApi, AssistantApiError, type ChatMessage, type Ticket } from '@/lib/assistant-api'
+import { GUIDE_EVENT } from '@/lib/guide'
 import { suggestionsFor, pushError, orderRefIn, MESSAGE_MAX, TICKET_MIN, TICKET_KINDS, TICKET_STATUS, type TicketKind } from '@/lib/assistant'
 
 const CONV_KEY = 'sellio.assistant.conversation'
@@ -125,7 +126,7 @@ export default function AssistantPanel() {
   return (
     <>
       {!open && (
-        <button type="button" onClick={() => { setOpen(true); setView('chat') }} aria-label={tx('Aide')} className="assistant-fab"
+        <button type="button" onClick={() => { setOpen(true); setView('chat') }} aria-label={tx('Aide')} data-guide="help" className="assistant-fab"
           style={{
             position: 'fixed', insetInlineEnd: 16, bottom: `calc(${onStore ? 72 : 16}px + env(safe-area-inset-bottom))`, zIndex: 95,
             display: 'inline-flex', alignItems: 'center', gap: 8, height: 44, padding: '0 16px', borderRadius: 999, border: 'none',
@@ -179,6 +180,7 @@ export default function AssistantPanel() {
                     {suggestionsFor(pathname).map((s) => (
                       <button key={s} type="button" onClick={() => ask(tx(s))} disabled={sending} style={{ ...pill, justifyContent: 'flex-start', textAlign: 'start', whiteSpace: 'normal', height: 'auto', padding: '9px 12px' }}>{tx(s)}</button>
                     ))}
+                    <button type="button" onClick={() => { setOpen(false); window.dispatchEvent(new Event(GUIDE_EVENT)) }} style={{ ...pill, justifyContent: 'flex-start', color: 'var(--brand)' }}><Compass size={15} /> {tx('Revoir la visite guidée')}</button>
                   </div>
                 )}
                 {messages.map((m, i) => (

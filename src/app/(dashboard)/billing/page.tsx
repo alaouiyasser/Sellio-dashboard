@@ -108,7 +108,7 @@ export default function BillingPage() {
       <div style={{ flex: 1, overflow: 'auto', padding: 24, display: 'flex', flexDirection: 'column', gap: 20 }}>
 
         {/* The plan first, then the balances (founder, 26 Dec 2026): a merchant with no plan chooses it here without scrolling. */}
-        <section style={card}>
+        <section style={card} data-guide="plan">
           <div style={{ display: 'flex', alignItems: 'baseline', gap: 10, flexWrap: 'wrap' }}>
             <div style={{ fontWeight: 700, fontSize: 15, flex: 1 }}>{tx('Votre formule')}</div>
             <span style={{ fontSize: 12, fontWeight: 700, color: sub.state === 'active' ? 'var(--success)' : sub.state === 'setup' ? 'var(--warning)' : 'var(--destructive)' }}>{tx(sub.state === 'setup' && activated && plan !== 'site_pct' ? (sub.paymentDeclared ? 'Paiement en vérification' : 'Paiement à faire') : (STATE_TEXT[sub.state] ?? sub.state))}</span>

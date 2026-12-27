@@ -51,7 +51,7 @@ export default function StartChecklist({ where }: { where: 'dashboard' | 'orders
   const pct = c.total ? Math.round((c.done / c.total) * 100) : 0
 
   return (
-    <section aria-label={tx('Démarrer avec Sellio')} style={{ ...card, marginBottom: 20, padding: isMobile ? 16 : 20 }}>
+    <section aria-label={tx('Démarrer avec Sellio')} data-guide="checklist" style={{ ...card, marginBottom: 20, padding: isMobile ? 16 : 20 }}>
       <div style={{ display: 'flex', alignItems: 'flex-start', gap: 12 }}>
         <span style={{
           width: 36, height: 36, borderRadius: 10, display: 'grid', placeItems: 'center', flexShrink: 0,

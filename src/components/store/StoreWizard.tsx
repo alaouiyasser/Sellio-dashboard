@@ -627,7 +627,7 @@ export default function StoreWizard() {
   )
 
   return (
-    <div style={{ padding: isMobile ? 12 : 24, paddingBottom: isMobile && !ownPhone ? 80 : undefined }}>
+    <div data-guide="store-builder" style={{ padding: isMobile ? 12 : 24, paddingBottom: isMobile && !ownPhone ? 80 : undefined }}>
       <link rel="stylesheet" href={FONTS_HREF} precedence="default" />
       {celebrate && <Celebration name={d.name} logoUrl={d.logoUrl} colors={d.colors} font={d.font} onDone={() => { setCelebrate(false); setMode('manage'); setTab('products'); setJustDone(true); window.scrollTo({ top: 0 }) }} />}
 
