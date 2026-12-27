@@ -3324,5 +3324,6 @@
  "Choisissez WhatsApp ou un appel": "Choose WhatsApp or a call",
  "Choisissez le moment qui vous convient": "Choose the time that suits you",
  "Ce moment est passé : choisissez-en un autre": "This time has passed: choose another one",
- "Cet email a déjà un compte Sellio : connectez-vous avec cet email et votre mot de passe, ou entrez un autre email.": "This email already has a Sellio account: sign in with this email and your password, or enter another email."
+ "Pour vous reconnecter : votre numéro WhatsApp et votre mot de passe.": "To sign in again: your WhatsApp number and your password.",
+ "Compte créé avec votre numéro WhatsApp ?": "Account created with your WhatsApp number?"
 }

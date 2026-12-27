@@ -1,7 +1,8 @@
 'use client'
 // Password reset by EMAIL only (Supabase email code; template must contain {{ .Token }}), then a new password.
 // WhatsApp codes are off. Accounts created with Google have no password: they sign in with Google.
-// Older phone-only accounts have no email to receive the code: they write to support on WhatsApp.
+// Accounts created with the WhatsApp number (the sign-up since 23 Dec 2026, no email since 27 Dec) and older phone-only
+// accounts have no email to receive the code: they write to support on WhatsApp.
 import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
 import { Loader2, ArrowLeft, MessageCircle } from 'lucide-react'
@@ -72,7 +73,7 @@ export default function ForgotPage() {
             {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : tx('Recevoir le code par email')}
           </button>
           <p className="text-xs text-muted-foreground">
-            {tx('Ancien compte créé avec un numéro de téléphone, sans email ?')}{' '}
+            {tx('Compte créé avec votre numéro WhatsApp ?')}{' '}
             {support ? (
               <a href={`https://wa.me/${support}`} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 font-medium text-brand hover:underline">
                 <MessageCircle className="h-3.5 w-3.5" /> {tx('Écrivez au support sur WhatsApp')}

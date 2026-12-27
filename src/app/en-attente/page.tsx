@@ -119,7 +119,7 @@ export default function WaitingPage() {
           </>)}
           {phoneLogin && (
             <p className="flex items-start gap-2 rounded-lg bg-muted/50 px-3 py-2.5 text-xs text-muted-foreground">
-              <KeyRound className="mt-0.5 h-3.5 w-3.5 shrink-0" /> {tx('Pour vous reconnecter : votre numéro WhatsApp ou votre email, et votre mot de passe.')}
+              <KeyRound className="mt-0.5 h-3.5 w-3.5 shrink-0" /> {gate.needsEmail ? tx('Pour vous reconnecter : votre numéro WhatsApp et votre mot de passe.') : tx('Pour vous reconnecter : votre numéro WhatsApp ou votre email, et votre mot de passe.')}
             </p>
           )}
           {profile && <ProfileCard summary={profile} />}

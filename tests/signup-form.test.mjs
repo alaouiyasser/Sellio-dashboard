@@ -13,7 +13,7 @@ test('WhatsApp number: Arabic-Indic and Persian digits and the marks of a copied
 
 test('typed answers kept on the phone (never the password), removed once the account exists', () => {
   const page = read('../src/app/demarrer/page.tsx')
-  assert.match(page, /const DRAFT_FIELDS = \['shopName', 'fullName', 'city', 'shopLink', 'phone', 'email'\] as const/)
+  assert.match(page, /const DRAFT_FIELDS = \['shopName', 'fullName', 'shopLink', 'phone'\] as const/)
   assert.doesNotMatch(page.slice(page.indexOf('const DRAFT_FIELDS'), page.indexOf('const clearDraft')), /password/)
   assert.match(page, /useEffect\(\(\) => \{ saveDraft\(v\) \}, \[v\]\)/)
   assert.match(page, /clearDraft\(\)\n\s+if \(error\)/)
@@ -29,7 +29,7 @@ test('where people stop: page seen, field focused, error codes, button, Google, 
   assert.match(page, /onFocusCapture=\{\(\) => trackForm\('focus', id\.slice\(3\) as FormField\)\}/)
   assert.match(page, /useEffect\(\(\) => \{ trackForm\('seen'\); return watchLeave\(\) \}, \[\]\)/)
   assert.match(page, /for \(const k of ORDER\) if \(e\[k\]\) trackForm\('error', k as FormField, codes\[k\] \?\? codeOf\(k\)\)/)
-  assert.match(page, /\{ email: 'taken' \}/)
+  assert.match(page, /\{ phone: 'taken' \}/)
   assert.match(page, /trackForm\('submit'\)/)
 })
 
@@ -45,4 +45,17 @@ test('no Google button inside Instagram, Facebook or TikTok (Google refuses to s
     assert.equal(isInAppBrowser('Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 Chrome/159.0.0.0 Mobile Safari/537.36'), false)
   }
   assert.match(read('../src/app/demarrer/page.tsx'), /\{!inApp && <>/)
+})
+
+test('the email is asked after activation, never while the account waits for the founder’s call', async () => {
+  const { needsProfile, nextAfterGate } = await import('../src/lib/call-first.ts')
+  const g = { needsPhone: false, needsEmail: true, needsCarrier: false }
+  assert.equal(needsProfile({ ...g, needsActivation: true }), false)
+  assert.equal(nextAfterGate({ ...g, needsActivation: true }), null)          // stays on /en-attente
+  assert.equal(needsProfile({ ...g, needsActivation: false }), true)
+  assert.equal(nextAfterGate({ ...g, needsActivation: false }), '/completer-profil')
+  assert.equal(needsProfile({ ...g, needsEmail: false, needsPhone: true, needsActivation: true }), true)
+  const prof = read('../src/app/completer-profil/page.tsx')
+  assert.match(prof, /const askEmail = !!gate && gate\.needsEmail && !gate\.needsActivation/)
+  assert.match(read('../src/app/en-attente/page.tsx'), /gate\.needsEmail \? tx\('Pour vous reconnecter : votre numéro WhatsApp et votre mot de passe\.'\)/)
 })
