@@ -27,7 +27,7 @@ export default function LoginLinkPage() {
     if (r !== 'ok') { setState('failed'); return }
     const { data } = await createClient().auth.getUser()
     writeLastLogin('link', data.user?.id ?? null)
-    window.location.replace('/orders')
+    window.location.replace('/dashboard')
   }
 
   return (
