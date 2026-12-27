@@ -76,10 +76,10 @@ export default function ContactChoice({ gate, onSaved }: { gate: Gate; onSaved: 
           {channel && current && (
             <>
               <p className="mb-2 mt-4 text-sm font-semibold text-foreground">{tx('Quand cela vous convient-il ?')} <span className="font-normal text-muted-foreground">{tx('(heure du Maroc)')}</span></p>
-              <div className="mb-2 grid grid-cols-3 gap-2">
+              <div className="mb-2 flex flex-wrap gap-2">
                 {days.map((d) => (
                   <button key={d.date} type="button" onClick={() => setDay(d.day)} aria-pressed={current.day === d.day}
-                    className={`truncate rounded-full border px-2 py-1.5 text-xs font-semibold transition ${current.day === d.day ? 'border-brand bg-brand text-brand-foreground' : 'border-border text-muted-foreground'}`}>
+                    className={`whitespace-nowrap rounded-full border px-3 py-1.5 text-xs font-semibold transition ${current.day === d.day ? 'border-brand bg-brand text-brand-foreground' : 'border-border text-muted-foreground'}`}>
                     {dayLabel(d.day, d.slots[0]!.at)}
                   </button>
                 ))}
