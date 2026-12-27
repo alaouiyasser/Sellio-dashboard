@@ -52,7 +52,7 @@ test('step 6: shop details + WhatsApp + email + password on one page, no email c
   assert.equal((page.match(/<input id="su-phone"/g) ?? []).length, 1)
   // an expired or refused quiz is said in words, never a silent reload (25 Dec 2026)
   assert.doesNotMatch(page, /err\.message === 'quiz_required' \|\| err\.message === 'locked'\) window\.location\.reload\(\)/)
-  assert.match(page, /err\.message === 'quiz_required'\) \{ toast\.error\(/)
+  assert.match(page, /err\.message === 'quiz_required'\) \{ trackForm\('error', null, 'expired'\); toast\.error\(/)
   assert.match(page, /tx\('Modifier mes réponses au questionnaire'\)/)
   assert.match(read('../src/lib/quiz-api.ts'), /post\('\/api\/auth\/quiz-signup', b\)/)
   const wait = read('../src/app/en-attente/page.tsx')

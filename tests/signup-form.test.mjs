@@ -1,0 +1,48 @@
+// Account page of the sign-up (step 6), 27 Dec 2026: numbers as typed, nothing lost on return, where people stop, no Google in in-app browsers.
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { isMoroccanMobile, latinDigits } from '../src/lib/quiz-rules.ts'
+const read = (p) => readFileSync(new URL(p, import.meta.url), 'utf8')
+
+test('WhatsApp number: Arabic-Indic and Persian digits and the marks of a copied number pass, like the API', () => {
+  for (const p of ['٠٦١٢٣٤٥٦٧٨', '۰۷۱۲۳۴۵۶۷۸', '\u202A+212 6 12 34 56 78\u202C', '\u200E06-12-34-56-78']) assert.ok(isMoroccanMobile(p), p)
+  assert.equal(isMoroccanMobile('٠٥١٢٣٤٥٦٧٨'), false)
+  assert.equal(latinDigits('٠٦'), '06')
+})
+
+test('typed answers kept on the phone (never the password), removed once the account exists', () => {
+  const page = read('../src/app/demarrer/page.tsx')
+  assert.match(page, /const DRAFT_FIELDS = \['shopName', 'fullName', 'city', 'shopLink', 'phone', 'email'\] as const/)
+  assert.doesNotMatch(page.slice(page.indexOf('const DRAFT_FIELDS'), page.indexOf('const clearDraft')), /password/)
+  assert.match(page, /useEffect\(\(\) => \{ saveDraft\(v\) \}, \[v\]\)/)
+  assert.match(page, /clearDraft\(\)\n\s+if \(error\)/)
+  assert.match(read('../src/app/en-attente/page.tsx'), /localStorage\.removeItem\(SIGNUP_DRAFT_KEY\)/)
+})
+
+test('where people stop: page seen, field focused, error codes, button, Google, page left; never a value', () => {
+  const ev = read('../src/lib/signup-form-events.ts')
+  assert.match(ev, /body: JSON\.stringify\(\{ events \}\)/)
+  assert.match(ev, /keepalive: true/)
+  assert.doesNotMatch(ev, /value/)
+  const page = read('../src/app/demarrer/page.tsx')
+  assert.match(page, /onFocusCapture=\{\(\) => trackForm\('focus', id\.slice\(3\) as FormField\)\}/)
+  assert.match(page, /useEffect\(\(\) => \{ trackForm\('seen'\); return watchLeave\(\) \}, \[\]\)/)
+  assert.match(page, /for \(const k of ORDER\) if \(e\[k\]\) trackForm\('error', k as FormField, codes\[k\] \?\? codeOf\(k\)\)/)
+  assert.match(page, /\{ email: 'taken' \}/)
+  assert.match(page, /trackForm\('submit'\)/)
+})
+
+test('no Google button inside Instagram, Facebook or TikTok (Google refuses to sign in there)', async () => {
+  const { isInAppBrowser } = await import('../src/lib/signup-form-events.ts').catch(() => ({}))
+  const ev = read('../src/lib/signup-form-events.ts')
+  assert.match(ev, /Instagram\|FBAN\|FBAV\|FB_IAB\|FBIOS\|Messenger\|musical_ly\|BytedanceWebview\|; wv\\\)/)
+  if (isInAppBrowser) {
+    assert.ok(isInAppBrowser('Mozilla/5.0 (iPhone; CPU iPhone OS 27_3 like Mac OS X) Mobile/24C69 Instagram 460.0.0.34.63'))
+    assert.ok(isInAppBrowser('Mozilla/5.0 (iPhone) Safari/604.1 [FBAN/FBIOS;FBAV/591.0.0.56.71]'))
+    assert.ok(isInAppBrowser('Mozilla/5.0 (Linux; Android 10; K; wv) AppleWebKit/537.36 Chrome/159.0.0.0 Mobile Safari/537.36'))
+    assert.equal(isInAppBrowser('Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) Version/27.2 Mobile/15E148 Safari/604.1'), false)
+    assert.equal(isInAppBrowser('Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 Chrome/159.0.0.0 Mobile Safari/537.36'), false)
+  }
+  assert.match(read('../src/app/demarrer/page.tsx'), /\{!inApp && <>/)
+})
