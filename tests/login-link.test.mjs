@@ -37,7 +37,12 @@ test('login link token: only from the #fragment, only the expected characters', 
   assert.equal(P.linkToken(''), null)
   const page = read('../src/app/(auth)/auth/lien/page.tsx')
   assert.match(page, /window\.history\.replaceState\(null, '', window\.location\.pathname\)/)   // out of the address bar first
-  assert.doesNotMatch(page, /useEffect/)                                                      // never spent on load (link previews)
+  // Never spent on load (link previews): the token is used only inside open(), which only the button calls.
+  const effects = page.match(/useEffect\(\(\) => \{[\s\S]*?\n  \}, \[\]\)/g) ?? []
+  assert.ok(effects.every((e) => !/openWithLoginLink|verifyOtp|token/.test(e)))
+  assert.equal((page.match(/openWithLoginLink\(/g) ?? []).length, 1)
+  assert.match(page, /async function open\(\) \{[\s\S]*openWithLoginLink\(token\)/)
+  assert.match(page, /onClick=\{open\}/)
   const sw = read('../src/lib/account-switch.ts')
   assert.match(sw, /detachedClient\(\)\s*\n\s*const \{ data, error \} = await probe\.auth\.verifyOtp\(\{ token_hash: tokenHash, type: 'magiclink' \}\)/)
 })
