@@ -1,6 +1,6 @@
 // Styles of the first-visit guide, sent with it (nothing of it weighs on the other pages).
 // The yellow frame is the sister of the loading bar at the top of the dashboard (globals.css .nav-progress): a fine line,
-// the same two glows, and a light that runs along it. Moves: transform and opacity, except the frame itself.
+// the same two glows, and a light that runs along it. Moves: transform and opacity; the dark, the frame and the arrow are one canvas (light.ts).
 
 import { INK } from './light'
 
@@ -13,14 +13,14 @@ export const CSS = `
 .gt button:focus-visible{outline:2px solid #FFDE59;outline-offset:2px}
 .gt-dim{position:fixed;inset:0;z-index:990;background:${INK};animation:gt-in .42s ease-out both}
 .gt-veil{position:fixed;inset:0;z-index:990;background:#08061E;opacity:0;pointer-events:none}
-.gt-wall{position:fixed;left:0;top:0;width:100px;height:100px;z-index:991;background:${INK};transform-origin:0 0;transform:scale(0);will-change:transform}
+.gt-wall{position:fixed;z-index:992};will-change:transform};transform-origin:0 0;transform:scale(0);will-change:transform}
 .gt-shield{position:fixed;inset:0;z-index:992}
 
-.gt-ring{position:fixed;z-index:992;border-radius:16px;pointer-events:none;box-shadow:0 0 0 1.25px rgba(255,222,89,calc(var(--line,0)*.8))}
-.gt-lines{position:fixed;left:0;top:0;z-index:993;pointer-events:none}
+.gt-ring{position:fixed;pointer-events:none;visibility:hidden}
+.gt-lines{position:fixed;left:0;top:0;z-index:991;pointer-events:none}
 
 .gt-card{position:fixed;left:0;top:0;z-index:994;display:flex;flex-direction:column;width:min(372px,calc(100vw - 24px));box-sizing:border-box;border-radius:20px;overflow:hidden;background:var(--card);text-align:start;opacity:0;will-change:transform}
-.gt-shade{position:fixed;left:0;top:0;z-index:993;width:min(372px,calc(100vw - 24px));height:280px;border-radius:20px;pointer-events:none;opacity:0;will-change:transform;box-shadow:0 26px 60px -6px rgba(4,2,22,.62),0 4px 14px rgba(4,2,22,.3)}
+.gt-shade{position:fixed;left:0;top:0;z-index:990;width:min(372px,calc(100vw - 24px));height:280px;border-radius:20px;pointer-events:none;opacity:0;will-change:transform;box-shadow:0 26px 60px -6px rgba(4,2,22,.62),0 4px 14px rgba(4,2,22,.3)}
 .gt-bubble:not([data-on=true]){visibility:hidden}
 .gt-top{position:relative;flex:none;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:14px 16px 13px}
 .gt-count{font-size:12.5px;font-weight:700;color:var(--brand);font-variant-numeric:tabular-nums}
@@ -81,7 +81,9 @@ export const CSS = `
 
 .g3,.l3,.l3-letters,.l3-gear,.l3-turn{transform-style:preserve-3d}
 .g3{position:relative;width:100%;aspect-ratio:1}
-.g3 svg,.l3-letters svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible;backface-visibility:visible}
+.g3 svg,.l3-letters svg{position:absolute;left:0;top:0;width:100%;height:100%;overflow:visible}
+/* Drawn larger than shown (Logo3D FINE), so they stay sharp while the camera goes past them. */
+.l3-gear .g3 svg,.l3-letters svg{transform-origin:0 0;will-change:transform}
 
 .gw{position:fixed;inset:0;z-index:1000;display:flex;overflow:hidden auto;background:radial-gradient(130% 80% at 50% 12%,#2C10D2 0%,#1800AD 44%,#0C0058 100%);color:#fff;outline:none;animation:gt-in .4s ease-out both}
 .gw[data-leaving=true]{pointer-events:none;overflow:hidden}
@@ -110,6 +112,7 @@ export const CSS = `
 .gw-name{color:#FFDE59}
 [dir="rtl"] .gw-hello{letter-spacing:0;line-height:1.4}
 .gw-shop{margin:14px 0 0;font-size:16.5px;font-weight:650;line-height:1.5}
+.gw-shop,.gw-body{text-wrap:balance}
 .gw-body{margin:8px 0 0;font-size:15px;line-height:1.6;color:rgba(255,255,255,.84)}
 .gw-actions{width:100%;margin-top:26px;display:flex;flex-direction:column;gap:6px}
 .gw-start{height:54px;border:0;border-radius:15px;background:linear-gradient(180deg,#FFE87F,#FFDE59 45%,#F9D23C);color:#14141A;font:inherit;font-size:16.5px;font-weight:800;cursor:pointer;box-shadow:0 14px 36px -8px rgba(0,0,0,.45),0 0 34px -6px rgba(255,222,89,.4),inset 0 1px 0 rgba(255,255,255,.6)}

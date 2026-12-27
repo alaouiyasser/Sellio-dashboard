@@ -7,6 +7,9 @@ const { cx, cy, r } = WORDMARK_GEAR_HOLE
 /** Half of the square drawn around the gear, in units of the logo. */
 const HALF = 46
 const slices = (n: number) => Array.from({ length: n }, (_, i) => n - 1 - i)
+/** How many times larger than shown the slices of the logo are drawn: the camera goes through the gear. */
+const FINE = { gear: 7, letters: 2 }
+const fine = (z: number, times: number) => ({ width: `${times * 100}%`, height: `${times * 100}%`, transform: `translateZ(${z.toFixed(1)}px) scale(${1 / times})` })
 /** From the edge in shadow to the edge in light. */
 const mix = (a: number[], b: number[], p: number) => `rgb(${a.map((v, i) => Math.round(v + (b[i]! - v) * p)).join(',')})`
 
@@ -16,7 +19,7 @@ export function Gear3D({ solid, children }: { solid?: boolean; children?: React.
   return (
     <div className="g3" aria-hidden>
       {slices(n).map((i) => (
-        <svg key={i} viewBox={`${cx - HALF} ${cy - HALF} ${2 * HALF} ${2 * HALF}`} style={{ transform: `translateZ(${(-i * (solid ? 1.3 : 0.9)).toFixed(1)}px)` }}>
+        <svg key={i} viewBox={`${cx - HALF} ${cy - HALF} ${2 * HALF} ${2 * HALF}`} style={fine(-i * (solid ? 1.3 : 0.9), solid ? 1 : FINE.gear)}>
           {i === 0 && <defs><linearGradient id={solid ? 'g3-face' : 'g3-ring'} x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#FFF0A3" /><stop offset=".45" stopColor="#FFDE59" /><stop offset="1" stopColor="#F2C12E" /></linearGradient></defs>}
           <g fill={solid ? (i ? mix([148, 104, 8], [222, 172, 40], 1 - i / n) : 'url(#g3-face)') : 'none'} stroke={i ? mix([140, 98, 6], [226, 178, 48], 1 - i / n) : `url(#${solid ? 'g3-face' : 'g3-ring'})`} strokeWidth={solid ? 3 : 7} strokeLinejoin="round">
             <path d={WORDMARK_GEAR} />{!solid && <circle cx={cx} cy={cy} r={r} />}
@@ -29,12 +32,12 @@ export function Gear3D({ solid, children }: { solid?: boolean; children?: React.
 }
 
 export function Logo3D() {
-  const n = 9
+  const n = 7
   return (
     <div role="img" aria-label="Sellio" className="l3">
       <div className="l3-letters">
         {slices(n).map((i) => (
-          <svg key={i} viewBox={`0 0 ${w} ${h}`} style={{ transform: `translateZ(${-i * 1.5}px)` }} aria-hidden>
+          <svg key={i} viewBox={`0 0 ${w} ${h}`} style={fine(-i * 1.9, FINE.letters)} aria-hidden>
             {i === 0 && (
               <defs>
                 <linearGradient id="l3-face" x1="0" y1="0" x2="0" y2="1"><stop offset=".35" stopColor="#fff" /><stop offset="1" stopColor="#D9D5FF" /></linearGradient>

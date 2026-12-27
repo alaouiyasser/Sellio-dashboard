@@ -1,4 +1,4 @@
-// The light of the guide, drawn on a small canvas: the spark that runs around the frame (the same idea as the loading
+// The dark and the light of the guide, drawn on one canvas: the hole in the dark, its fine yellow line, the spark that runs around the frame (the same idea as the loading
 // bar at the top of the dashboard: a fine line and a light along it) and the arrow that draws itself. A canvas and not
 // an animated SVG: one picture to place per image, nothing of the page to repaint under it.
 import type { Arrow } from '@/lib/guide'
@@ -43,13 +43,12 @@ function rounded(ctx: Ctx, x: number, y: number, w: number, h: number, r: number
   ctx.closePath()
 }
 
-/** The frame itself: its rounded corners cut in the dark, and the two soft glows of its fine line. */
-export function frameGlow(ctx: Ctx, x: number, y: number, w: number, h: number, r: number, alpha: number): void {
-  if (w < 1 || h < 1) return
+/** The dark with its hole, and the two soft glows of the fine line around it. */
+export function dark(ctx: Ctx, vw: number, vh: number, x: number, y: number, w: number, h: number, r: number, alpha: number): void {
   ctx.fillStyle = INK
-  ctx.beginPath(); ctx.rect(x, y, w, h); rounded(ctx, x, y, w, h, r); ctx.fill('evenodd')
+  ctx.beginPath(); ctx.rect(0, 0, vw, vh); if (w > 0.5 && h > 0.5) rounded(ctx, x, y, w, h, r); ctx.fill('evenodd')
   if (alpha <= 0.01) return
-  for (const [width, a] of [[15, 0.05], [9, 0.08], [4.5, 0.16]] as const) {
+  for (const [width, a] of [[15, 0.05], [9, 0.08], [4.5, 0.16], [1.25, 0.85]] as const) {
     ctx.strokeStyle = `rgba(${GOLD},${a * alpha})`; ctx.lineWidth = width
     ctx.beginPath(); rounded(ctx, x, y, w, h, r); ctx.stroke()
   }

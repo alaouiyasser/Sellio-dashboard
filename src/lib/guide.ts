@@ -190,7 +190,8 @@ export function arrowOf(hole: Box, at: Box, side: Side, vw: number): Arrow {
   }
   const y1 = side === 'below' ? at.top - 4 : at.bottom + 4, y2 = side === 'below' ? hole.bottom + 6 : hole.top - 6
   const x2 = clamp(mx, Math.max(hole.left + 10, 16), Math.min(hole.right - 10, vw - 16))
-  const lean = x2 > vw / 2 ? -34 : 34
+  // Not at the exact middle, where most things are centred: half a pixel would turn it round.
+  const lean = x2 > vw * 0.47 ? -34 : 34
   const x1 = clamp(x2 + lean, at.left + 20, at.right - 20)
   return { x1, y1, cx: x1, cy: (y1 + y2) / 2, x2, y2 }
 }

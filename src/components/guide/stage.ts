@@ -5,8 +5,8 @@
 // One loop, driven by the time of the images (requestAnimationFrame). It reads the page first and writes after, moves the
 // page with transform only, and at rest it only moves the small light that runs around the frame.
 import { arrowOf, clipTo, onScreen, place, union, type Box, type GuideStep, type Placement, type Side } from '@/lib/guide'
-import { FLAT, RUN, SPEED, clamp01, land, landed, pose, spring, step as spin, type Pose, type Spring } from '@/lib/guide-motion'
-import { drawArrow, frameGlow, runLight, sheet } from './light'
+import { FLAT, RUN, SPEED, clamp01, easeInOut, land, landed, pose, spring, step as spin, type Pose, type Spring } from '@/lib/guide-motion'
+import { dark, drawArrow, runLight, sheet } from './light'
 
 export const PHONE = 768
 /** Height the shadow of the message is drawn at (guide-css .gt-shade). */
@@ -66,14 +66,6 @@ export function leanBack(): () => void {
   return release
 }
 
-/** The four sides of the dark around the light, as moves of four plain squares: nothing to repaint while it glides. */
-const SQUARE = 100
-function dark(x: number, y: number, w: number, h: number, vw: number, vh: number): string[] {
-  const side = (l: number, t: number, a: number, b: number) => `translate(${l}px,${t}px) scale(${Math.max(0, a) / SQUARE},${Math.max(0, b) / SQUARE})`
-  const wide = vw + 20, top = Math.min(Math.max(y, 0), vh), foot = Math.min(Math.max(y + h, 0), vh), start = Math.min(Math.max(x, 0), wide), end = Math.min(Math.max(x + w, 0), wide)
-  return [side(0, 0, wide, top), side(0, foot, wide, vh - foot), side(0, top, start, foot - top), side(end, top, wide - end, foot - top)]
-}
-
 // ─── The stage ───────────────────────────────────────────────────────────────────────────────────
 
 export interface StageElements {
@@ -103,9 +95,10 @@ export function runStage(el: StageElements, live: { readonly current: Live }, wa
 
   let raf = 0, last = 0, first = 0, began = 0, id = ''
   let shown = false, found = false, alone = false, rest = false, bring = false, brought = false
-  let goneAt = 0, lostAt = 0, draw = 0, run = 0, inked = '', side: Side = 'below'
+  let goneAt = 0, lostAt = 0, draw = 0, run = 0, inked = '', side: Side = 'below', from: Side = 'below'
   let scroll: Spring | null = null, key = '', view = '', iris: Box | null = null, camOn = false
   let hold: { left: number; top: number } | null = null
+  let kept: { id: string; for: string; at: Placement } | null = null
 
   // His own scroll always wins over the camera's.
   const hands = () => { if (bring) { bring = false; brought = true; scroll = null } }
@@ -175,6 +168,10 @@ export function runStage(el: StageElements, live: { readonly current: Live }, wa
       }
       // Where everything will stand once the page has stopped.
       goal = place(clipTo(shift(raw, slide, ahead), area)!, size, vw, vh, under)
+      // A pixel of difference once the scroll has landed is no reason to move the message again.
+      const same = kept && kept.id === id && kept.for === `${size.w}|${size.h}|${vw}|${vh}` && (['left', 'top', 'right', 'bottom'] as const).every((k) => Math.abs(kept!.at.hole[k] - goal!.hole[k]) < 3)
+      if (same) goal = { ...goal, bubble: kept!.at.bubble, side: kept!.at.side }
+      else kept = { id, for: `${size.w}|${size.h}|${vw}|${vh}`, at: goal }
       found = true
     } else if (here) {
       if (!goneAt) goneAt = now
@@ -217,7 +214,8 @@ export function runStage(el: StageElements, live: { readonly current: Live }, wa
       camOn = !calm && !(steady && eye === FLAT)
 
       const near = !!goal && Math.abs(card.left.x - to.left) + Math.abs(card.top.x - to.top) + Math.abs(light.left.x - goal.hole.left) + Math.abs(light.top.x - goal.hole.top) + Math.abs(light.bottom.x - goal.hole.bottom) < 24
-      draw = clamp01(draw + (near ? (calm ? 1 : dt / 0.5) : -dt / 0.12))
+      if (draw === 0) from = sideNow
+      draw = clamp01(draw + (near && from === sideNow ? (calm ? 1 : dt / 0.5) : -dt / 0.09))
 
       const before = rest
       rest = still && steady && !bring && (alone || (!!goal && seen))
@@ -243,9 +241,7 @@ export function runStage(el: StageElements, live: { readonly current: Live }, wa
       if (camOn) main.style.transform = lens({ s: cam.s.x, rx: cam.rx.x, ry: cam.ry.x })
       else if (main.style.transform) { main.style.removeProperty('transform'); main.style.removeProperty('transform-origin') }
     }
-    // On whole pixels of the screen: the four sides of the dark meet without a seam.
-    const sharp = window.devicePixelRatio || 1, snap = (v: number) => Math.round(v * sharp) / sharp
-    const x = snap(light.left.x), y = snap(light.top.x), w = Math.max(0, snap(light.right.x) - x), h = Math.max(0, snap(light.bottom.x) - y)
+    const x = light.left.x, y = light.top.x, w = Math.max(0, light.right.x - x), h = Math.max(0, light.bottom.x - y)
     const c = { left: card.left.x, top: card.top.x, right: card.left.x + el.bubble.offsetWidth, bottom: card.top.x + card.height.x }
     const round = Math.min(RADIUS, w / 2, h / 2)
     const line = clamp01((Math.min(w, h) - 14) / 40)
@@ -254,18 +250,20 @@ export function runStage(el: StageElements, live: { readonly current: Live }, wa
     // The light runs at every image; with reduced motion the arrow is drawn once.
     if (!calm || now !== inked) {
       inked = now
-      const ctx = sheet(el.lines, vw, vh), a = arrowOf({ left: x, top: y, right: x + w, bottom: y + h }, c, side, vw)
-      if (ctx) { frameGlow(ctx, x, y, w, h, round, line); if (!calm) runLight(ctx, x, y, w, h, round, run, line); drawArrow(ctx, a, draw, calm ? 1 : run / RUN) }
+      const ctx = sheet(el.lines, vw, vh), a = arrowOf({ left: x, top: y, right: x + w, bottom: y + h }, c, from, vw)
+      if (ctx) { dark(ctx, vw, vh, x, y, w, h, round, line); if (!calm) runLight(ctx, x, y, w, h, round, run, line); drawArrow(ctx, a, draw, calm ? 1 : run / RUN) }
       el.bubble.dataset.tip = draw > 0 ? `${a.x2},${a.y2}` : ''
     }
     if (now === key) return
     key = now
     put(el.ring, x, y, w, h)
-    el.ring.style.setProperty('--line', line.toFixed(3))
     el.veil.style.opacity = veil.x.toFixed(3)
-    for (const [i, t] of dark(x, y, w, h, vw, vh).entries()) el.walls[i]!.style.transform = t
     // The thing framed can be used once everything stands still; until then nothing under the light takes a tap.
-    if (el.shield.hidden !== rest) el.shield.hidden = rest
+    if (el.shield.hidden !== rest) {
+      el.shield.hidden = rest
+      if (!rest) for (const e of el.walls) put(e, 0, 0, 0, 0)
+    }
+    if (rest) { put(el.walls[0], 0, 0, vw + 20, y); put(el.walls[1], 0, y + h, vw + 20, vh - y - h); put(el.walls[2], 0, y, x, h); put(el.walls[3], x + w, y, vw + 20 - x - w, h) }
     // The message leans into its own move, like a card in the hand.
     const far = 1 - show.x
     const tilt = (v: number) => between(v / 170, -7, 7)
@@ -315,19 +313,27 @@ export function bow(card: HTMLElement): void {
 
 /** The visit leaves: the light opens on the whole page again (or gives way to the last card), the message steps back. */
 function farewell(el: StageElements): void {
-  const ghost = el.root.cloneNode(true) as HTMLElement
-  const bubble = ghost.querySelector<HTMLElement>('.gt-bubble')!, ring = ghost.querySelector<HTMLElement>('.gt-ring')!, walls = [...ghost.querySelectorAll<HTMLElement>('.gt-wall')]
-  bubble.classList.remove('gt-bubble'); ghost.querySelector('.gt-shield')?.remove(); ring.remove()
+  const hole = el.ring.getBoundingClientRect(), ghost = el.root.cloneNode(true) as HTMLElement
+  const bubble = ghost.querySelector<HTMLElement>('.gt-bubble')!, canvas = ghost.querySelector('canvas')!
+  bubble.classList.remove('gt-bubble')
+  for (const e of ghost.querySelectorAll('.gt-shield,.gt-wall,.gt-ring')) e.remove()
   haunt(ghost)
   bubble.animate([{ opacity: 1 }, { opacity: 0, transform: `${bubble.style.transform} perspective(900px) translateY(18px) rotateX(-8deg) scale(.93)` }], { duration: 260, ...SOFT })
   ghost.querySelector('.gt-shade')!.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 200, ...SOFT })
-  const lines = ghost.querySelector('canvas')!
-  if (el.lines.width) lines.getContext('2d')?.drawImage(el.lines, 0, 0)
-  lines.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 160, ...SOFT })
-  requestAnimationFrame(() => {
-    const last = !!document.querySelector('.gt .gt-dim'), vw = document.documentElement.clientWidth, vh = window.innerHeight
-    const open = dark(-1, -1, vw + 30, vh + 2, vw, vh)
-    for (const [i, w] of walls.entries()) w.animate(last ? [{ opacity: 1 }, { opacity: 0 }] : [{ transform: w.style.transform }, { transform: open[i] }], { duration: last ? 420 : 560, ...SOFT })
-  })
-  setTimeout(() => ghost.remove(), 600)
+  const vw = document.documentElement.clientWidth, vh = window.innerHeight
+  let first = 0
+  const open = (now: number) => {
+    if (!first) first = now
+    // The last card brings its own dark: this one gives way to it. Otherwise the light opens on the whole page.
+    const last = !!document.querySelector('.gt .gt-dim'), p = clamp01((now - first) / (last ? 420 : 560)), q = last ? 0 : easeInOut(p)
+    const x = hole.left - (hole.left + 40) * q, y = hole.top - (hole.top + 40) * q, right = hole.right + (vw + 40 - hole.right) * q, bottom = hole.bottom + (vh + 40 - hole.bottom) * q
+    const ctx = sheet(canvas, vw, vh)
+    if (ctx) dark(ctx, vw, vh, x, y, right - x, bottom - y, Math.min(RADIUS, hole.width / 2, hole.height / 2), 1 - p)
+    if (last) canvas.style.opacity = `${1 - p}`
+    if (p < 1) requestAnimationFrame(open)
+    else ghost.remove()
+  }
+  open(performance.now()); first = 0
+  requestAnimationFrame(open)
+  setTimeout(() => ghost.remove(), 1500)
 }
