@@ -3267,6 +3267,15 @@
  "Créez votre boutique en ligne avec Sellio": "Crea tu tienda online con Sellio",
  "Pour vous reconnecter : votre numéro WhatsApp ou votre email, et votre mot de passe.": "Para volver a entrar: tu número de WhatsApp o tu email, y tu contraseña.",
  "Instagram de votre boutique": "Instagram de tu tienda",
+ "Dernière utilisation": "Último uso",
+ "Avec votre numéro": "Con tu número",
+ "Avec votre email": "Con tu email",
+ "Pas de visite depuis {0} jours : reconnectez-vous.": "Sin visitas desde hace {0} días: vuelve a iniciar sesión.",
+ "Votre compte Sellio": "Tu cuenta Sellio",
+ "Ce lien a déjà servi ou a expiré. Connectez-vous avec votre numéro WhatsApp ou votre email et votre mot de passe, ou demandez un nouveau lien à l’équipe Sellio.": "Este enlace ya se usó o ha caducado. Inicia sesión con tu número de WhatsApp o tu email y tu contraseña, o pide un enlace nuevo al equipo de Sellio.",
+ "Ce lien est incomplet. Ouvrez-le en entier depuis le message WhatsApp de l’équipe Sellio, ou connectez-vous avec votre numéro WhatsApp ou votre email et votre mot de passe.": "Este enlace está incompleto. Ábrelo entero desde el mensaje de WhatsApp del equipo de Sellio, o inicia sesión con tu número de WhatsApp o tu email y tu contraseña.",
+ "Ce lien ouvre votre compte sur ce téléphone, sans mot de passe. Il ne marche qu’une fois : ensuite, vous restez connecté ici.": "Este enlace abre tu cuenta en este teléfono, sin contraseña. Solo funciona una vez: después sigues conectado aquí.",
+ "Ouvrir mon compte Sellio": "Abrir mi cuenta Sellio",
  "Vos commandes attendent, sans message au client, tant qu’aucune formule n’est active.": "Tus pedidos esperan, sin ningún mensaje al cliente, mientras no haya un plan activo.",
  "Choisir ma formule": "Elegir mi plan",
  "Choisissez votre formule : vos commandes attendent, sans message au client, tant qu’aucune formule n’est active.": "Elige tu plan: tus pedidos esperan, sin ningún mensaje al cliente, mientras no haya un plan activo.",
@@ -3296,5 +3305,7 @@
  "Votre demande : {0}. Activez-la maintenant : rien à payer.": "Su solicitud: {0}. Actívela ahora: nada que pagar.",
  "Activer maintenant": "Activar ahora",
  "{0} IA": "{0} IA",
- "Revoir la visite guidée": "Volver a ver la visita guiada"
+ "Revoir la visite guidée": "Volver a ver la visita guiada",
+ "un compte Sellio": "una cuenta de Sellio",
+ "Ce téléphone est déjà connecté à « {0} ». Si ce lien ouvre un autre compte, « {0} » reste disponible dans « Changer de compte ».": "Este teléfono ya tiene abierta la cuenta « {0} ». Si este enlace abre otra cuenta, « {0} » sigue disponible en « Cambiar de cuenta »."
 }

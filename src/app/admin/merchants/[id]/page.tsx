@@ -1,4 +1,5 @@
 'use client'
+import LoginLinkButton from '@/components/admin/LoginLinkButton'
 import { useCallback, useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useParams } from 'next/navigation'
@@ -93,6 +94,7 @@ export default function AdminMerchantPage() {
                   <Phone size={14} /> <a href={`https://wa.me/${d.ownerPhone.replace(/\D/g, '')}`} target="_blank" rel="noreferrer" style={{ color: 'var(--brand)', fontWeight: 600, textDecoration: 'none' }}>{d.ownerPhone}</a>
                 </div>
               )}
+              <div style={{ marginTop: 12 }}><LoginLinkButton tenantId={m.id} /></div>
             </Card>
 
             {modular !== true && <GrantCredits id={m.id} onDone={load} />}

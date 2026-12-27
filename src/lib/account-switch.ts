@@ -253,3 +253,28 @@ export async function logoutAll(): Promise<void> {
   announce(null)
   window.location.href = '/login'
 }
+
+/**
+ * « Lien de connexion » the founder sent on WhatsApp (page /auth/lien): spends the one-time token and opens that
+ * account. An account already open on this device is kept aside (« Changer de compte »), like « Ajouter un compte ».
+ * 'failed': the link was already used, expired or is wrong; nothing changed on this device.
+ */
+export async function openWithLoginLink(tokenHash: string): Promise<'ok' | 'failed'> {
+  const supabase = createClient()
+  const { data: cur } = await supabase.auth.getSession()
+  // Check the link first with a client that touches nothing here, so a dead link never signs anyone out.
+  const probe = detachedClient()
+  const { data, error } = await probe.auth.verifyOtp({ token_hash: tokenHash, type: 'magiclink' })
+  const s = data?.session
+  if (error || !s) return 'failed'
+  if (cur.session && cur.session.user.id !== s.user.id) {
+    await removePushOnLogout()
+    await parkActive()
+  }
+  const { data: set, error: setErr } = await supabase.auth.setSession({ access_token: s.access_token, refresh_token: s.refresh_token })
+  if (setErr || set.session?.user.id !== s.user.id) return 'failed'
+  saveAccounts(loadAccounts().map((a) => (a.id === s.user.id ? { ...a, session: null, expired: false, lastUsedAt: Date.now() } : a)))
+  clearAccountCaches()
+  announce(s.user.id)
+  return 'ok'
+}
