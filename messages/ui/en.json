@@ -3294,5 +3294,7 @@
  "Votre demande : {0}. Activez-la maintenant : rien à payer.": "Your request: {0}. Activate it now: nothing to pay.",
  "Activer maintenant": "Activate now",
  "{0} IA": "{0} AI",
- "Revoir la visite guidée": "Replay the guided tour"
+ "Revoir la visite guidée": "Replay the guided tour",
+ "un compte Sellio": "a Sellio account",
+ "Ce téléphone est déjà connecté à « {0} ». Si ce lien ouvre un autre compte, « {0} » reste disponible dans « Changer de compte ».": "This phone is already signed in to « {0} ». If this link opens another account, « {0} » stays available in « Switch account »."
 }
