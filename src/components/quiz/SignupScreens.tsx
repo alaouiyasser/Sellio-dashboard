@@ -85,10 +85,13 @@ export function ProfileCard({ summary }: { summary: SignupSummary }) {
 }
 
 /** The waiting screen's « Et maintenant ? »: what happens after the signup, in order. */
-export function NextSteps() {
+/** channel: what the merchant chose on the waiting screen (null = nothing chosen yet). */
+export function NextSteps({ channel }: { channel: 'whatsapp' | 'appel' | null }) {
   const steps = [
-    { icon: PhoneCall, text: tx('L’équipe Sellio vous appelle dans les 24 heures.') },
-    { icon: Truck, text: tx('Pendant l’appel, on ouvre votre dashboard et on connecte votre société de livraison ensemble.') },
+    channel === 'whatsapp' ? { icon: MessageCircle, text: tx('L’équipe Sellio vous écrit sur WhatsApp dans les 24 heures.') }
+      : channel === 'appel' ? { icon: PhoneCall, text: tx('L’équipe Sellio vous appelle dans les 24 heures.') }
+      : { icon: PhoneCall, text: tx('L’équipe Sellio vous contacte dans les 24 heures.') },
+    { icon: Truck, text: channel === 'appel' ? tx('Pendant l’appel, on ouvre votre dashboard et on connecte votre société de livraison ensemble.') : tx('Ensemble, on ouvre votre dashboard et on connecte votre société de livraison.') },
     { icon: LayoutDashboard, text: tx('Vous suivez ensuite toutes vos commandes dans votre dashboard Sellio.') },
   ]
   return (

@@ -73,6 +73,8 @@ export default function WaitingPage() {
   const chosen = gate?.callRequest?.preferredMoment ?? null
   const wa = waitingWhatsappLink(gate?.supportWhatsapp, tx('Bonjour Sellio, je viens de créer mon compte et j’attends votre appel pour l’activer.'))
 
+  // Steps follow the merchant's choice; the older screen (no slots from the API) is the call flow.
+  const contactChannel = !gate ? null : (gate.contactSlots?.length ?? 0) > 0 ? (gate.callRequest?.channel ?? null) : 'appel'
   return (
     <GateShell subtitle={tx('Compte créé, en attente d’activation')}>
       {!gate ? <div className="flex justify-center py-6"><Loader2 className="h-5 w-5 animate-spin text-brand" /></div> : (
@@ -84,8 +86,8 @@ export default function WaitingPage() {
           </div>
           <div className="rounded-xl border border-border p-4">
             <p className="mb-3 text-sm font-semibold text-foreground">{tx('Et maintenant ?')}</p>
-            <NextSteps />
-            <p className="mt-3 flex items-center gap-1.5 text-xs text-muted-foreground"><PhoneCall className="h-3.5 w-3.5" /> {tx('L’appel dure une dizaine de minutes.')}</p>
+            <NextSteps channel={contactChannel} />
+            {contactChannel === 'appel' && <p className="mt-3 flex items-center gap-1.5 text-xs text-muted-foreground"><PhoneCall className="h-3.5 w-3.5" /> {tx('L’appel dure une dizaine de minutes.')}</p>}
           </div>
 
           {(gate.contactSlots?.length ?? 0) > 0 ? <ContactChoice gate={gate} onSaved={setGate} /> : (<>

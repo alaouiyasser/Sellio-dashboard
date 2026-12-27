@@ -100,7 +100,7 @@ export default function ContactChoice({ gate, onSaved }: { gate: Gate; onSaved: 
       {wa && (
         <a href={wa} {...(inAppBrowser() ? {} : { target: '_blank', rel: 'noopener noreferrer' })}
           className="flex min-h-12 w-full items-center justify-center gap-2 rounded-lg bg-brand px-4 py-3 text-center text-sm font-semibold text-brand-foreground transition hover:opacity-90">
-          <MessageCircle className="h-4 w-4 shrink-0" /> {tx('Démarrer la conversation sur WhatsApp')}
+          <MessageCircle className="h-4 w-4 shrink-0" /> {tx('Écrire sur WhatsApp')}
         </a>
       )}
     </div>

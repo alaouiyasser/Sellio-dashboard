@@ -35,7 +35,7 @@ test('page: welcome screen, one key per screen (slide-in), spinner then check on
   assert.match(page, /<ChoiceEnd active=\{quiz!\.answers\.orders_bucket === b\} saving=\{saving\(1, b\)\} \/>/)
   assert.match(read('../src/app/en-attente/page.tsx'), /\{profile && <ProfileCard summary=\{profile\} \/>\}/)   // the profile moved to the last page
   for (const ev of ['sellioPageView()', 'sellioTrackSerious(', 'sellioTrackQualified(', 'sellioTrackSignup(']) assert.ok(page.includes(ev), ev)
-  assert.match(read('../src/app/en-attente/page.tsx'), /<NextSteps \/>/)
+  assert.match(read('../src/app/en-attente/page.tsx'), /<NextSteps channel=\{contactChannel\} \/>/)
 })
 
 test('animations: transform and opacity only, off with prefers-reduced-motion, every new line in Arabic', () => {

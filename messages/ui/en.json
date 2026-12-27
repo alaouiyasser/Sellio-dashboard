@@ -1062,7 +1062,7 @@
  "Échec": "Failed",
  "Échec d'envoi du code": "Failed to send the code",
  "Échec de la révocation": "Revocation failed",
- "Écrire sur WhatsApp": "Write on WhatsApp",
+ "Écrire sur WhatsApp": "Message us on WhatsApp",
  "Électronique": "Electronics",
  "Élégance": "Élégance",
  "Étape {0} sur {1}": "Step {0} of {1}",
@@ -3321,5 +3321,10 @@
  "Appel": "Call",
  "Quand cela vous convient-il ?": "When suits you?",
  "C’est noté : nous vous écrivons sur WhatsApp {0}.": "Noted: we will message you on WhatsApp {0}.",
- "Démarrer la conversation sur WhatsApp": "Start the conversation on WhatsApp"
+ "L’équipe Sellio vous écrit sur WhatsApp dans les 24 heures.": "The Sellio team messages you on WhatsApp within 24 hours.",
+ "L’équipe Sellio vous contacte dans les 24 heures.": "The Sellio team contacts you within 24 hours.",
+ "Ensemble, on ouvre votre dashboard et on connecte votre société de livraison.": "Together, we open your dashboard and connect your delivery company.",
+ "Choisissez WhatsApp ou un appel": "Choose WhatsApp or a call",
+ "Choisissez le moment qui vous convient": "Choose the time that suits you",
+ "Ce moment est passé : choisissez-en un autre": "This time has passed: choose another one"
 }

@@ -1065,7 +1065,7 @@
  "Échec": "Error",
  "Échec d'envoi du code": "Error al enviar el código",
  "Échec de la révocation": "Error al revocar",
- "Écrire sur WhatsApp": "Escribir por WhatsApp",
+ "Écrire sur WhatsApp": "Escríbenos por WhatsApp",
  "Électronique": "Electrónica",
  "Élégance": "Élégance",
  "Étape {0} sur {1}": "Paso {0} de {1}",
@@ -3323,5 +3323,10 @@
  "Appel": "Llamada",
  "Quand cela vous convient-il ?": "¿Cuándo te viene bien?",
  "C’est noté : nous vous écrivons sur WhatsApp {0}.": "Anotado: te escribiremos por WhatsApp {0}.",
- "Démarrer la conversation sur WhatsApp": "Empezar la conversación por WhatsApp"
+ "L’équipe Sellio vous écrit sur WhatsApp dans les 24 heures.": "El equipo de Sellio te escribe por WhatsApp en las próximas 24 horas.",
+ "L’équipe Sellio vous contacte dans les 24 heures.": "El equipo de Sellio te contacta en las próximas 24 horas.",
+ "Ensemble, on ouvre votre dashboard et on connecte votre société de livraison.": "Juntos, abrimos tu panel y conectamos tu empresa de envíos.",
+ "Choisissez WhatsApp ou un appel": "Elige WhatsApp o una llamada",
+ "Choisissez le moment qui vous convient": "Elige el momento que te convenga",
+ "Ce moment est passé : choisissez-en un autre": "Ese momento ya pasó: elige otro"
 }
