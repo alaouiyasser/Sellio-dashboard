@@ -10,11 +10,11 @@ import {
 } from '@/components/admin/ui'
 import { SOURCE_LABEL, NICHE_LABEL, VOLUME_LABEL, nicheKey, cityKey } from '@/lib/merchant-profile'
 
-type Filter = 'all' | 'alerts' | 'onboarding' | 'active'
+type Filter = 'all' | 'new' | 'alerts' | 'onboarding' | 'active'
 type SortKey = 'name' | 'progress' | 'received' | 'deliveryRate' | 'revenue' | 'msgCostMad' | 'margin' | 'balance' | 'lastOrderAt'
 
 const FILTERS: { k: Filter; label: string }[] = [
-  { k: 'all', label: 'Tous' }, { k: 'active', label: 'Actifs' }, { k: 'onboarding', label: 'Onboarding incomplet' }, { k: 'alerts', label: 'Alertes' },
+  { k: 'all', label: 'Tous' }, { k: 'new', label: 'Nouveaux' }, { k: 'active', label: 'Actifs' }, { k: 'onboarding', label: 'Onboarding incomplet' }, { k: 'alerts', label: 'Alertes' },
 ]
 
 const sortVal = (m: MerchantLine, k: SortKey): number | string => {
@@ -102,6 +102,7 @@ export default function AdminMerchantsPage() {
     return rows
       .filter((m) => !needle || m.name.toLowerCase().includes(needle) || m.id.startsWith(needle))
       .filter((m) => filter === 'all' ? true
+        : filter === 'new' ? !!m.newMerchant
         : filter === 'alerts' ? hasAlert(m)
         : filter === 'onboarding' ? m.progress < 100
         : m.funnel.received > 0)
@@ -118,6 +119,7 @@ export default function AdminMerchantsPage() {
       active: r.filter((m) => m.funnel.received > 0).length,
       onboarded: r.filter((m) => m.progress === 100).length,
       alerts: r.filter(hasAlert).length,
+      fresh: r.filter((m) => m.newMerchant).length,
       avgProgress: r.length ? Math.round(r.reduce((s, m) => s + m.progress, 0) / r.length) : 0,
     }
   }, [rows])
@@ -165,7 +167,7 @@ export default function AdminMerchantsPage() {
           <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
             {FILTERS.map((f) => {
               const on = filter === f.k
-              const n = f.k === 'alerts' ? stats.alerts : f.k === 'onboarding' ? stats.total - stats.onboarded : f.k === 'active' ? stats.active : stats.total
+              const n = f.k === 'new' ? stats.fresh : f.k === 'alerts' ? stats.alerts : f.k === 'onboarding' ? stats.total - stats.onboarded : f.k === 'active' ? stats.active : stats.total
               return (
                 <button key={f.k} onClick={() => setFilter(f.k)} style={{
                   border: '1px solid', borderColor: on ? 'var(--brand)' : 'var(--border)', borderRadius: 999, padding: '6px 12px', cursor: 'pointer',
@@ -208,6 +210,11 @@ export default function AdminMerchantsPage() {
                   <tr key={m.id} className="admin-row" style={{ cursor: 'pointer' }} onClick={() => router.push(`/admin/merchants/${m.id}`)}>
                     <td style={{ ...td, maxWidth: 220 }}>
                       <div style={{ fontWeight: 650, overflow: 'hidden', textOverflow: 'ellipsis' }}>{m.name}</div>
+                      {m.newMerchant && (
+                        <div style={{ margin: '3px 0' }} title={`Activé le ${dateFr(m.activatedAt)} : reste « nouveau » jusqu’à sa première commande livrée, 14 jours au plus.`}>
+                          <Badge tone="brand">Nouveau marchand</Badge>
+                        </div>
+                      )}
                       {paying.has(m.id) && (
                         <div style={{ margin: '3px 0' }} title={paying.get(m.id) === 'sent' ? 'Purchase envoyé à Meta' : paying.get(m.id) === 'unsure' ? 'Purchase à vérifier : ouvrez sa fiche' : 'Purchase en attente de sa prochaine visite'}>
                           <Badge tone={paying.get(m.id) === 'unsure' ? 'destructive' : 'success'}>{paying.get(m.id) === 'unsure' ? 'Payant · à vérifier' : 'Payant'}</Badge>
