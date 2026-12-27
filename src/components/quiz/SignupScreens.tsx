@@ -2,7 +2,7 @@
 // Screens of the signup /demarrer around the questions (Dec 2026): the welcome screen before question 1 and the
 // « Votre profil Sellio » card on the account page, built from the merchant's own answers (lib/signup-summary.ts).
 // Animations: globals.css .su-* (off with prefers-reduced-motion). Every line is a fact of the product.
-import { ArrowRight, Check, Clock, Gift, LayoutDashboard, MessageCircle, PhoneCall, Sparkles, Truck } from 'lucide-react'
+import { ArrowRight, Check, Clock, Gift, MessageCircle, Sparkles, Truck } from 'lucide-react'
 import Wordmark from '@/components/layout/Wordmark'
 import { primaryBtn } from '@/lib/auth-client'
 import { tx } from '@/lib/i18n'
@@ -81,27 +81,5 @@ export function ProfileCard({ summary }: { summary: SignupSummary }) {
         ))}
       </ul>
     </section>
-  )
-}
-
-/** The waiting screen's « Et maintenant ? »: what happens after the signup, in order. */
-/** channel: what the merchant chose on the waiting screen (null = nothing chosen yet). */
-export function NextSteps({ channel }: { channel: 'whatsapp' | 'appel' | null }) {
-  const steps = [
-    channel === 'whatsapp' ? { icon: MessageCircle, text: tx('L’équipe Sellio vous écrit sur WhatsApp dans les 24 heures.') }
-      : channel === 'appel' ? { icon: PhoneCall, text: tx('L’équipe Sellio vous appelle dans les 24 heures.') }
-      : { icon: PhoneCall, text: tx('L’équipe Sellio vous contacte dans les 24 heures.') },
-    { icon: Truck, text: channel === 'appel' ? tx('Pendant l’appel, on ouvre votre dashboard et on connecte votre société de livraison ensemble.') : tx('Ensemble, on ouvre votre dashboard et on connecte votre société de livraison.') },
-    { icon: LayoutDashboard, text: tx('Vous suivez ensuite toutes vos commandes dans votre dashboard Sellio.') },
-  ]
-  return (
-    <ol className="flex flex-col gap-2.5">
-      {steps.map((s, i) => (
-        <li key={s.text} className="su-item flex items-start gap-3 text-sm text-foreground" style={{ '--i': i + 2 } as React.CSSProperties}>
-          <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-brand/10 text-xs font-bold text-brand">{i + 1}</span>
-          <span className="pt-1">{s.text}</span>
-        </li>
-      ))}
-    </ol>
   )
 }

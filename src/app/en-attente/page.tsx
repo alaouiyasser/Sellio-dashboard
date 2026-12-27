@@ -6,9 +6,9 @@
 // the delivery company is connected together during the call.
 import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
-import { CheckCircle2, KeyRound, Loader2, MessageCircle, PhoneCall } from 'lucide-react'
+import { CheckCircle2, KeyRound, Loader2, MessageCircle } from 'lucide-react'
 import { GateShell } from '@/components/quiz/GateShell'
-import { NextSteps, ProfileCard, SIGNUP_PROFILE_KEY } from '@/components/quiz/SignupScreens'
+import { ProfileCard, SIGNUP_PROFILE_KEY } from '@/components/quiz/SignupScreens'
 import type { SignupSummary } from '@/lib/signup-summary'
 import { gateApi, GATE_OK_KEY, type Gate, type Moment } from '@/lib/onboarding-gate-api'
 import { CALL_MOMENTS, nextAfterGate, waitingWhatsappLink } from '@/lib/call-first'
@@ -73,8 +73,6 @@ export default function WaitingPage() {
   const chosen = gate?.callRequest?.preferredMoment ?? null
   const wa = waitingWhatsappLink(gate?.supportWhatsapp, tx('Bonjour Sellio, je viens de créer mon compte et j’attends votre appel pour l’activer.'))
 
-  // Steps follow the merchant's choice; the older screen (no slots from the API) is the call flow.
-  const contactChannel = !gate ? null : (gate.contactSlots?.length ?? 0) > 0 ? (gate.callRequest?.channel ?? null) : 'appel'
   return (
     <GateShell subtitle={tx('Compte créé, en attente d’activation')}>
       {!gate ? <div className="flex justify-center py-6"><Loader2 className="h-5 w-5 animate-spin text-brand" /></div> : (
@@ -83,11 +81,6 @@ export default function WaitingPage() {
             <span className="su-pop su-ring grid h-14 w-14 place-items-center rounded-full bg-brand text-brand-foreground"><CheckCircle2 className="h-7 w-7" /></span>
             <p className="su-item text-xl font-extrabold text-foreground" style={{ '--i': 0 } as React.CSSProperties}>{tx('Votre compte est créé !')}</p>
             <p className="su-item text-sm text-foreground" style={{ '--i': 1 } as React.CSSProperties}>{tx('L’équipe Sellio vous contacte dans les 24 heures pour activer votre compte.')}</p>
-          </div>
-          <div className="rounded-xl border border-border p-4">
-            <p className="mb-3 text-sm font-semibold text-foreground">{tx('Et maintenant ?')}</p>
-            <NextSteps channel={contactChannel} />
-            {contactChannel === 'appel' && <p className="mt-3 flex items-center gap-1.5 text-xs text-muted-foreground"><PhoneCall className="h-3.5 w-3.5" /> {tx('L’appel dure une dizaine de minutes.')}</p>}
           </div>
 
           {(gate.contactSlots?.length ?? 0) > 0 ? <ContactChoice gate={gate} onSaved={setGate} /> : (<>

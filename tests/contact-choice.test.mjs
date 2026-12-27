@@ -23,15 +23,12 @@ test('call list: the merchant’s choice shows with its time', () => {
   assert.ok(r.indexOf('calls?.callbackDue') < r.indexOf('if (!calls?.last) return null'))
 })
 
-test('steps follow the choice: WhatsApp never says the team calls; call length only for a call', () => {
-  const s = read('../src/components/quiz/SignupScreens.tsx')
-  assert.match(s, /channel === 'whatsapp' \? \{ icon: MessageCircle, text: tx\('L’équipe Sellio vous écrit sur WhatsApp dans les 24 heures\.'\) \}/)
-  assert.match(s, /: \{ icon: PhoneCall, text: tx\('L’équipe Sellio vous contacte dans les 24 heures\.'\) \}/)
-  assert.match(s, /channel === 'appel' \? tx\('Pendant l’appel/)
+test('no « Et maintenant ? » block (it spoke only of the call); shorter WhatsApp button in every language', () => {
   const page = read('../src/app/en-attente/page.tsx')
-  assert.match(page, /\{contactChannel === 'appel' && <p[^\n]*L’appel dure une dizaine de minutes/)
+  assert.doesNotMatch(page, /Et maintenant|NextSteps|L’appel dure/)
+  assert.match(read('../src/components/quiz/ContactChoice.tsx'), /tx\('Écrire sur WhatsApp'\)/)
   for (const l of ['ar', 'en', 'es']) {
     const m = JSON.parse(read(`../messages/ui/${l}.json`))
-    for (const k of ['Écrire sur WhatsApp', 'L’équipe Sellio vous écrit sur WhatsApp dans les 24 heures.', 'L’équipe Sellio vous contacte dans les 24 heures.', 'Ensemble, on ouvre votre dashboard et on connecte votre société de livraison.', 'Choisissez WhatsApp ou un appel', 'Ce moment est passé : choisissez-en un autre']) assert.ok(m[k], `${l}: ${k}`)
+    for (const k of ['Écrire sur WhatsApp', 'Choisissez WhatsApp ou un appel', 'Choisissez le moment qui vous convient', 'Ce moment est passé : choisissez-en un autre']) assert.ok(m[k], `${l}: ${k}`)
   }
 })
