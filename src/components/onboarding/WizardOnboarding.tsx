@@ -347,6 +347,7 @@ export default function WizardOnboarding({ tenantId, onComplete, carrierOnly = f
           <h2 style={h2}><Truck size={20} strokeWidth={2.2} color="var(--brand)" /> {tx("Societe de livraison")}</h2>
           <p style={{ fontSize: 13, color: 'var(--text-muted)', marginBottom: 20 }}>{tx("Choisissez votre partenaire de livraison")}</p>
           <select
+            data-guide="connect-carrier"
             value={deliveryProvider ?? ''}
             onChange={(e) => {
               const slug = e.target.value || null

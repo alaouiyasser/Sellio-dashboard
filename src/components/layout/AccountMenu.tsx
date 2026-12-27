@@ -6,11 +6,12 @@
 import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { toast } from 'sonner'
-import { Settings, ShieldCheck, LogOut, UserPlus, ChevronDown, Loader2, X, RotateCw } from 'lucide-react'
+import { Compass, Settings, ShieldCheck, LogOut, UserPlus, ChevronDown, Loader2, X, RotateCw } from 'lucide-react'
 import { tx } from '@/lib/i18n'
 import { useLang } from './LanguageProvider'
 import LangSwitcher from './LangSwitcher'
 import { displayIdentifier, initialsOf, otherAccounts, type SavedAccount } from '@/lib/accounts'
+import { GUIDE_EVENT } from '@/lib/guide'
 import { addAccount, forgetAccount, logoutAll, logoutCurrent, switchToAccount } from '@/lib/account-switch'
 
 const ICON = { size: 17, strokeWidth: 1.8 } as const
@@ -132,6 +133,7 @@ export default function AccountMenu({ current, accounts, founder, onAccountsChan
               {busy === 'add' ? <Loader2 size={17} className="animate-spin" /> : <UserPlus {...ICON} color="var(--text-muted)" />} {tx('Ajouter un compte')}
             </button>
             <Link href="/settings" role="menuitem" className="shell-nav-item" style={row} onClick={() => setOpen(false)}><Settings {...ICON} color="var(--text-muted)" /> {t('nav.settings')}</Link>
+            <button role="menuitem" className="shell-nav-item" style={row} onClick={() => { setOpen(false); window.dispatchEvent(new Event(GUIDE_EVENT)) }}><Compass {...ICON} color="var(--text-muted)" /> {tx('Revoir la visite guidée')}</button>
             {founder && <Link href="/admin" role="menuitem" className="shell-nav-item" style={row} onClick={() => setOpen(false)}><ShieldCheck {...ICON} color="var(--text-muted)" /> {tx('Console fondateur')}</Link>}
             <div className="shell-desktop-only" style={{ padding: '6px 14px' }}><LangSwitcher /></div>
           </div>

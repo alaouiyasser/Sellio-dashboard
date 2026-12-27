@@ -47,16 +47,16 @@ export default function IntegrationsPage({ scope }: { scope: 'stores' | 'carrier
   )
 
   // Onboarding terminé → tableau de gestion
-  if (done) return <IntegrationsManager scope={scope} />
+  if (done) return <div data-guide="connect"><IntegrationsManager scope={scope} /></div>
 
   // Premier setup → assistant guidé
   return (
     <div style={{ padding: '28px 16px 64px' }}>
-      <WizardOnboarding
+      <div data-guide="connect" style={{ maxWidth: 560, margin: '0 auto' }}><WizardOnboarding
         carrierOnly={scope === 'carriers'}
         tenantId={tenantId}
         onComplete={() => { toast.success(tx("Configuration terminée")); setDone(true) }}
-      />
+      /></div>
     </div>
   )
 }
