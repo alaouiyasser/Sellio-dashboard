@@ -166,7 +166,7 @@ export default function PlanPicker({ prices, current, state = 'none', pendingPla
           const change = !blocked && !lockedUntil ? planChange(ctx, p, prices, fmt) : null
           const label = !current ? tx('Choisir') : setup ? tx('Choisir à la place') : tx('Changer pour cette formule')
           return (
-            <div key={p} style={{ padding: 18, borderRadius: 16, background: 'var(--card)', textAlign: 'start',
+            <div key={p} data-guide={`plan-${p}`} style={{ padding: 18, borderRadius: 16, background: 'var(--card)', textAlign: 'start',
               border: `1px solid ${mine ? (setup ? 'var(--warning)' : 'var(--brand)') : 'var(--border)'}`, display: 'flex', flexDirection: 'column', gap: 8,
               transition: 'border-color .2s' }}>
               <div style={{ fontWeight: 700, fontSize: 15 }}>{tx(PLAN_NAME[p])}</div>
