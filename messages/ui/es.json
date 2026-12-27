@@ -3307,5 +3307,14 @@
  "{0} IA": "{0} IA",
  "Revoir la visite guidée": "Volver a ver la visita guiada",
  "un compte Sellio": "una cuenta de Sellio",
- "Ce téléphone est déjà connecté à « {0} ». Si ce lien ouvre un autre compte, « {0} » reste disponible dans « Changer de compte ».": "Este teléfono ya tiene abierta la cuenta « {0} ». Si este enlace abre otra cuenta, « {0} » sigue disponible en « Cambiar de cuenta »."
+ "Ce téléphone est déjà connecté à « {0} ». Si ce lien ouvre un autre compte, « {0} » reste disponible dans « Changer de compte ».": "Este teléfono ya tiene abierta la cuenta « {0} ». Si este enlace abre otra cuenta, « {0} » sigue disponible en « Cambiar de cuenta ».",
+ "{0} h – {1} h": "{0} h – {1} h",
+ "Demain": "Mañana",
+ "Message WhatsApp prévu": "Mensaje de WhatsApp previsto",
+ "Appel prévu": "Llamada prevista",
+ "Comment préférez-vous être contacté ?": "¿Cómo prefieres que te contactemos?",
+ "Appel": "Llamada",
+ "Quand cela vous convient-il ?": "¿Cuándo te viene bien?",
+ "C’est noté : nous vous écrivons sur WhatsApp {0}.": "Anotado: te escribiremos por WhatsApp {0}.",
+ "Démarrer la conversation sur WhatsApp": "Empezar la conversación por WhatsApp"
 }

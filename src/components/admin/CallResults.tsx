@@ -34,9 +34,10 @@ const localInput = (d: Date) => new Date(d.getTime() - d.getTimezoneOffset() * 6
 
 /** The latest result, next to the name. */
 export function CallStatusBadge({ calls }: { calls: CallState | null | undefined }) {
+  // A callback can come from the merchant's own choice (end of the sign-up) before any call result.
+  if (calls?.callbackDue) return <Badge tone="destructive"><Clock size={11} /> À rappeler maintenant</Badge>
+  if (calls?.callbackAt) return <Badge tone="brand"><Clock size={11} /> Rappel le {dateFr(calls.callbackAt, true)}</Badge>
   if (!calls?.last) return null
-  if (calls.callbackDue) return <Badge tone="destructive"><Clock size={11} /> À rappeler maintenant</Badge>
-  if (calls.callbackAt) return <Badge tone="brand"><Clock size={11} /> Rappel le {dateFr(calls.callbackAt, true)}</Badge>
   const meta = OUTCOMES.find((x) => x.id === calls.last!.outcome)
   return <Badge tone={meta?.tone ?? 'muted'}>{meta?.label ?? calls.last.outcome}{calls.attempts > 1 ? ` · ${calls.attempts} appels` : ''}</Badge>
 }

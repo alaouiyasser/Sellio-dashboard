@@ -12,6 +12,7 @@ import { NextSteps, ProfileCard, SIGNUP_PROFILE_KEY } from '@/components/quiz/Si
 import type { SignupSummary } from '@/lib/signup-summary'
 import { gateApi, GATE_OK_KEY, type Gate, type Moment } from '@/lib/onboarding-gate-api'
 import { CALL_MOMENTS, nextAfterGate, waitingWhatsappLink } from '@/lib/call-first'
+import ContactChoice from '@/components/quiz/ContactChoice'
 import { tx } from '@/lib/i18n'
 import { createClient } from '@/lib/supabase'
 import { PHONE_LOGIN_DOMAIN } from '@/lib/accounts'
@@ -87,6 +88,7 @@ export default function WaitingPage() {
             <p className="mt-3 flex items-center gap-1.5 text-xs text-muted-foreground"><PhoneCall className="h-3.5 w-3.5" /> {tx('L’appel dure une dizaine de minutes.')}</p>
           </div>
 
+          {(gate.contactSlots?.length ?? 0) > 0 ? <ContactChoice gate={gate} onSaved={setGate} /> : (<>
           {chosen && !changing ? (
             <div className="flex items-center gap-3 rounded-xl border border-border p-4">
               <CheckCircle2 className="h-5 w-5 shrink-0 text-brand" />
@@ -116,6 +118,7 @@ export default function WaitingPage() {
               <MessageCircle className="h-4 w-4" /> {tx('Écrire à Sellio sur WhatsApp')}
             </a>
           )}
+          </>)}
           {phoneLogin && (
             <p className="flex items-start gap-2 rounded-lg bg-muted/50 px-3 py-2.5 text-xs text-muted-foreground">
               <KeyRound className="mt-0.5 h-3.5 w-3.5 shrink-0" /> {tx('Pour vous reconnecter : votre numéro WhatsApp ou votre email, et votre mot de passe.')}
