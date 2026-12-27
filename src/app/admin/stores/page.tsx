@@ -13,7 +13,8 @@ import {
   AlertTriangle, BarChart3, CheckCircle2, ChevronDown, ChevronUp, Clock, Copy, EyeOff, Flame, Loader2, MessageCircle, Phone, RefreshCw,
   Repeat, Sprout, UserX, XCircle, type LucideIcon,
 } from 'lucide-react'
-import { adminApi, type ApprovePlan, type CallDismissReason, type CallItem, type CallPriority, type CallQueue } from '@/lib/admin-api'
+import { adminApi, type ApprovePlan, type CallDismissReason, type CallItem, type CallPriority, type CallQueue, type CallState } from '@/lib/admin-api'
+import CallResults, { CallStatusBadge } from '@/components/admin/CallResults'
 import { billingApi } from '@/lib/billing-api'
 import { plansOffered, pctText, type Prices } from '@/lib/billing'
 import { waLink } from '@/lib/storefront'
@@ -150,6 +151,10 @@ export default function AdminCallListPage() {
     act(it, () => adminApi.dismissCall(it.sessionId!, removing.reason), `« ${it.name} » retiré de la liste`)
   }
 
+  /** A call result saved: the line shows it at once (its place in the list changes at the next refresh). */
+  const savedResult = (it: CallItem, calls: CallState) =>
+    setQueue((q) => (q ? { ...q, items: q.items.map((x) => (x.key === it.key ? { ...x, calls } : x)) } : q))
+
   async function copy(it: CallItem) {
     try { await navigator.clipboard.writeText(it.summaryText); toast.success('Fiche copiée') }
     catch { toast.error('Copie impossible sur cet appareil') }
@@ -207,6 +212,7 @@ export default function AdminCallListPage() {
           {c.hot > 0 && <Badge tone="destructive"><Flame size={12} /> {c.hot} chaud{c.hot > 1 ? 's' : ''}</Badge>}
           {c.warm > 0 && <Badge tone="warning">{c.warm} à 6-15 / jour</Badge>}
           {c.quizOnly > 0 && <Badge tone="brand"><UserX size={12} /> {c.quizOnly} sans compte</Badge>}
+          {(c.callbacksDue ?? 0) > 0 && <Badge tone="destructive">{c.callbacksDue} à rappeler maintenant</Badge>}
         </div>
       )}
 
@@ -233,6 +239,7 @@ export default function AdminCallListPage() {
                           ? <Link href={`/admin/merchants/${it.tenantId}`} style={{ color: 'var(--brand)', fontWeight: 700, fontSize: 15, textDecoration: 'none' }}>{it.name}</Link>
                           : <span style={{ fontWeight: 700, fontSize: 15, color: 'var(--text)' }}>{it.name}</span>}
                         {meta.badge && <Badge tone={meta.tone}>{p === 'hot' && <Flame size={11} />}{p === 'hot' ? `${meta.badge} · ${it.ordersBucket} / jour` : meta.badge}</Badge>}
+                        <CallStatusBadge calls={it.calls} />
                         {it.kind === 'quiz' && <Badge tone="brand"><UserX size={11} /> Compte pas créé</Badge>}
                         {it.kind === 'quiz' && (it.quizExpiresInHours !== null
                           ? <Badge tone="warning"><Clock size={11} /> Quiz valable encore {it.quizExpiresInHours} h</Badge>
@@ -282,6 +289,8 @@ export default function AdminCallListPage() {
                       )}
                     </div>
                   </div>
+
+                  <CallResults item={it} ready={queue.resultsReady === true} onSaved={(calls) => savedResult(it, calls)} />
 
                   {choosing?.key === it.key && (
                     <form onSubmit={(e) => approveWithPlan(e, it)} style={{ padding: '0 18px 16px', display: 'flex', flexDirection: 'column', gap: 10, maxWidth: 620 }}>
