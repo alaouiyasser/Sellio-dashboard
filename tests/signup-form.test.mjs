@@ -57,5 +57,5 @@ test('the email is asked after activation, never while the account waits for the
   assert.equal(needsProfile({ ...g, needsEmail: false, needsPhone: true, needsActivation: true }), true)
   const prof = read('../src/app/completer-profil/page.tsx')
   assert.match(prof, /const askEmail = !!gate && gate\.needsEmail && !gate\.needsActivation/)
-  assert.match(read('../src/app/en-attente/page.tsx'), /gate\.needsEmail \? tx\('Pour vous reconnecter : votre numéro WhatsApp et votre mot de passe\.'\)/)
+  assert.match(read('../src/app/en-attente/page.tsx'), /tx\('Pour vous reconnecter : votre numéro WhatsApp et votre mot de passe\.'\)/)
 })

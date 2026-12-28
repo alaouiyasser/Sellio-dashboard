@@ -4,16 +4,38 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 const read = (p) => readFileSync(new URL(p, import.meta.url), 'utf8')
 
-test('a failed email login asks /api/auth/password-login and opens the session it returns', () => {
+test('a failed number login asks /api/auth/password-login with the number typed and opens the session it returns', () => {
   const page = read('../src/app/(auth)/login/page.tsx')
-  // A number too (as typed): a founder test number opens the account that holds it now.
-  assert.match(page, /const typed = login\.endsWith\('@phone\.sellioagency\.com'\) \? email\.trim\(\) : login/)
-  assert.match(page, /apiPost\('\/api\/auth\/password-login', \{ login: typed, password \}\)/)
+  // The number as typed (Arabic digits made Latin): a founder test number opens the account that holds it now.
+  assert.match(page, /apiPost\('\/api\/auth\/password-login', \{ login: latinDigits\(email\)\.trim\(\), password \}\)/)
   assert.match(page, /supabase\.auth\.setSession\(\{ access_token: data\.access_token, refresh_token: data\.refresh_token \}\)/)
-  // One message for every failure: it must not tell whether the email has an account.
-  assert.match(page, /if \(error\) toast\.error\(tx\("Identifiant ou mot de passe incorrect"\)\)/)
+  // One message for every failure: it must not tell whether the number has an account.
+  assert.match(page, /if \(error\) toast\.error\(tx\('Numéro ou mot de passe incorrect'\)\)/)
   const ar = JSON.parse(read('../messages/ui/ar.json'))
-  assert.ok(ar['Pour vous reconnecter : votre numéro WhatsApp ou votre email, et votre mot de passe.'])
+  assert.ok(ar['Pour vous reconnecter : votre numéro WhatsApp et votre mot de passe.'])
+})
+
+// 28 Dec 2026, founder's rule: merchants log in with their WhatsApp number only, never an email; Google stays.
+test('the login field asks for the WhatsApp number only and explains when an email is typed', () => {
+  const page = read('../src/app/(auth)/login/page.tsx')
+  assert.match(page, /<input id="login-phone" type="tel" dir="ltr" inputMode="tel"/)
+  assert.doesNotMatch(page, /Email ou téléphone|Avec votre email|inputMode="email"/)
+  assert.match(page, /if \(email\.includes\('@'\)\) \{\s+setFieldError\(inApp/)
+  assert.match(page, /tx\('Connectez-vous avec votre numéro WhatsApp, pas avec un email\. Compte créé avec Google \? Utilisez « Continuer avec Google »\.'\)/)
+  assert.match(page, /Continuer avec Google/)
+  // Google is hidden where it can't work (Instagram/Facebook browser); the email message then points to Chrome or Safari.
+  assert.match(page, /\{!inApp && <>/)
+  assert.match(page, /Ouvrez cette page dans Chrome ou Safari/)
+  assert.match(page, /tx\('Connectez-vous à votre dashboard'\)/)
+  assert.match(page, /tx\('Mot de passe oublié \?'\)/)
+  for (const l of ['ar', 'en', 'es']) {
+    const d = JSON.parse(read(`../messages/ui/${l}.json`))
+    for (const k of ['Numéro WhatsApp', 'Connectez-vous à votre dashboard', 'Mot de passe oublié ?', 'Créer un compte', 'Numéro ou mot de passe incorrect',
+      'Connectez-vous avec votre numéro WhatsApp, pas avec un email. Compte créé avec Google ? Utilisez « Continuer avec Google ».']) assert.ok(d[k], `${l}: ${k}`)
+  }
+  for (const p of ['../src/app/(auth)/auth/lien/page.tsx', '../src/app/en-attente/page.tsx', '../src/app/(auth)/auth/forgot/page.tsx']) {
+    assert.doesNotMatch(read(p), /ou votre email|Email du compte|verifyOtp/)
+  }
 })
 
 test('the founder console never stays on a page whose buttons all fail: a refused call checks the account again', () => {
@@ -32,4 +54,12 @@ test('« Activer » on an account with no plan asks which plan under the card; t
   assert.match(page, /\{ id: 'later', label: 'Il choisira lui-même'/)
   const card = read('../src/components/admin/SignupCard.tsx')
   assert.match(card, /adminApi\.approveActivation\(it\.requestId, noPlan \? 'later' : undefined\)/)
+})
+
+test('« Marchands » gives an activated merchant\'s login link in one tap; forgot password never sends a number account to an email', () => {
+  const list = read('../src/app/admin/merchants/page.tsx')
+  assert.match(list, /\{m\.activatedAt && \(\s+<div style=\{\{ marginTop: 6, whiteSpace: 'normal', width: 200 \}\} onClick=\{\(e\) => e\.stopPropagation\(\)\}><LoginLinkButton tenantId=\{m\.id\} compact \/><\/div>/)
+  const forgot = read('../src/app/(auth)/auth/forgot/page.tsx')
+  assert.doesNotMatch(forgot, /type="email"|signInWithOtp|resetPasswordForEmail|verifyOtp/)
+  assert.match(forgot, /wa\.me\/\$\{support\}\?text=\$\{text\}/)
 })

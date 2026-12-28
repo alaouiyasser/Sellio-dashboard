@@ -58,12 +58,12 @@ export default function LoginLinkPage() {
     window.location.replace('/dashboard')
   }
 
-  const login = tx('Connectez-vous avec votre numéro WhatsApp ou votre email et votre mot de passe.')
+  const login = tx('Connectez-vous avec votre numéro WhatsApp et votre mot de passe.')
   const problem: Partial<Record<State, string>> = {
     elsewhere: `${tx('Ce lien a déjà servi pour ouvrir votre compte sur un autre téléphone.')} ${login}`,
     expired: `${tx('Ce lien a expiré : il marche 7 jours.')} ${login} ${tx('Ou demandez un nouveau lien à l’équipe Sellio.')}`,
-    replaced: `${tx('Ce lien a été remplacé par un plus récent.')} ${tx('Ouvrez le dernier lien reçu sur WhatsApp, ou connectez-vous avec votre numéro WhatsApp ou votre email et votre mot de passe.')}`,
-    failed: tx('Ce lien a déjà servi ou a expiré. Connectez-vous avec votre numéro WhatsApp ou votre email et votre mot de passe, ou demandez un nouveau lien à l’équipe Sellio.'),
+    replaced: `${tx('Ce lien a été remplacé par un plus récent.')} ${tx('Ouvrez le dernier lien reçu sur WhatsApp, ou connectez-vous avec votre numéro WhatsApp et votre mot de passe.')}`,
+    failed: tx('Ce lien a déjà servi ou a expiré. Connectez-vous avec votre numéro WhatsApp et votre mot de passe, ou demandez un nouveau lien à l’équipe Sellio.'),
   }
 
   return (
@@ -73,7 +73,7 @@ export default function LoginLinkPage() {
       ) : !token || problem[state] ? (
         <div className="flex flex-col gap-4 text-center">
           <p className="text-sm leading-relaxed text-muted-foreground">
-            {token ? problem[state] : tx('Ce lien est incomplet. Ouvrez-le en entier depuis le message WhatsApp de l’équipe Sellio, ou connectez-vous avec votre numéro WhatsApp ou votre email et votre mot de passe.')}
+            {token ? problem[state] : tx('Ce lien est incomplet. Ouvrez-le en entier depuis le message WhatsApp de l’équipe Sellio, ou connectez-vous avec votre numéro WhatsApp et votre mot de passe.')}
           </p>
           <button type="button" onClick={() => { window.location.href = '/login' }} className={primaryBtn}>{tx('Se connecter')}</button>
         </div>
