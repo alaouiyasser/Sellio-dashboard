@@ -75,6 +75,9 @@ export default function AdminCallListPage() {
   const [open, setOpen] = useState<Record<string, boolean>>({})
   const [modular, setModular] = useState<boolean | null>(null)
   useEffect(() => { modularEnabled().then(setModular) }, [])
+  // « Mot de passe oublié »: whether the WhatsApp code can leave now (checked without sending anything).
+  const [resetChannel, setResetChannel] = useState<{ ready: boolean; channel: string; instance?: string | null; state?: string | null } | null>(null)
+  useEffect(() => { adminApi.authChannel().then(setResetChannel).catch(() => setResetChannel(null)) }, [])
   /** The account being activated with no plan yet: its plan is picked under the card before anything is sent. */
   const [choosing, setChoosing] = useState<{ key: string; plan: ApprovePlan | null } | null>(null)
   /** Accounts activated from this page: their login link stays at hand at the top (to send during the call). */
@@ -168,6 +171,16 @@ export default function AdminCallListPage() {
         right={<button type="button" onClick={load} style={btn('ghost')}><RefreshCw size={14} /> Actualiser</button>} />
 
       {error && <ErrorBox message={error} onRetry={load} />}
+
+      {resetChannel && !resetChannel.ready && (
+        <div role="alert" style={{ padding: '12px 16px', borderRadius: 14, border: '1px solid color-mix(in srgb, var(--warning) 45%, var(--border))', background: 'color-mix(in srgb, var(--warning) 9%, var(--card))', fontSize: 13.5, color: 'var(--text)' }}>
+          <b>Code « Mot de passe oublié » : WhatsApp non connecté.</b>{' '}
+          {resetChannel.channel === 'evolution'
+            ? (resetChannel.instance ? `L’instance Evolution « ${resetChannel.instance} » est ${resetChannel.state ?? 'injoignable'} : reconnectez-la (QR) pour que les marchands reçoivent leur code.` : 'Aucune instance Evolution choisie : ajoutez AUTH_WA_INSTANCE_KEY sur Railway.')
+            : 'Le canal Meta n’est pas configuré.'}
+          {' '}En attendant, la page propose le support sur WhatsApp.
+        </div>
+      )}
 
       {activated.map((a) => (
         <div key={a.tenantId} style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap', padding: '12px 16px', borderRadius: 14, border: '1px solid color-mix(in srgb, var(--success) 40%, var(--border))', background: 'var(--card)' }}>

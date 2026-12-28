@@ -3343,5 +3343,22 @@
  "Connectez-vous avec votre numéro WhatsApp, pas avec un email. Compte créé avec Google ? Utilisez « Continuer avec Google ».": "Inicia sesión con tu número de WhatsApp, no con un email. ¿Cuenta creada con Google? Usa « Continuar con Google ».",
  "Connectez-vous avec votre numéro WhatsApp et votre mot de passe.": "Inicia sesión con tu número de WhatsApp y tu contraseña.",
  "Créer un compte": "Crear una cuenta",
- "Connectez-vous avec votre numéro WhatsApp, pas avec un email. Compte créé avec Google ? Ouvrez cette page dans Chrome ou Safari.": "Inicia sesión con tu número de WhatsApp, no con un email. ¿Cuenta creada con Google? Abre esta página en Chrome o Safari."
+ "Connectez-vous avec votre numéro WhatsApp, pas avec un email. Compte créé avec Google ? Ouvrez cette page dans Chrome ou Safari.": "Inicia sesión con tu número de WhatsApp, no con un email. ¿Cuenta creada con Google? Abre esta página en Chrome o Safari.",
+ "Le code ne peut pas être envoyé sur WhatsApp pour le moment. Écrivez au support Sellio : l’équipe vous aide à retrouver l’accès.": "No se puede enviar el código por WhatsApp en este momento. Escribe al soporte de Sellio: el equipo te ayuda a recuperar el acceso.",
+ "Code incorrect. Il vous reste 1 essai.": "Código incorrecto. Te queda 1 intento.",
+ "Code incorrect. Il vous reste {0} essais.": "Código incorrecto. Te quedan {0} intentos.",
+ "Trop de demandes pour ce numéro. Réessayez dans {0} minutes.": "Demasiadas solicitudes para este número. Vuelve a intentarlo en {0} minutos.",
+ "Pas de code ?": "¿No llega el código?",
+ "Recevoir le code sur WhatsApp": "Recibir el código por WhatsApp",
+ "Nouveau mot de passe (8 caractères min.)": "Nueva contraseña (mín. 8 caracteres)",
+ "Les deux mots de passe ne sont pas identiques": "Las dos contraseñas no coinciden",
+ "Ce code n’est plus valable. Demandez un nouveau code.": "Este código ya no es válido. Pide un código nuevo.",
+ "Impossible pour le moment, réessayez dans un instant.": "No es posible ahora, vuelve a intentarlo en un momento.",
+ "Le mot de passe doit contenir au moins 8 caractères": "La contraseña debe tener al menos 8 caracteres",
+ "Entrez le numéro WhatsApp de votre compte : vous recevez un code sur WhatsApp pour choisir un nouveau mot de passe.": "Introduce el número de WhatsApp de tu cuenta: recibes un código por WhatsApp para elegir una nueva contraseña.",
+ "Mot de passe changé. Connectez-vous avec votre numéro et votre nouveau mot de passe.": "Contraseña cambiada. Inicia sesión con tu número y tu nueva contraseña.",
+ "Changer le mot de passe et entrer": "Cambiar la contraseña y entrar",
+ "Entrez le code à 6 chiffres reçu sur WhatsApp": "Introduce el código de 6 cifras recibido por WhatsApp",
+ "Renvoyer le code dans {0} s": "Reenviar el código en {0} s",
+ "Si un compte Sellio utilise le {0}, un code vient d’être envoyé sur WhatsApp. Il est valable 10 minutes.": "Si una cuenta de Sellio usa el {0}, se acaba de enviar un código por WhatsApp. Es válido durante 10 minutos."
 }

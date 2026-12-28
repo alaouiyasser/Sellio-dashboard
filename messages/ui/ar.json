@@ -3449,5 +3449,21 @@
  "Connectez-vous avec votre numéro WhatsApp, pas avec un email. Compte créé avec Google ? Utilisez « Continuer avec Google ».": "سجّل الدخول برقم واتساب، وليس بالبريد الإلكتروني. حساب أنشأته بـ Google؟ استعمل « المتابعة مع Google ».",
  "Connectez-vous avec votre numéro WhatsApp et votre mot de passe.": "سجّل الدخول برقم واتساب وكلمة المرور.",
  "Créer un compte": "إنشاء حساب",
- "Connectez-vous avec votre numéro WhatsApp, pas avec un email. Compte créé avec Google ? Ouvrez cette page dans Chrome ou Safari.": "سجّل الدخول برقم واتساب، وليس بالبريد الإلكتروني. حساب أنشأته بـ Google؟ افتح هذه الصفحة في Chrome أو Safari."
+ "Connectez-vous avec votre numéro WhatsApp, pas avec un email. Compte créé avec Google ? Ouvrez cette page dans Chrome ou Safari.": "سجّل الدخول برقم واتساب، وليس بالبريد الإلكتروني. حساب أنشأته بـ Google؟ افتح هذه الصفحة في Chrome أو Safari.",
+ "Le code ne peut pas être envoyé sur WhatsApp pour le moment. Écrivez au support Sellio : l’équipe vous aide à retrouver l’accès.": "لا يمكن إرسال الرمز على واتساب حاليًا. راسل دعم Sellio: سيساعدك الفريق على استعادة الدخول.",
+ "Code incorrect. Il vous reste 1 essai.": "رمز غير صحيح. تبقّت لك محاولة واحدة.",
+ "Code incorrect. Il vous reste {0} essais.": "رمز غير صحيح. تبقّت لك {0} محاولات.",
+ "Trop de demandes pour ce numéro. Réessayez dans {0} minutes.": "طلبات كثيرة لهذا الرقم. أعد المحاولة بعد {0} دقيقة.",
+ "Pas de code ?": "لم يصلك الرمز؟",
+ "Recevoir le code sur WhatsApp": "استلام الرمز على واتساب",
+ "Les deux mots de passe ne sont pas identiques": "كلمتا المرور غير متطابقتين",
+ "Ce code n’est plus valable. Demandez un nouveau code.": "هذا الرمز لم يعد صالحًا. اطلب رمزًا جديدًا.",
+ "Impossible pour le moment, réessayez dans un instant.": "غير ممكن حاليًا، أعد المحاولة بعد قليل.",
+ "Le mot de passe doit contenir au moins 8 caractères": "يجب أن تحتوي كلمة المرور على 8 أحرف على الأقل",
+ "Entrez le numéro WhatsApp de votre compte : vous recevez un code sur WhatsApp pour choisir un nouveau mot de passe.": "أدخل رقم واتساب الخاص بحسابك: ستتلقى رمزًا على واتساب لاختيار كلمة مرور جديدة.",
+ "Mot de passe changé. Connectez-vous avec votre numéro et votre nouveau mot de passe.": "تم تغيير كلمة المرور. سجّل الدخول برقمك وكلمة المرور الجديدة.",
+ "Changer le mot de passe et entrer": "تغيير كلمة المرور والدخول",
+ "Entrez le code à 6 chiffres reçu sur WhatsApp": "أدخل الرمز المكوّن من 6 أرقام الذي وصلك على واتساب",
+ "Renvoyer le code dans {0} s": "إعادة إرسال الرمز بعد {0} ث",
+ "Si un compte Sellio utilise le {0}, un code vient d’être envoyé sur WhatsApp. Il est valable 10 minutes.": "إذا كان رقم {0} مرتبطًا بحساب Sellio، فقد أُرسل إليه رمز على واتساب. الرمز صالح لمدة 10 دقائق."
 }
