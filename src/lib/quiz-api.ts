@@ -69,6 +69,6 @@ export const quizApi = {
   submit: async (identity: { shopName: string; fullName: string; city: string; phone: string; shopLink: string }) =>
     toState(await post('/api/quiz/submit', { ...identity, turnstile: await turnstileToken() })),
   /** Last page: the account in one step. Login = WhatsApp number + password (loginEmail), the email is the contact email. */
-  quizSignup: (b: { phone: string; email: string; password: string }) =>
+  quizSignup: (b: { phone: string; email?: string; password: string }) =>
     post('/api/auth/quiz-signup', b) as Promise<{ ok: true; loginEmail: string; metaEventId?: string }>,
 }

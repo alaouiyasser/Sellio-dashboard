@@ -3,11 +3,17 @@ import { authFetch } from './api-fetch'
 import { API_BASE } from './auth-client'
 
 export type Moment = 'matin' | 'apres_midi' | 'soir'
+export type ContactChannel = 'whatsapp' | 'appel'
+export interface ContactDay { day: 0 | 1 | 2; date: string; slots: { at: string; hour: number }[] }
 export interface Gate {
   /** Call-first access: Démarrage account the founder has not activated yet → only /en-attente opens. */
   needsActivation?: boolean
   /** The time picked on the waiting screen for the founder's call. */
-  callRequest?: { preferredMoment: Moment; createdAt: string } | null
+  callRequest?: { preferredMoment: Moment; createdAt: string; channel?: ContactChannel | null; preferredAt?: string | null } | null
+  /** Waiting screen: the 2-hour slots he can pick now (Morocco time, none already past). */
+  contactSlots?: ContactDay[]
+  /** Waiting screen: the WhatsApp message to Sellio, already typed (founder's words + his shop). */
+  activationText?: string | null
   /** Sellio's support WhatsApp (digits), for the waiting screen. */
   supportWhatsapp?: string | null
   needsPhone: boolean; needsEmail: boolean; needsCarrier: boolean
@@ -31,9 +37,10 @@ export const gateApi = {
   /** Waiting screen: when the founder should call (changeable). */
   callRequest: (moment: Moment) =>
     call<{ gate: Gate }>('/onboarding/call-request', { method: 'POST', body: JSON.stringify({ moment }) }).then((d) => d.gate),
+  /** End of the sign-up (27 Dec 2026): WhatsApp or a call, and a slot (changeable). */
+  contactChoice: (channel: ContactChannel, at: string) =>
+    call<{ gate: Gate }>('/onboarding/call-request', { method: 'POST', body: JSON.stringify({ channel, at }) }).then((d) => d.gate),
   /** Demo order sent to the merchant's own WhatsApp (3 per day at most). */
-  testOrder: () =>
-    call<{ orderId: string; externalId: string; phone: string }>('/onboarding/test-order', { method: 'POST', body: '{}' }),
 }
 
 export const GATE_OK_KEY = 'sellio_gate_ok'

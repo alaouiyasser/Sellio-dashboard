@@ -3,6 +3,7 @@ import { NextResponse, type NextRequest } from 'next/server'
 import { STORE_HOST_HEADER, STORE_ROOT_DOMAIN, storeSlugFromHost } from '@/lib/storefront-host'
 import { domainRedirectUrl, isCustomDomainHost, resolveStoreHost } from '@/lib/store-domain-host'
 import { openWhileWaiting, waitsForActivation } from '@/lib/call-first'
+import { SEEN_COOKIE, SEEN_COOKIE_MAX_AGE, inactiveTooLong, seenNeedsRefresh } from '@/lib/session-policy'
 
 /** This login's account is activated (or not gated): skips the call-first read below. */
 const OPEN_COOKIE = 'sellio_open'
@@ -88,6 +89,21 @@ export async function proxy(request: NextRequest) {
   const { data: { user } } = await supabase.auth.getUser()
   const path = request.nextUrl.pathname
   const isPublic = PUBLIC_PREFIXES.some((p) => path.startsWith(p))
+
+  // Signed in on this device, but no visit for INACTIVITY_DAYS (lib/session-policy.ts): the login is asked again,
+  // with « Dernière utilisation » on the login page. /auth/* stays out (a login link must not be lost on the way).
+  const seen = request.cookies.get(SEEN_COOKIE)?.value
+  if (user && !path.startsWith('/auth') && inactiveTooLong(seen)) {
+    await supabase.auth.signOut({ scope: 'local' })
+    const res = NextResponse.redirect(new URL('/login?inactif=1', request.url))
+    supabaseResponse.cookies.getAll().forEach((c) => res.cookies.set(c))   // the cleared session cookies
+    res.cookies.delete(SEEN_COOKIE)
+    res.cookies.delete(OPEN_COOKIE)
+    return res
+  }
+  if (user && seenNeedsRefresh(seen)) {
+    supabaseResponse.cookies.set(SEEN_COOKIE, String(Date.now()), { httpOnly: true, sameSite: 'lax', secure: process.env.NODE_ENV === 'production', path: '/', maxAge: SEEN_COOKIE_MAX_AGE })
+  }
 
   if (!user && !isPublic) {
     return NextResponse.redirect(new URL(isConfirmApp(path) ? '/confirm/login' : '/login', request.url))

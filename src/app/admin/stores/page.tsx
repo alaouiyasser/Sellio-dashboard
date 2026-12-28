@@ -13,7 +13,8 @@ import {
   AlertTriangle, BarChart3, CheckCircle2, ChevronDown, ChevronUp, Clock, Copy, EyeOff, Flame, Loader2, MessageCircle, Phone, RefreshCw,
   Repeat, Sprout, UserX, XCircle, type LucideIcon,
 } from 'lucide-react'
-import { adminApi, type ApprovePlan, type CallDismissReason, type CallItem, type CallPriority, type CallQueue } from '@/lib/admin-api'
+import { adminApi, type ApprovePlan, type CallDismissReason, type CallItem, type CallPriority, type CallQueue, type CallState } from '@/lib/admin-api'
+import CallResults, { CallStatusBadge } from '@/components/admin/CallResults'
 import { billingApi } from '@/lib/billing-api'
 import { plansOffered, pctText, type Prices } from '@/lib/billing'
 import { waLink } from '@/lib/storefront'
@@ -21,6 +22,7 @@ import { modularEnabled } from '@/lib/admin-billing-api'
 import { Badge, Card, PageHead, Skeleton, ErrorBox, dateFr, btn, inputStyle } from '@/components/admin/ui'
 import StoreImagesCard from '@/components/admin/StoreImagesCard'
 import StoreDomainCard from '@/components/admin/StoreDomainCard'
+import LoginLinkButton from '@/components/admin/LoginLinkButton'
 import { CALLS_CHANGED_EVENT } from '@/components/admin/SignupCard'
 
 /** The time the merchant picked on his waiting screen (call-first access). */
@@ -75,6 +77,8 @@ export default function AdminCallListPage() {
   useEffect(() => { modularEnabled().then(setModular) }, [])
   /** The account being activated with no plan yet: its plan is picked under the card before anything is sent. */
   const [choosing, setChoosing] = useState<{ key: string; plan: ApprovePlan | null } | null>(null)
+  /** Accounts activated from this page: their login link stays at hand at the top (to send during the call). */
+  const [activated, setActivated] = useState<{ tenantId: string; name: string }[]>([])
   const [prices, setPrices] = useState<Prices | null>(null)
   useEffect(() => { if (choosing && !prices) billingApi.prices().then(setPrices).catch(() => { /* labels without prices */ }) }, [choosing, prices])
 
@@ -115,6 +119,8 @@ export default function AdminCallListPage() {
     } finally { setBusy(null) }
   }
 
+  const justActivated = (it: CallItem) => { if (it.tenantId) setActivated((l) => [{ tenantId: it.tenantId!, name: it.name }, ...l.filter((x) => x.tenantId !== it.tenantId)].slice(0, 5)) }
+
   function approve(it: CallItem) {
     if (!it.requestId) return
     setRefusing(null); setRemoving(null)
@@ -122,14 +128,14 @@ export default function AdminCallListPage() {
     if (modular === true && !it.planChoice) { setChoosing({ key: it.key, plan: null }); return }
     const gift = modular === true ? 'sa formule s’active avec' : 'il reçoit 20 livraisons offertes'
     if (!confirm(`Activer « ${it.name} » ? Son dashboard s’ouvre et ${gift} : faites-le pendant l’appel, puis connectez sa société de livraison ensemble.`)) return
-    act(it, () => adminApi.approveActivation(it.requestId!), `« ${it.name} » est activé`)
+    act(it, () => adminApi.approveActivation(it.requestId!).then(() => justActivated(it)), `« ${it.name} » est activé`)
   }
 
   function approveWithPlan(e: React.FormEvent, it: CallItem) {
     e.preventDefault()
     const plan = choosing?.key === it.key ? choosing.plan : null
     if (!it.requestId || !plan || busy !== null) return
-    act(it, () => adminApi.approveActivation(it.requestId!, plan), `« ${it.name} » est activé`)
+    act(it, () => adminApi.approveActivation(it.requestId!, plan).then(() => justActivated(it)), `« ${it.name} » est activé`)
   }
 
   function reject(e: React.FormEvent, it: CallItem) {
@@ -145,6 +151,10 @@ export default function AdminCallListPage() {
     act(it, () => adminApi.dismissCall(it.sessionId!, removing.reason), `« ${it.name} » retiré de la liste`)
   }
 
+  /** A call result saved: the line shows it at once (its place in the list changes at the next refresh). */
+  const savedResult = (it: CallItem, calls: CallState) =>
+    setQueue((q) => (q ? { ...q, items: q.items.map((x) => (x.key === it.key ? { ...x, calls } : x)) } : q))
+
   async function copy(it: CallItem) {
     try { await navigator.clipboard.writeText(it.summaryText); toast.success('Fiche copiée') }
     catch { toast.error('Copie impossible sur cet appareil') }
@@ -158,6 +168,14 @@ export default function AdminCallListPage() {
         right={<button type="button" onClick={load} style={btn('ghost')}><RefreshCw size={14} /> Actualiser</button>} />
 
       {error && <ErrorBox message={error} onRetry={load} />}
+
+      {activated.map((a) => (
+        <div key={a.tenantId} style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap', padding: '12px 16px', borderRadius: 14, border: '1px solid color-mix(in srgb, var(--success) 40%, var(--border))', background: 'var(--card)' }}>
+          <CheckCircle2 size={18} color="var(--success)" />
+          <span style={{ fontSize: 13.5, fontWeight: 650, color: 'var(--text)' }}>« {a.name} » est activé : envoyez-lui son lien pour entrer sans mot de passe.</span>
+          <LoginLinkButton tenantId={a.tenantId} compact />
+        </div>
+      ))}
 
       {c && c.hot > 0 && (
         <div role="alert" style={{
@@ -194,6 +212,7 @@ export default function AdminCallListPage() {
           {c.hot > 0 && <Badge tone="destructive"><Flame size={12} /> {c.hot} chaud{c.hot > 1 ? 's' : ''}</Badge>}
           {c.warm > 0 && <Badge tone="warning">{c.warm} à 6-15 / jour</Badge>}
           {c.quizOnly > 0 && <Badge tone="brand"><UserX size={12} /> {c.quizOnly} sans compte</Badge>}
+          {(c.callbacksDue ?? 0) > 0 && <Badge tone="destructive">{c.callbacksDue} à rappeler maintenant</Badge>}
         </div>
       )}
 
@@ -220,6 +239,7 @@ export default function AdminCallListPage() {
                           ? <Link href={`/admin/merchants/${it.tenantId}`} style={{ color: 'var(--brand)', fontWeight: 700, fontSize: 15, textDecoration: 'none' }}>{it.name}</Link>
                           : <span style={{ fontWeight: 700, fontSize: 15, color: 'var(--text)' }}>{it.name}</span>}
                         {meta.badge && <Badge tone={meta.tone}>{p === 'hot' && <Flame size={11} />}{p === 'hot' ? `${meta.badge} · ${it.ordersBucket} / jour` : meta.badge}</Badge>}
+                        <CallStatusBadge calls={it.calls} />
                         {it.kind === 'quiz' && <Badge tone="brand"><UserX size={11} /> Compte pas créé</Badge>}
                         {it.kind === 'quiz' && (it.quizExpiresInHours !== null
                           ? <Badge tone="warning"><Clock size={11} /> Quiz valable encore {it.quizExpiresInHours} h</Badge>
@@ -240,7 +260,9 @@ export default function AdminCallListPage() {
                             <a href={telLink(ph)} style={{ display: 'inline-flex', alignItems: 'center', gap: 4, color: 'var(--text)', fontWeight: 600, textDecoration: 'none' }}><Phone size={13} /> Appeler</a>
                           </span>
                         ))}
-                        <span>Appel : {it.callMoment ? CALL_MOMENT[it.callMoment] : 'pas encore choisi'}</span>
+                        {it.contact
+                          ? <span style={{ fontWeight: 650, color: 'var(--text)' }}>{it.contact.channel === 'whatsapp' ? 'Préfère WhatsApp' : 'Préfère un appel'} : {dateFr(it.contact.at, true)}</span>
+                          : <span>Appel : {it.callMoment ? CALL_MOMENT[it.callMoment] : 'pas encore choisi'}</span>}
                         <span>{it.kind === 'quiz' ? `Quiz passé le ${dateFr(it.quizPassedAt ?? it.waitingSince, true)}` : `Inscrit le ${dateFr(it.signupAt ?? it.waitingSince, true)}`}</span>
                         {it.store && <span>Boutique : {it.store.name} ({it.store.slug})</span>}
                       </div>
@@ -269,6 +291,8 @@ export default function AdminCallListPage() {
                       )}
                     </div>
                   </div>
+
+                  <CallResults item={it} ready={queue.resultsReady === true} onSaved={(calls) => savedResult(it, calls)} />
 
                   {choosing?.key === it.key && (
                     <form onSubmit={(e) => approveWithPlan(e, it)} style={{ padding: '0 18px 16px', display: 'flex', flexDirection: 'column', gap: 10, maxWidth: 620 }}>

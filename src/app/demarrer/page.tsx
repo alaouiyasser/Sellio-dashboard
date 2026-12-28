@@ -27,6 +27,7 @@ import { prepareTurnstile } from '@/lib/turnstile'
 import { testVisit, watchVisitor } from '@/lib/visitor'
 import { signupSummary, type SignupSummary, type SummaryAnswers } from '@/lib/signup-summary'
 import { SIGNUP_PROFILE_KEY, WELCOME_START_HASH, Welcome } from '@/components/quiz/SignupScreens'
+import { isInAppBrowser, SIGNUP_DRAFT_KEY, trackForm, watchLeave, type FormError, type FormField } from '@/lib/signup-form-events'
 
 const noSubscribe = () => () => {}
 
@@ -409,10 +410,33 @@ function stepsLeftLabel(n: number) {
 type Identity = { shopName: string; fullName: string; city: string; phone: string; shopLink: string }
 type FieldKey = keyof Identity | 'email' | 'password'
 
+/**
+ * What was typed on the account page, kept on this phone only (never the password) so that nothing is lost when the
+ * merchant leaves the in-app browser to look something up and the page reloads (27 Dec 2026). Removed once the
+ * account exists (here, or on /en-attente after Google).
+ */
+const DRAFT_FIELDS = ['shopName', 'fullName', 'shopLink', 'phone'] as const
+function readDraft(): Partial<Record<FieldKey, string>> {
+  try {
+    const d = JSON.parse(localStorage.getItem(SIGNUP_DRAFT_KEY) ?? '{}') as Record<string, unknown>
+    const out: Partial<Record<FieldKey, string>> = {}
+    for (const k of DRAFT_FIELDS) if (typeof d[k] === 'string') out[k] = (d[k] as string).slice(0, 300)
+    return out
+  } catch { return {} }
+}
+function saveDraft(v: Record<FieldKey, string>) {
+  try {
+    const d: Record<string, string> = {}
+    for (const k of DRAFT_FIELDS) if (v[k].trim()) d[k] = v[k]
+    if (Object.keys(d).length) localStorage.setItem(SIGNUP_DRAFT_KEY, JSON.stringify(d))
+  } catch { /* private mode: nothing kept */ }
+}
+const clearDraft = () => { try { localStorage.removeItem(SIGNUP_DRAFT_KEY) } catch {} }
+
 /** A labelled field with its own error line (the label stays visible while the merchant types). */
 function AField({ id, label, error, i, children }: { id: string; label: string; error?: string; i: number; children: React.ReactNode }) {
   return (
-    <div className="su-item flex flex-col gap-1.5" style={stagger(i)}>
+    <div className="su-item flex flex-col gap-1.5" style={stagger(i)} onFocusCapture={() => trackForm('focus', id.slice(3) as FormField)}>
       <label htmlFor={id} className="text-sm font-medium text-foreground">{label}</label>
       {children}
       {error && <p className="su-pop text-xs font-medium text-destructive" role="alert">{error}</p>}
@@ -434,10 +458,19 @@ function AccountStep({ initial, passed, redoing, summary, onIdentity, onRedo }: 
   onIdentity: (b: Identity) => Promise<QuizState | null>; onRedo: () => void
 }) {
   const supabase = createClient()
-  const [v, setV] = useState<Record<FieldKey, string>>({
-    shopName: initial?.shop_name ?? '', fullName: initial?.full_name ?? '', city: initial?.city ?? '',
-    phone: localPhone(initial?.phone), shopLink: (initial?.shop_link ?? '').replace(/^https:\/\/instagram\.com\//, ''), email: '', password: '',
+  const [v, setV] = useState<Record<FieldKey, string>>(() => {
+    const d = readDraft()
+    // Saved shop details (on the server) come first; what was typed on this phone fills the rest.
+    return {
+      shopName: initial?.shop_name || d.shopName || '', fullName: initial?.full_name || d.fullName || '', city: initial?.city || d.city || '',
+      phone: localPhone(initial?.phone) || d.phone || '', shopLink: (initial?.shop_link ?? '').replace(/^https:\/\/instagram\.com\//, '') || d.shopLink || '',
+      email: d.email ?? '', password: '',
+    }
   })
+  useEffect(() => { saveDraft(v) }, [v])
+  useEffect(() => { trackForm('seen'); return watchLeave() }, [])
+  // Google refuses to sign in inside Instagram's and Facebook's browser: the button is not offered there.
+  const [inApp] = useState(() => typeof navigator !== 'undefined' && isInAppBrowser(navigator.userAgent))
   const [err, setErr] = useState<Partial<Record<FieldKey, string>>>({})
   const [busy, setBusy] = useState<null | 'create' | 'google'>(null)
   const sending = useRef(false)   // one account per click, even on a double tap
@@ -452,7 +485,7 @@ function AccountStep({ initial, passed, redoing, summary, onIdentity, onRedo }: 
       const n = v.shopName.trim().length
       if (n < 2 || n > 60) e.shopName = tx('Nom de la boutique : 2 à 60 caractères')
       if (v.fullName.trim().length < 2) e.fullName = tx('Entrez votre nom complet')
-      if (v.city.trim().length < 2) e.city = tx('Entrez votre ville')
+      // No city and no email on this page any more (founder's choice, 27 Dec 2026: 5 fields).
       // The Instagram never blocks (founder's rule, 26 Dec 2026): the API keeps the username out of whatever is typed.
     }
     if (!isMoroccanMobile(v.phone)) e.phone = tx('Numéro WhatsApp invalide : 06 ou 07 suivi de 8 chiffres')
@@ -460,12 +493,18 @@ function AccountStep({ initial, passed, redoing, summary, onIdentity, onRedo }: 
   }
   function accountErrors(): Partial<Record<FieldKey, string>> {
     const e: Partial<Record<FieldKey, string>> = {}
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v.email.trim())) e.email = tx('Email invalide')
     if (v.password.length < 8) e.password = tx('Mot de passe : 8 caractères minimum')
     return e
   }
-  const ORDER: FieldKey[] = ['shopName', 'fullName', 'city', 'phone', 'shopLink', 'email', 'password']
-  function show(e: Partial<Record<FieldKey, string>>) {
+  const ORDER: FieldKey[] = ['shopName', 'fullName', 'shopLink', 'phone', 'password']
+  /** The code saved for an error (never the value): the server's when given, else what the field's own rule says. */
+  function codeOf(k: FieldKey): FormError {
+    if (k === 'shopName') return v.shopName.trim().length > 60 ? 'too_long' : 'too_short'
+    if (k === 'fullName' || k === 'city' || k === 'password') return 'too_short'
+    return 'invalid'
+  }
+  function show(e: Partial<Record<FieldKey, string>>, codes: Partial<Record<FieldKey, FormError>> = {}) {
+    for (const k of ORDER) if (e[k]) trackForm('error', k as FormField, codes[k] ?? codeOf(k))
     setErr(e)
     const first = ORDER.find((k) => e[k])
     if (first) document.getElementById(`su-${first}`)?.focus()
@@ -473,7 +512,8 @@ function AccountStep({ initial, passed, redoing, summary, onIdentity, onRedo }: 
   /** Saves the shop details once (passed session); true when they are saved. */
   async function saveShop(): Promise<boolean> {
     if (passed) return true
-    const s = await onIdentity({ shopName: v.shopName.trim(), fullName: v.fullName.trim(), city: v.city.trim(), phone: v.phone.trim(), shopLink: v.shopLink.trim() })
+    const s = await onIdentity({ shopName: v.shopName.trim(), fullName: v.fullName.trim(), city: '', phone: v.phone.trim(), shopLink: v.shopLink.trim() })
+    if (s?.kind !== 'passed') trackForm('error', null, 'refused')
     return s?.kind === 'passed'
   }
   /** « Votre profil Sellio » for the next page (/en-attente), this tab only. */
@@ -481,6 +521,7 @@ function AccountStep({ initial, passed, redoing, summary, onIdentity, onRedo }: 
 
   async function create() {
     if (sending.current) return
+    trackForm('submit')
     const idErr = identityErrors()
     const accErr = accountErrors()
     if (Object.keys(idErr).length) { show({ ...idErr, ...accErr }); return }
@@ -491,8 +532,9 @@ function AccountStep({ initial, passed, redoing, summary, onIdentity, onRedo }: 
       // The lead first: kept for the founder's call even if the email or the password still has to be fixed.
       if (!(await saveShop())) return
       if (Object.keys(accErr).length) { show(accErr); return }
-      const r = await quizApi.quizSignup({ phone: v.phone.trim(), email: v.email.trim(), password: v.password })
+      const r = await quizApi.quizSignup({ phone: v.phone.trim(), password: v.password })
       const { error } = await supabase.auth.signInWithPassword({ email: r.loginEmail, password: v.password })
+      clearDraft()
       if (error) { toast.error(tx('Compte créé : connectez-vous avec votre numéro WhatsApp et votre mot de passe.')); leaving = true; window.location.href = '/login'; return }
       keepProfile()
       await sellioTrackSignup(r.metaEventId)
@@ -500,16 +542,14 @@ function AccountStep({ initial, passed, redoing, summary, onIdentity, onRedo }: 
       window.location.href = '/en-attente'
     } catch (e) {
       const err = e as QuizApiError
-      if (err.message === 'phone_already_registered') show({ phone: tx('Ce numéro a déjà un compte Sellio : connectez-vous avec votre numéro et votre mot de passe.') })
-      else if (err.message === 'email_already_registered') show({ email: tx('Cet email a déjà un compte : connectez-vous.') })
+      if (err.message === 'phone_already_registered') show({ phone: tx('Ce numéro a déjà un compte Sellio : connectez-vous avec votre numéro et votre mot de passe.') }, { phone: 'taken' })
       else if (err.message === 'invalid_phone') show({ phone: tx('Numéro WhatsApp invalide : 06 ou 07 suivi de 8 chiffres') })
-      else if (err.message === 'invalid_email') show({ email: tx('Email invalide') })
       else if (err.message === 'weak_password') show({ password: tx('Mot de passe : 8 caractères minimum') })
       // Never a silent reload (the page looked frozen, 25 Dec 2026): say what happened, then start the questions again.
-      else if (err.message === 'quiz_required') { toast.error(tx('Votre questionnaire a expiré : répondez-y à nouveau, cela prend 2 minutes.'), { duration: 8000 }); onRedo() }
-      else if (err.message === 'locked') { toast.error(tx('Inscription impossible depuis cet appareil pour le moment.')); leaving = true; window.location.reload() }
-      else if (err.status === 429) toast.error(tx('Trop de demandes, réessayez dans quelques minutes'))
-      else toast.error(tx('Création échouée, réessayez'))
+      else if (err.message === 'quiz_required') { trackForm('error', null, 'expired'); toast.error(tx('Votre questionnaire a expiré : répondez-y à nouveau, cela prend 2 minutes.'), { duration: 8000 }); onRedo() }
+      else if (err.message === 'locked') { trackForm('error', null, 'locked'); toast.error(tx('Inscription impossible depuis cet appareil pour le moment.')); leaving = true; window.location.reload() }
+      else if (err.status === 429) { trackForm('error', null, 'rate_limited'); toast.error(tx('Trop de demandes, réessayez dans quelques minutes')) }
+      else { trackForm('error', null, 'failed'); toast.error(tx('Création échouée, réessayez')) }
     } finally {
       if (!leaving) { sending.current = false; setBusy(null) }
     }
@@ -517,6 +557,7 @@ function AccountStep({ initial, passed, redoing, summary, onIdentity, onRedo }: 
 
   async function google() {
     if (sending.current) return
+    trackForm('google')
     const idErr = identityErrors()
     if (Object.keys(idErr).length) { show(idErr); return }
     sending.current = true
@@ -544,16 +585,10 @@ function AccountStep({ initial, passed, redoing, summary, onIdentity, onRedo }: 
           <input id="su-shopName" maxLength={60} autoComplete="organization" placeholder={tx('Ex. : Dar Lmesk')} value={v.shopName} readOnly={passed}
             onChange={(e) => set('shopName')(e.target.value)} className={cls('shopName') + lockedCls} />
         </AField>
-        <div className="grid grid-cols-2 gap-3">
-          <AField id="su-fullName" label={tx('Nom et prénom')} error={err.fullName} i={2}>
-            <input id="su-fullName" maxLength={80} autoComplete="name" placeholder={tx('Ex. : Sara Amrani')} value={v.fullName} readOnly={passed}
-              onChange={(e) => set('fullName')(e.target.value)} className={cls('fullName') + lockedCls} />
-          </AField>
-          <AField id="su-city" label={tx('Ville')} error={err.city} i={3}>
-            <input id="su-city" maxLength={60} autoComplete="address-level2" placeholder={tx('Ex. : Casablanca')} value={v.city} readOnly={passed}
-              onChange={(e) => set('city')(e.target.value)} className={cls('city') + lockedCls} />
-          </AField>
-        </div>
+        <AField id="su-fullName" label={tx('Nom et prénom')} error={err.fullName} i={2}>
+          <input id="su-fullName" maxLength={80} autoComplete="name" placeholder={tx('Ex. : Sara Amrani')} value={v.fullName} readOnly={passed}
+            onChange={(e) => set('fullName')(e.target.value)} className={cls('fullName') + lockedCls} />
+        </AField>
         <AField id="su-shopLink" label={tx('Instagram de votre boutique')} error={err.shopLink} i={4}>
           <div className="relative" dir="ltr">
             <span className="pointer-events-none absolute inset-y-0 left-3.5 flex items-center text-sm text-muted-foreground">@</span>
@@ -568,10 +603,6 @@ function AccountStep({ initial, passed, redoing, summary, onIdentity, onRedo }: 
           <input id="su-phone" type="tel" dir="ltr" autoComplete="tel" inputMode="tel" placeholder={tx('06 ou 07…')} value={v.phone}
             onChange={(e) => set('phone')(e.target.value)} className={`${cls('phone')} rtl:text-right`} />
         </AField>
-        <AField id="su-email" label={tx('Email')} error={err.email} i={7}>
-          <input id="su-email" type="email" dir="ltr" autoComplete="email" inputMode="email" placeholder={tx('vous@exemple.com')} value={v.email}
-            onChange={(e) => set('email')(e.target.value)} className={`${cls('email')} rtl:text-right`} />
-        </AField>
         <AField id="su-password" label={tx('Mot de passe')} error={err.password} i={8}>
           <PasswordField id="su-password" invalid={!!err.password} value={v.password} onChange={set('password')} placeholder={tx('8 caractères minimum')} autoComplete="new-password" />
         </AField>
@@ -580,6 +611,7 @@ function AccountStep({ initial, passed, redoing, summary, onIdentity, onRedo }: 
         </button>
         <p className="text-center text-xs text-muted-foreground">{tx('Vous vous connecterez avec votre numéro WhatsApp et ce mot de passe.')}</p>
       </form>
+      {!inApp && <>
       <div className="flex items-center gap-3 text-xs text-muted-foreground">
         <span className="h-px flex-1 bg-border" /> {tx('ou')} <span className="h-px flex-1 bg-border" />
       </div>
@@ -587,6 +619,7 @@ function AccountStep({ initial, passed, redoing, summary, onIdentity, onRedo }: 
         className="flex w-full items-center justify-center gap-3 rounded-xl border border-border bg-card py-3 text-sm font-semibold text-foreground shadow-sm transition hover:bg-muted/50">
         {busy === 'google' ? <Loader2 className="h-4 w-4 animate-spin" /> : <GoogleIcon />} {tx('Continuer avec Google')}
       </button>
+      </>}
       <p className="text-center text-xs text-muted-foreground">
         {tx('Déjà un compte ?')}{' '}<a href="/login" className="font-medium text-brand hover:underline">{tx('Se connecter')}</a>
       </p>

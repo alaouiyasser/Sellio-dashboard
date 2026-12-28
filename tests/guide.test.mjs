@@ -130,7 +130,7 @@ test('texts: the 4 languages say the same things, with the same values; values a
 
 test('every step points at something marked in the pages; the visit is loaded only when there is one', () => {
   const src = ['app/(dashboard)/dashboard/page.tsx', 'app/(dashboard)/billing/page.tsx', 'components/onboarding/StartChecklist.tsx', 'components/onboarding/WizardOnboarding.tsx', 'components/layout/AppShell.tsx',
-    'components/layout/AssistantPanel.tsx', 'components/integrations/IntegrationsPage.tsx', 'components/store/StoreWizard.tsx', 'components/billing/PlanPicker.tsx'].map((p) => read(`../src/${p}`)).join('\n')
+    'components/layout/AssistantPanel.tsx', 'components/integrations/IntegrationsPage.tsx', 'components/integrations/SitePicker.tsx', 'components/store/StoreWizard.tsx', 'components/billing/PlanPicker.tsx'].map((p) => read(`../src/${p}`)).join('\n')
   const targets = new Set(['store', 'site'].flatMap((p) => G.guideSteps({ checklist: list(p), billing: none, advised: 'site_pct' })).flatMap((s) => s.targets.flat()))
   for (const t of targets) {
     if (t.startsWith('plan-')) assert.match(src, /data-guide=\{`plan-\$\{p\}`\}/)

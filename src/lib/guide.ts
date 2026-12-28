@@ -61,7 +61,7 @@ export function guideSteps(f: GuideFacts): GuideStep[] {
   )
   if (left(c, 'carrier')) steps.push({ id: 'carrier', path: '/livraison', targets: [['connect-carrier'], ['connect']], doable: true })
   if (left(c, 'store')) steps.push({ id: 'store', path: '/store', targets: [['store-builder']], doable: true })
-  else if (left(c, 'site')) steps.push({ id: 'site', path: '/integrations', targets: [['connect']], doable: true })
+  else if (left(c, 'site')) steps.push({ id: 'site', path: '/integrations', targets: [['connect-site'], ['connect']], doable: true })
   steps.push({ id: 'help', path: f.billing ? '/billing' : '/dashboard', targets: [['help']] })
   if (f.billing) {
     steps.push({ id: 'plan', path: '/billing', targets: f.billing.state === 'none' && f.advised ? [[`plan-${f.advised}`], ['plan']] : [['plan']] })
