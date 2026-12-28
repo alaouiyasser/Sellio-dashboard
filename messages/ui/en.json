@@ -3325,5 +3325,21 @@
  "Choisissez le moment qui vous convient": "Choose the time that suits you",
  "Ce moment est passé : choisissez-en un autre": "This time has passed: choose another one",
  "Pour vous reconnecter : votre numéro WhatsApp et votre mot de passe.": "To sign in again: your WhatsApp number and your password.",
- "Compte créé avec votre numéro WhatsApp ?": "Account created with your WhatsApp number?"
+ "Compte créé avec votre numéro WhatsApp ?": "Account created with your WhatsApp number?",
+ "Bonjour Sellio, j’ai oublié mon mot de passe.": "Hello Sellio, I forgot my password.",
+ "Numéro ou mot de passe incorrect": "Wrong number or password",
+ "Écrire au support sur WhatsApp": "Message support on WhatsApp",
+ "Ce lien est incomplet. Ouvrez-le en entier depuis le message WhatsApp de l’équipe Sellio, ou connectez-vous avec votre numéro WhatsApp et votre mot de passe.": "This link is incomplete. Open it in full from the Sellio team’s WhatsApp message, or sign in with your WhatsApp number and your password.",
+ "Écrivez au support Sellio sur WhatsApp depuis le numéro de votre compte : l’équipe vous aide à retrouver l’accès.": "Message Sellio support on WhatsApp from your account’s number: the team will help you get back in.",
+ "Connectez-vous à votre dashboard": "Log in to your dashboard",
+ "Entrez votre mot de passe": "Enter your password",
+ "Ce lien a déjà servi ou a expiré. Connectez-vous avec votre numéro WhatsApp et votre mot de passe, ou demandez un nouveau lien à l’équipe Sellio.": "This link has already been used or has expired. Sign in with your WhatsApp number and your password, or ask the Sellio team for a new link.",
+ "Ouvrez le dernier lien reçu sur WhatsApp, ou connectez-vous avec votre numéro WhatsApp et votre mot de passe.": "Open the latest link you received on WhatsApp, or sign in with your WhatsApp number and your password.",
+ "Compte créé avec Google ? Pas de mot de passe : connectez-vous avec Google.": "Account created with Google? No password: sign in with Google.",
+ "Cet email a déjà un compte Sellio : connectez-vous avec votre numéro WhatsApp et votre mot de passe, ou écrivez au support Sellio sur WhatsApp.": "This email already has a Sellio account: sign in with your WhatsApp number and your password, or message Sellio support on WhatsApp.",
+ "Retour à la connexion": "Back to sign in",
+ "Connectez-vous avec votre numéro WhatsApp, pas avec un email. Compte créé avec Google ? Utilisez « Continuer avec Google ».": "Sign in with your WhatsApp number, not an email. Account created with Google? Use « Continue with Google ».",
+ "Connectez-vous avec votre numéro WhatsApp et votre mot de passe.": "Sign in with your WhatsApp number and your password.",
+ "Créer un compte": "Create an account",
+ "Connectez-vous avec votre numéro WhatsApp, pas avec un email. Compte créé avec Google ? Ouvrez cette page dans Chrome ou Safari.": "Sign in with your WhatsApp number, not an email. Account created with Google? Open this page in Chrome or Safari."
 }

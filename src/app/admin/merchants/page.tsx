@@ -1,5 +1,6 @@
 'use client'
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import LoginLinkButton from '@/components/admin/LoginLinkButton'
 import { useRouter } from 'next/navigation'
 import { Search, ArrowUpDown, ArrowDown, ArrowUp, Store, Rocket, AlertTriangle, CircleCheck, Users, Compass } from 'lucide-react'
 import { adminApi, type MerchantLine } from '@/lib/admin-api'
@@ -223,6 +224,10 @@ export default function AdminMerchantsPage() {
                       <div style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>
                         {[cityKey(m.profile?.city), NICHE_LABEL[nicheKey(m.profile?.niche) ?? '']].filter(Boolean).join(', ') || `Inscrit le ${dateFr(m.createdAt)}`}
                       </div>
+                      {/* An activated merchant who can't get in: his one-time login link in one tap, from the list (28 Dec 2026). */}
+                      {m.activatedAt && (
+                        <div style={{ marginTop: 6, whiteSpace: 'normal', width: 200 }} onClick={(e) => e.stopPropagation()}><LoginLinkButton tenantId={m.id} compact /></div>
+                      )}
                     </td>
                     <td style={{ ...td, minWidth: 170 }}>
                       <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>

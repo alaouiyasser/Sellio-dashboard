@@ -27,7 +27,8 @@ export default function CompleteProfilePage() {
       .catch(() => window.location.replace('/dashboard'))   // never lock the merchant out on an API error
   }, [])
 
-  const askEmail = !!gate && gate.needsEmail && !gate.needsActivation
+  // Founder's rule (28 Dec 2026): the email is never asked here (optional in Paramètres); only a waiting account's number.
+  const askEmail = false as boolean
   async function save() {
     if (!gate) return
     if (gate.needsPhone && !isMoroccanMobile(phone)) { toast.error(tx('Numéro WhatsApp invalide : 06 ou 07 suivi de 8 chiffres')); return }

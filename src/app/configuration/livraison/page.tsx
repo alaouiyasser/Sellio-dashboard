@@ -7,6 +7,7 @@ import { CalendarClock, CheckCircle2, Loader2, Plug, Truck } from 'lucide-react'
 import { primaryBtn } from '@/lib/auth-client'
 import { GateShell } from '@/components/quiz/GateShell'
 import { gateApi, GATE_OK_KEY, type Gate, type Moment } from '@/lib/onboarding-gate-api'
+import { needsProfile } from '@/lib/call-first'
 import { sellioTrackLead } from '@/lib/sellio-pixel'
 import { tx } from '@/lib/i18n'
 
@@ -23,7 +24,7 @@ export default function DeliverySetupPage() {
   useEffect(() => {
     gateApi.gate()
       .then((g) => {
-        if (g.needsPhone || g.needsEmail) { window.location.replace('/completer-profil'); return }
+        if (needsProfile(g)) { window.location.replace('/completer-profil'); return }
         if (g.needsActivation) { window.location.replace('/en-attente'); return }
         if (!g.needsCarrier && !g.setupRequest) { window.location.replace('/dashboard'); return }
         setGate(g); setSent(!!g.setupRequest)
