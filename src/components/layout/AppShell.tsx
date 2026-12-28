@@ -13,6 +13,7 @@ import {
   TrendingUp, Users, Sparkles, Radar, Headset, type LucideIcon } from 'lucide-react'
 import { adminApi } from '@/lib/admin-api'
 import { gateApi, GATE_OK_KEY } from '@/lib/onboarding-gate-api'
+import { needsProfile } from '@/lib/call-first'
 import { createClient } from '@/lib/supabase'
 import { tx, intlLocale } from '@/lib/i18n'
 import { useLang } from './LanguageProvider'
@@ -163,7 +164,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
     try { if (sessionStorage.getItem(GATE_OK_KEY) === '1') return } catch {}
     gateApi.gate()
       .then((g) => {
-        if (g.needsPhone || g.needsEmail) { window.location.replace('/completer-profil'); return }
+        if (needsProfile(g)) { window.location.replace('/completer-profil'); return }
         if (g.needsActivation) { window.location.replace('/en-attente'); return }
         try { sessionStorage.setItem(GATE_OK_KEY, '1') } catch {}
       })

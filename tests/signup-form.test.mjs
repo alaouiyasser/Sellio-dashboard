@@ -47,15 +47,21 @@ test('no Google button inside Instagram, Facebook or TikTok (Google refuses to s
   assert.match(read('../src/app/demarrer/page.tsx'), /\{!inApp && <>/)
 })
 
-test('the email is asked after activation, never while the account waits for the founder’s call', async () => {
+test('after login nothing is asked: an activated merchant goes straight into the dashboard, email or not (28 Dec 2026)', async () => {
   const { needsProfile, nextAfterGate } = await import('../src/lib/call-first.ts')
   const g = { needsPhone: false, needsEmail: true, needsCarrier: false }
   assert.equal(needsProfile({ ...g, needsActivation: true }), false)
   assert.equal(nextAfterGate({ ...g, needsActivation: true }), null)          // stays on /en-attente
-  assert.equal(needsProfile({ ...g, needsActivation: false }), true)
-  assert.equal(nextAfterGate({ ...g, needsActivation: false }), '/completer-profil')
+  assert.equal(needsProfile({ ...g, needsActivation: false }), false)
+  assert.equal(nextAfterGate({ ...g, needsActivation: false }), '/dashboard')
+  // Even an older API that still says needsPhone: an activated account is never sent to the profile step.
+  assert.equal(nextAfterGate({ ...g, needsPhone: true, needsActivation: false }), '/dashboard')
   assert.equal(needsProfile({ ...g, needsEmail: false, needsPhone: true, needsActivation: true }), true)
-  const prof = read('../src/app/completer-profil/page.tsx')
-  assert.match(prof, /const askEmail = !!gate && gate\.needsEmail && !gate\.needsActivation/)
+  assert.match(read('../src/app/completer-profil/page.tsx'), /const askEmail = false as boolean/)
+  for (const p of ['../src/components/layout/AppShell.tsx', '../src/app/configuration/livraison/page.tsx']) {
+    const f = read(p)
+    assert.match(f, /if \(needsProfile\(g\)\) \{ window\.location\.replace\('\/completer-profil'\); return \}/, p)
+    assert.doesNotMatch(f, /g\.needsEmail\) \{ window\.location\.replace/, p)
+  }
   assert.match(read('../src/app/en-attente/page.tsx'), /tx\('Pour vous reconnecter : votre numéro WhatsApp et votre mot de passe\.'\)/)
 })
