@@ -23,6 +23,7 @@ import { colorsOf, merchantSwatch, pruneOptionExtras, swatchColors } from '@/lib
 import { tx, txLocale } from '@/lib/i18n'
 import { btn, card, chip, input, label, muted } from './ui'
 import type { ProductDraft } from '@/lib/studio'
+import { IMAGE_ACCEPT } from '@/lib/image-file'
 
 /** What the store editor (components/store/studio) does on the form from the store page: a text written there, « + » boxes. */
 export interface ProductEditorControl {
@@ -418,7 +419,7 @@ export default function ProductEditor({ productId, initialCategoryId = '', requi
               {uploading ? <Loader2 size={18} className="animate-spin" /> : <ImagePlus size={20} />}
             </button>
           )}
-          <input ref={fileRef} type="file" accept="image/jpeg,image/png,image/webp" multiple hidden onChange={(e) => upload(e.target.files)} />
+          <input ref={fileRef} type="file" accept={IMAGE_ACCEPT} multiple hidden onChange={(e) => upload(e.target.files)} />
         </div>
       </div>
 

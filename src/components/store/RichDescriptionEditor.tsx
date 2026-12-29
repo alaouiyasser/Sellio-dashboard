@@ -10,6 +10,7 @@ import { storeApi } from '@/lib/store-api'
 import { docToEditorHtml, htmlToDoc, plainToDoc, type DescriptionDoc } from '@/lib/rich-description'
 import { tx } from '@/lib/i18n'
 import { input } from './ui'
+import { IMAGE_ACCEPT } from '@/lib/image-file'
 
 export default function RichDescriptionEditor({ doc, resetKey, onChange, disabled }: {
   /** The doc shown when the editor (re)mounts or resetKey changes. */
@@ -77,7 +78,7 @@ export default function RichDescriptionEditor({ doc, resetKey, onChange, disable
         <Tool label={tx('Liste à puces')} disabled={disabled} onClick={() => exec('insertUnorderedList')}><List size={15} /></Tool>
         <Tool label={tx('Liste numérotée')} disabled={disabled} onClick={() => exec('insertOrderedList')}><ListOrdered size={15} /></Tool>
         <Tool label={tx('Ajouter une image')} disabled={disabled} onClick={() => fileRef.current?.click()}>{uploading ? <Loader2 size={15} className="animate-spin" /> : <ImagePlus size={15} />}</Tool>
-        <input ref={fileRef} type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={(e) => { void addImage(e.target.files?.[0]); e.target.value = '' }} />
+        <input ref={fileRef} type="file" accept={IMAGE_ACCEPT} hidden onChange={(e) => { void addImage(e.target.files?.[0]); e.target.value = '' }} />
       </div>
       <div ref={ref} className="rich-editor" contentEditable={!disabled} suppressContentEditableWarning role="textbox" aria-multiline="true" aria-label={tx('Description')}
         onInput={sync} onBlur={sync} onPaste={onPaste} onDrop={(e) => e.preventDefault()}

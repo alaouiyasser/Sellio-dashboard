@@ -10,6 +10,7 @@ import { tx, intlLocale } from '@/lib/i18n'
 import { storeApi, type Product } from '@/lib/store-api'
 import { canPublish, type MerchantReview, type MerchantReviewInput, type ReviewStatus } from '@/lib/store-reviews'
 import { btn, card, chip, h2, input, label, muted } from './ui'
+import { IMAGE_ACCEPT } from '@/lib/image-file'
 
 const TABS: Array<{ id: ReviewStatus; label: () => string }> = [
   { id: 'pending', label: () => tx('À valider') },
@@ -279,7 +280,7 @@ function ReviewDialog({ review, products, defaultProductId, onClose, onSaved }: 
             {photos.length < MAX_PHOTOS && (
               <label style={{ width: 64, height: 64, borderRadius: 8, border: '1.5px dashed var(--border)', display: 'grid', placeItems: 'center', cursor: 'pointer' }}>
                 {uploading ? <Loader2 size={18} className="animate-spin" /> : <ImagePlus size={18} />}
-                <input type="file" accept="image/jpeg,image/png,image/webp" multiple hidden onChange={(e) => { void upload(e.target.files); e.target.value = '' }} />
+                <input type="file" accept={IMAGE_ACCEPT} multiple hidden onChange={(e) => { void upload(e.target.files); e.target.value = '' }} />
               </label>
             )}
           </div>

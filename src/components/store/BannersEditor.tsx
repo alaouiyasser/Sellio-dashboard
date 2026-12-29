@@ -9,6 +9,7 @@ import { tx } from '@/lib/i18n'
 import { BANNERS_MAX, BANNER_LIMITS, parseTarget, targetOf, type Banner } from '@/lib/store-banners'
 import type { Category, Product } from '@/lib/store-api'
 import { btn, input, label, muted } from './ui'
+import { IMAGE_ACCEPT } from '@/lib/image-file'
 
 export default function BannersEditor({ value, onChange, categories, products, upload, narrow = false }: {
   value: Banner[]; onChange: (v: Banner[]) => void; categories: Category[]; products: Product[]
@@ -93,7 +94,7 @@ export default function BannersEditor({ value, onChange, categories, products, u
           {busy ? <Loader2 size={14} className="animate-spin" /> : <ImagePlus size={14} />} {tx('Ajouter une bannière')}
         </button>
       )}
-      <input ref={file} type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={(e) => onFile(e.target.files?.[0])} />
+      <input ref={file} type="file" accept={IMAGE_ACCEPT} hidden onChange={(e) => onFile(e.target.files?.[0])} />
     </div>
   )
 }

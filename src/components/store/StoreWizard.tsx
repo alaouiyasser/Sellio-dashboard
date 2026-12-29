@@ -54,6 +54,7 @@ import QuickCategory from './QuickCategory'
 import DomainPanel from './DomainPanel'
 import { ANNOUNCEMENT_MAX, SOCIAL_LABELS, SOCIAL_NETWORKS, announcementLink, announcementOf, socialOf, socialUrlFromInput, type Announcement, type SocialNetwork } from '@/lib/store-extras'
 import { sessionUser } from '@/lib/session-user'
+import { IMAGE_ACCEPT } from '@/lib/image-file'
 
 const CATEGORIES = 5, PRODUCTS = 6, SECTIONS_STEP = 7, MESSAGES = 8
 /**
@@ -418,7 +419,7 @@ export default function StoreWizard() {
               photos={[...new Set(products.filter((p) => p.status === 'active').flatMap((p) => p.images ?? []))].slice(0, 12)}
               uploading={uploadingHero} onUpload={() => heroRef.current?.click()} onChange={setHero} /></div>
           )}
-          <input ref={heroRef} type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={(e) => uploadHero(e.target.files?.[0])} />
+          <input ref={heroRef} type="file" accept={IMAGE_ACCEPT} hidden onChange={(e) => uploadHero(e.target.files?.[0])} />
           {d.siteType !== 'landing' && <BannersEditor value={d.banners} onChange={(banners) => set({ banners })} categories={categories} products={products} upload={storeApi.uploadImage} />}
           <div data-preview="products"><PhotoSettings value={d.imageDisplay} theme={d.theme} sample={products.find((p) => p.status === 'active' && p.images?.[0])?.images[0] ?? null}
             onChange={(patch) => set({ imageDisplay: { ...d.imageDisplay, ...patch } })} /></div>
@@ -459,7 +460,7 @@ export default function StoreWizard() {
                   {uploadingLogo ? <Loader2 size={14} className="animate-spin" /> : <ImagePlus size={14} />} {d.logoUrl ? tx('Changer') : tx('Ajouter')}
                 </button>
                 {d.logoUrl && <button type="button" onClick={() => set({ logoUrl: null })} style={btn('ghost')} aria-label={tx('Retirer')}><X size={14} /></button>}
-                <input ref={logoRef} type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={(e) => uploadLogo(e.target.files?.[0])} />
+                <input ref={logoRef} type="file" accept={IMAGE_ACCEPT} hidden onChange={(e) => uploadLogo(e.target.files?.[0])} />
               </div>
             </div>
             <div data-preview="whatsapp_button">

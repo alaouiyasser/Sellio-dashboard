@@ -3623,5 +3623,9 @@
  "Cliquez sur un texte de la boutique pour l’écrire directement, ou sur un bloc pour le modifier.": "Click a text of the store to write it in place, or a block to edit it.",
  "Changer le logo": "Change the logo",
  "Ajouter un logo": "Add a logo",
- "Catalogue": "Catalogue"
+ "Catalogue": "Catalogue",
+ "Choisissez une photo (JPG, PNG, WebP, AVIF, HEIC…)": "Choose a photo (JPG, PNG, WebP, AVIF, HEIC…)",
+ "Photo trop lourde (30 Mo au maximum)": "Photo too large (30 MB at most)",
+ "Ce navigateur ne peut pas ouvrir cette photo : enregistrez-la en JPG ou PNG, puis réessayez": "This browser cannot open this photo: save it as JPG or PNG, then try again",
+ "Photo HEIC illisible : enregistrez-la en JPG, puis réessayez": "Unreadable HEIC photo: save it as JPG, then try again"
 }

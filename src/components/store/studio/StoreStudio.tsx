@@ -37,6 +37,7 @@ import QuickCategory from '../QuickCategory'
 import { btn, input, label, muted } from '../ui'
 import LiveFrame, { type Device } from './LiveFrame'
 import StylePicker from './StylePicker'
+import { IMAGE_ACCEPT } from '@/lib/image-file'
 
 type Page = { kind: 'home' } | { kind: 'product'; id: string | null; categoryId: string }
 /** What the side panel shows when nothing on the store is chosen. */
@@ -344,8 +345,8 @@ export default function StoreStudio() {
   )
   const hidden = (
     <>
-      <input ref={heroFile} type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={(e) => uploadInto('hero', e.target.files?.[0])} />
-      <input ref={logoFile} type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={(e) => uploadInto('logo', e.target.files?.[0])} />
+      <input ref={heroFile} type="file" accept={IMAGE_ACCEPT} hidden onChange={(e) => uploadInto('hero', e.target.files?.[0])} />
+      <input ref={logoFile} type="file" accept={IMAGE_ACCEPT} hidden onChange={(e) => uploadInto('logo', e.target.files?.[0])} />
     </>
   )
 
@@ -523,7 +524,7 @@ function HomePanel({ store, categories, products, selected, panel, addAfter, upl
         {/* eslint-disable-next-line @next/next/no-img-element */}
         {cat.image_url && <img src={cat.image_url} alt="" style={{ width: 56, height: 56, borderRadius: 10, objectFit: 'cover' }} />}
         <label style={{ ...btn('ghost'), cursor: 'pointer' }}><ImagePlus size={15} /> {tx(cat.image_url ? 'Changer la photo' : 'Ajouter une photo')}
-          <input type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) onCategoryPhoto(cat.id, f); e.target.value = '' }} />
+          <input type="file" accept={IMAGE_ACCEPT} hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) onCategoryPhoto(cat.id, f); e.target.value = '' }} />
         </label>
       </div>
       <p style={{ ...muted, fontSize: 12, marginTop: 10 }}>{tx('Sans photo, la boutique montre la photo d’un de ses produits.')}</p>

@@ -20,6 +20,7 @@ import { isSizeOption } from '@/lib/storefront'
 import { tx, txLocale } from '@/lib/i18n'
 import GuideIcon from './GuideIcon'
 import { btn, chip, choice, input, label, muted } from './ui'
+import { IMAGE_ACCEPT } from '@/lib/image-file'
 
 /** Next free column key (c1, c2…): a renamed column keeps its key, so its values follow it. */
 const nextKey = (cols: SizeGuideColumn[]) => `c${cols.reduce((m, c) => Math.max(m, Number(c.key.replace(/\D/g, '')) || 0), 0) + 1}`
@@ -446,7 +447,7 @@ export default function SizeGuideEditor({ guide, scope, start, base, product, pr
             <button type="button" onClick={() => fileRef.current?.click()} disabled={uploading} style={btn('ghost', uploading)}>
               {uploading ? <Loader2 size={14} className="animate-spin" /> : <ImagePlus size={14} />} {imageUrl ? tx('Changer l’image') : tx('Ajouter une image')}
             </button>
-            <input ref={fileRef} type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={(e) => upload(e.target.files)} />
+            <input ref={fileRef} type="file" accept={IMAGE_ACCEPT} hidden onChange={(e) => upload(e.target.files)} />
           </div>
         </div>
           </div>

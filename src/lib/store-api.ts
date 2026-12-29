@@ -11,6 +11,7 @@ import { STORE_ROOT_DOMAIN } from './storefront-host'
 import { ownerUrl } from './store-visits'
 import type { DescriptionDoc } from './rich-description'
 import type { StoredPack } from './store-packs'
+import { IMAGE_INPUT_MAX_BYTES, isHeicBytes, isHeicName, isPhotoFile } from './image-file'
 import type { GuideScope } from './size-guide'
 import type { MerchantReview, MerchantReviewInput } from './store-reviews'
 import type { AdjustMode, AdjustReason, Inventory, MovementsPage } from './stock'
@@ -300,25 +301,48 @@ export const storeApi = {
 const IMAGE_MAX_SIDE = 1600
 const IMAGE_MAX_BYTES = 1024 * 1024
 
+function loadImage(src: Blob): Promise<HTMLImageElement> {
+  const url = URL.createObjectURL(src)
+  return new Promise<HTMLImageElement>((ok, ko) => {
+    const i = new Image()
+    i.onload = () => { ok(i); URL.revokeObjectURL(url) }
+    i.onerror = () => { ko(new Error('undecodable')); URL.revokeObjectURL(url) }
+    i.src = url
+  })
+}
+
+/** HEIC (iPhone) for the browsers that cannot draw it: converted here, the converter is loaded only then. */
+async function fromHeic(file: File): Promise<Blob> {
+  const { heicTo } = await import('heic-to/next')
+  return heicTo({ blob: file, type: 'image/jpeg', quality: 0.92 })
+}
+
+/**
+ * Any picture the browser can read (JPEG, PNG, WebP, AVIF, GIF: its first frame, BMP, HEIC…) → WebP, or JPEG where
+ * the browser cannot write WebP, at most 1600 px and 1 MB: what the API stores.
+ */
 export async function compressImage(file: File): Promise<Blob> {
-  if (!/^image\/(jpeg|png|webp)$/.test(file.type) && !/^image\//.test(file.type)) throw new Error(tx('Format accepté : JPEG, PNG ou WebP'))
-  const url = URL.createObjectURL(file)
+  if (!isPhotoFile(file)) throw new Error(tx('Choisissez une photo (JPG, PNG, WebP, AVIF, HEIC…)'))
+  if (file.size > IMAGE_INPUT_MAX_BYTES) throw new Error(tx('Photo trop lourde (30 Mo au maximum)'))
+  let img: HTMLImageElement
   try {
-    const img = await new Promise<HTMLImageElement>((ok, ko) => {
-      const i = new Image(); i.onload = () => ok(i); i.onerror = () => ko(new Error(tx('Image illisible'))); i.src = url
-    })
-    const scale = Math.min(1, IMAGE_MAX_SIDE / Math.max(img.naturalWidth, img.naturalHeight))
-    const canvas = document.createElement('canvas')
-    canvas.width = Math.round(img.naturalWidth * scale)
-    canvas.height = Math.round(img.naturalHeight * scale)
-    canvas.getContext('2d')!.drawImage(img, 0, 0, canvas.width, canvas.height)
-    for (const q of [0.85, 0.75, 0.6, 0.45]) {
-      const blob = await new Promise<Blob | null>((ok) => canvas.toBlob(ok, 'image/webp', q))
-      const out = blob && blob.type === 'image/webp' ? blob : await new Promise<Blob | null>((ok) => canvas.toBlob(ok, 'image/jpeg', q))
-      if (out && out.size <= IMAGE_MAX_BYTES) return out
-    }
-    throw new Error(tx('Image trop lourde, choisissez-en une plus petite'))
-  } finally { URL.revokeObjectURL(url) }
+    img = await loadImage(file)
+  } catch {
+    const heic = isHeicName(file) || isHeicBytes(new Uint8Array(await file.slice(0, 64).arrayBuffer()))
+    if (!heic) throw new Error(tx('Ce navigateur ne peut pas ouvrir cette photo : enregistrez-la en JPG ou PNG, puis réessayez'))
+    try { img = await loadImage(await fromHeic(file)) } catch { throw new Error(tx('Photo HEIC illisible : enregistrez-la en JPG, puis réessayez')) }
+  }
+  const scale = Math.min(1, IMAGE_MAX_SIDE / Math.max(img.naturalWidth, img.naturalHeight))
+  const canvas = document.createElement('canvas')
+  canvas.width = Math.max(1, Math.round(img.naturalWidth * scale))
+  canvas.height = Math.max(1, Math.round(img.naturalHeight * scale))
+  canvas.getContext('2d')!.drawImage(img, 0, 0, canvas.width, canvas.height)
+  for (const q of [0.85, 0.75, 0.6, 0.45]) {
+    const blob = await new Promise<Blob | null>((ok) => canvas.toBlob(ok, 'image/webp', q))
+    const out = blob && blob.type === 'image/webp' ? blob : await new Promise<Blob | null>((ok) => canvas.toBlob(ok, 'image/jpeg', q))
+    if (out && out.size <= IMAGE_MAX_BYTES) return out
+  }
+  throw new Error(tx('Image trop lourde, choisissez-en une plus petite'))
 }
 
 // ─── Public links ────────────────────────────────────────────────────────────
