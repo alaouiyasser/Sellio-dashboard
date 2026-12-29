@@ -61,7 +61,7 @@ test('the server asks the login again after 30 days and keeps /auth links out of
   assert.match(proxy, /new URL\('\/login\?inactif=1', request\.url\)/)
   const login = read('../src/app/(auth)/login/page.tsx')
   assert.match(login, /const isExpired = \(a: SavedAccount\) => a\.expired \|\| !a\.session \|\| staleSaved\(a\.lastUsedAt\)/)
-  assert.match(login, /writeLastLogin\(login\.endsWith\('@phone\.sellioagency\.com'\) \? 'phone' : 'email'/)
+  assert.match(login, /writeLastLogin\('phone', me\.user\?\.id \?\? null\)/)
   assert.match(login, /\{lastHere && <LastUsedPill \/>\}/)
   const calls = read('../src/app/admin/stores/page.tsx')
   assert.match(calls, /<LoginLinkButton tenantId=\{a\.tenantId\} compact \/>/)

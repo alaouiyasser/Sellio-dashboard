@@ -209,6 +209,16 @@ export interface QuizFunnel { days: number; group: FunnelGroup; rows: QuizFunnel
 /** POST /admin/store-images/variants (sellio API image-variants.ts backfillVariants). */
 export interface StoreImageVariantsResult { scanned: number; converted: number; created: number; failed: number; remaining: number; done: boolean }
 
+/** GET /admin/stores/drafts (sellio API listDraftStores): a store not online yet. */
+export interface DraftStore {
+  storeId: string; tenantId: string; name: string; slug: string; createdAt: string; activeProducts: number
+  accountActivated: boolean; waitingCall: boolean
+  plan: { plan: 'essentiel' | 'site_pct' | 'site_flat'; status: string } | null
+  carrierConnected: boolean
+  /** Why it cannot be put online (Essentiel, Site forfait not paid), or null. */
+  blocked: string | null
+}
+
 export const adminApi = {
   me: () => call<{ founder: boolean }>('/me'),
   activations: () => call<{ requests: ActivationRequest[] }>('/stores/activations?status=pending'),
@@ -226,6 +236,10 @@ export const adminApi = {
   /** The reason (3 characters at least, cut at 500) is shown to the merchant; the store goes back to draft. */
   rejectActivation: (id: string, reason: string) =>
     call<{ ok: true }>(`/stores/activations/${encodeURIComponent(id)}/reject`, { method: 'POST', body: JSON.stringify({ reason }) }),
+  draftStores: () => call<{ stores: DraftStore[] }>('/stores/drafts').then((d) => d.stores),
+  /** Store online (Site 0,5 % if the account has no plan, account opened): nothing debited, no message to the merchant. */
+  activateDraftStore: (storeId: string) =>
+    call<{ ok: true; already: boolean }>(`/stores/drafts/${encodeURIComponent(storeId)}/activate`, { method: 'POST' }),
   overview: (days: number) => call<Overview>(`/overview?days=${days}`),
   /** Personal one-time login link for this merchant (never a founder or team login): the founder sends it himself. */
   /** days: 7 for Sellio's own link, null while docs/sql/2026-12-27-login-links.sql has not run (Supabase's short link). */

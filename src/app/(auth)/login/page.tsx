@@ -10,6 +10,8 @@ import { AuthShell } from '@/components/auth/AuthShell'
 import { PasswordField } from '@/components/auth/PasswordField'
 
 import { tx } from '@/lib/i18n'
+import { latinDigits } from '@/lib/quiz-rules'
+import { isInAppBrowser } from '@/lib/signup-form-events'
 import { displayIdentifier, type SavedAccount } from '@/lib/accounts'
 import { forgetAccount, loadAccounts, openSavedAccount } from '@/lib/account-switch'
 import { Avatar } from '@/components/layout/AccountMenu'
@@ -32,10 +34,15 @@ function LastUsedPill() {
 export default function LoginPage() {
   const supabase = createClient()
   const [restoring, setRestoring] = useState(true)
+  // The WhatsApp number is the only login typed here (founder's rule, 28 Dec 2026): Google stays for accounts opened with it.
   const [email, setEmail] = useState(() => {
     const prefill = typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('email') : null
-    return prefill ? displayIdentifier(prefill) : ''
+    const shown = prefill ? displayIdentifier(prefill) : ''
+    return shown.includes('@') ? '' : shown
   })
+  const [fieldError, setFieldError] = useState<string | null>(null)
+  // Google refuses to sign in inside Instagram's and Facebook's browser: the button is not offered there (as on /demarrer).
+  const [inApp] = useState(() => typeof navigator !== 'undefined' && isInAppBrowser(navigator.userAgent))
   const [password, setPassword] = useState('')
   const [loading, setLoading] = useState(false)
   // « Ajouter un compte » (?ajout=1): the account he was on is kept aside; no automatic login here.
@@ -63,7 +70,7 @@ export default function LoginPage() {
   useEffect(() => {
     const e = new URLSearchParams(window.location.search).get('e')
     if (new URLSearchParams(window.location.search).get('inactif') === '1') toast(tx('Pas de visite depuis {0} jours : reconnectez-vous.', [String(INACTIVITY_DAYS)]))
-    if (e === 'email') toast.error(tx('Cet email a déjà un compte Sellio : connectez-vous avec votre mot de passe.'))
+    if (e === 'email') toast.error(tx('Cet email a déjà un compte Sellio : connectez-vous avec votre numéro WhatsApp et votre mot de passe, ou écrivez au support Sellio sur WhatsApp.'), { duration: 12000 })
     else if (e === 'phone') toast.error(tx('Votre compte Sellio a été créé avec votre numéro de téléphone : entrez votre numéro et votre mot de passe ci-dessous.'), { duration: 12000 })
     else if (e === 'signup') toast.error(tx('Création échouée, réessayez'))
   }, [])
@@ -113,7 +120,9 @@ export default function LoginPage() {
     }
     setHint(a)
     if (a.kind === 'google') toast(tx('Session expirée : continuez avec Google ({0}).', [a.email]))
-    else { setEmail(displayIdentifier(a.email)); setPassword(''); toast(tx('Session expirée : entrez votre mot de passe.')) }
+    else if (a.kind === 'phone') { setEmail(displayIdentifier(a.email)); setPassword(''); toast(tx('Session expirée : entrez votre mot de passe.')) }
+    // An older account opened with an email: the email is no longer typed here, Google opens it.
+    else toast(tx('Session expirée : continuez avec Google ({0}).', [a.email]))
   }
 
   async function forgetSaved(a: SavedAccount) {
@@ -122,25 +131,30 @@ export default function LoginPage() {
   }
 
   async function emailLogin() {
-    if (!email || !password) { toast.error(tx("Remplissez email ou téléphone et mot de passe")); return }
+    if (email.includes('@')) {
+      setFieldError(inApp
+        ? tx('Connectez-vous avec votre numéro WhatsApp, pas avec un email. Compte créé avec Google ? Ouvrez cette page dans Chrome ou Safari.')
+        : tx('Connectez-vous avec votre numéro WhatsApp, pas avec un email. Compte créé avec Google ? Utilisez « Continuer avec Google ».'))
+      return
+    }
     const login = loginIdentifier(email)
-    if (!login) { toast.error(tx("Email ou numéro de téléphone invalide")); return }
+    if (!login) { setFieldError(tx('Numéro WhatsApp invalide : 06 ou 07 suivi de 8 chiffres')); return }
+    if (!password) { toast.error(tx('Entrez votre mot de passe')); return }
     setLoading(true)
     let { error } = await supabase.auth.signInWithPassword({ email: login, password })
     // Accounts opened on /demarrer log in with an address built from their WhatsApp number; the email typed at
     // signup is their contact email. The API finds that account and signs in on the server (26 Dec 2026).
     // A number also goes there: the founder's test numbers move to their newest account, whose address is tagged.
     if (error) {
-      const typed = login.endsWith('@phone.sellioagency.com') ? email.trim() : login
-      const { res, data } = await apiPost('/api/auth/password-login', { login: typed, password }).catch(() => ({ res: null, data: null }))
+      const { res, data } = await apiPost('/api/auth/password-login', { login: latinDigits(email).trim(), password }).catch(() => ({ res: null, data: null }))
       if (res?.ok && data?.access_token && data?.refresh_token) {
         ({ error } = await supabase.auth.setSession({ access_token: data.access_token, refresh_token: data.refresh_token }))
       }
     }
-    if (error) toast.error(tx("Identifiant ou mot de passe incorrect"))
+    if (error) toast.error(tx('Numéro ou mot de passe incorrect'))
     else {
       const { data: me } = await supabase.auth.getUser()
-      writeLastLogin(login.endsWith('@phone.sellioagency.com') ? 'phone' : 'email', me.user?.id ?? null)
+      writeLastLogin('phone', me.user?.id ?? null)
       window.location.href = afterLoginPath()
     }
     setLoading(false)
@@ -156,11 +170,11 @@ export default function LoginPage() {
 
   return (
     <AuthShell
-      subtitle={adding ? tx('Ajouter un compte Sellio') : saved.length ? tx('Choisissez un compte') : tx("Connectez-vous a votre dashboard")}
+      subtitle={adding ? tx('Ajouter un compte Sellio') : saved.length ? tx('Choisissez un compte') : tx('Connectez-vous à votre dashboard')}
       footer={
         <>{tx("Pas encore de compte ?")}{' '}
           <button type="button" onClick={() => { window.location.href = '/demarrer' }}
-            className="font-medium text-brand hover:underline">{tx("Creer un compte")}</button>
+            className="font-medium text-brand hover:underline">{tx('Créer un compte')}</button>
         </>
       }
     >
@@ -202,28 +216,33 @@ export default function LoginPage() {
           </div>
         </div>
       )}
-      <button onClick={googleLogin}
-        className="mb-4 flex w-full items-center justify-center gap-2 rounded-lg border border-border bg-background py-2.5 text-sm font-medium text-foreground transition hover:bg-muted/50">
-        <GoogleIcon /> {tx("Continuer avec Google")}
-        {last?.method === 'google' && <LastUsedPill />}
-      </button>
+      {!inApp && <>
+        <button onClick={googleLogin}
+          className="mb-4 flex w-full items-center justify-center gap-2 rounded-lg border border-border bg-background py-2.5 text-sm font-medium text-foreground transition hover:bg-muted/50">
+          <GoogleIcon /> {tx("Continuer avec Google")}
+          {last?.method === 'google' && <LastUsedPill />}
+        </button>
 
-      <div className="mb-4 flex items-center gap-3 text-xs text-muted-foreground">
-        <div className="h-px flex-1 bg-border" /> {tx("ou")} <div className="h-px flex-1 bg-border" />
-      </div>
+        <div className="mb-4 flex items-center gap-3 text-xs text-muted-foreground">
+          <div className="h-px flex-1 bg-border" /> {tx("ou")} <div className="h-px flex-1 bg-border" />
+        </div>
+      </>}
 
       <div className="flex flex-col gap-2">
-        {(last?.method === 'phone' || last?.method === 'email') && (
+        {last?.method === 'phone' && (
           <div className="flex items-center gap-2 text-xs text-muted-foreground">
-            {last.method === 'phone' ? tx('Avec votre numéro') : tx('Avec votre email')} <LastUsedPill />
+            {tx('Avec votre numéro')} <LastUsedPill />
           </div>
         )}
-        <input type="text" inputMode="email" autoComplete="username" placeholder={tx("Email ou téléphone")} value={email}
-          onChange={(e) => setEmail(e.target.value)} className={inputCls} />
+        <label htmlFor="login-phone" className="text-sm font-medium text-foreground">{tx('Numéro WhatsApp')}</label>
+        <input id="login-phone" type="tel" dir="ltr" inputMode="tel" autoComplete="username" placeholder={tx('06 ou 07…')} value={email}
+          onChange={(e) => { setEmail(e.target.value); setFieldError(null) }}
+          className={`${inputCls} rtl:text-right ${fieldError ? 'border-destructive ring-2 ring-destructive/15' : ''}`} aria-invalid={!!fieldError} />
+        {fieldError && <p className="su-pop text-xs font-medium text-destructive" role="alert">{fieldError}</p>}
         <PasswordField value={password} onChange={setPassword} placeholder={tx("Mot de passe")} onEnter={emailLogin} />
         <div className="flex justify-end">
           <button type="button" onClick={() => { window.location.href = '/auth/forgot' }}
-            className="text-xs text-muted-foreground transition hover:text-brand">{tx("Mot de passe oublie ?")}</button>
+            className="text-xs text-muted-foreground transition hover:text-brand">{tx('Mot de passe oublié ?')}</button>
         </div>
         <button onClick={emailLogin} disabled={loading} className={`${primaryBtn} mt-1`}>
           {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : tx("Se connecter")}
@@ -234,12 +253,12 @@ export default function LoginPage() {
 }
 
 /**
- * Login accepts an email or a Moroccan phone number. Phone accounts sign in with their internal
- * login address p<digits>@phone.sellioagency.com (same rule as the API's phoneLoginEmail).
+ * Login is a Moroccan WhatsApp number only (28 Dec 2026). Phone accounts sign in with their internal login address
+ * p<digits>@phone.sellioagency.com (same rule as the API's phoneLoginEmail). Arabic digits and copied numbers pass.
  */
 function loginIdentifier(input: string): string | null {
-  const v = input.trim()
-  if (v.includes('@')) return v
+  const v = latinDigits(input).trim()
+  if (v.includes('@')) return null
   let s = v.replace(/[\s().\-]/g, '')
   if (s.startsWith('00')) s = s.slice(2)
   const digits = s.replace(/\D/g, '')

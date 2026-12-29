@@ -18,10 +18,11 @@ interface GateLike { needsActivation?: boolean; needsPhone: boolean; needsEmail:
  * the first step of « Démarrer avec Sellio » there, never a page in front of it.
  */
 /**
- * The profile step (/completer-profil) asks what is missing: the WhatsApp number at once, the email only once the account
- * is activated (founder's choice, 27 Dec 2026: the sign-up no longer asks the email, the dashboard asks it at first entry).
+ * The profile step (/completer-profil) only asks the WhatsApp number of an account that waits for the founder's call
+ * (he calls that number). Founder's rule (28 Dec 2026): after login nothing is asked, an activated merchant goes
+ * straight into his dashboard; the email is never asked (optional in Paramètres), whatever an older API says.
  */
-export const needsProfile = (g: GateLike): boolean => g.needsPhone || (g.needsEmail && !g.needsActivation)
+export const needsProfile = (g: GateLike): boolean => !!g.needsActivation && g.needsPhone
 
 export function nextAfterGate(g: GateLike): string | null {
   if (needsProfile(g)) return '/completer-profil'
