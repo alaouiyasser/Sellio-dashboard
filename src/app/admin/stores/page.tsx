@@ -20,6 +20,7 @@ import { plansOffered, pctText, type Prices } from '@/lib/billing'
 import { waLink } from '@/lib/storefront'
 import { modularEnabled } from '@/lib/admin-billing-api'
 import { Badge, Card, PageHead, Skeleton, ErrorBox, dateFr, btn, inputStyle } from '@/components/admin/ui'
+import DraftStoresCard from '@/components/admin/DraftStoresCard'
 import StoreImagesCard from '@/components/admin/StoreImagesCard'
 import StoreDomainCard from '@/components/admin/StoreDomainCard'
 import LoginLinkButton from '@/components/admin/LoginLinkButton'
@@ -394,6 +395,7 @@ export default function AdminCallListPage() {
         )
       })}
 
+      <DraftStoresCard />
       <StoreImagesCard />
       <StoreDomainCard />
     </div>
