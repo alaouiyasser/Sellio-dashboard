@@ -18,6 +18,7 @@ import Swatch from '@/components/storefront/Swatch'
 import RichDescriptionEditor from './RichDescriptionEditor'
 import SizeGuideField from './SizeGuideField'
 import { btn, card, chip, input, label, muted } from './ui'
+import { IMAGE_ACCEPT } from '@/lib/image-file'
 
 const MAX_IMAGES = 10
 interface Item { /** list key on this screen */ uid: number; key?: string; productId: string; label: string; allow: Record<string, string[]> | null }
@@ -326,7 +327,7 @@ export default function PackEditor({ pack, products, categories, requireCategory
               {uploading ? <Loader2 size={18} className="animate-spin" /> : <ImagePlus size={20} />}
             </button>
           )}
-          <input ref={fileRef} type="file" accept="image/jpeg,image/png,image/webp" multiple hidden onChange={(e) => upload(e.target.files)} />
+          <input ref={fileRef} type="file" accept={IMAGE_ACCEPT} multiple hidden onChange={(e) => upload(e.target.files)} />
         </div>
         {productPhotos.length > 0 && (
           <div style={{ marginTop: 12 }}>

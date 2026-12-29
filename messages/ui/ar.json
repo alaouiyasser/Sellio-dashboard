@@ -3731,5 +3731,9 @@
  "Cliquez sur un texte de la boutique pour l’écrire directement, ou sur un bloc pour le modifier.": "انقر على نص في المتجر لتكتبه مباشرة، أو على قسم لتعديله.",
  "Changer le logo": "تغيير الشعار",
  "Ajouter un logo": "إضافة شعار",
- "Catalogue": "الكتالوج"
+ "Catalogue": "الكتالوج",
+ "Choisissez une photo (JPG, PNG, WebP, AVIF, HEIC…)": "اختر صورة (JPG أو PNG أو WebP أو AVIF أو HEIC…)",
+ "Photo trop lourde (30 Mo au maximum)": "الصورة كبيرة جدًا (30 ميغابايت كحد أقصى)",
+ "Ce navigateur ne peut pas ouvrir cette photo : enregistrez-la en JPG ou PNG, puis réessayez": "لا يستطيع هذا المتصفح فتح هذه الصورة: احفظها بصيغة JPG أو PNG ثم أعد المحاولة",
+ "Photo HEIC illisible : enregistrez-la en JPG, puis réessayez": "تعذّرت قراءة صورة HEIC: احفظها بصيغة JPG ثم أعد المحاولة"
 }

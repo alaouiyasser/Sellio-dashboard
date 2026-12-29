@@ -14,6 +14,7 @@ import { tx } from '@/lib/i18n'
 import { useIsMobile } from '@/hooks/useIsMobile'
 import PhonePreview, { type PreviewData } from './PhonePreview'
 import { btn, card, h2, input, label, muted } from './ui'
+import { IMAGE_ACCEPT } from '@/lib/image-file'
 
 const byPos = (a: Category, b: Category) => a.position - b.position
 
@@ -239,7 +240,7 @@ function CategoryPanel({ cat, categories, products, busy, run, onChange, onClose
               <X size={14} />
             </button>
           )}
-          <input ref={fileRef} type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={(e) => photo(e.target.files?.[0])} />
+          <input ref={fileRef} type="file" accept={IMAGE_ACCEPT} hidden onChange={(e) => photo(e.target.files?.[0])} />
         </div>
       </div>
 
