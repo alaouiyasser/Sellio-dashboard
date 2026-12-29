@@ -61,5 +61,23 @@ test('« Marchands » gives an activated merchant\'s login link in one tap; forg
   assert.match(list, /\{m\.activatedAt && \(\s+<div style=\{\{ marginTop: 6, whiteSpace: 'normal', width: 200 \}\} onClick=\{\(e\) => e\.stopPropagation\(\)\}><LoginLinkButton tenantId=\{m\.id\} compact \/><\/div>/)
   const forgot = read('../src/app/(auth)/auth/forgot/page.tsx')
   assert.doesNotMatch(forgot, /type="email"|signInWithOtp|resetPasswordForEmail|verifyOtp/)
-  assert.match(forgot, /wa\.me\/\$\{support\}\?text=\$\{text\}/)
+  assert.match(forgot, /wa\.me\/\$\{support\}\?text=/)
+})
+
+// 28 Dec 2026, founder's ask: « Mot de passe oublié » sends a code on WhatsApp (API password-reset), new password, dashboard.
+test('forgot password: number, code on WhatsApp, new password, straight in; when no code can leave, support and never « code envoyé »', () => {
+  const f = read('../src/app/(auth)/auth/forgot/page.tsx')
+  assert.match(f, /apiPost\('\/api\/auth\/password-reset\/request', \{ phone: latinDigits\(phone\)\.trim\(\) \}\)/)
+  assert.match(f, /apiPost\('\/api\/auth\/password-reset\/confirm', \{ phone: latinDigits\(phone\)\.trim\(\), code, password \}\)/)
+  assert.match(f, /autoComplete="one-time-code"/)
+  assert.match(f, /supabase\.auth\.setSession\(\{ access_token: data\.access_token, refresh_token: data\.refresh_token \}\)/)
+  assert.match(f, /window\.location\.href = afterLoginPath\(\)/)
+  // Unavailable / send failed: the support button, and the code step is not opened.
+  assert.match(f, /setCantSend\(true\)\n\s+setError\(tx\('Le code ne peut pas être envoyé sur WhatsApp pour le moment/)
+  assert.match(f, /Si un compte Sellio utilise le \{0\}, un code vient d’être envoyé sur WhatsApp/)
+  for (const l of ['ar', 'en', 'es']) {
+    const d = JSON.parse(read(`../messages/ui/${l}.json`))
+    for (const k of ['Recevoir le code sur WhatsApp', 'Changer le mot de passe et entrer', 'Code incorrect. Il vous reste {0} essais.']) assert.ok(d[k], `${l}: ${k}`)
+  }
+  assert.match(read('../src/app/admin/stores/page.tsx'), /Code « Mot de passe oublié » : WhatsApp non connecté\./)
 })

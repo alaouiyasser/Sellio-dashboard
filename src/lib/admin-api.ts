@@ -221,6 +221,8 @@ export interface DraftStore {
 
 export const adminApi = {
   me: () => call<{ founder: boolean }>('/me'),
+  /** The WhatsApp channel of the « Mot de passe oublié » code and whether it can send now (nothing is sent). */
+  authChannel: () => call<{ channel: 'console' | 'evolution' | 'meta'; ready: boolean; instance?: string | null; state?: string | null; error?: string }>('/auth-channel'),
   activations: () => call<{ requests: ActivationRequest[] }>('/stores/activations?status=pending'),
   calls: () => call<CallQueue>('/calls'),
   callResult: (b: { phone: string; tenantId: string | null; sessionId: string | null; outcome: CallOutcome; callbackAt?: string | null; note?: string | null }) =>

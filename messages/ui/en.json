@@ -3341,5 +3341,22 @@
  "Connectez-vous avec votre numéro WhatsApp, pas avec un email. Compte créé avec Google ? Utilisez « Continuer avec Google ».": "Sign in with your WhatsApp number, not an email. Account created with Google? Use « Continue with Google ».",
  "Connectez-vous avec votre numéro WhatsApp et votre mot de passe.": "Sign in with your WhatsApp number and your password.",
  "Créer un compte": "Create an account",
- "Connectez-vous avec votre numéro WhatsApp, pas avec un email. Compte créé avec Google ? Ouvrez cette page dans Chrome ou Safari.": "Sign in with your WhatsApp number, not an email. Account created with Google? Open this page in Chrome or Safari."
+ "Connectez-vous avec votre numéro WhatsApp, pas avec un email. Compte créé avec Google ? Ouvrez cette page dans Chrome ou Safari.": "Sign in with your WhatsApp number, not an email. Account created with Google? Open this page in Chrome or Safari.",
+ "Le code ne peut pas être envoyé sur WhatsApp pour le moment. Écrivez au support Sellio : l’équipe vous aide à retrouver l’accès.": "The code can’t be sent on WhatsApp right now. Message Sellio support: the team will help you get back in.",
+ "Code incorrect. Il vous reste 1 essai.": "Wrong code. You have 1 try left.",
+ "Code incorrect. Il vous reste {0} essais.": "Wrong code. You have {0} tries left.",
+ "Trop de demandes pour ce numéro. Réessayez dans {0} minutes.": "Too many requests for this number. Try again in {0} minutes.",
+ "Pas de code ?": "No code?",
+ "Recevoir le code sur WhatsApp": "Get the code on WhatsApp",
+ "Nouveau mot de passe (8 caractères min.)": "New password (8 characters min.)",
+ "Les deux mots de passe ne sont pas identiques": "The two passwords don’t match",
+ "Ce code n’est plus valable. Demandez un nouveau code.": "This code is no longer valid. Ask for a new code.",
+ "Impossible pour le moment, réessayez dans un instant.": "Not possible right now, try again in a moment.",
+ "Le mot de passe doit contenir au moins 8 caractères": "The password must have at least 8 characters",
+ "Entrez le numéro WhatsApp de votre compte : vous recevez un code sur WhatsApp pour choisir un nouveau mot de passe.": "Enter your account’s WhatsApp number: you get a code on WhatsApp to choose a new password.",
+ "Mot de passe changé. Connectez-vous avec votre numéro et votre nouveau mot de passe.": "Password changed. Sign in with your number and your new password.",
+ "Changer le mot de passe et entrer": "Change the password and sign in",
+ "Entrez le code à 6 chiffres reçu sur WhatsApp": "Enter the 6-digit code received on WhatsApp",
+ "Renvoyer le code dans {0} s": "Resend the code in {0} s",
+ "Si un compte Sellio utilise le {0}, un code vient d’être envoyé sur WhatsApp. Il est valable 10 minutes.": "If a Sellio account uses {0}, a code has just been sent on WhatsApp. It is valid for 10 minutes."
 }
