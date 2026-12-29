@@ -4,12 +4,15 @@
 // modal (bottom sheet on a phone, centred box on a computer). Buyer-facing text in the buyer's language (l.tr).
 import { useEffect, useId, useRef, useState, type CSSProperties, type MouseEvent } from 'react'
 import { Ruler, X } from 'lucide-react'
-import { SizeGuideTable, type Look, type SizeGuideTableData } from './kit'
+import { Img, SizeGuideTable, type Look, type SizeGuideTableData } from './kit'
 
-export function SizeGuideLink({ l, data, scrollTo }: {
+export function SizeGuideLink({ l, data, scrollTo, article, onPick }: {
   l: Look; data: SizeGuideTableData
   /** id of the section that shows the table on this page: the link scrolls there instead of opening the modal. */
   scrollTo?: string
+  /** An article of a pack: the guide opens under its photo and name, and a tap on a row chooses that size. */
+  article?: { name: string; image: string | null }
+  onPick?: (size: string) => void
 }) {
   const [open, setOpen] = useState(false)
   const trigger = useRef<HTMLButtonElement>(null)
@@ -17,6 +20,8 @@ export function SizeGuideLink({ l, data, scrollTo }: {
     font: 'inherit', fontSize: 13, fontWeight: 600, color: 'inherit', background: 'none', border: 'none', padding: '4px 0', cursor: 'pointer',
     display: 'inline-flex', alignItems: 'center', gap: 6, textDecoration: 'underline', textUnderlineOffset: 3, whiteSpace: 'nowrap',
   }
+  // Several guides on one page (a pack): a real button, easy to see and to tap.
+  const pill: CSSProperties = { ...look, textDecoration: 'none', padding: '7px 12px', borderRadius: 999, border: `1.5px solid ${l.s.text}33` }
   const label = <><Ruler size={15} aria-hidden /> {l.tr('Guide des tailles')}</>
 
   if (scrollTo) {
@@ -36,13 +41,15 @@ export function SizeGuideLink({ l, data, scrollTo }: {
 
   return (
     <>
-      <button ref={trigger} type="button" onClick={() => setOpen(true)} aria-haspopup="dialog" style={look}>{label}</button>
-      {open && <SizeGuideModal l={l} data={data} onClose={() => { setOpen(false); trigger.current?.focus() }} />}
+      <button ref={trigger} type="button" onClick={() => setOpen(true)} aria-haspopup="dialog" aria-label={article ? `${l.tr('Guide des tailles')} : ${article.name}` : undefined} style={article ? pill : look}>{label}</button>
+      {open && <SizeGuideModal l={l} data={data} article={article} onPick={onPick} onClose={() => { setOpen(false); trigger.current?.focus() }} />}
     </>
   )
 }
 
-function SizeGuideModal({ l, data, onClose }: { l: Look; data: SizeGuideTableData; onClose: () => void }) {
+function SizeGuideModal({ l, data, article, onPick, onClose }: {
+  l: Look; data: SizeGuideTableData; article?: { name: string; image: string | null }; onPick?: (size: string) => void; onClose: () => void
+}) {
   const { c } = l
   const titleId = useId()
   const box = useRef<HTMLDivElement>(null)
@@ -85,15 +92,16 @@ function SizeGuideModal({ l, data, onClose }: { l: Look; data: SizeGuideTableDat
         boxShadow: '0 -10px 30px rgba(0,0,0,.2)', fontFamily: l.font, overflow: 'hidden',
       }}>
         <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12, padding: '18px 20px 12px', borderBottom: line }}>
-          <div style={{ minWidth: 0 }}>
-            <h2 id={titleId} style={{ margin: 0, fontSize: 19, fontWeight: 800, lineHeight: 1.25 }}>{l.tr('Guide des tailles')}</h2>
-            <div style={{ fontSize: 13, opacity: 0.7, marginTop: 4 }}>{l.tr('{0} · mesures en cm', [data.guide.name])}</div>
+          {article && <div style={{ width: 52, flexShrink: 0 }}><Img l={l} src={article.image} photo="thumb" /></div>}
+          <div style={{ minWidth: 0, flex: 1 }}>
+            <h2 id={titleId} style={{ margin: 0, fontSize: 19, fontWeight: 800, lineHeight: 1.25, overflowWrap: 'anywhere' }}>{article ? article.name : l.tr('Guide des tailles')}</h2>
+            <div style={{ fontSize: 13, opacity: 0.7, marginTop: 4 }}>{l.tr('{0} · mesures en cm', [article ? l.tr('Guide des tailles') : data.guide.name])}</div>
           </div>
           <button ref={closeBtn} type="button" onClick={onClose} aria-label={l.tr('Fermer')}
             style={{ background: 'none', border: 'none', color: 'inherit', cursor: 'pointer', padding: 6, margin: -6, flexShrink: 0 }}><X size={22} /></button>
         </div>
         <div style={{ overflowY: 'auto', padding: '14px 20px 22px' }}>
-          <SizeGuideTable l={l} data={data} />
+          <SizeGuideTable l={l} data={data} onPick={onPick && ((size) => { onPick(size); onClose() })} />
         </div>
       </div>
     </div>

@@ -4,7 +4,8 @@
 import type { OptionDef } from './store-api'
 import type { PublicSizeGuide, PublicVariant } from './storefront'
 
-export const PACK_LIMITS = { min: 2, max: 10, label: 40 } as const
+/** The merchant puts as many articles as he wants (founder, 29 Dec 2026). max: the API's guard against a broken request. */
+export const PACK_LIMITS = { max: 200, label: 40 } as const
 
 // ─── Pack page (GET /s/<slug>/products/<pack>) ───────────────────────────────
 
@@ -93,6 +94,27 @@ export const packLineKey = (packId: string, choices: Record<string, string>) =>
   `pack:${packId}:${Object.entries(choices).map(([k, v]) => `${k}=${v}`).sort().join(',')}`
 
 // ─── Merchant's side ─────────────────────────────────────────────────────────
+
+/**
+ * The size guide of an article, without the sizes this pack does not offer (every row when none matches: a guide
+ * written another way, « 38 / M »).
+ */
+export function guideForSizes(guide: PublicSizeGuide, sizes: string[]): PublicSizeGuide {
+  const k = new Set(sizes.map((x) => x.trim().toLowerCase()))
+  const rows = guide.rows.filter((r) => k.has(r.size.trim().toLowerCase()))
+  return rows.length ? { ...guide, rows } : guide
+}
+
+/** The merchant's measurements of one size (« Poitrine : 102 cm »), shown under the sizes. A plain number is in cm. */
+export function sizeMeasures(guide: PublicSizeGuide, size: string | undefined): Array<{ label: string; value: string }> {
+  const k = (size ?? '').trim().toLowerCase()
+  const row = k ? guide.rows.find((r) => r.size.trim().toLowerCase() === k) : undefined
+  if (!row) return []
+  return guide.columns.flatMap((c) => {
+    const v = String(row.values?.[c.key] ?? '').trim()
+    return v && v !== '-' && v !== '–' ? [{ label: c.label, value: /^[\d.,\s–-]+$/.test(v) ? `${v} cm` : v }] : []
+  })
+}
 
 /** « T-shirt M + Jean 40 » → one article per line (cart, thank-you page). */
 export const packContents = (contents: string): string => contents.split(' + ').join('\n')

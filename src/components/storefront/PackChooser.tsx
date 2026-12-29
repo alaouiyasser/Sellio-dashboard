@@ -1,12 +1,11 @@
 'use client'
 // The articles of a pack on its page (lib/store-packs.ts): one card per piece, with its own photo, options, size guide
 // and a tick once it is chosen. Colours are pre-selected, sizes never are.
-import { Check, ChevronDown, Layers, Ruler } from 'lucide-react'
-import { SIZE_GUIDE_SECTION_ID } from '@/lib/store-blocks'
+import { Check, Layers, Ruler } from 'lucide-react'
 import { colorOptionOf, galleryFor, isColorOption, swatchColors } from '@/lib/store-colors'
 import { sizeGuideOf, soldOutSizes, valueAvailable } from '@/lib/storefront'
-import { articleOptions, type PackArticle, type PackPicks, type PublicPack, type packChoice } from '@/lib/store-packs'
-import { Block, Img, SizeGuideTable, type Look, type SizeGuideTableData } from './kit'
+import { articleOptions, guideForSizes, sizeMeasures, type PackArticle, type PackPicks, type PublicPack, type packChoice } from '@/lib/store-packs'
+import { Img, type Look, type SizeGuideTableData } from './kit'
 import Swatch from './Swatch'
 import { SizeGuideLink } from './SizeGuideModal'
 import ZoomButton, { type ZoomStart } from './ZoomButton'
@@ -16,7 +15,7 @@ type Choice = ReturnType<typeof packChoice>
 
 const guideData = (a: PackArticle, picks: PackPicks): SizeGuideTableData | null => {
   const g = sizeGuideOf(a)
-  return g && { guide: g.guide, sizeLabel: g.option.name, chosen: picks[a.key]?.[g.option.name], soldOut: soldOutSizes(a, g.option) }
+  return g && { guide: guideForSizes(g.guide, g.option.values), sizeLabel: g.option.name, chosen: picks[a.key]?.[g.option.name], soldOut: soldOutSizes(a, g.option) }
 }
 
 /** Photos of an article for the colour chosen (same rule as a product page). */
@@ -73,7 +72,12 @@ export default function PackChooser({ l, pack, choice, picks, asked, onPick, onZ
                   <fieldset key={d.name} style={{ border: 'none', padding: 0, margin: '12px 0 0' }}>
                     <legend style={{ fontWeight: 700, fontSize: 14, marginBottom: 8, padding: 0, width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
                       <span>{d.name}{chosen ? ` : ${chosen}` : ''}</span>
-                      {guide && guide.sizeLabel === d.name && <SizeGuideLink l={l} data={guide} />}
+                      {guide && guide.sizeLabel === d.name && (
+                        <SizeGuideLink l={l} data={guide} article={{ name, image: photos[0] ?? null }} onPick={(size) => {
+                          const v = d.values.find((x) => x.trim().toLowerCase() === size.trim().toLowerCase())
+                          if (v) onPick(a.key, d.name, v)
+                        }} />
+                      )}
                     </legend>
                     <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
                       {d.values.map((v) => {
@@ -91,6 +95,7 @@ export default function PackChooser({ l, pack, choice, picks, asked, onPick, onZ
                         )
                       })}
                     </div>
+                    {guide && guide.sizeLabel === d.name && <Measures measures={sizeMeasures(guide.guide, chosen)} />}
                   </fieldset>
                 )
               })}
@@ -107,23 +112,15 @@ export default function PackChooser({ l, pack, choice, picks, asked, onPick, onZ
   )
 }
 
-/** « Guide des tailles » section of a pack: the guide of each article that has one, its chosen size highlighted. */
-export function PackSizeGuides({ l, choice, picks }: { l: Look; choice: Choice; picks: PackPicks }) {
-  const guides = choice.articles.flatMap(({ article, name }) => { const data = guideData(article, picks); return data ? [{ key: article.key, name, data }] : [] })
-  if (!guides.length) return null
+/** The measurements of the size just chosen, right under the sizes: the buyer checks them without opening anything. */
+function Measures({ measures }: { measures: Array<{ label: string; value: string }> }) {
+  if (!measures.length) return null
   return (
-    <Block l={l} id={SIZE_GUIDE_SECTION_ID} style={{ scrollMarginTop: 72 }} narrow title={<span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}><Ruler size={20} />{l.tr('Guide des tailles')}</span>}>
-      <div style={{ display: 'grid', gap: 10 }}>
-        {guides.map((g, i) => (
-          <details key={g.key} open={i === 0} className="sf-pack-guide" style={{ border: `1px solid ${l.s.text}1f`, borderRadius: Math.max(l.t.radius, 8), overflow: 'hidden' }}>
-            <summary style={{ cursor: 'pointer', listStyle: 'none', padding: '14px 16px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
-              <span><strong>{g.name}</strong> <span style={{ fontSize: 13, opacity: 0.7 }}>{l.tr('{0} · mesures en cm', [g.data.guide.name])}</span></span>
-              <ChevronDown size={18} aria-hidden />
-            </summary>
-            <div style={{ padding: '0 16px 16px' }}><SizeGuideTable l={l} data={g.data} /></div>
-          </details>
-        ))}
-      </div>
-    </Block>
+    <div role="status" style={{ display: 'flex', alignItems: 'flex-start', gap: 6, marginTop: 10, fontSize: 13.5, lineHeight: 1.5 }}>
+      <Ruler size={15} aria-hidden style={{ flexShrink: 0, marginTop: 3, opacity: 0.6 }} />
+      <span style={{ display: 'flex', flexWrap: 'wrap', columnGap: 14 }}>
+        {measures.map((m, i) => <span key={i}><bdi>{m.label}</bdi> : <strong><bdi>{m.value}</bdi></strong></span>)}
+      </span>
+    </div>
   )
 }

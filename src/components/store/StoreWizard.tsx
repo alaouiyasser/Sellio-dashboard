@@ -824,7 +824,7 @@ function ProductRow({ p: raw, all, onEdit, onRemove }: { p: Product; /** the sto
         <div style={{ fontSize: 14, fontWeight: 600, color: 'var(--text)' }}>{p.name}</div>
         <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
           {p.pack ? <>
-            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontWeight: 600, color: 'var(--brand)' }}><Layers size={12} /> {tx('Pack de {0} articles', [p.pack.items.length])}</span> · {tx('{0} DH', [Number(p.price)])}
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontWeight: 600, color: 'var(--brand)' }}><Layers size={12} /> {p.pack.items.length === 1 ? tx('Pack de 1 article') : tx('Pack de {0} articles', [p.pack.items.length])}</span> · {tx('{0} DH', [Number(p.price)])}
             {problems.length > 0 && <span style={{ color: 'var(--warning)' }}> · {problems.some((x) => x !== 'soldOut') ? tx('un article n’est plus disponible : modifiez le pack') : tx('épuisé : un article est en rupture de stock')}</span>}
           </> : <>
           {shown.from && <>{tx('À partir de')} </>}{tx('{0} DH · {1} variantes · stock {2}', [Math.round(shown.price * 100) / 100, vs.length, stock])}

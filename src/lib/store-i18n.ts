@@ -333,6 +333,7 @@ export const STORE_DICT: Record<string, StoreTranslation> = {
     en: 'This bundle has just changed: reload the page and choose again',
     ar: 'تم تعديل هذه الباقة للتو: أعد تحميل الصفحة واختر من جديد',
   },
+  'Touchez votre taille pour la choisir.': { en: 'Tap your size to choose it.', ar: 'اضغط على مقاسك لاختياره.' },
   '{0} articles au maximum par commande': { en: '{0} items maximum per order', ar: '{0} منتجًا كحد أقصى في الطلب الواحد' },
   '{0} : en rupture de stock': { en: '{0}: out of stock', ar: '{0}: نفد من المخزون' },
   'La livraison n’est pas disponible dans votre ville': { en: 'Delivery is not available in your city', ar: 'التوصيل غير متوفر في مدينتك' },

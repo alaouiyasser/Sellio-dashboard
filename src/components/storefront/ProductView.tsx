@@ -14,7 +14,7 @@ import {
 } from '@/lib/storefront'
 import { firstPicks, packChoice, packLineKey, packSaving } from '@/lib/store-packs'
 import { addedToast, OrderForm, Qty, useCart, type SummaryLine } from './cart'
-import PackChooser, { PackSizeGuides, packArticleId } from './PackChooser'
+import PackChooser, { packArticleId } from './PackChooser'
 import Swatch from './Swatch'
 import { SizeGuideLink } from './SizeGuideModal'
 import StickyOrderBar, { CTA_ATTR } from './StickyOrderBar'
@@ -330,7 +330,8 @@ export default function ProductView({ store, product: p, base, preview, reviews,
         )
       case 'size_guide': {
         if (guideTable) return <SizeGuide key={b} l={l} table={guideTable} />
-        if (pack) return <PackSizeGuides key={b} l={l} choice={choice} picks={picks} />
+        // A pack: the guide of each article is beside its sizes, in one place only (PackChooser).
+        if (pack) return null
         const sizes = sizeOptions(p).map((d) => ({ name: d.name, values: d.values.map((v) => ({ value: v, available: valueAvailable(p, {}, d.name, v) })) }))
         return <SizeGuide key={b} l={l} sizes={sizes} />
       }

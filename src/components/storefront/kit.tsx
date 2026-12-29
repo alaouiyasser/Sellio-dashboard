@@ -472,7 +472,11 @@ export interface SizeGuideTableData { guide: PublicSizeGuide; sizeLabel: string;
  * the modal: sticky size column, horizontal scroll, row of the chosen size highlighted, sold-out sizes
  * marked « épuisé », then « Comment mesurer » (text, image).
  */
-export function SizeGuideTable({ l, data }: { l: Look; data: SizeGuideTableData }) {
+export function SizeGuideTable({ l, data, onPick }: {
+  l: Look; data: SizeGuideTableData
+  /** Given: a size in stock is chosen by tapping its row. */
+  onPick?: (size: string) => void
+}) {
   const { c, s } = l
   const { guide, sizeLabel, chosen, soldOut } = data
   const current = sizeGuideRowIndex(guide, chosen)
@@ -481,7 +485,7 @@ export function SizeGuideTable({ l, data }: { l: Look; data: SizeGuideTableData 
   const sticky: CSSProperties = { position: 'sticky', insetInlineStart: 0, zIndex: 1, textAlign: 'start', fontWeight: 700 }
   return (
     <div>
-      {current >= 0 && <p style={{ margin: '0 0 10px', fontSize: 13, opacity: 0.8 }}>{l.tr('La ligne surlignée correspond à la taille choisie ({0}).', [guide.rows[current].size])}</p>}
+      {onPick ? <p style={{ margin: '0 0 10px', fontSize: 14, fontWeight: 600 }}>{l.tr('Touchez votre taille pour la choisir.')}</p> : current >= 0 && <p style={{ margin: '0 0 10px', fontSize: 13, opacity: 0.8 }}>{l.tr('La ligne surlignée correspond à la taille choisie ({0}).', [guide.rows[current].size])}</p>}
       <div tabIndex={0} role="region" aria-label={l.tr('Tableau des tailles, défilement horizontal')} style={{ overflowX: 'auto', border: line, borderRadius: Math.max(l.t.radius, 6) }}>
         <table style={{ borderCollapse: 'separate', borderSpacing: 0, width: '100%', fontSize: 14 }}>
           <thead>
@@ -497,9 +501,11 @@ export function SizeGuideTable({ l, data }: { l: Look; data: SizeGuideTableData 
               const bg = on ? s.fill : c.background
               const fg = on ? s.onFill : s.text
               return (
-                <tr key={r.size} aria-current={on ? 'true' : undefined} style={{ background: bg, color: fg, fontWeight: on ? 700 : 400 }}>
+                <tr key={r.size} aria-current={on ? 'true' : undefined} onClick={onPick && !out ? () => onPick(r.size) : undefined} style={{ background: bg, color: fg, fontWeight: on ? 700 : 400, cursor: onPick && !out ? 'pointer' : undefined }}>
                   <th scope="row" style={{ ...cell, ...sticky, background: bg, color: fg }}>
-                    {r.size}
+                    {onPick && !out
+                      ? <button type="button" aria-pressed={on} style={{ font: 'inherit', color: 'inherit', background: 'none', border: `1.5px solid ${on ? s.onFill : `${s.text}55`}`, borderRadius: 8, minWidth: 44, minHeight: 36, padding: '4px 10px', cursor: 'pointer' }}>{r.size}</button>
+                      : r.size}
                     {out && <span style={{ marginInlineStart: 6, fontSize: 11, fontWeight: 600, opacity: 0.75, textTransform: 'lowercase' }}>{l.tr('épuisé')}</span>}
                   </th>
                   {guide.columns.map((col) => <td key={col.key} style={{ ...cell, opacity: out && !on ? 0.6 : 1 }}>{r.values?.[col.key] ?? '–'}</td>)}

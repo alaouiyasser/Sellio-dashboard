@@ -126,7 +126,7 @@ export default function PackEditor({ pack, products, categories, requireCategory
   }
 
   async function submit() {
-    if (items.length < PACK_LIMITS.min) { toast.error(tx('Ajoutez au moins {0} articles au pack', [PACK_LIMITS.min])); return }
+    if (!items.length) { toast.error(tx('Ajoutez au moins un article au pack')); return }
     const broken = items.findIndex((i) => ['missing', 'hidden', 'empty'].includes(packProblem(byId.get(i.productId), i.allow) ?? ''))
     if (broken >= 0) { toast.error(tx('« {0} » ne peut pas être vendu dans ce pack : remplacez-le ou retirez-le', [names[broken]])); return }
     if (name.trim().length < 2) { toast.error(tx('Donnez un nom au pack')); return }
@@ -246,7 +246,7 @@ export default function PackEditor({ pack, products, categories, requireCategory
                               <button type="button" onClick={() => setGuideFor({ product: p, guide: null })} style={{ ...btn('ghost'), padding: '10px 12px' }}><Plus size={14} /> {tx('Nouveau guide')}</button>
                             </span>
                           </div>
-                          {!guide && <p style={{ ...muted, fontSize: 12, marginTop: 6 }}>{tx('Sans guide, le client choisit sa taille sans vos mesures : ajoutez-en un pour éviter les retours.')}</p>}
+                          {!guide && <p style={{ ...muted, fontSize: 12.5, marginTop: 6, color: 'var(--warning)' }}>{tx('Sans guide, le client choisit sa taille sans vos mesures : ajoutez-en un pour éviter les retours.')}</p>}
                           {guideFor?.product.id === p.id && items.findIndex((x) => x.productId === p.id) === at && (
                             <div style={{ marginTop: 10 }}>
                               <SizeGuideEditor guide={guideFor.guide} sizeLabel={sizeOption.name} productSizes={sizeOption.values} onClose={() => setGuideFor(null)}
@@ -433,7 +433,7 @@ export default function PackEditor({ pack, products, categories, requireCategory
       </section>
 
       <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', alignItems: 'center', flexWrap: 'wrap', borderTop: '1px solid var(--border)', paddingTop: 16 }}>
-        <span style={{ ...muted, marginInlineEnd: 'auto' }}>{items.length > 0 && tx('{0} articles', [items.length])}{items.length > 0 && num(price) > 0 && ` · ${tx('{0} DH', [num(price)])}`}</span>
+        <span style={{ ...muted, marginInlineEnd: 'auto' }}>{items.length > 0 && (items.length === 1 ? tx('1 article') : tx('{0} articles', [items.length]))}{items.length > 0 && num(price) > 0 && ` · ${tx('{0} DH', [num(price)])}`}</span>
         <button type="button" onClick={onClose} style={btn('ghost')}>{tx('Annuler')}</button>
         <button type="button" onClick={submit} disabled={saving || uploading} style={btn('primary', saving || uploading)}>
           {saving && <Loader2 size={14} className="animate-spin" />} {pack ? tx('Enregistrer le pack') : tx('Créer le pack')}

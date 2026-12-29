@@ -358,7 +358,7 @@ export function countdownLeft(endsAt: string | null | undefined, now = Date.now(
 // ─── COD form (same rules as validateStoreOrderInput in the API) ─────────────
 
 /** pieces: articles of the order once its packs are opened (same as the API). */
-export const ORDER_LIMITS = { lines: 20, quantity: 10, pieces: 40 } as const
+export const ORDER_LIMITS = { lines: 20, quantity: 10, pieces: 200 } as const
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 /** Same as moroccanPhone in the API (shopify-cod-form.ts): 06…, 07…, 05…, +212…, 00212… → +212XXXXXXXXX. */
