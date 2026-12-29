@@ -45,6 +45,7 @@ import OrderScenePicker from './OrderScenePicker'
 import BannersEditor from './BannersEditor'
 import { bannersOf, type Banner } from '@/lib/store-banners'
 import { orderAnimationOn } from '@/lib/order-scene'
+import { nicheLook } from '@/lib/niche-look'
 import DomainPanel from './DomainPanel'
 import { ANNOUNCEMENT_MAX, SOCIAL_LABELS, SOCIAL_NETWORKS, announcementLink, announcementOf, socialOf, socialUrlFromInput, type Announcement, type SocialNetwork } from '@/lib/store-extras'
 import { sessionUser } from '@/lib/session-user'
@@ -177,8 +178,15 @@ export default function StoreWizard() {
 
   function pickProfile(p: StoreProfile) {
     const pre = profileOf(p)
+    // A store being created starts with its niche's look (theme, palette, font: lib/niche-look.ts); an existing
+    // store keeps the look its merchant chose.
+    const look = nicheLook(p)
+    const palette = PALETTES.find((x) => x.id === look.palette) ?? PALETTES[0]
     // The niche's sections, keeping the "wizard finished" flag.
-    set({ profile: p, siteType: pre.siteType, sections: { ...presetSections(p), ...(d.sections[SETUP_DONE_KEY] && { [SETUP_DONE_KEY]: true }) } })
+    set({
+      profile: p, siteType: pre.siteType, sections: { ...presetSections(p), ...(d.sections[SETUP_DONE_KEY] && { [SETUP_DONE_KEY]: true }) },
+      ...(!store && { theme: look.theme, colors: { ...palette.colors }, font: look.font }),
+    })
   }
 
   const needsCategories = d.siteType !== 'landing'
@@ -188,7 +196,8 @@ export default function StoreWizard() {
     let s = store
     if (at === 0) {
       const body = { profile: d.profile, siteType: d.siteType, sections: d.sections }
-      s = s ? await storeApi.update(body) : await storeApi.create({ ...body, name: d.name.trim().length >= 2 ? d.name.trim() : tx('Ma boutique') })
+      // A new store is created with its niche's look (pickProfile); an existing one keeps its own.
+      s = s ? await storeApi.update(body) : await storeApi.create({ ...body, theme: d.theme, colors: d.colors, font: d.font, name: d.name.trim().length >= 2 ? d.name.trim() : tx('Ma boutique') })
       if (!store) { setD((x) => ({ ...x, slug: s!.slug, name: s!.name })); const [p, c] = await Promise.all([storeApi.products(), storeApi.categories()]); setProducts(p); setCategories(c) }
     } else if (!s) {
       toast.error(tx('Choisissez d’abord ce que vous vendez')); setStep(0); return null

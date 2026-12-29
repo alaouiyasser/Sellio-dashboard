@@ -81,7 +81,12 @@ function BoutiqueHome({ data, l }: { data: StorePageData; l: Look }) {
     switch (b) {
       case 'hero': return slides.length ? <HeroSlider key={b} l={l} banners={slides} categoryIds={liveCategoryIds} productSlugs={liveSlugs} /> : <Hero key={b} l={l} image={heroImage} />
       case 'vehicle_search': return vehicleFacets ? <VehicleSearch key={b} l={l} facets={vehicleFacets} f={f} setF={setF} /> : null
-      case 'categories': return <CategoryTiles key={b} l={l} tree={tree} selected={f.categoryId ?? null} onSelect={pickCategory} />
+      case 'categories': return (
+        <div key={b}>
+          <CategoryTiles l={l} tree={tree} selected={f.categoryId ?? null} onSelect={pickCategory} />
+          <CategoryRows l={l} tree={tree} categories={categories} products={ordered} onSelect={pickCategory} />
+        </div>
+      )
       case 'featured': return <ProductRow key={b} l={l} id="selection" title={l.tr(BLOCK_TITLES.featured)} products={featured} priorityCount={lead(b)} />
       case 'new_arrivals': return <ProductRow key={b} l={l} id="nouveautes" title={l.tr(BLOCK_TITLES.new_arrivals)} products={fresh} priorityCount={lead(b)} />
       case 'catalog': return <Catalog key={b} l={l} data={data} f={f} setF={setF} facets={facets} shown={shown} tree={tree} priorityCount={lead(b)} />
@@ -99,6 +104,40 @@ function BoutiqueHome({ data, l }: { data: StorePageData; l: Look }) {
     }
   }
   return <>{blocks.map(render)}</>
+}
+
+// ─── A row per category (as big stores show « Homme », « Femme »…) ─────────────
+
+/**
+ * Under the category tiles: the first products of each category, with « Voir tout » to its catalogue. Only when at
+ * least 2 categories have 2 products or more (else it would repeat the catalogue).
+ */
+function CategoryRows({ l, tree, categories, products, onSelect }: {
+  l: Look; tree: NavItem[]; categories: StorePageData['categories']; products: StorePageData['products']; onSelect: (id: string) => void
+}) {
+  const rows = tree.map((t) => {
+    const ids = new Set([t.id, ...t.children.map((k) => k.id)])
+    // A deeper level counts in its parent too (as navTree).
+    for (const c of categories) if (c.parent_id && ids.has(c.parent_id)) ids.add(c.id)
+    return { t, ps: products.filter((p) => p.category_id && ids.has(p.category_id)).slice(0, 4) }
+  }).filter((r) => r.ps.length >= 2)
+  if (rows.length < 2) return null
+  return (
+    <>
+      {rows.map(({ t, ps }) => (
+        <Block key={t.id} l={l} id={`categorie-${t.id}`} title={
+          <span style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 12, width: '100%' }}>
+            <span>{t.name}</span>
+            <button type="button" onClick={() => onSelect(t.id)} style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer', font: 'inherit', fontSize: 14, fontWeight: 700, color: l.s.accentUi, textTransform: 'none', letterSpacing: 0, fontStyle: 'normal', whiteSpace: 'nowrap' }}>
+              {l.tr('Tout voir')} <span className="sf-flip" aria-hidden style={{ display: 'inline-block' }}>›</span>
+            </button>
+          </span>
+        }>
+          <div className="sf-grid">{ps.map((p) => <ProductCard key={p.id} l={l} p={p} />)}</div>
+        </Block>
+      ))}
+    </>
+  )
 }
 
 // ─── Catalogue (filters + grid) ──────────────────────────────────────────────
