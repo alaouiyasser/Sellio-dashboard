@@ -34,9 +34,11 @@ export default function PriceSimulator({ prices, currentPlan, signupHasSite, wel
   const [basketText, setBasketText] = useState('')
   const [members, setMembers] = useState(0)
   // Set on the merchant's first change: the starting values (loaded after the opening) never overwrite his own.
+  const [edited, setEdited] = useState(false)
   const touched = useRef(false)
+  useEffect(() => { touched.current = edited }, [edited])
   const [fromHistory, setFromHistory] = useState(false)
-  const touch = () => { touched.current = true }
+  const touch = () => setEdited(true)
 
   // Starting values: the last 30 days and the AI mode, unless the merchant already changed something.
   useEffect(() => {
@@ -88,7 +90,7 @@ export default function PriceSimulator({ prices, currentPlan, signupHasSite, wel
   const help: React.CSSProperties = { fontSize: 12, color: 'var(--text-muted)', marginTop: 4 }
   const field: React.CSSProperties = { height: 44, padding: '0 12px', borderRadius: 10, border: '1px solid var(--border)', background: 'var(--bg)', color: 'var(--text)', fontSize: 16, minWidth: 0 }
   const box: React.CSSProperties = { padding: 14, borderRadius: 14, border: '1px solid var(--border)', background: 'var(--bg)' }
-  const seg = (on: boolean): React.CSSProperties => ({ flex: 1, minHeight: 40, padding: '6px 8px', borderRadius: 10, border: on ? '2px solid var(--brand)' : '1px solid var(--border)', background: on ? 'color-mix(in srgb, var(--brand) 9%, var(--card))' : 'var(--card)', color: 'var(--text)', fontWeight: on ? 700 : 600, fontSize: 13, cursor: 'pointer' })
+  const seg = (on: boolean): React.CSSProperties => ({ flex: 1, minHeight: 40, whiteSpace: 'nowrap', padding: '6px 8px', borderRadius: 10, border: on ? '2px solid var(--brand)' : '1px solid var(--border)', background: on ? 'color-mix(in srgb, var(--brand) 9%, var(--card))' : 'var(--card)', color: 'var(--text)', fontWeight: on ? 700 : 600, fontSize: 13, cursor: 'pointer' })
 
   const slider = (name: string, value: number, set: (n: number) => void, note: string) => (
     <div style={box}>
@@ -96,7 +98,7 @@ export default function PriceSimulator({ prices, currentPlan, signupHasSite, wel
         <span style={{ ...label, flex: 1 }}>{name}</span>
         <span style={{ fontSize: 15, fontWeight: 800, fontVariantNumeric: 'tabular-nums' }}>{pctText(value / 100, loc)}</span>
       </div>
-      <input type="range" min={0} max={100} step={5} value={value} aria-label={name} onChange={(e) => { touch(); set(Number(e.target.value)) }}
+      <input type="range" min={0} max={100} step={1} value={value} aria-label={name} onChange={(e) => { touch(); set(Number(e.target.value)) }}
         style={{ width: '100%', marginTop: 8, accentColor: 'var(--brand)' }} />
       <div style={help}>{note}</div>
     </div>
@@ -154,8 +156,8 @@ export default function PriceSimulator({ prices, currentPlan, signupHasSite, wel
           <div style={box}>
             <label style={label} htmlFor="sim-orders">{tx('Commandes reçues')}</label>
             <div style={{ display: 'flex', gap: 8, marginTop: 8 }}>
-              <input id="sim-orders" inputMode="numeric" value={ordersText} onChange={(e) => { touch(); setOrdersText(e.target.value.replace(/[^\d]/g, '').slice(0, 6)) }} style={{ ...field, flex: 1, width: '100%' }} />
-              <div style={{ display: 'flex', gap: 4, flex: 1 }}>
+              <input id="sim-orders" inputMode="numeric" value={ordersText} onChange={(e) => { touch(); setOrdersText(e.target.value.replace(/[^\d]/g, '').slice(0, 6)) }} style={{ ...field, flex: '1 1 90px', width: '100%' }} />
+              <div style={{ display: 'flex', gap: 4, flex: '1 1 180px' }}>
                 <button onClick={() => { touch(); if (per !== 'day') { setPer('day'); setOrdersText(String(Math.max(0, Math.round(orders / DAYS_PER_MONTH)))) } }} style={seg(per === 'day')}>{tx('par jour')}</button>
                 <button onClick={() => { touch(); if (per !== 'month') { setPer('month'); setOrdersText(String(orders)) } }} style={seg(per === 'month')}>{tx('par mois')}</button>
               </div>
@@ -273,6 +275,20 @@ export default function PriceSimulator({ prices, currentPlan, signupHasSite, wel
               <li>{tx('Estimation sur 30 jours avec vos chiffres : vos vraies dépenses suivent vos vraies commandes.')}</li>
             </ul>
           </div>
+        </div>
+
+        {/* The total stays in view while the merchant changes his figures. */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '12px 16px', paddingBottom: 'max(12px, env(safe-area-inset-bottom))', borderTop: '1px solid var(--border)', background: 'var(--card)' }}>
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>{tx('Total par mois')}</div>
+            <div style={{ fontSize: 20, fontWeight: 800, fontVariantNumeric: 'tabular-nums' }}>{r.totalDh === null ? '—' : dh(r.totalDh)}</div>
+          </div>
+          {r.totalDh !== null && r.perConfirmedDh !== null && (
+            <div style={{ textAlign: 'end', fontSize: 12, color: 'var(--text-muted)' }}>
+              <div style={{ fontSize: 15, fontWeight: 700, color: 'var(--text)', fontVariantNumeric: 'tabular-nums' }}>{dh(r.perConfirmedDh)}</div>
+              {tx('par commande confirmée')}
+            </div>
+          )}
         </div>
       </div>
     </div>

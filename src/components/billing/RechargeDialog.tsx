@@ -39,7 +39,7 @@ export default function RechargeDialog({ prices, initialKind, initialAmounts = n
   const [amounts, setAmounts] = useState<Partial<Record<WalletKind, string>>>(() => {
     if (initialAmounts) {
       const out: Partial<Record<WalletKind, string>> = {}
-      for (const k of kinds) { const a = initialAmounts[k]; if (typeof a === 'number' && a > 0) out[k] = String(a) }
+      for (const k of kinds) { const a = initialAmounts[k]; if (typeof a === 'number' && a > 0) out[k] = a.toFixed(2) }
       return out
     }
     return initialKind && kinds.includes(initialKind) ? { [initialKind]: String(prices.minRecharge[initialKind] ?? '') } : {}

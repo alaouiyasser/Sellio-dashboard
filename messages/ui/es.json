@@ -3464,5 +3464,7 @@
  "Estimation sur 30 jours avec vos chiffres : vos vraies dépenses suivent vos vraies commandes.": "Estimación a 30 días con sus cifras: su gasto real sigue a sus pedidos reales.",
  "Combien allez-vous payer ?": "¿Cuánto va a pagar?",
  "Calculez votre coût par mois selon votre volume, aux prix actuels.": "Calcule su coste mensual según su volumen, a los precios actuales.",
- "Voir le simulateur": "Ver el simulador"
+ "Voir le simulateur": "Ver el simulador",
+ "Total par mois": "Total al mes",
+ "par commande confirmée": "por pedido confirmado"
 }
