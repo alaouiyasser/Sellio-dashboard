@@ -94,6 +94,9 @@ export const packLineKey = (packId: string, choices: Record<string, string>) =>
 
 // ─── Merchant's side ─────────────────────────────────────────────────────────
 
+/** « T-shirt M + Jean 40 » → one article per line (cart, thank-you page). */
+export const packContents = (contents: string): string => contents.split(' + ').join('\n')
+
 /** store_products.pack as the API returns it to the merchant. */
 export interface StoredPack { v: 1; items: Array<{ key: string; product_id: string; label: string | null; allow: Record<string, string[]> | null }> }
 export interface PackProduct {

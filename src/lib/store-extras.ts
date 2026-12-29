@@ -138,7 +138,7 @@ export function cityRuleOf(v: unknown): CityRule | null {
 
 export interface OrderSummary {
   storeSlug: string
-  lines: Array<{ name: string; variant: string; quantity: number; total: number; image: string | null }>
+  lines: Array<{ name: string; variant: string; quantity: number; total: number; image: string | null; /** variant lists the articles of a pack */ pack?: boolean }>
   subtotal: number | null; shippingFee: number | null; total: number | null
   /** promo code applied to the order and its discount (absent / null = none) */
   couponCode?: string | null; discount?: number | null
@@ -165,7 +165,7 @@ export function parseSummary(raw: string | null | undefined, slug: string, now =
     const l = x && typeof x === 'object' ? (x as Record<string, unknown>) : {}
     const quantity = num(l.quantity), total = num(l.total)
     if (typeof l.name !== 'string' || quantity === null || total === null) return []
-    return [{ name: l.name.slice(0, 120), variant: typeof l.variant === 'string' ? l.variant.slice(0, 600) : '', quantity, total,
+    return [{ name: l.name.slice(0, 120), variant: typeof l.variant === 'string' ? l.variant.slice(0, 600) : '', ...(l.pack === true && { pack: true }), quantity, total,
       image: typeof l.image === 'string' && /^https:\/\//.test(l.image) ? l.image : null }]
   })
   return {

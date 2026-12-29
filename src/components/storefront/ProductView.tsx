@@ -73,7 +73,7 @@ export default function ProductView({ store, product: p, base, preview, reviews,
   const blocked = pack ? !pack.available || !articles.length : !canBuy
   const orderLines: OrderLine[] = !canBuy ? [] : pack ? [{ packId: p.id, choices: choice.choices, quantity: qty }] : [{ variantId: variant!.id, quantity: qty }]
   const orderSummary: SummaryLine[] = !canBuy ? [] : [{
-    name: p.name, variant: pack ? choice.contents : variantLabelOf(variant!.options, defs), quantity: qty, total, image: variant?.imageUrl ?? p.images?.[0] ?? null,
+    name: p.name, variant: pack ? choice.contents : variantLabelOf(variant!.options, defs), ...(pack && { pack: true }), quantity: qty, total, image: variant?.imageUrl ?? p.images?.[0] ?? null,
   }]
   // Photos: once the buyer picks a colour that has its own photos (option_defs[].images), that
   // colour's photos then the shared ones (not linked to any colour); else the variant's photo first,
@@ -160,10 +160,11 @@ export default function ProductView({ store, product: p, base, preview, reviews,
 
   // ─── Pieces ────────────────────────────────────────────────────────────────
   const photos = (
-    <div>
+    // The choices of a pack are taller than its photos: on a computer the photos stay in view beside them.
+    <div className={pack ? 'sf-stay' : undefined}>
       <ZoomPhoto l={l} src={mainImage} alt={p.name} onOpen={openMain} />
       {images.length > 1 && (
-        <div style={{ display: 'flex', gap: 8, marginTop: 10, overflowX: 'auto' }}>
+        <div style={{ display: 'flex', gap: 8, margin: '6px -4px -4px', padding: 4, overflowX: 'auto' }}>
           {images.map((u, i) => (
             <button key={u} type="button" onClick={() => setPicked(u)} aria-label={l.tr('Photo {0}', [i + 1])} aria-pressed={u === mainImage}
               style={{ width: 68, flexShrink: 0, padding: 0, border: 'none', background: 'none', cursor: 'pointer', borderRadius: l.t.imgRadius, outline: u === mainImage ? `2px solid ${l.s.accentUi}` : 'none', outlineOffset: 2 }}>

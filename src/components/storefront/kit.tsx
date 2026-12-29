@@ -700,7 +700,7 @@ export function StoreStyles({ l }: { l: Look }) {
       @media (min-width: 720px) { .sf-gallery { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
       /* minmax(0, …): a column never grows to its content's min-content (the photo strip scrolls inside instead of widening the page). */
       .sf-product { display: grid; gap: 32px; grid-template-columns: minmax(0, 1fr); }
-      @media (min-width: 880px) { .sf-product { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); align-items: start; } }
+      @media (min-width: 880px) { .sf-product { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); align-items: start; } .sf-stay { position: sticky; top: 96px; } }
       /* Reviews (Lot C): summary beside the list on desktop, stacked on mobile. */
       .sf-reviews { display: grid; gap: 24px; grid-template-columns: minmax(0, 1fr); }
       @media (min-width: 880px) { .sf-reviews { grid-template-columns: 240px minmax(0, 1fr); gap: 40px; } }

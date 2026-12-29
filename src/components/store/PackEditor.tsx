@@ -224,7 +224,7 @@ export default function PackEditor({ pack, products, categories, requireCategory
                                 const on = offered.includes(v)
                                 return (
                                   <button key={v} type="button" aria-pressed={on} onClick={() => toggleValue(it, o.name, o.values, v)} style={{ ...chip(on), ...(!on && { opacity: 0.65, textDecoration: 'line-through' }) }}>
-                                    {isColorOption(o.name) && <Swatch colors={swatchColors(o, v)} size={12} bg="#ffffff" />}{v}
+                                    {isColorOption(o.name) && <span style={{ display: 'inline-flex', borderRadius: '50%', ...(on && { boxShadow: '0 0 0 1.5px #ffffff', marginInlineEnd: 3 }) }}><Swatch colors={swatchColors(o, v)} size={12} bg="#ffffff" /></span>}{v}
                                   </button>
                                 )
                               })}
@@ -240,8 +240,11 @@ export default function PackEditor({ pack, products, categories, requireCategory
                               <option value="">{tx('Aucun guide')}</option>
                               {guides.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
                             </select>
-                            {guide && <button type="button" onClick={() => setGuideFor({ product: p, guide })} style={btn('ghost')}><Pencil size={14} /> {tx('Modifier')}</button>}
-                            <button type="button" onClick={() => setGuideFor({ product: p, guide: null })} style={btn('ghost')}><Plus size={14} /> {tx('Nouveau guide')}</button>
+                            {/* Side by side, also on a phone. */}
+                            <span style={{ display: 'flex', gap: 8, flexWrap: 'wrap', flex: '0 1 auto' }}>
+                              {guide && <button type="button" onClick={() => setGuideFor({ product: p, guide })} style={{ ...btn('ghost'), padding: '10px 12px' }}><Pencil size={14} /> {tx('Modifier')}</button>}
+                              <button type="button" onClick={() => setGuideFor({ product: p, guide: null })} style={{ ...btn('ghost'), padding: '10px 12px' }}><Plus size={14} /> {tx('Nouveau guide')}</button>
+                            </span>
                           </div>
                           {!guide && <p style={{ ...muted, fontSize: 12, marginTop: 6 }}>{tx('Sans guide, le client choisit sa taille sans vos mesures : ajoutez-en un pour éviter les retours.')}</p>}
                           {guideFor?.product.id === p.id && items.findIndex((x) => x.productId === p.id) === at && (

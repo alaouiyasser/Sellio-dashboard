@@ -14,6 +14,7 @@ import {
 import { Img, btnStyle, type Look } from './kit'
 import { CITY_NOT_DELIVERED, CityField, EMPTY_CITY, useCityRule, type CityValue } from './CityField'
 import { freeItemsLeft, freeShippingProgress, summaryKey, type OrderSummary } from '@/lib/store-extras'
+import { packContents } from '@/lib/store-packs'
 import { orderAttribution, productEvent, track } from '@/lib/meta-pixel'
 import { couponToSend, normalizeCode, type QuoteCoupon } from '@/lib/coupons'
 import { useCoupon } from './coupon'
@@ -136,7 +137,7 @@ export function CartDrawer({ l, preview }: { l: Look; preview: boolean }) {
                 <div style={{ width: 72, flexShrink: 0 }}><Img l={l} src={line.image} photo="thumb" /></div>
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <div style={{ fontWeight: 600, lineHeight: 1.3 }}>{line.name}</div>
-                  {line.variantLabel && <div style={{ fontSize: 13, opacity: 0.7 }}>{line.variantLabel}</div>}
+                  {line.variantLabel && <div style={{ fontSize: 13, opacity: 0.7, whiteSpace: 'pre-line' }}>{line.pack ? packContents(line.variantLabel) : line.variantLabel}</div>}
                   <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: 8 }}>
                     <Qty l={l} value={line.quantity} onChange={(q) => cart.setQty(line.variantId, q)} />
                     <span style={{ fontWeight: 700 }}>{l.money(lineTotal(line.unitPrice, line.quantity, line.offers))}</span>
@@ -150,7 +151,7 @@ export function CartDrawer({ l, preview }: { l: Look; preview: boolean }) {
             </div>
             <OrderForm l={l} preview={preview} lines={cart.lines.map(toOrderLine)}
               total={cart.total} onDone={() => { cart.clear(); cart.setOpen(false) }} contentIds={cart.lines.map((x) => x.productId ?? '')}
-              summary={cart.lines.map((x) => ({ name: x.name, variant: x.variantLabel, quantity: x.quantity, total: lineTotal(x.unitPrice, x.quantity, x.offers), image: x.image }))} />
+              summary={cart.lines.map((x) => ({ name: x.name, variant: x.variantLabel, ...(x.pack && { pack: true }), quantity: x.quantity, total: lineTotal(x.unitPrice, x.quantity, x.offers), image: x.image }))} />
           </>
         )}
       </div>

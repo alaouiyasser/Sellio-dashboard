@@ -62,6 +62,8 @@ test('thank-you summary: this store only, recent, well-formed; anything else →
   const ok = { storeSlug: 'azn', at: now - 1000, lines: [{ name: 'Veste', variant: 'M / Noir', quantity: 1, total: 299, image: 'https://x/y.jpg' }], subtotal: 299, shippingFee: 30, total: 329, city: 'Casablanca' }
   assert.equal(summaryKey('azn'), 'sellio-order-summary:azn')
   assert.deepEqual(parseSummary(JSON.stringify(ok), 'azn', now)?.total, 329)
+  // A pack keeps its mark (its articles are shown one per line); anything else is not one.
+  assert.deepEqual(parseSummary(JSON.stringify({ ...ok, lines: [{ ...ok.lines[0], pack: true }, { ...ok.lines[0], pack: 'x' }] }), 'azn', now)?.lines.map((x) => x.pack), [true, undefined])
   assert.equal(parseSummary(JSON.stringify(ok), 'other', now), null)
   assert.equal(parseSummary(JSON.stringify({ ...ok, at: now - SUMMARY_MAX_AGE_MS - 1 }), 'azn', now), null)
   assert.equal(parseSummary('{not json', 'azn', now), null)

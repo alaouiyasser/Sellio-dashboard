@@ -4,7 +4,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import {
-  articleChoice, articleNames, firstPicks, groupByPack, itemPack, packChoice, packLineKey, packProblem, packSaving, packsWith,
+  articleChoice, articleNames, firstPicks, groupByPack, itemPack, packContents, packChoice, packLineKey, packProblem, packSaving, packsWith,
   separatePrice, variantKept, withPackView,
 } from '../src/lib/store-packs.ts'
 import { STORE_DICT, STORE_PLURALS, stApi } from '../src/lib/store-i18n.ts'
@@ -115,4 +115,11 @@ test('a pack page sends the pack, never a variant of its own; the size guide of 
   const view = read('../src/components/storefront/ProductView.tsx')
   assert.ok(view.includes('{ packId: p.id, choices: choice.choices, quantity: qty }'))
   assert.ok(read('../src/components/storefront/PackChooser.tsx').includes('<SizeGuideLink l={l} data={guide} />'))
+})
+
+test('cart and thank-you page: the articles of a pack, one per line', () => {
+  assert.equal(packContents('T-shirt M / Noir + Jean 40'), 'T-shirt M / Noir\nJean 40')
+  assert.equal(packContents(''), '')
+  assert.ok(read('../src/components/storefront/cart.tsx').includes('packContents(line.variantLabel)'))
+  assert.ok(read('../src/components/storefront/ThankYou.tsx').includes('packContents(x.variant)'))
 })
