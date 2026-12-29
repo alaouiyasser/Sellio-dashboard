@@ -95,27 +95,6 @@ export const packLineKey = (packId: string, choices: Record<string, string>) =>
 
 // ─── Merchant's side ─────────────────────────────────────────────────────────
 
-/**
- * The size guide of an article, without the sizes this pack does not offer (every row when none matches: a guide
- * written another way, « 38 / M »).
- */
-export function guideForSizes(guide: PublicSizeGuide, sizes: string[]): PublicSizeGuide {
-  const k = new Set(sizes.map((x) => x.trim().toLowerCase()))
-  const rows = guide.rows.filter((r) => k.has(r.size.trim().toLowerCase()))
-  return rows.length ? { ...guide, rows } : guide
-}
-
-/** The merchant's measurements of one size (« Poitrine : 102 cm »), shown under the sizes. A plain number is in cm. */
-export function sizeMeasures(guide: PublicSizeGuide, size: string | undefined): Array<{ label: string; value: string }> {
-  const k = (size ?? '').trim().toLowerCase()
-  const row = k ? guide.rows.find((r) => r.size.trim().toLowerCase() === k) : undefined
-  if (!row) return []
-  return guide.columns.flatMap((c) => {
-    const v = String(row.values?.[c.key] ?? '').trim()
-    return v && v !== '-' && v !== '–' ? [{ label: c.label, value: /^[\d.,\s–-]+$/.test(v) ? `${v} cm` : v }] : []
-  })
-}
-
 /** « T-shirt M + Jean 40 » → one article per line (cart, thank-you page). */
 export const packContents = (contents: string): string => contents.split(' + ').join('\n')
 

@@ -16,9 +16,10 @@ import { firstPicks, packChoice, packLineKey, packSaving } from '@/lib/store-pac
 import { addedToast, OrderForm, Qty, useCart, type SummaryLine } from './cart'
 import PackChooser, { packArticleId } from './PackChooser'
 import Swatch from './Swatch'
+import { SizeHint, optionValue } from './SizeFinder'
 import { SizeGuideLink } from './SizeGuideModal'
 import StickyOrderBar, { CTA_ATTR } from './StickyOrderBar'
-import { SIZE_GUIDE_SECTION_ID } from '@/lib/store-blocks'
+import { guideForSizes } from '@/lib/size-guide'
 import { productEvent, track } from '@/lib/meta-pixel'
 import { tiktokProps, ttTrack } from '@/lib/tiktok-pixel'
 import RichDescription from './RichDescription'
@@ -92,9 +93,7 @@ export default function ProductView({ store, product: p, base, preview, reviews,
   const blocks = productBlocks(store)
   const on = enabledSections(store)
   // The table of the guide, with the buyer's current pick (highlighted live, wherever the selector is).
-  const guideTable = sizeGuide && { guide: sizeGuide.guide, sizeLabel: sizeGuide.option.name, chosen: chosen[sizeGuide.option.name], soldOut: soldOutGuideSizes }
-  // The « Guide des tailles » section shows that table on this page: the link scrolls to it instead of opening the modal.
-  const tableInSection = !!guideTable && blocks.includes('size_guide')
+  const guideTable = sizeGuide && { guide: guideForSizes(sizeGuide.guide, sizeGuide.option.values), sizeLabel: sizeGuide.option.name, chosen: chosen[sizeGuide.option.name], soldOut: soldOutGuideSizes }
   const landing = hasDirectOrder(store)
   const withCart = hasCart(store) && !!cart
   // « Conversion » (boutique product page): the COD form is open from the start, nothing to tap before typing.
@@ -187,6 +186,13 @@ export default function ProductView({ store, product: p, base, preview, reviews,
     </>
   )
 
+  const chooseOption = (d: { name: string; values: string[] }, value: string) => {
+    const v = optionValue(d.values, value)
+    if (!v) return
+    setChosen((x) => ({ ...x, [d.name]: v }))
+    setPicked(null)
+    if (isColorOption(d.name)) setColorPicked(true)
+  }
   const chooser = (
     <div style={{ display: 'grid', gap: 16 }}>
       {pack && articles.length > 0 && (
@@ -200,7 +206,7 @@ export default function ProductView({ store, product: p, base, preview, reviews,
           <fieldset key={d.name} style={{ border: 'none', padding: 0, margin: 0 }}>
             <legend style={{ fontWeight: 700, fontSize: 14, marginBottom: 8, padding: 0, width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
               <span>{d.name}{chosen[d.name] ? ` : ${chosen[d.name]}` : ''}</span>
-              {guideTable && guideTable.sizeLabel === d.name && <SizeGuideLink l={l} data={guideTable} scrollTo={tableInSection ? SIZE_GUIDE_SECTION_ID : undefined} />}
+              {guideTable && guideTable.sizeLabel === d.name && <SizeGuideLink l={l} data={guideTable} article={{ name: p.name, image: mainImage }} sizes={d.values} onPick={(v) => chooseOption(d, v)} />}
             </legend>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
               {d.values.map((v) => {
@@ -208,7 +214,7 @@ export default function ProductView({ store, product: p, base, preview, reviews,
                 const avail = valueAvailable(p, chosen, d.name, v)
                 const sw = color ? swatchColors(d, v) : null
                 return (
-                  <button key={v} type="button" aria-pressed={sel} onClick={() => { setChosen((x) => ({ ...x, [d.name]: v })); setPicked(null); if (color) setColorPicked(true) }}
+                  <button key={v} type="button" aria-pressed={sel} onClick={() => chooseOption(d, v)}
                     title={avail ? v : l.tr('{0} (épuisé)', [v])}
                     style={{
                       font: 'inherit', fontSize: 14, cursor: 'pointer', paddingBlock: color ? 6 : 8, paddingInlineStart: color ? 6 : 14, paddingInlineEnd: color ? 12 : 14, display: 'inline-flex', alignItems: 'center', gap: 8,
@@ -220,6 +226,7 @@ export default function ProductView({ store, product: p, base, preview, reviews,
                 )
               })}
             </div>
+            {guideTable && guideTable.sizeLabel === d.name && <SizeHint l={l} guide={guideTable.guide} sizes={d.values} chosen={chosen[d.name]} soldOut={soldOutGuideSizes} onPick={(v) => chooseOption(d, v)} />}
           </fieldset>
         )
       })}
@@ -329,9 +336,8 @@ export default function ProductView({ store, product: p, base, preview, reviews,
           </Block>
         )
       case 'size_guide': {
-        if (guideTable) return <SizeGuide key={b} l={l} table={guideTable} />
-        // A pack: the guide of each article is beside its sizes, in one place only (PackChooser).
-        if (pack) return null
+        // The guide is beside the sizes, in one place only: of this product, or of each article of a pack.
+        if (guideTable || pack) return null
         const sizes = sizeOptions(p).map((d) => ({ name: d.name, values: d.values.map((v) => ({ value: v, available: valueAvailable(p, {}, d.name, v) })) }))
         return <SizeGuide key={b} l={l} sizes={sizes} />
       }

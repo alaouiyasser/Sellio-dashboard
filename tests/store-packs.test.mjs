@@ -5,7 +5,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import {
   PACK_LIMITS,
-  articleChoice, articleNames, firstPicks, groupByPack, guideForSizes, itemPack, packContents, sizeMeasures, packChoice, packLineKey, packProblem, packSaving, packsWith,
+  articleChoice, articleNames, firstPicks, groupByPack, itemPack, packContents, packChoice, packLineKey, packProblem, packSaving, packsWith,
   separatePrice, variantKept, withPackView,
 } from '../src/lib/store-packs.ts'
 import { STORE_DICT, STORE_PLURALS, stApi } from '../src/lib/store-i18n.ts'
@@ -116,10 +116,10 @@ test('a pack page sends the pack, never a variant of its own; the size guide of 
   const view = read('../src/components/storefront/ProductView.tsx')
   assert.ok(view.includes('{ packId: p.id, choices: choice.choices, quantity: qty }'))
   const chooser = read('../src/components/storefront/PackChooser.tsx')
-  assert.ok(chooser.includes('<SizeGuideLink l={l} data={guide} article={{ name, image: photos[0] ?? null }}'))
-  assert.ok(chooser.includes('<Measures measures={sizeMeasures(guide.guide, chosen)} />'))
+  assert.ok(chooser.includes('<SizeGuideLink l={l} data={guide} article={{ name, image: photos[0] ?? null }} sizes={d.values}'))
+  assert.ok(chooser.includes('<SizeHint l={l} guide={guide.guide}'))
   // One place only: no second « Guide des tailles » section further down the page of a pack.
-  assert.ok(view.slice(view.indexOf("case 'size_guide'")).split("case '")[1].includes('if (pack) return null'))
+  assert.ok(view.slice(view.indexOf("case 'size_guide'")).split("case '")[1].includes('if (guideTable || pack) return null'))
 })
 
 test('cart and thank-you page: the articles of a pack, one per line', () => {
@@ -127,17 +127,6 @@ test('cart and thank-you page: the articles of a pack, one per line', () => {
   assert.equal(packContents(''), '')
   assert.ok(read('../src/components/storefront/cart.tsx').includes('packContents(line.variantLabel)'))
   assert.ok(read('../src/components/storefront/ThankYou.tsx').includes('packContents(x.variant)'))
-})
-
-test('size guide of an article: only the sizes of this pack, and the measurements of the size chosen', () => {
-  const g = { name: 'Jeans', columns: [{ key: 'c1', label: 'Tour de taille' }, { key: 'c2', label: 'Coupe' }, { key: 'c3', label: 'Hanches' }], rows: [
-    { size: '38', values: { c1: '76', c2: 'Droite', c3: '92-94' } }, { size: '40 ', values: { c1: '80,5', c2: '', c3: '–' } }, { size: '42', values: {} },
-  ] }
-  assert.deepEqual(guideForSizes(g, ['38', '40']).rows.map((r) => r.size), ['38', '40 '])
-  assert.equal(guideForSizes(g, ['S', 'M']), g)   // written another way: the whole guide rather than an empty one
-  assert.deepEqual(sizeMeasures(g, '38'), [{ label: 'Tour de taille', value: '76 cm' }, { label: 'Coupe', value: 'Droite' }, { label: 'Hanches', value: '92-94 cm' }])
-  assert.deepEqual(sizeMeasures(g, '40'), [{ label: 'Tour de taille', value: '80,5 cm' }])
-  for (const x of ['42', '44', '', undefined]) assert.deepEqual(sizeMeasures(g, x), [])
 })
 
 test('a pack takes as many articles as the merchant wants', () => {

@@ -12,9 +12,10 @@ import {
   type Category, type OptionDef, type Product, type ShippingMode, type SizeGuide, type StoreProfile,
 } from '@/lib/store-api'
 import { isSizeOption } from '@/lib/storefront'
+import { matchGuide } from '@/lib/size-guide'
 import { stockDrift } from '@/lib/stock'
 import { applyBasePrice, linkedKeys, shownPriceMismatch } from '@/lib/variant-price'
-import SizeGuideEditor from './SizeGuideEditor'
+import SizeGuideField from './SizeGuideField'
 import RichDescriptionEditor from './RichDescriptionEditor'
 import { docIsRich, docToPlain, docToTextarea, normalizeDoc, plainToDoc, type DescriptionDoc } from '@/lib/rich-description'
 import Swatch from '@/components/storefront/Swatch'
@@ -47,8 +48,10 @@ const SHIP_HELP: Record<ShippingMode, string> = {
   included: 'Votre prix couvre déjà la livraison : le client ne paie rien en plus. La page produit affiche « Livraison incluse ».',
 }
 
-export default function ProductEditor({ productId, initialCategoryId = '', requireCategory = true, profile, categories, onSaved, onClose }: {
+export default function ProductEditor({ productId, initialCategoryId = '', requireCategory = true, profile, categories, products, onProduct, onSaved, onClose }: {
   productId: string | null; initialCategoryId?: string; requireCategory?: boolean; profile: StoreProfile; categories: Category[]
+  /** The store's products: a size guide made here can go to the similar ones too. onProduct: one of them changed. */
+  products: Product[]; onProduct: (p: Product) => void
   onSaved: (p: Product) => void; onClose: () => void
 }) {
   const preset = profileOf(profile)
@@ -86,10 +89,10 @@ export default function ProductEditor({ productId, initialCategoryId = '', requi
   const [fitments, setFitments] = useState<FitRow[]>([])
   const [newOption, setNewOption] = useState('')
   const [custom, setCustom] = useState<Record<string, string>>({})
-  const [sizeGuideId, setSizeGuideId] = useState('')
+  /** Guide chosen for this product ('' = none); null = the store's guide for this kind of article (matchGuide). */
+  const [chosenGuide, setChosenGuide] = useState<string | null>(null)
   /** The store's guides; null while loading or when they cannot be loaded (the field is then hidden). */
   const [guides, setGuides] = useState<SizeGuide[] | null>(null)
-  const [guideEditor, setGuideEditor] = useState<SizeGuide | 'new' | null>(null)
 
   useEffect(() => { storeApi.sizeGuides().then(setGuides).catch(() => setGuides(null)) }, [])
 
@@ -112,7 +115,8 @@ export default function ProductEditor({ productId, initialCategoryId = '', requi
       // Combinations not sold yet: shown unticked.
       for (const c of combinations(defs)) { const k = comboKey(defs, c); if (!r[k]) r[k] = { sold: false, price: String(p.price ?? ''), stock: '0', sku: '' } }
       setRows(r)
-      setSizeGuideId(p.size_guide_id ?? '')
+      // Without sizes until now, it never had the choice: it takes the store's guide like a new product.
+      setChosenGuide(p.size_guide_id ?? (defs.some((o) => isSizeOption(o.name) && o.values.length > 0) ? '' : null))
       setOffers((p.bundle_offers ?? []).filter((o) => Number(o.qty) > 1).map((o) => ({ qty: String(o.qty), price: String(o.price) })))
       const cd = toLocalInput(p.countdown_ends_at); setCountdown(cd); setLoadedCountdown(cd)
       setFitments((p.fitments ?? []).map((f) => ({ make: f.make, model: f.model, yearFrom: f.year_from ? String(f.year_from) : '', yearTo: f.year_to ? String(f.year_to) : '' })))
@@ -122,6 +126,8 @@ export default function ProductEditor({ productId, initialCategoryId = '', requi
   const combos = useMemo(() => combinations(options), [options])
   // The storefront shows the guide next to the first size-like option (lib/storefront.ts sizeGuideOf).
   const sizeOption = options.find((o) => isSizeOption(o.name) && o.values.length > 0) ?? null
+  const article = sizeOption && { name, category: categories.find((c) => c.id === categoryId)?.name ?? null, sizeLabel: sizeOption.name, sizes: sizeOption.values }
+  const guideId = chosenGuide ?? (article && matchGuide(article, guides ?? [])?.id) ?? ''
   const tooMany = combos.length > MAX_VARIANTS
   const rowOf = (k: string): Row => rows[k] ?? { sold: true, price, stock: '0', sku: '' }
   const setRow = (k: string, patch: Partial<Row>) => setRows((r) => ({ ...r, [k]: { ...rowOf(k), ...patch } }))
@@ -296,7 +302,7 @@ export default function ProductEditor({ productId, initialCategoryId = '', requi
         countdownEndsAt: cdFuture ? new Date(cdTime).toISOString() : null,
         shippingMode: shipMode, shippingFee: withFee ? num(shipFee) : null, categoryId: categoryId || null, status: 'active' as const,
         // Without a size option the buyer never sees the guide: it is detached. Not sent when the guides could not be loaded.
-        ...(guides !== null && { sizeGuideId: sizeOption && sizeGuideId ? sizeGuideId : null }),
+        ...(guides !== null && { sizeGuideId: sizeOption && guideId ? guideId : null }),
       }
       const p = productId ? await storeApi.updateProduct(productId, body) : await storeApi.createProduct(body)
       // stockBase = the stock shown when the page was opened: only the change typed is applied, so pieces
@@ -530,34 +536,10 @@ export default function ProductEditor({ productId, initialCategoryId = '', requi
       {/* Size guide (only with a size option: the storefront shows it next to that option) */}
       {sizeOption && guides !== null && (
         <div style={{ padding: 12, borderRadius: 12, border: '1px solid var(--border)', background: 'var(--bg)' }}>
-          <span style={label}>{tx('Guide des tailles (facultatif)')}</span>
-          <p style={{ ...muted, fontSize: 12, marginBottom: 8 }}>{tx('Le client voit un lien « Guide des tailles » à côté du choix « {0} », avec vos mesures en cm.', [sizeOption.name])}</p>
-          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-            <select value={sizeGuideId} onChange={(e) => setSizeGuideId(e.target.value)} aria-label={tx('Guide des tailles')} style={{ ...input, flex: '1 1 200px', width: 'auto' }}>
-              <option value="">{tx('Aucun guide')}</option>
-              {guides.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
-            </select>
-            {sizeGuideId && guides.some((g) => g.id === sizeGuideId) && (
-              <button type="button" onClick={() => setGuideEditor(guides.find((g) => g.id === sizeGuideId)!)} style={btn('ghost')}><Pencil size={14} /> {tx('Modifier')}</button>
-            )}
-            <button type="button" onClick={() => setGuideEditor('new')} style={btn('ghost')}><Plus size={14} /> {tx('Nouveau guide')}</button>
-          </div>
+          <span style={label}>{tx('Guide des tailles')}</span>
+          <SizeGuideField product={{ id: productId, ...article! }} value={guideId} onChange={setChosenGuide} guides={guides} onGuides={setGuides}
+            products={products} categories={categories} onProduct={onProduct} />
         </div>
-      )}
-      {guideEditor && sizeOption && (
-        <SizeGuideEditor guide={guideEditor === 'new' ? null : guideEditor} sizeLabel={sizeOption.name} productSizes={sizeOption.values}
-          onClose={() => setGuideEditor(null)}
-          onSaved={(g) => {
-            setGuides((gs) => (gs ?? []).some((x) => x.id === g.id) ? (gs ?? []).map((x) => (x.id === g.id ? g : x)) : [...(gs ?? []), g])
-            setSizeGuideId(g.id)
-            setGuideEditor(null)
-            if (guideEditor === 'new') toast.info(tx('Enregistrez le produit pour lui attacher ce guide'))
-          }}
-          onDeleted={(id) => {
-            setGuides((gs) => (gs ?? []).filter((x) => x.id !== id))
-            setSizeGuideId((cur) => (cur === id ? '' : cur))
-            setGuideEditor(null)
-          }} />
       )}
 
       {/* Combinations */}

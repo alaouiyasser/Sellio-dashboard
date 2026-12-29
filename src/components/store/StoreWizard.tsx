@@ -22,6 +22,10 @@ import { tx } from '@/lib/i18n'
 import PhonePreview, { type PreviewData, type PreviewFocus } from './PhonePreview'
 import PackEditor from './PackEditor'
 import ProductEditor from './ProductEditor'
+import SizeGuideBanner from './SizeGuideBanner'
+import SizeGuidesPanel from './SizeGuidesPanel'
+import { sizedProducts } from '@/lib/size-guide'
+import { isSizeOption } from '@/lib/storefront'
 import CategoriesStep from './CategoriesStep'
 import MessagesStep from './MessagesStep'
 import ActivateStep from './ActivateStep'
@@ -56,7 +60,7 @@ const STEP_KEY = 'sellio-store-step-v2' // v2: Catégories became its own step (
 
 /** Tabs of the management space (after the first pass). */
 const TABS = [
-  { id: 'products', label: 'Produits' }, { id: 'categories', label: 'Catégories' }, { id: 'pages', label: 'Pages' },
+  { id: 'products', label: 'Produits' }, { id: 'categories', label: 'Catégories' }, { id: 'sizes', label: 'Guides des tailles' }, { id: 'pages', label: 'Pages' },
   { id: 'appearance', label: 'Apparence' }, { id: 'messages', label: 'Messages automatiques' }, { id: 'settings', label: 'Paramètres' },
 ] as const
 type Tab = typeof TABS[number]['id']
@@ -298,6 +302,8 @@ export default function StoreWizard() {
   const tops = categories.filter((c) => !c.parent_id).sort((a, b) => a.position - b.position)
   const childrenOf = (id: string) => categories.filter((c) => c.parent_id === id).sort((a, b) => a.position - b.position)
   const known = new Set(categories.map((c) => c.id))
+  /** Clothes and shoes, or any product already sold in sizes: the store has size guides. */
+  const hasSizes = sectionsFor(d.profile, d.siteType).some((s) => s.id === 'size_guide') || sizedProducts(products, isSizeOption).length > 0
   /** A pack needs products already on sale. */
   const canPack = products.some((p) => !p.pack && p.status === 'active' && (p.store_variants?.length ?? 0) > 0)
 
@@ -495,10 +501,12 @@ export default function StoreWizard() {
           ) : editing ? (
             <ProductEditor key={editing.id ?? `new:${editing.categoryId}`} productId={editing.id} initialCategoryId={editing.categoryId}
               profile={d.profile} categories={categories} requireCategory={needsCategories}
+              products={products} onProduct={(p) => setProducts((x) => x.map((y) => (y.id === p.id ? p : y)))}
               onClose={() => setEditing(null)}
               onSaved={async () => { setEditing(null); try { setProducts(await storeApi.products()) } catch {} }} />
           ) : !needsCategories ? (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+              <SizeGuideBanner products={products} categories={categories} onProducts={setProducts} />
               {products.map((p) => <ProductRow key={p.id} p={p} all={products} onEdit={() => setEditing({ id: p.id, categoryId: p.category_id ?? '' })} onRemove={() => removeProduct(p)} />)}
               {products.length === 0 && <p style={muted}>{tx('Aucun produit pour l’instant.')}</p>}
               <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
@@ -511,6 +519,7 @@ export default function StoreWizard() {
               onCreated={(c) => { setCategories([c]); setEditing({ id: null, categoryId: c.id }) }} />
           ) : (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+              <SizeGuideBanner products={products} categories={categories} onProducts={setProducts} />
               {canPack && (
                 <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap', padding: 14, borderRadius: 12, border: '1px solid var(--border)', background: 'color-mix(in srgb, var(--brand) 6%, transparent)' }}>
                   <Layers size={20} style={{ color: 'var(--brand)', flexShrink: 0 }} />
@@ -595,6 +604,7 @@ export default function StoreWizard() {
     switch (tab) {
       case 'products': return bodyOf(PRODUCTS)
       case 'categories': return bodyOf(CATEGORIES)
+      case 'sizes': return <SizeGuidesPanel products={products} categories={categories} onProducts={setProducts} />
       case 'pages': return (<>
         <PagesPanel slug={d.slug} siteType={d.siteType} products={products} onSiteType={(siteType) => set({ siteType })} />
         {saveBar([1], ['siteType'])}
@@ -696,7 +706,7 @@ export default function StoreWizard() {
 
         {/* Management tabs */}
         <div role="tablist" style={{ display: 'flex', gap: 6, overflowX: 'auto', paddingBottom: 6, marginBottom: 16, borderBottom: '1px solid var(--border)' }}>
-          {TABS.map((t) => {
+          {TABS.filter((t) => t.id !== 'sizes' || hasSizes).map((t) => {
             const on = t.id === tab
             return (
               <button key={t.id} type="button" role="tab" aria-selected={on} disabled={!!editing && t.id !== 'products'} onClick={() => { setTab(t.id); pointTo(TAB_FOCUS[t.id]) }}
