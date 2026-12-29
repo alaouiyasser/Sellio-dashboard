@@ -5,11 +5,11 @@ import { useEffect, useState } from 'react'
 import { Loader2, Pencil, Plus, Store } from 'lucide-react'
 import { toast } from 'sonner'
 import { storeApi, type Category, type Product, type SizeGuide } from '@/lib/store-api'
-import { guideGroups, sizedProducts, sortSizes, type GuideType, type GuideWho } from '@/lib/size-guide'
+import { guideGroups, sizedProducts, sizeText, sortSizes, type GuideType, type GuideWho } from '@/lib/size-guide'
 import { isSizeOption } from '@/lib/storefront'
-import { tx } from '@/lib/i18n'
+import { tx, txLocale } from '@/lib/i18n'
 import GuideIcon from './GuideIcon'
-import SizeGuideEditor, { TYPES, scopeName } from './SizeGuideEditor'
+import SizeGuideEditor, { TYPES, guideName, scopeName } from './SizeGuideEditor'
 import { withGuide } from './SizeGuideBanner'
 import { btn, card, h2, label, muted } from './ui'
 
@@ -29,7 +29,7 @@ export default function SizeGuidesPanel({ products, categories, onProducts }: { 
   /** « S à XXL, 36 à 50 »: letters and numbers are two ranges. */
   const line = (g: SizeGuide) => {
     const s = sortSizes(g.rows.map((r) => r.size)), number = (x: string) => /^\d/.test(x)
-    return [s.filter((x) => !number(x)), s.filter(number)].filter((l) => l.length).map((l) => (l.length > 1 ? tx('{0} à {1}', [l[0], l[l.length - 1]]) : l[0])).join(', ')
+    return [s.filter((x) => !number(x)), s.filter(number)].filter((l) => l.length).map((l) => l.map((x) => sizeText(x, txLocale()).replace(/^(سنت|شهر)ان$/, '$1ين'))).map((l) => (l.length > 1 ? tx('{0} à {1}', [l[0], l[l.length - 1]]) : l[0])).join(txLocale() === 'ar' ? '، ' : ', ')
   }
   const editing = editor?.guide ? users(editor.guide)[0] : undefined
   const option = editing?.option_defs?.find((o) => isSizeOption(o.name))
@@ -46,10 +46,10 @@ export default function SizeGuidesPanel({ products, categories, onProducts }: { 
       {ofStore.length > 0 && (
         <div style={{ display: 'grid', gap: 8, gridTemplateColumns: 'repeat(auto-fill, minmax(min(250px, 100%), 1fr))' }}>
           {ofStore.map((g) => (
-            <button key={g.id} type="button" onClick={() => setEditor({ guide: g, scope: 'store' })} aria-label={tx('Modifier « {0} »', [g.name])} style={{ ...box, textAlign: 'start', cursor: 'pointer', color: 'var(--text)', font: 'inherit' }}>
+            <button key={g.id} type="button" onClick={() => setEditor({ guide: g, scope: 'store' })} aria-label={tx('Modifier « {0} »', [guideName(g.name)])} style={{ ...box, textAlign: 'start', cursor: 'pointer', color: 'var(--text)', font: 'inherit' }}>
               <span style={badge}><GuideIcon type={g.applies_to!.type} /></span>
               <span style={{ flex: 1, minWidth: 0 }}>
-                <strong style={{ display: 'block', fontSize: 14, overflowWrap: 'anywhere' }}>{g.name}</strong>
+                <strong style={{ display: 'block', fontSize: 14, overflowWrap: 'anywhere' }}>{guideName(g.name)}</strong>
                 <span style={{ fontSize: 12.5, color: 'var(--text-muted)' }}>{usedBy(users(g).length)} · {line(g)}</span>
               </span>
               <Pencil size={15} style={{ color: 'var(--text-muted)', flexShrink: 0 }} aria-hidden />
@@ -85,7 +85,7 @@ export default function SizeGuidesPanel({ products, categories, onProducts }: { 
             {own.map((g) => (
               <div key={g.id} style={{ ...box, flexWrap: 'wrap' }}>
                 <span style={{ flex: '1 1 180px', minWidth: 0 }}>
-                  <strong style={{ display: 'block', fontSize: 14, color: 'var(--text)', overflowWrap: 'anywhere' }}>{g.name}</strong>
+                  <strong style={{ display: 'block', fontSize: 14, color: 'var(--text)', overflowWrap: 'anywhere' }}>{guideName(g.name)}</strong>
                   <span style={{ fontSize: 12.5, color: 'var(--text-muted)', overflowWrap: 'anywhere' }}>{users(g).map((p) => p.name).join(', ') || tx('Aucun produit')}</span>
                 </span>
                 <span style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
@@ -100,7 +100,7 @@ export default function SizeGuidesPanel({ products, categories, onProducts }: { 
 
       {editor && (
         <SizeGuideEditor {...editor} products={products} categories={categories} onClose={() => setEditor(null)}
-          product={editor.scope === 'product' && editor.guide ? { id: editing?.id ?? null, name: editing?.name ?? editor.guide.name, sizeLabel: option?.name ?? tx('Taille'), sizes: option?.values ?? [] } : null}
+          product={editor.scope === 'product' && editor.guide ? { id: editing?.id ?? null, name: editing?.name ?? guideName(editor.guide.name), sizeLabel: option?.name ?? tx('Taille'), sizes: option?.values ?? [] } : null}
           onSaved={(g, attached, detached) => {
             setGuides((list) => (list!.some((x) => x.id === g.id) ? list!.map((x) => (x.id === g.id ? g : x)) : [...list!, g]))
             onProducts((list) => withGuide(list, g.id, attached, detached)); setEditor(null)

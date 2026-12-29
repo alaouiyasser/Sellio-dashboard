@@ -3,8 +3,8 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import {
-  KIND_LABEL, adviseSize, ageOf, bodyNumber, buildGuide, columnLabel, finderFields, footOf, guessGuide, guideForSizes, guideGroups, kindOf, matchGuide,
-  namedLike, rangeOf, sizeMeasures, sizedProducts, sizesFit, sortSizes, storeSizes, suitedTo, withoutGuide, withoutUnit,
+  GUIDE_KINDS, KIND_LABEL, MEASURES, adviseSize, ageOf, bodyNumber, buildGuide, columnLabel, finderFields, footOf, guessGuide, guideForSizes, guideGroups, kindOf, matchGuide,
+  namedLike, optionName, rangeOf, sameSize, savedLabel, sizeKey, sizeMeasures, sizeText, sizedProducts, sizesFit, sortSizes, storeSizes, suitedTo, unitText, withoutGuide, withoutUnit,
 } from '../src/lib/size-guide.ts'
 import { STORE_DICT } from '../src/lib/store-i18n.ts'
 
@@ -111,13 +111,39 @@ test('on the store: only the sizes on sale, and the measurements of the size cho
   ] }
   assert.deepEqual(guideForSizes(jeans, ['38', '40']).rows.map((r) => r.size), ['38', '40 '])
   assert.equal(guideForSizes(jeans, ['S', 'M']), jeans)   // written another way: the whole guide rather than an empty one
-  const values = (t, x) => sizeMeasures(t, x).map((m) => [withoutUnit(m.column.label), m.value, m.kind])
+  const values = (t, x) => sizeMeasures(t, x).map((m) => [withoutUnit(m.column.label), [m.value, m.unit].filter(Boolean).join(' '), m.kind])
   assert.deepEqual(values(jeans, '38'), [['Tour de taille', '76 cm', null], ['Coupe', 'Droite', null], ['Hanches', '92-94 cm', null]])
   assert.deepEqual(values(jeans, '40'), [['Tour de taille', '80,5 cm', null]])
   for (const x of ['42', '44', '', undefined]) assert.deepEqual(sizeMeasures(jeans, x), [])
   assert.deepEqual(values(g('haut', ['S', 'M', 'L']), 'm'), [['Poids', '60-70 kg', 'weight'], ['Hauteur', '165-174 cm', 'height']])
-  assert.equal(columnLabel({ key: 'c1', label: 'Poids (kg)', kind: 'weight' }, () => 'Weight (kg)'), 'Weight (kg)')
-  assert.equal(columnLabel({ key: 'c1', label: 'Coupe' }, () => 'x'), 'Coupe')   // the merchant's own words
+})
+
+test('languages: every usual word of a guide is read in the language of the page, whichever one it was typed in', () => {
+  const col = (label, lang) => columnLabel({ label }, lang)
+  // The guides made before the kinds of article (founder, 29 Dec 2026: « longueur, largeur » stayed French in Arabic).
+  assert.deepEqual(['Longueur', 'Largeur (poitrine)', 'Épaules', 'Manches'].map((x) => col(x, 'ar')), ['الطول', 'العرض (الصدر)', 'الأكتاف', 'الأكمام'])
+  assert.deepEqual(GUIDE_KINDS.map((k) => col(KIND_LABEL[k], 'ar')), ['الوزن (كغ)', 'الطول (سم)', 'محيط الخصر (سم)', 'طول القدم (سم)'])
+  assert.deepEqual(GUIDE_KINDS.map((k) => col(KIND_LABEL[k], 'en')), ['Weight (kg)', 'Height (cm)', 'Waist (cm)', 'Foot length (cm)'])
+  assert.deepEqual([col('largeurs', 'es'), col('LONGUEUR (CM)', 'en'), col('Tour poitrine cm', 'ar'), col('طول القدم', 'fr'), col('العرض (سم)', 'fr')], ['Ancho', 'Length (cm)', 'محيط الصدر (سم)', 'Longueur du pied', 'Largeur (cm)'])
+  assert.deepEqual([withoutUnit(col(KIND_LABEL.weight, 'ar')), withoutUnit(col('Largeur (poitrine)', 'ar'))], ['الوزن', 'العرض (الصدر)'])
+  // His own words, and his own French spelling, stay as he wrote them.
+  assert.deepEqual([col('Coupe', 'ar'), col('largeurs', 'fr'), col('Taille', 'fr'), col('', 'ar')], ['Coupe', 'largeurs', 'Taille', ''])
+  // Typed in Arabic, saved in French: the finder still knows a foot length.
+  assert.deepEqual([savedLabel('طول القدم'), savedLabel(' Sleeves '), savedLabel(' Ma mesure '), savedLabel('largeurs')], ['Longueur du pied', 'Manches', 'Ma mesure', 'largeurs'])
+  assert.equal(kindOf({ key: 'c1', label: savedLabel('طول القدم (سم)') }), 'foot')
+  for (const m of MEASURES) for (const [i, lang] of ['fr', 'en', 'ar', 'es'].entries()) {
+    assert.ok(m[i]?.trim(), m[0]); assert.equal(col(m[0], lang), m[i])
+    assert.equal(/[\u0600-\u06ff]/.test(m[i]), lang === 'ar', m[i])
+    assert.equal(col(m[i], 'ar'), m[2], `${m[i]}: one meaning only`)   // no word stands for two measurements
+  }
+  // Sizes in words.
+  assert.deepEqual(['2 ans', '4 ans', '12 ans', '6 mois', '18 mois', '2-3 ans', 'Taille unique', 'XL', '42', 'S/M'].map((x) => sizeText(x, 'ar')), ['سنتان', '4 سنوات', '12 سنة', '6 أشهر', '18 شهرًا', '2-3 سنوات', 'مقاس واحد', 'XL', '42', 'S/M'])
+  assert.deepEqual([sizeText('1 an', 'en'), sizeText('6 mois', 'en'), sizeText('2 ans', 'es'), sizeText('سنتان', 'fr')], ['1 year', '6 months', '2 años', '2 ans'])
+  for (const x of ['1 an', '2 ans', '4 ans', '14 ans', '3 mois', '18 mois', '6-9 mois', 'Taille unique']) for (const lang of ['fr', 'en', 'ar', 'es']) assert.equal(sizeKey(sizeText(x, lang)), x.toLowerCase(), `${lang} ${x}`)
+  assert.ok(sameSize('4 سنوات', '4 ans') && sameSize(' m', 'M') && !sameSize('4 ans', '4 mois') && !sameSize('M', undefined))
+  assert.deepEqual([ageOf('سنتان'), ageOf('6 months')], [[24, 24], [6, 6]])
+  assert.deepEqual(['Taille', 'Pointure', 'Couleur', 'Matière'].map((x) => optionName(x, 'ar')), ['المقاس', 'مقاس الحذاء', 'اللون', 'Matière'])
+  assert.deepEqual([unitText('cm', 'ar'), unitText('kg', 'ar'), unitText('kg', 'en')], ['سم', 'كغ', 'kg'])
 })
 
 const isSize = (o) => o === 'Taille' || o === 'Pointure'
@@ -181,16 +207,20 @@ test('store guides: every product takes the one of its kind, like the store’s 
 test('texts: the finder in the three store languages, the editor in the three dashboard dictionaries; one place on the page', () => {
   const finder = read('../src/components/storefront/SizeFinder.tsx'), modal = read('../src/components/storefront/SizeGuideModal.tsx')
   const shown = [...(finder + modal).matchAll(/l\.tr\('([^']+)'/g)].map((m) => m[1])
-  shown.push(...[...finder.matchAll(/'((?:Votre|Longueur|Taille de|Poids de|Ces mesures|si vous|facultatif)[^']*)'/g)].map((m) => m[1]), 'Trouver ma taille', 'Guide des tailles', ...Object.values(KIND_LABEL))
+  shown.push(...[...finder.matchAll(/'((?:Votre|Longueur|Taille de|Poids de|Ces mesures|si vous|facultatif)[^']*)'/g)].map((m) => m[1]), 'Trouver ma taille', 'Guide des tailles')
   assert.ok(new Set(shown).size > 24, String(new Set(shown).size))
   for (const k of shown) assert.ok(STORE_DICT[k]?.en && STORE_DICT[k]?.ar, k)
   const editor = ['Editor', 'Banner', 'Field', 'sPanel'].map((x) => read(`../src/components/store/SizeGuide${x}.tsx`)).join('\n')
-  const keys = new Set([...Object.values(KIND_LABEL), ...[...editor.matchAll(/tx\('([^'\n]+)'/g)].map((m) => m[1]), ...[...editor.matchAll(/(?:label|hint|text|name): '([^'\n]+)'/g)].map((m) => m[1])])
+  const keys = new Set([...[...editor.matchAll(/tx\('([^'\n]+)'/g)].map((m) => m[1]), ...[...editor.matchAll(/(?:label|hint|text|name): '([^'\n]+)'/g)].map((m) => m[1]),
+    ...[.../const NAMES = \[([^\]]+)\]/.exec(editor)[1].matchAll(/'([^']+)'/g)].map((m) => m[1])])
   assert.ok(keys.size > 60, String(keys.size))
   for (const lang of ['en', 'ar', 'es']) {
     const d = JSON.parse(read(`../messages/ui/${lang}.json`))
     for (const k of keys) assert.ok(d[k], `${lang}: ${k}`)
   }
+  // Nothing of a guide is shown as it is saved: names, columns, sizes and option names all go through their language.
+  const pages = finder + modal + ['ProductView', 'PackChooser', 'kit'].map((x) => read(`../src/components/storefront/${x}.tsx`)).join('\n')
+  for (const raw of [/>\{(?:g|own)\.name\}/, /(?:>|: |>\{)\{?r\.size\}/, /value=\{r\.size\}/, /\{c(?:ol)?\.label\}</, /<span>\{d\.name\}/, /\{advice\.size\}/, /\{sizeLabel\}</]) assert.ok(!raw.test(editor + pages), String(raw))
   // What the buyer types never leaves his browser.
   assert.ok(!/fetch\(|track\(/.test(finder))
 })
