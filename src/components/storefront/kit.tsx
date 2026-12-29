@@ -24,6 +24,7 @@ import Stars from './Stars'
 import { ratingOf } from '@/lib/store-reviews'
 import { STORE_LANGS, STORE_LANG_LABELS, dirOf, fmtMoney, fmtRatingIn, st, stApi, stn, type StoreLang } from '@/lib/store-i18n'
 import { BLOCK_TITLES, SIZE_GUIDE_SECTION_ID, benefitItems, howToUseTips, sizeGuideHelp, sizeGuideIntro } from '@/lib/store-blocks'
+import { columnLabel } from '@/lib/size-guide'
 import {
   colorsOf, isConversion, isSoldOut, profileIdOf, sizeGuideRowIndex, themeOf, waLink,
   type PublicCategory, type PublicProduct, type PublicSizeGuide, type PublicStore,
@@ -468,14 +469,14 @@ export function HowItWorks({ l }: { l: Look }) {
 export interface SizeGuideTableData { guide: PublicSizeGuide; sizeLabel: string; chosen?: string; soldOut: Set<string> }
 
 /**
- * The merchant's table (sizes × measurements in cm), used by the « Guide des tailles » section and by
+ * The merchant's table (sizes × measurements in cm), used by
  * the modal: sticky size column, horizontal scroll, row of the chosen size highlighted, sold-out sizes
  * marked « épuisé », then « Comment mesurer » (text, image).
  */
 export function SizeGuideTable({ l, data, onPick }: {
   l: Look; data: SizeGuideTableData
-  /** Given: a size in stock is chosen by tapping its row. */
-  onPick?: (size: string) => void
+  /** A size in stock is chosen by tapping its row. */
+  onPick: (size: string) => void
 }) {
   const { c, s } = l
   const { guide, sizeLabel, chosen, soldOut } = data
@@ -485,13 +486,13 @@ export function SizeGuideTable({ l, data, onPick }: {
   const sticky: CSSProperties = { position: 'sticky', insetInlineStart: 0, zIndex: 1, textAlign: 'start', fontWeight: 700 }
   return (
     <div>
-      {onPick ? <p style={{ margin: '0 0 10px', fontSize: 14, fontWeight: 600 }}>{l.tr('Touchez votre taille pour la choisir.')}</p> : current >= 0 && <p style={{ margin: '0 0 10px', fontSize: 13, opacity: 0.8 }}>{l.tr('La ligne surlignée correspond à la taille choisie ({0}).', [guide.rows[current].size])}</p>}
+      <p style={{ margin: '0 0 10px', fontSize: 14, fontWeight: 600 }}>{l.tr('Touchez votre taille pour la choisir.')}</p>
       <div tabIndex={0} role="region" aria-label={l.tr('Tableau des tailles, défilement horizontal')} style={{ overflowX: 'auto', border: line, borderRadius: Math.max(l.t.radius, 6) }}>
         <table style={{ borderCollapse: 'separate', borderSpacing: 0, width: '100%', fontSize: 14 }}>
           <thead>
             <tr>
               <th scope="col" style={{ ...cell, ...sticky, background: c.secondary, color: s.textOnSecondary }}>{sizeLabel}</th>
-              {guide.columns.map((col) => <th key={col.key} scope="col" style={{ ...cell, background: c.secondary, color: s.textOnSecondary, fontWeight: 700 }}>{col.label}</th>)}
+              {guide.columns.map((col) => <th key={col.key} scope="col" style={{ ...cell, background: c.secondary, color: s.textOnSecondary, fontWeight: 700 }}>{columnLabel(col, l.tr)}</th>)}
             </tr>
           </thead>
           <tbody>
@@ -501,9 +502,9 @@ export function SizeGuideTable({ l, data, onPick }: {
               const bg = on ? s.fill : c.background
               const fg = on ? s.onFill : s.text
               return (
-                <tr key={r.size} aria-current={on ? 'true' : undefined} onClick={onPick && !out ? () => onPick(r.size) : undefined} style={{ background: bg, color: fg, fontWeight: on ? 700 : 400, cursor: onPick && !out ? 'pointer' : undefined }}>
+                <tr key={r.size} aria-current={on ? 'true' : undefined} onClick={!out ? () => onPick(r.size) : undefined} style={{ background: bg, color: fg, fontWeight: on ? 700 : 400, cursor: !out ? 'pointer' : undefined }}>
                   <th scope="row" style={{ ...cell, ...sticky, background: bg, color: fg }}>
-                    {onPick && !out
+                    {!out
                       ? <button type="button" aria-pressed={on} style={{ font: 'inherit', color: 'inherit', background: 'none', border: `1.5px solid ${on ? s.onFill : `${s.text}55`}`, borderRadius: 8, minWidth: 44, minHeight: 36, padding: '4px 10px', cursor: 'pointer' }}>{r.size}</button>
                       : r.size}
                     {out && <span style={{ marginInlineStart: 6, fontSize: 11, fontWeight: 600, opacity: 0.75, textTransform: 'lowercase' }}>{l.tr('épuisé')}</span>}
@@ -531,28 +532,11 @@ export function SizeGuideTable({ l, data, onPick }: {
 }
 
 /**
- * « Guide des tailles ». With `table` (one clear product with a guide and a size option: landing page,
- * product page): the merchant's real table. Otherwise (no guide, store home with several products):
+ * « Guide des tailles » section, where there is no guide (a product with one has it beside its sizes: SizeGuideModal):
  * how to choose (by niche), plus the sizes this product really comes in (product page).
  */
-export function SizeGuide({ l, sizes, table }: {
-  l: Look; sizes?: Array<{ name: string; values: Array<{ value: string; available: boolean }> }>; table?: SizeGuideTableData
-}) {
+export function SizeGuide({ l, sizes }: { l: Look; sizes?: Array<{ name: string; values: Array<{ value: string; available: boolean }> }> }) {
   const wa = waLink(l.store.whatsapp, l.tr('Bonjour, j’ai une question sur les tailles : '))
-  if (table) {
-    return (
-      // scroll-margin: the « Guide des tailles » link scrolls here, below the sticky header (64 px).
-      <Block l={l} id={SIZE_GUIDE_SECTION_ID} style={{ scrollMarginTop: 72, outline: 'none' }} title={<span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}><Ruler size={20} />{l.tr(BLOCK_TITLES.size_guide)}</span>} narrow>
-        <p style={{ margin: '0 0 14px', lineHeight: 1.6 }}>
-          {l.tr('Toutes les mesures sont en cm.')}{' '}
-          {wa
-            ? <>{l.tr('Un doute entre deux tailles ?')} <a href={wa} target="_blank" rel="noopener noreferrer" style={{ color: l.s.accent, fontWeight: 700 }}>{l.tr('Écrivez-nous sur WhatsApp.')}</a></>
-            : l.tr('Un doute ? Indiquez-le lors de la confirmation de votre commande.')}
-        </p>
-        <SizeGuideTable l={l} data={table} />
-      </Block>
-    )
-  }
   return (
     <Block l={l} id={SIZE_GUIDE_SECTION_ID} title={<span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}><Ruler size={20} />{l.tr(BLOCK_TITLES.size_guide)}</span>} narrow>
       <p style={{ margin: '0 0 12px', lineHeight: 1.6 }}>

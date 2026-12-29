@@ -47,8 +47,10 @@ const SHIP_HELP: Record<ShippingMode, string> = {
   included: 'Votre prix couvre déjà la livraison : le client ne paie rien en plus. La page produit affiche « Livraison incluse ».',
 }
 
-export default function ProductEditor({ productId, initialCategoryId = '', requireCategory = true, profile, categories, onSaved, onClose }: {
+export default function ProductEditor({ productId, initialCategoryId = '', requireCategory = true, profile, categories, products, onProduct, onSaved, onClose }: {
   productId: string | null; initialCategoryId?: string; requireCategory?: boolean; profile: StoreProfile; categories: Category[]
+  /** The store's products: a size guide made here can go to the similar ones too. onProduct: one of them changed. */
+  products: Product[]; onProduct: (p: Product) => void
   onSaved: (p: Product) => void; onClose: () => void
 }) {
   const preset = profileOf(profile)
@@ -531,30 +533,32 @@ export default function ProductEditor({ productId, initialCategoryId = '', requi
       {sizeOption && guides !== null && (
         <div style={{ padding: 12, borderRadius: 12, border: '1px solid var(--border)', background: 'var(--bg)' }}>
           <span style={label}>{tx('Guide des tailles (facultatif)')}</span>
-          <p style={{ ...muted, fontSize: 12, marginBottom: 8 }}>{tx('Le client voit un lien « Guide des tailles » à côté du choix « {0} », avec vos mesures en cm.', [sizeOption.name])}</p>
+          <p style={{ ...muted, fontSize: 12, marginBottom: 8 }}>{tx('Choisissez le type d’article, le guide se remplit tout seul. Sur la boutique, le client indique ses mesures et voit la taille à prendre.')}</p>
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-            <select value={sizeGuideId} onChange={(e) => setSizeGuideId(e.target.value)} aria-label={tx('Guide des tailles')} style={{ ...input, flex: '1 1 200px', width: 'auto' }}>
+            {guides.length > 0 && <select value={sizeGuideId} onChange={(e) => setSizeGuideId(e.target.value)} aria-label={tx('Guide des tailles')} style={{ ...input, flex: '1 1 200px', width: 'auto' }}>
               <option value="">{tx('Aucun guide')}</option>
               {guides.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
-            </select>
+            </select>}
             {sizeGuideId && guides.some((g) => g.id === sizeGuideId) && (
               <button type="button" onClick={() => setGuideEditor(guides.find((g) => g.id === sizeGuideId)!)} style={btn('ghost')}><Pencil size={14} /> {tx('Modifier')}</button>
             )}
-            <button type="button" onClick={() => setGuideEditor('new')} style={btn('ghost')}><Plus size={14} /> {tx('Nouveau guide')}</button>
+            <button type="button" onClick={() => setGuideEditor('new')} style={btn(sizeGuideId ? 'ghost' : 'primary')}><Plus size={14} /> {tx('Nouveau guide')}</button>
           </div>
         </div>
       )}
       {guideEditor && sizeOption && (
-        <SizeGuideEditor guide={guideEditor === 'new' ? null : guideEditor} sizeLabel={sizeOption.name} productSizes={sizeOption.values}
+        <SizeGuideEditor guide={guideEditor === 'new' ? null : guideEditor} product={{ id: productId, name }} sizeLabel={sizeOption.name} productSizes={sizeOption.values} products={products}
           onClose={() => setGuideEditor(null)}
-          onSaved={(g) => {
+          onSaved={(g, attached) => {
+            for (const x of products) if (attached.includes(x.id)) onProduct({ ...x, size_guide_id: g.id })
             setGuides((gs) => (gs ?? []).some((x) => x.id === g.id) ? (gs ?? []).map((x) => (x.id === g.id ? g : x)) : [...(gs ?? []), g])
             setSizeGuideId(g.id)
             setGuideEditor(null)
-            if (guideEditor === 'new') toast.info(tx('Enregistrez le produit pour lui attacher ce guide'))
+            if (!productId) toast.info(tx('Enregistrez le produit pour lui attacher ce guide'))
           }}
           onDeleted={(id) => {
             setGuides((gs) => (gs ?? []).filter((x) => x.id !== id))
+            for (const x of products) if (x.size_guide_id === id) onProduct({ ...x, size_guide_id: null })
             setSizeGuideId((cur) => (cur === id ? '' : cur))
             setGuideEditor(null)
           }} />

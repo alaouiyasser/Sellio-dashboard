@@ -1,12 +1,14 @@
 'use client'
 // The articles of a pack on its page (lib/store-packs.ts): one card per piece, with its own photo, options, size guide
 // and a tick once it is chosen. Colours are pre-selected, sizes never are.
-import { Check, Layers, Ruler } from 'lucide-react'
+import { Check, Layers } from 'lucide-react'
 import { colorOptionOf, galleryFor, isColorOption, swatchColors } from '@/lib/store-colors'
 import { sizeGuideOf, soldOutSizes, valueAvailable } from '@/lib/storefront'
-import { articleOptions, guideForSizes, sizeMeasures, type PackArticle, type PackPicks, type PublicPack, type packChoice } from '@/lib/store-packs'
+import { guideForSizes } from '@/lib/size-guide'
+import { articleOptions, type PackArticle, type PackPicks, type PublicPack, type packChoice } from '@/lib/store-packs'
 import { Img, type Look, type SizeGuideTableData } from './kit'
 import Swatch from './Swatch'
+import { SizeHint, optionValue } from './SizeFinder'
 import { SizeGuideLink } from './SizeGuideModal'
 import ZoomButton, { type ZoomStart } from './ZoomButton'
 
@@ -73,8 +75,8 @@ export default function PackChooser({ l, pack, choice, picks, asked, onPick, onZ
                     <legend style={{ fontWeight: 700, fontSize: 14, marginBottom: 8, padding: 0, width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
                       <span>{d.name}{chosen ? ` : ${chosen}` : ''}</span>
                       {guide && guide.sizeLabel === d.name && (
-                        <SizeGuideLink l={l} data={guide} article={{ name, image: photos[0] ?? null }} onPick={(size) => {
-                          const v = d.values.find((x) => x.trim().toLowerCase() === size.trim().toLowerCase())
+                        <SizeGuideLink l={l} data={guide} article={{ name, image: photos[0] ?? null }} sizes={d.values} onPick={(size) => {
+                          const v = optionValue(d.values, size)
                           if (v) onPick(a.key, d.name, v)
                         }} />
                       )}
@@ -95,7 +97,7 @@ export default function PackChooser({ l, pack, choice, picks, asked, onPick, onZ
                         )
                       })}
                     </div>
-                    {guide && guide.sizeLabel === d.name && <Measures measures={sizeMeasures(guide.guide, chosen)} />}
+                    {guide && guide.sizeLabel === d.name && <SizeHint l={l} guide={guide.guide} sizes={d.values} chosen={chosen} soldOut={guide.soldOut} onPick={(v) => onPick(a.key, d.name, v)} />}
                   </fieldset>
                 )
               })}
@@ -109,18 +111,5 @@ export default function PackChooser({ l, pack, choice, picks, asked, onPick, onZ
         })}
       </ol>
     </section>
-  )
-}
-
-/** The measurements of the size just chosen, right under the sizes: the buyer checks them without opening anything. */
-function Measures({ measures }: { measures: Array<{ label: string; value: string }> }) {
-  if (!measures.length) return null
-  return (
-    <div role="status" style={{ display: 'flex', alignItems: 'flex-start', gap: 6, marginTop: 10, fontSize: 13.5, lineHeight: 1.5 }}>
-      <Ruler size={15} aria-hidden style={{ flexShrink: 0, marginTop: 3, opacity: 0.6 }} />
-      <span style={{ display: 'flex', flexWrap: 'wrap', columnGap: 14 }}>
-        {measures.map((m, i) => <span key={i}><bdi>{m.label}</bdi> : <strong><bdi>{m.value}</bdi></strong></span>)}
-      </span>
-    </div>
   )
 }

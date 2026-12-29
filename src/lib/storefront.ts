@@ -37,7 +37,7 @@ export interface PublicFitment { make: string; model: string; year_from: number 
 export interface BundleOffer { qty: number; price: number }
 /** The product's size guide (cells in cm; an empty cell is absent from `values`). */
 export interface PublicSizeGuide {
-  name: string; columns: Array<{ key: string; label: string }>; rows: Array<{ size: string; values: Record<string, string> }>
+  name: string; columns: Array<{ key: string; label: string; kind?: 'weight' | 'height' | 'waist' | 'foot' | null }>; rows: Array<{ size: string; values: Record<string, string> }>
   how_to_measure: string | null; image_url: string | null
 }
 export interface PublicProduct {

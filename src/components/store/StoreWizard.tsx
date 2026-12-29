@@ -22,6 +22,7 @@ import { tx } from '@/lib/i18n'
 import PhonePreview, { type PreviewData, type PreviewFocus } from './PhonePreview'
 import PackEditor from './PackEditor'
 import ProductEditor from './ProductEditor'
+import SizeGuideBanner from './SizeGuideBanner'
 import CategoriesStep from './CategoriesStep'
 import MessagesStep from './MessagesStep'
 import ActivateStep from './ActivateStep'
@@ -495,10 +496,12 @@ export default function StoreWizard() {
           ) : editing ? (
             <ProductEditor key={editing.id ?? `new:${editing.categoryId}`} productId={editing.id} initialCategoryId={editing.categoryId}
               profile={d.profile} categories={categories} requireCategory={needsCategories}
+              products={products} onProduct={(p) => setProducts((x) => x.map((y) => (y.id === p.id ? p : y)))}
               onClose={() => setEditing(null)}
               onSaved={async () => { setEditing(null); try { setProducts(await storeApi.products()) } catch {} }} />
           ) : !needsCategories ? (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+              <SizeGuideBanner products={products} onProducts={setProducts} />
               {products.map((p) => <ProductRow key={p.id} p={p} all={products} onEdit={() => setEditing({ id: p.id, categoryId: p.category_id ?? '' })} onRemove={() => removeProduct(p)} />)}
               {products.length === 0 && <p style={muted}>{tx('Aucun produit pour l’instant.')}</p>}
               <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
@@ -511,6 +514,7 @@ export default function StoreWizard() {
               onCreated={(c) => { setCategories([c]); setEditing({ id: null, categoryId: c.id }) }} />
           ) : (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+              <SizeGuideBanner products={products} onProducts={setProducts} />
               {canPack && (
                 <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap', padding: 14, borderRadius: 12, border: '1px solid var(--border)', background: 'color-mix(in srgb, var(--brand) 6%, transparent)' }}>
                   <Layers size={20} style={{ color: 'var(--brand)', flexShrink: 0 }} />

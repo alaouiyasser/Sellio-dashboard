@@ -249,11 +249,11 @@ export default function PackEditor({ pack, products, categories, requireCategory
                           {!guide && <p style={{ ...muted, fontSize: 12.5, marginTop: 6, color: 'var(--warning)' }}>{tx('Sans guide, le client choisit sa taille sans vos mesures : ajoutez-en un pour éviter les retours.')}</p>}
                           {guideFor?.product.id === p.id && items.findIndex((x) => x.productId === p.id) === at && (
                             <div style={{ marginTop: 10 }}>
-                              <SizeGuideEditor guide={guideFor.guide} sizeLabel={sizeOption.name} productSizes={sizeOption.values} onClose={() => setGuideFor(null)}
-                                onSaved={(g) => {
+                              <SizeGuideEditor guide={guideFor.guide} product={p} products={products} sizeLabel={sizeOption.name} productSizes={sizeOption.values} onClose={() => setGuideFor(null)}
+                                onSaved={(g, attached) => {
                                   setGuides((gs) => ((gs ?? []).some((x) => x.id === g.id) ? (gs ?? []).map((x) => (x.id === g.id ? g : x)) : [...(gs ?? []), g]))
                                   setGuideFor(null)
-                                  if (p.size_guide_id !== g.id) setGuide(p, g.id)
+                                  for (const x of products) if (attached.includes(x.id)) onProduct({ ...x, size_guide_id: g.id })
                                 }}
                                 onDeleted={(id) => {
                                   setGuides((gs) => (gs ?? []).filter((x) => x.id !== id))

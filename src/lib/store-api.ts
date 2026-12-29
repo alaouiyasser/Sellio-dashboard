@@ -106,10 +106,11 @@ export interface ProductInput {
 }
 
 /**
- * Size guide (GET/POST/PATCH /store/size-guides): rows = sizes, columns = measurements in cm.
+ * Size guide (GET/POST/PATCH /store/size-guides): rows = sizes, columns = measurements in cm (weight in kg).
  * A column keeps its key when renamed (row values point to it). Limits: SIZE_GUIDE_LIMITS of the API.
  */
-export interface SizeGuideColumn { key: string; label: string }
+/** kind: what the buyer can find his size with (lib/size-guide.ts). */
+export interface SizeGuideColumn { key: string; label: string; kind?: 'weight' | 'height' | 'waist' | 'foot' | null }
 export interface SizeGuideRow { size: string; values: Record<string, string> }
 export interface SizeGuide {
   id: string; name: string; columns: SizeGuideColumn[]; rows: SizeGuideRow[]
@@ -119,17 +120,6 @@ export interface SizeGuideInput {
   name?: string; columns?: SizeGuideColumn[]; rows?: SizeGuideRow[]; howToMeasure?: string | null; imageUrl?: string | null
 }
 export const SIZE_GUIDE_MAX = { columns: 8, rows: 30, label: 30, size: 20, value: 12, howToMeasure: 600 } as const
-
-/**
- * Starting points: the measurements only. Labels are buyer-facing, so French like the storefront.
- * Sizes come from the product's size option when it has one; the values are left for the merchant.
- */
-export interface SizeGuidePreset { id: 'top' | 'pants' | 'shoes'; label: string; name: string; columns: string[]; sizes: string[] }
-export const SIZE_GUIDE_PRESETS: SizeGuidePreset[] = [
-  { id: 'top', label: 'Haut (t-shirt, chemise, veste)', name: 'Hauts', columns: ['Longueur', 'Largeur (poitrine)', 'Épaules', 'Manches'], sizes: ['S', 'M', 'L', 'XL', 'XXL'] },
-  { id: 'pants', label: 'Pantalon', name: 'Pantalons', columns: ['Tour de taille', 'Longueur', 'Hanches'], sizes: ['S', 'M', 'L', 'XL', 'XXL'] },
-  { id: 'shoes', label: 'Chaussures (pointure EU)', name: 'Chaussures', columns: ['Longueur du pied'], sizes: ['38', '39', '40', '41', '42', '43', '44', '45'] },
-]
 
 /**
  * Delivery mode of a product (store_products.shipping_mode). The order pays ONE fee: the highest of what its products
