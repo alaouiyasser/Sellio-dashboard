@@ -6,7 +6,7 @@
 // merchant's own texts are shown as written. Not the dashboard language.
 import Link from 'next/link'
 import type { CSSProperties, ReactNode } from 'react'
-import { Banknote, CircleCheck, House, ImageIcon, MapPin, MessageCircle, PackageCheck, Ruler, Sparkles, Truck } from 'lucide-react'
+import { Banknote, CircleCheck, House, ImageIcon, Layers, MapPin, MessageCircle, PackageCheck, Ruler, Sparkles, Truck } from 'lucide-react'
 import { type Colors, type ThemeId } from '@/lib/store-api'
 import { storeFontStack } from '@/lib/store-font-stack'
 import { motionCss, motionOf, type Motion } from '@/lib/store-motion'
@@ -25,7 +25,7 @@ import { ratingOf } from '@/lib/store-reviews'
 import { STORE_LANGS, STORE_LANG_LABELS, dirOf, fmtMoney, fmtRatingIn, st, stApi, stn, type StoreLang } from '@/lib/store-i18n'
 import { BLOCK_TITLES, SIZE_GUIDE_SECTION_ID, benefitItems, howToUseTips, sizeGuideHelp, sizeGuideIntro } from '@/lib/store-blocks'
 import {
-  colorsOf, isConversion, profileIdOf, sizeGuideRowIndex, themeOf, waLink,
+  colorsOf, isConversion, isSoldOut, profileIdOf, sizeGuideRowIndex, themeOf, waLink,
   type PublicCategory, type PublicProduct, type PublicSizeGuide, type PublicStore,
 } from '@/lib/storefront'
 
@@ -159,7 +159,7 @@ export function priceOf(p: PublicProduct): { price: number; from: boolean } {
 /** `priority`: one of the first cards of a page without a hero photo (they are then its main images). */
 export function ProductCard({ l, p, priority }: { l: Look; p: PublicProduct; priority?: boolean }) {
   const view = priceView(p)
-  const soldOut = p.variants.length > 0 && p.variants.every((v) => !v.inStock)
+  const soldOut = isSoldOut(p)
   return (
     <Link href={productHref(l, p)} className="sf-card" data-sf-rv="" style={{
       display: 'block', color: 'inherit', textDecoration: 'none', borderRadius: l.t.radius,
@@ -168,6 +168,7 @@ export function ProductCard({ l, p, priority }: { l: Look; p: PublicProduct; pri
       textAlign: l.theme === 'elegance' ? 'center' : 'start', position: 'relative',
     }}>
       <Img l={l} src={p.images?.[0]} photo="card" alt={p.name} priority={priority} />
+      {p.pack && <span style={{ position: 'absolute', top: 12, insetInlineEnd: 12, display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 11, fontWeight: 700, padding: '4px 8px', borderRadius: 999, background: l.s.fill, color: l.s.onFill }}><Layers size={12} aria-hidden />{l.tn('Pack · {0} articles', p.pack.count)}</span>}
       {soldOut && <span style={{ position: 'absolute', top: 12, insetInlineStart: 12, fontSize: 11, fontWeight: 700, padding: '4px 8px', borderRadius: 999, background: l.s.text, color: l.s.onText }}>{l.tr('Épuisé')}</span>}
       <div style={{ fontSize: 14, fontWeight: l.theme === 'elegance' ? 400 : 600, marginTop: 10, lineHeight: 1.3, overflow: 'hidden', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical' }}>{p.name}</div>
       <CardRating l={l} p={p} center={l.theme === 'elegance'} />

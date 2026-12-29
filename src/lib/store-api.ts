@@ -10,6 +10,7 @@ import { API_BASE } from './auth-client'
 import { STORE_ROOT_DOMAIN } from './storefront-host'
 import { ownerUrl } from './store-visits'
 import type { DescriptionDoc } from './rich-description'
+import type { StoredPack } from './store-packs'
 import type { MerchantReview, MerchantReviewInput } from './store-reviews'
 import type { AdjustMode, AdjustReason, Inventory, MovementsPage } from './stock'
 
@@ -82,6 +83,8 @@ export interface Product {
   /** End of the product's countdown (ISO); shown only while in the future. */
   countdown_ends_at?: string | null
   store_variants?: Variant[]; variants?: Variant[]; fitments?: Fitment[]
+  /** This product is a pack (lib/store-packs.ts); null / absent = a normal product. */
+  pack?: StoredPack | null
 }
 export interface ProductInput {
   name?: string; description?: string | null; images?: string[]; options?: OptionDef[]; price?: number
@@ -98,6 +101,8 @@ export interface ProductInput {
   bundleOffers?: Array<{ qty: number; price: number }>
   /** ISO end date of the countdown, in the future (the API refuses a past one); null removes it. */
   countdownEndsAt?: string | null
+  /** The articles of a pack, in order. `key` keeps an article the same from one save to the next. Absent = a normal product. */
+  pack?: { items: Array<{ key?: string; productId: string; label?: string | null; allow?: Record<string, string[]> | null }> }
 }
 
 /**

@@ -6,7 +6,7 @@
 //   Livraison (problems and parcels on the road) lives in DeliveryTab.tsx.
 //   Retours: scan a returned parcel (« Colis reçu », the stock comes back as on the Retours page).
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { ArrowLeft, CheckCircle2, Circle, Clock, Loader2, MapPin, Package, PackageCheck, RefreshCw, Undo2 } from 'lucide-react'
+import { ArrowLeft, CheckCircle2, Circle, Clock, Layers, Loader2, MapPin, Package, PackageCheck, RefreshCw, Undo2 } from 'lucide-react'
 import { toast } from 'sonner'
 import { tx } from '@/lib/i18n'
 import { confirmApi, ApiError } from '@/lib/confirm-api'
@@ -84,7 +84,7 @@ export function PackTab({ onCount }: { onCount?: (n: number) => void }) {
                     onClick={() => setTicked((t) => { const n = new Set(t); if (n.has(k)) n.delete(k); else n.add(k); return n })}
                     className={`flex w-full items-center justify-between gap-3 rounded-xl p-3 text-start transition ${on ? 'bg-success/15 ring-2 ring-success' : 'bg-muted'}`}>
                     <ProductThumb src={i.image} size="lg" alt={i.name} className="bg-card" />
-                    <span className="min-w-0 flex-1"><b>{i.name}</b>{i.variant && <span className="block text-sm text-muted-foreground">{i.variant}</span>}</span>
+                    <span className="min-w-0 flex-1"><b>{i.name}</b>{i.variant && <span className="block text-sm text-muted-foreground">{i.variant}</span>}{i.pack && <span className="mt-0.5 flex items-center gap-1 text-xs font-semibold text-brand"><Layers size={12} />{i.pack}</span>}</span>
                     <span className="flex shrink-0 items-center gap-2 text-2xl font-bold">×{i.quantity}{open.items.length > 1 && (on ? <CheckCircle2 size={22} className="text-success" /> : <Circle size={22} className="text-muted-foreground" />)}</span>
                   </button>
                 </li>

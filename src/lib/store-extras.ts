@@ -165,7 +165,7 @@ export function parseSummary(raw: string | null | undefined, slug: string, now =
     const l = x && typeof x === 'object' ? (x as Record<string, unknown>) : {}
     const quantity = num(l.quantity), total = num(l.total)
     if (typeof l.name !== 'string' || quantity === null || total === null) return []
-    return [{ name: l.name.slice(0, 120), variant: typeof l.variant === 'string' ? l.variant.slice(0, 120) : '', quantity, total,
+    return [{ name: l.name.slice(0, 120), variant: typeof l.variant === 'string' ? l.variant.slice(0, 600) : '', quantity, total,
       image: typeof l.image === 'string' && /^https:\/\//.test(l.image) ? l.image : null }]
   })
   return {

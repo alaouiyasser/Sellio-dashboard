@@ -2,7 +2,7 @@
 // Home page of a store. Boutique / both: hero, catalogue sections, then the generic ones, in the
 // order of homeBlocks(). Landing: the first product's landing page (as in the wizard preview).
 import { useMemo, useState, type CSSProperties } from 'react'
-import { Search, SlidersHorizontal, X } from 'lucide-react'
+import { Layers, Search, SlidersHorizontal, X } from 'lucide-react'
 import {
   applyFilters, byMerchantOrder, enabledFilters, facetsFor, featuredProducts, homeBlocks, newArrivals, siteTypeOf, topCategories,
   type FilterState, type PageBlock, type StorePageData,
@@ -90,8 +90,10 @@ function Catalog({ l, data, f, setF, facets, shown, tops, priorityCount = 0 }: {
   priorityCount?: number
 }) {
   const [open, setOpen] = useState(false)
-  const active = Object.entries(f).filter(([k, v]) => k !== 'categoryId' && k !== 'query' && v !== null && v !== undefined && v !== '').length
+  const active = Object.entries(f).filter(([k, v]) => k !== 'categoryId' && k !== 'query' && k !== 'packs' && v !== null && v !== undefined && v !== '').length
   const hasFacets = Object.keys(facets).length > 0
+  // « Packs »: only when the store sells packs and other products.
+  const hasPacks = data.products.some((p) => p.pack) && data.products.some((p) => !p.pack)
   // Selected: the « Principale » fill when it stands out from the page, else the text colour; label black or white.
   // Unselected: the text colour of the surface the chip sits on (page, or the « Secondaire » filter panel).
   const chip = (selected: boolean, onSecondary = false): CSSProperties => ({
@@ -132,9 +134,10 @@ function Catalog({ l, data, f, setF, facets, shown, tops, priorityCount = 0 }: {
           )}
         </div>
       )}
-      {(tops.length > 0 || hasFacets) && (
+      {(tops.length > 0 || hasFacets || hasPacks) && (
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 18, alignItems: 'center' }}>
-          {tops.length > 0 && <button type="button" style={chip(!f.categoryId)} onClick={() => setF((x) => ({ ...x, categoryId: null }))}>{l.tr('Tout')}</button>}
+          {(tops.length > 0 || hasPacks) && <button type="button" style={chip(!f.categoryId && !f.packs)} onClick={() => setF((x) => ({ ...x, categoryId: null, packs: null }))}>{l.tr('Tout')}</button>}
+          {hasPacks && <button type="button" style={chip(!!f.packs)} aria-pressed={!!f.packs} onClick={() => setF((x) => ({ ...x, packs: x.packs ? null : true }))}><Layers size={14} aria-hidden /> {l.tr('Packs')}</button>}
           {tops.map((c) => <button key={c.id} type="button" style={chip(f.categoryId === c.id)} aria-pressed={f.categoryId === c.id} onClick={() => setF((x) => ({ ...x, categoryId: x.categoryId === c.id ? null : c.id }))}>{c.name}</button>)}
           {hasFacets && (
             <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} style={{ ...ghostBtnStyle(l, { padding: '7px 14px', fontSize: 13 }), marginInlineStart: 'auto' }}>
@@ -159,7 +162,7 @@ function Catalog({ l, data, f, setF, facets, shown, tops, priorityCount = 0 }: {
           {chips(l.tr('Famille olfactive'), facets.family, 'family')}
           {chips(l.tr('Marque'), facets.brand, 'brand')}
           {facets.vehicle && <VehicleSelects l={l} facets={facets.vehicle} f={f} setF={setF} />}
-          {active > 0 && <button type="button" onClick={() => setF((x) => ({ query: x.query }))} style={ghostBtnStyle(l, { padding: '7px 14px', fontSize: 13, color: l.s.textOnSecondary, border: `1.5px solid ${l.s.textOnSecondary}` })}><X size={14} /> {l.tr('Effacer les filtres')}</button>}
+          {active > 0 && <button type="button" onClick={() => setF((x) => ({ query: x.query, packs: x.packs }))} style={ghostBtnStyle(l, { padding: '7px 14px', fontSize: 13, color: l.s.textOnSecondary, border: `1.5px solid ${l.s.textOnSecondary}` })}><X size={14} /> {l.tr('Effacer les filtres')}</button>}
         </div>
       )}
       {shown.length > 0 ? (

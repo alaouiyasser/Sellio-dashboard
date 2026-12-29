@@ -22,7 +22,7 @@ import { archiveReady } from '@/lib/order-archive'
 import { AWAITING_MERCHANT_CHANGE, SOURCE_LABEL } from '@/lib/order-change-api'
 import { shipFailed, SHIPPABLE_STATUSES, carrierName, carrierTracked } from '@/lib/shipping-api'
 import {
-  ArrowLeft, User, Phone, Package, PackageCheck, Truck, Store, ShoppingBag,
+  Layers, ArrowLeft, User, Phone, Package, PackageCheck, Truck, Store, ShoppingBag,
   ExternalLink, Route, Inbox, MessageCircle, CheckCircle2, Bike, Warehouse,
   Home, XCircle, RotateCcw, Clock, AlertTriangle, Flag, NotebookPen,
 } from 'lucide-react'
@@ -34,6 +34,7 @@ import { fmtDateTime } from '@/lib/tz'
 import { sessionUser } from '@/lib/session-user'
 import { ProductThumb } from '@/components/ui/ProductThumb'
 import { useOrderImages } from '@/lib/use-order-images'
+import { groupByPack, itemPack } from '@/lib/store-packs'
 const OLIVE = 'var(--brand)'
 /** Confirmed and later: the customer can follow the parcel. */
 const TRACKING_SHARE_STATUSES = ['confirmed', 'in_delivery', 'awaiting_delivery_check', 'needs_merchant_confirm', 'delivery_issue', 'delivered']
@@ -285,19 +286,35 @@ export default function OrderDetailPage() {
                 <div style={{ fontSize: 13, color: 'var(--text-muted)' }}>—</div>
               ) : (
               <div>
-                {items.map((item: any, i: number) => ( // eslint-disable-line @typescript-eslint/no-explicit-any
-                  <div key={i} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, padding: '12px 0', borderBottom: i < items.length - 1 ? '1px solid var(--border)' : 'none' }}>
-                    <ProductThumb src={photos[String(order.id)]?.items[i]} size="lg" alt={item.productName ?? item.title ?? item.name ?? ''} />
-                    <div style={{ flex: 1, minWidth: 0 }}>
-                      <div style={{ fontSize: 13, fontWeight: 600 }}>{item.productName ?? item.title ?? item.name ?? '—'}</div>
-                      {(item.variantName ?? item.variant) && <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 2 }}>{tx("Variante:")} {item.variantName ?? item.variant}</div>}
+                {groupByPack(items, (x) => itemPack(x)?.ref).map((g, k) => {
+                  const pack = g.pack ? itemPack(g.items[0].item) : null
+                  return (
+                    <div key={k} style={pack ? { margin: '10px 0', padding: '0 12px', border: '1px solid var(--border)', borderRadius: 12 } : undefined}>
+                      {pack && (
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '10px 0', borderBottom: '1px solid var(--border)', fontSize: 13, fontWeight: 700 }}>
+                          <Layers size={15} style={{ color: 'var(--brand)', flexShrink: 0 }} />
+                          <span style={{ flex: 1, minWidth: 0 }}>{pack.name}</span>
+                          <span>x{pack.quantity}</span>
+                          <span style={{ color: OLIVE }}>{pack.price} {tx("MAD")}</span>
+                        </div>
+                      )}
+                      {g.items.map(({ item, index: i }, at) => (
+                        <div key={i} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, padding: '12px 0', borderBottom: (pack ? at < g.items.length - 1 : i < items.length - 1) ? '1px solid var(--border)' : 'none' }}>
+                          <ProductThumb src={photos[String(order.id)]?.items[i]} size="lg" alt={item.productName ?? item.title ?? item.name ?? ''} />
+                          <div style={{ flex: 1, minWidth: 0 }}>
+                            <div style={{ fontSize: 13, fontWeight: 600 }}>{item.productName ?? item.title ?? item.name ?? '—'}</div>
+                            {(item.variantName ?? item.variant) && <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 2 }}>{tx("Variante:")} {item.variantName ?? item.variant}</div>}
+                          </div>
+                          <div style={{ textAlign: 'end', flexShrink: 0 }}>
+                            <div style={{ fontSize: 13, color: 'var(--text)', fontWeight: 700 }}>x{item.quantity ?? 1}</div>
+                            {pack ? <div style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>{tx('Inclus dans le pack')}</div>
+                              : <div style={{ fontSize: 13, color: OLIVE, fontWeight: 700 }}>{item.unitPrice ?? item.price} {tx("MAD")}</div>}
+                          </div>
+                        </div>
+                      ))}
                     </div>
-                    <div style={{ textAlign: 'end', flexShrink: 0 }}>
-                      <div style={{ fontSize: 13, color: 'var(--text)', fontWeight: 700 }}>x{item.quantity ?? 1}</div>
-                      <div style={{ fontSize: 13, color: OLIVE, fontWeight: 700 }}>{item.unitPrice ?? item.price} {tx("MAD")}</div>
-                    </div>
-                  </div>
-                ))}
+                  )
+                })}
                 <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 4, marginTop: 14, paddingTop: 14, borderTop: '1px solid var(--border)' }}>
                   {fee !== null && (
                     <>

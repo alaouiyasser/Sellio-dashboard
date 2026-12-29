@@ -4,7 +4,7 @@
 // address (fixable during the call), Appeler / WhatsApp, and the four results at thumb height. While it is open
 // the order is locked for the others (10 minutes, renewed), so two people never call the same customer.
 import { useEffect, useRef, useState } from 'react'
-import { WifiOff, ChevronLeft, ChevronRight, Clock, Loader2, MapPin, MessageCircle, NotebookPen, Pencil, Phone, PhoneOff, ShieldAlert, Truck, X, Check } from 'lucide-react'
+import { WifiOff, ChevronLeft, ChevronRight, Clock, Layers, Loader2, MapPin, MessageCircle, NotebookPen, Pencil, Phone, PhoneOff, ShieldAlert, Truck, X, Check } from 'lucide-react'
 import { toast } from 'sonner'
 import { tx } from '@/lib/i18n'
 import { confirmApi, ApiError } from '@/lib/confirm-api'
@@ -15,6 +15,7 @@ import {
 } from '@/lib/confirm'
 import Badge from './Badge'
 import { ProductThumb } from '@/components/ui/ProductThumb'
+import { groupByPack } from '@/lib/store-packs'
 
 export type Decision = { body: ReturnType<typeof decisionBody> & { callMs?: number; callStartedAt?: string }; name: string }
 type Sheet = null | 'cancel' | 'unreachable' | 'postpone'
@@ -179,11 +180,21 @@ export default function CallScreen({ orderId, shop, canShip, canEdit = true, onC
 
           <section className="rounded-2xl border border-border bg-card p-4">
             <ul className="space-y-2">
-              {o.items.map((i, k) => (
-                <li key={k} className="flex items-center justify-between gap-3">
-                  <ProductThumb src={i.image} size="lg" alt={i.name} />
-                  <span className="min-w-0 flex-1"><b>{i.quantity > 1 ? `${i.quantity} × ` : ''}</b>{i.name}{i.variant ? <span className="text-muted-foreground"> · {i.variant}</span> : null}</span>
-                  {i.price > 0 && <span className="shrink-0 text-sm text-muted-foreground" dir="ltr">{money(i.price * i.quantity, o.currency)}</span>}
+              {groupByPack(o.items, (i) => i.pack).map((g) => (
+                <li key={g.items[0].index} className={g.pack ? 'space-y-2 rounded-xl border border-border p-3' : undefined}>
+                  {g.pack && (
+                    <p className="flex items-center justify-between gap-3 font-semibold">
+                      <span className="flex min-w-0 items-center gap-2"><Layers size={16} className="shrink-0 text-brand" />{g.pack}</span>
+                      <span className="shrink-0 text-sm text-muted-foreground" dir="ltr">{money(g.items.reduce((n, { item: i }) => n + i.price * i.quantity, 0), o.currency)}</span>
+                    </p>
+                  )}
+                  {g.items.map(({ item: i, index }) => (
+                    <div key={index} className="flex items-center justify-between gap-3">
+                      <ProductThumb src={i.image} size="lg" alt={i.name} />
+                      <span className="min-w-0 flex-1"><b>{i.quantity > 1 ? `${i.quantity} × ` : ''}</b>{i.name}{i.variant ? <span className="text-muted-foreground"> · {i.variant}</span> : null}</span>
+                      {!g.pack && i.price > 0 && <span className="shrink-0 text-sm text-muted-foreground" dir="ltr">{money(i.price * i.quantity, o.currency)}</span>}
+                    </div>
+                  ))}
                 </li>
               ))}
             </ul>

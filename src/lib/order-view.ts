@@ -1,4 +1,5 @@
 import { txLocale } from './i18n'
+import { groupByPack, itemPack } from './store-packs'
 export { orderNote } from './order-note'
 // Reading an order row the same way on every page (Supabase rows hold JSON as text or objects).
 
@@ -78,4 +79,9 @@ export const customerName = (o: { customer_name?: string | null }) => String(o.c
 
 /** "Robe Lina ×2, Sac Nour" */
 export const productsLine = (o: { items?: unknown }) =>
-  orderItems(o).map((i) => `${itemName(i)}${Number(i.quantity) > 1 ? ` ×${i.quantity}` : ''}`).join(', ')
+  groupByPack(orderItems(o), (i) => itemPack(i)?.ref).map((g) => {
+    const pack = g.pack ? itemPack(g.items[0]!.item) : null
+    const times = (n: unknown) => (Number(n) > 1 ? ` ×${n}` : '')
+    // A pack: its name first, then what is in it.
+    return pack ? `${pack.name}${times(pack.quantity)} (${g.items.map((x) => itemName(x.item)).join(', ')})` : `${itemName(g.items[0]!.item)}${times(g.items[0]!.item?.quantity)}`
+  }).join(', ')
