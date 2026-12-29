@@ -145,26 +145,33 @@ export interface CallItem {
   planChoice?: { plan: string; status: string } | null
   /** activation: the merchant said in the quiz that he has his own site (Essentiel possible); null = unknown. */
   signupHasSite?: boolean | null
-  summary: { facts: { label: string; value: string }[]; talkingPoints: string[] }
+  /** highlights: the quiz answers in one short line for the card (optional: older API). */
+  summary: { facts: { label: string; value: string }[]; talkingPoints: string[]; highlights?: string[] }
   summaryText: string
   /** What came of the founder's calls to this phone (null until docs/sql/2026-12-27-call-results.sql has run). */
   calls?: CallState | null
   /** What the merchant chose at the end of the sign-up: WhatsApp or a call, and when (null if he skipped it). */
   contact?: { channel: 'whatsapp' | 'appel'; at: string; chosenAt: string } | null
+  /** The page he is on, from the newest result (API call-queue.ts callStage). Optional: older API. */
+  stage?: CallStage
 }
+/** One page per status in the call list (founder's ask, 29 Dec 2026). */
+export type CallStage = 'a_appeler' | 'planifie' | 'sans_reponse' | 'interesse' | 'ferme'
 /** Call results (API modules/leads/call-queue.ts CALL_OUTCOMES): the founder's own notes, never sent to the merchant. */
 export type CallOutcome = 'injoignable' | 'rappeler' | 'interesse' | 'parle_sans_suite' | 'whatsapp_envoye'
-  | 'pas_interesse' | 'pas_serieux' | 'mauvais_numero' | 'retire'
+  | 'pas_interesse' | 'pas_serieux' | 'mauvais_numero' | 'retire' | 'planifie'
 export interface CallResultRow { outcome: CallOutcome; at: string; callbackAt: string | null; note: string | null }
 export interface CallState {
   history: CallResultRow[]; attempts: number; last: CallResultRow | null
+  /** The newest real call (never « Appel planifié »). Optional: older API. */
+  lastCall?: CallResultRow | null
   callbackAt: string | null; callbackDue: boolean; closed: boolean
 }
 export type ApprovePlan = 'essentiel' | 'site_pct' | 'site_flat' | 'later'
 
 export interface CallQueue {
   items: CallItem[]
-  counts: { total: number; hot: number; warm: number; quizOnly: number; hotQuizOnly: number; callbacksDue?: number }
+  counts: { total: number; hot: number; warm: number; quizOnly: number; hotQuizOnly: number; callbacksDue?: number; stages?: Record<CallStage, number> }
   marksReady: boolean
   /** false until docs/sql/2026-12-27-call-results.sql has run. Optional: older API. */
   resultsReady?: boolean
@@ -224,7 +231,7 @@ export const adminApi = {
   activations: () => call<{ requests: ActivationRequest[] }>('/stores/activations?status=pending'),
   calls: () => call<CallQueue>('/calls'),
   callResult: (b: { phone: string; tenantId: string | null; sessionId: string | null; outcome: CallOutcome; callbackAt?: string | null; note?: string | null }) =>
-    call<{ ok: true; calls: CallState }>('/calls/result', { method: 'POST', body: JSON.stringify(b) }),
+    call<{ ok: true; calls: CallState; stage?: CallStage }>('/calls/result', { method: 'POST', body: JSON.stringify(b) }),
   dismissCall: (sessionId: string, reason: CallDismissReason) =>
     call<{ ok: true }>(`/calls/quiz/${encodeURIComponent(sessionId)}/dismiss`, { method: 'POST', body: JSON.stringify({ reason }) }),
   tickets: (status?: 'received' | 'done') => call<{ tickets: MerchantTicket[] }>(`/tickets${status ? `?status=${status}` : ''}`),
