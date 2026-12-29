@@ -519,7 +519,7 @@ export default function StoreWizard() {
       )
       case CATEGORIES: return (
         <CategoriesStep profile={d.profile} siteType={d.siteType} categories={categories} onChange={setCategories}
-          preview={d} products={onSale} onAddProduct={addProductIn} />
+          preview={d} products={onSale} catalog={products} onProducts={setProducts} onAddProduct={addProductIn} />
       )
       case PRODUCTS: return (
         <Section title={tx('Produits')} hint={needsCategories ? tx('Ajoutez vos produits dans leurs catégories, avec leurs options, prix et stock.') : tx('Ajoutez votre produit avec ses options, prix et stock.')}>

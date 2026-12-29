@@ -34,6 +34,7 @@ import { StoreEditProvider, type StoreEdit } from '@/components/storefront/edit'
 import ProductEditor, { type ProductEditorControl } from '../ProductEditor'
 import BannersEditor from '../BannersEditor'
 import QuickCategory from '../QuickCategory'
+import CategoryProducts from '../CategoryProducts'
 import { btn, input, label, muted } from '../ui'
 import LiveFrame, { type Device } from './LiveFrame'
 import StylePicker from './StylePicker'
@@ -292,6 +293,7 @@ export default function StoreStudio() {
         onCategory={(c) => { setCategories((x) => [...x, c]); setPage({ kind: 'product', id: page.id, categoryId: c.id }) }} />
     : <HomePanel store={store} categories={categories} products={products} selected={selected} panel={panel} addAfter={addAfter} uploading={uploading}
         onText={setText} onStyle={pickStyle} onChange={change} onUpload={(k) => (k === 'hero' ? heroFile : logoFile).current?.click()}
+        onProducts={setProducts} onNewProduct={(id) => openProduct(null, id)}
         onCategoryPhoto={async (id, f) => {
           try { const url = await storeApi.uploadImage(f); const c = await storeApi.updateCategory(id, { imageUrl: url }); setCategories((x) => x.map((y) => (y.id === id ? { ...y, ...c } : y))) }
           catch (e) { toast.error((e as Error).message) }
@@ -452,11 +454,12 @@ function Pages({ store, products, categories, page, quality, onHome, onProduct, 
 
 // ─── Right column (home): the chosen element, the style, the infos, « + Ajouter une section » ──
 
-function HomePanel({ store, categories, products, selected, panel, addAfter, uploading, onText, onStyle, onChange, onUpload, onCategoryPhoto, onAdd, onDone }: {
+function HomePanel({ store, categories, products, selected, panel, addAfter, uploading, onText, onStyle, onChange, onUpload, onCategoryPhoto, onAdd, onDone, onProducts, onNewProduct }: {
   store: Store; categories: Category[]; products: Product[]; selected: string | null; panel: Panel; addAfter: string | null; uploading: string | null
   onText: (key: string, value: string) => void; onStyle: (id: StyleId) => void
   onChange: (key: string, next: Store, body: StoreInput | null, now?: boolean) => void
   onUpload: (k: 'hero' | 'logo') => void; onCategoryPhoto: (id: string, f: File) => void; onAdd: (id: string) => void; onDone: () => void
+  onProducts: (update: (list: Product[]) => Product[]) => void; onNewProduct: (categoryId: string) => void
 }) {
   const hero = heroOf(store.hero)
   const photos = products.flatMap((p) => p.images?.slice(0, 1) ?? []).slice(0, 5)
@@ -528,6 +531,9 @@ function HomePanel({ store, categories, products, selected, panel, addAfter, upl
         </label>
       </div>
       <p style={{ ...muted, fontSize: 12, marginTop: 10 }}>{tx('Sans photo, la boutique montre la photo d’un de ses produits.')}</p>
+      <div style={{ borderTop: '1px solid var(--border)', marginTop: 16, paddingTop: 14 }}>
+        <CategoryProducts key={cat.id} category={cat} categories={categories} products={products} onProducts={onProducts} onNewProduct={onNewProduct} />
+      </div>
     </div>
   )
   if (selected?.startsWith('hero.') || selected?.startsWith('banner:') || selected === 'section:hero') {

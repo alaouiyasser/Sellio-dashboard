@@ -3627,5 +3627,17 @@
  "Choisissez une photo (JPG, PNG, WebP, AVIF, HEIC…)": "Choose a photo (JPG, PNG, WebP, AVIF, HEIC…)",
  "Photo trop lourde (30 Mo au maximum)": "Photo too large (30 MB at most)",
  "Ce navigateur ne peut pas ouvrir cette photo : enregistrez-la en JPG ou PNG, puis réessayez": "This browser cannot open this photo: save it as JPG or PNG, then try again",
- "Photo HEIC illisible : enregistrez-la en JPG, puis réessayez": "Unreadable HEIC photo: save it as JPG, then try again"
+ "Photo HEIC illisible : enregistrez-la en JPG, puis réessayez": "Unreadable HEIC photo: save it as JPG, then try again",
+ "Ajouter ({0})": "Add ({0})",
+ "Ajouter des produits existants": "Add existing products",
+ "Aucun produit dans « {0} » pour l’instant.": "No product in “{0}” yet.",
+ "Dans : {0}": "In: {0}",
+ "Déplacer « {0} »": "Move “{0}”",
+ "Glissez un produit par la poignée pour changer l’ordre dans la boutique.": "Drag a product by its handle to change its order in the store.",
+ "Nouveau produit ici": "New product here",
+ "Produits de la catégorie": "Products in this category",
+ "Retirer de la catégorie": "Remove from the category",
+ "Tous vos produits sont déjà dans cette catégorie.": "All your products are already in this category.",
+ "Tout désélectionner": "Deselect all",
+ "Un produit n’a qu’une catégorie : {0} produit(s) quitteront leur catégorie actuelle.": "A product has only one category: {0} product(s) will leave their current category."
 }
