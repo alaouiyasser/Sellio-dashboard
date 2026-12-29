@@ -9,10 +9,12 @@ import { Banknote, Clock, Expand, RotateCcw, ShoppingBag, Truck, X } from 'lucid
 import { colorOptionOf, galleryFor, isColorOption, swatchColors } from '@/lib/store-colors'
 import { priceView } from '@/lib/store-price'
 import {
-  countdownLeft, deliveryBadge, enabledSections, hasCart, hasDirectOrder, lineTotal, productBlocks, sizeGuideOf, sizeOptions, soldOutSizes, valueAvailable, variantFor, variantLabelOf,
-  ORDER_LIMITS, type PageBlock, type PublicProduct, type PublicStore,
+  countdownLeft, deliveryBadge, enabledSections, hasCart, hasDirectOrder, isSizeOption, lineTotal, productBlocks, sizeGuideOf, sizeOptions, soldOutSizes, valueAvailable, variantFor, variantLabelOf,
+  ORDER_LIMITS, type OrderLine, type PageBlock, type PublicProduct, type PublicStore,
 } from '@/lib/storefront'
-import { addedToast, OrderForm, Qty, useCart } from './cart'
+import { firstPicks, packChoice, packLineKey, packSaving } from '@/lib/store-packs'
+import { addedToast, OrderForm, Qty, useCart, type SummaryLine } from './cart'
+import PackChooser, { packArticleId } from './PackChooser'
 import Swatch from './Swatch'
 import { SizeGuideLink } from './SizeGuideModal'
 import StickyOrderBar, { CTA_ATTR } from './StickyOrderBar'
@@ -52,12 +54,27 @@ export default function ProductView({ store, product: p, base, preview, reviews,
   const sizeGuide = useMemo(() => sizeGuideOf(p), [p])
   const soldOutGuideSizes = useMemo(() => (sizeGuide ? soldOutSizes(p, sizeGuide.option) : new Set<string>()), [p, sizeGuide])
 
+  // A pack: the buyer chooses inside each article (PackChooser); the pack itself has one price and no options.
+  const pack = p.pack ?? null
+  const articles = useMemo(() => p.pack?.items ?? [], [p])
+  const [picks, setPicks] = useState(() => firstPicks(articles, isSizeOption))
+  const choice = useMemo(() => packChoice(articles, picks), [articles, picks])
+  // « Commander » pressed before every size was chosen: the articles still to choose are outlined.
+  const [asked, setAsked] = useState(false)
+  const saving = pack && packSaving(p.price, pack.separate)
+
   const variant = variantFor(p, chosen)
   const unit = variant?.price ?? priceOf(p).price
   const total = lineTotal(unit, qty, p.bundle_offers)
   const missing = defs.filter((d) => !chosen[d.name]).map((d) => d.name)
   const soldOut = !!variant && !variant.inStock
-  const canBuy = !!variant && variant.inStock
+  const canBuy = pack ? pack.available && choice.ready : !!variant && variant.inStock
+  /** Nothing to do on this page: the order buttons are off. A pack with a size still to choose keeps them on (they show it). */
+  const blocked = pack ? !pack.available || !articles.length : !canBuy
+  const orderLines: OrderLine[] = !canBuy ? [] : pack ? [{ packId: p.id, choices: choice.choices, quantity: qty }] : [{ variantId: variant!.id, quantity: qty }]
+  const orderSummary: SummaryLine[] = !canBuy ? [] : [{
+    name: p.name, variant: pack ? choice.contents : variantLabelOf(variant!.options, defs), ...(pack && { pack: true }), quantity: qty, total, image: variant?.imageUrl ?? p.images?.[0] ?? null,
+  }]
   // Photos: once the buyer picks a colour that has its own photos (option_defs[].images), that
   // colour's photos then the shared ones (not linked to any colour); else the variant's photo first,
   // then every photo (lib/store-colors.ts galleryFor). The pre-selected colour does not filter.
@@ -89,7 +106,12 @@ export default function ProductView({ store, product: p, base, preview, reviews,
     faq: blocks.includes('faq'),
   })
 
-  const status = !p.variants.length ? l.tr('Ce produit n’est pas disponible pour le moment.')
+  const firstOpen = choice.articles.find((x) => x.state !== 'ready')
+  const status = pack ? (blocked ? l.tr('Ce pack n’est pas disponible pour le moment.')
+    : !firstOpen ? null
+      : firstOpen.state === 'missing' ? l.tr('Choisissez : {0}', [`${firstOpen.name} (${firstOpen.missing.join(', ').toLowerCase()})`])
+        : `${firstOpen.name} : ${firstOpen.state === 'soldOut' ? l.tr('En rupture de stock') : l.tr('Cette combinaison n’est pas disponible.')}`)
+    : !p.variants.length ? l.tr('Ce produit n’est pas disponible pour le moment.')
     : missing.length ? l.tr('Choisissez : {0}', [missing.join(', ').toLowerCase()])
       : !variant ? l.tr('Cette combinaison n’est pas disponible.')
         : soldOut ? l.tr('En rupture de stock') : null
@@ -107,31 +129,42 @@ export default function ProductView({ store, product: p, base, preview, reviews,
   }, [p])
 
   const addToCart = (openCart = false) => {
-    if (!cart || !variant || !canBuy) return
+    if (!cart) return
+    if (!canBuy) return showMissing()
+    const [line] = orderSummary
     const ok = cart.add({
-      variantId: variant.id, productId: p.id, productSlug: p.slug, name: p.name, variantLabel: variantLabelOf(variant.options, defs),
-      unitPrice: variant.price, image: variant.imageUrl ?? p.images?.[0] ?? null, quantity: qty, offers: p.bundle_offers ?? [],
+      ...(pack ? { variantId: packLineKey(p.id, choice.choices), pack: { id: p.id, choices: choice.choices } } : { variantId: variant!.id }),
+      productId: p.id, productSlug: p.slug, name: p.name, variantLabel: line.variant,
+      unitPrice: unit, image: line.image, quantity: qty, offers: p.bundle_offers ?? [],
     })
     if (ok && openCart) cart.setOpen(true)
     else addedToast(l, ok, p.name, () => cart.setOpen(true))
     if (ok) {
-      const params = { ...productEvent([p.id], lineTotal(variant.price, qty, p.bundle_offers), qty), content_name: p.name }
+      const params = { ...productEvent([p.id], total, qty), content_name: p.name }
       track('AddToCart', params)
       ttTrack('AddToCart', tiktokProps(params))
     }
   }
 
-  const openBuyNow = () => { if (canBuy) setBuyNow((b) => ({ open: true, n: b.n + 1 })) }
+  /** Pack: outlines what is still to choose and brings the first one on screen. */
+  const showMissing = () => {
+    if (!pack || blocked || !firstOpen) return
+    setAsked(true)
+    document.getElementById(packArticleId(firstOpen.article.key))?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+  }
+  const onIncomplete = pack && !blocked ? showMissing : undefined
+  const openBuyNow = () => { if (canBuy) setBuyNow((b) => ({ open: true, n: b.n + 1 })); else showMissing() }
   useEffect(() => {
     if (buyNow.n) document.getElementById('acheter')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
   }, [buyNow.n])
 
   // ─── Pieces ────────────────────────────────────────────────────────────────
   const photos = (
-    <div>
+    // The choices of a pack are taller than its photos: on a computer the photos stay in view beside them.
+    <div className={pack ? 'sf-stay' : undefined}>
       <ZoomPhoto l={l} src={mainImage} alt={p.name} onOpen={openMain} />
       {images.length > 1 && (
-        <div style={{ display: 'flex', gap: 8, marginTop: 10, overflowX: 'auto' }}>
+        <div style={{ display: 'flex', gap: 8, margin: '6px -4px -4px', padding: 4, overflowX: 'auto' }}>
           {images.map((u, i) => (
             <button key={u} type="button" onClick={() => setPicked(u)} aria-label={l.tr('Photo {0}', [i + 1])} aria-pressed={u === mainImage}
               style={{ width: 68, flexShrink: 0, padding: 0, border: 'none', background: 'none', cursor: 'pointer', borderRadius: l.t.imgRadius, outline: u === mainImage ? `2px solid ${l.s.accentUi}` : 'none', outlineOffset: 2 }}>
@@ -148,6 +181,7 @@ export default function ProductView({ store, product: p, base, preview, reviews,
       <h1 style={{ fontSize: l.theme === 'impact' ? 30 : 26, fontWeight: l.theme === 'elegance' ? 400 : 800, lineHeight: 1.2, margin: '0 0 10px', textTransform: l.theme === 'impact' ? 'uppercase' : 'none', fontStyle: l.theme === 'elegance' ? 'italic' : 'normal' }}>{p.name}</h1>
       {(reviews?.length ?? 0) > 0 && <div style={{ margin: '-2px 0 10px' }}><RatingLine rating={p.rating} href="#avis" /></div>}
       <div style={{ marginBottom: 14 }}><Price l={l} v={priceView(p, variant?.price)} size={22} /></div>
+      {saving && <PackSaving l={l} amount={saving.amount} />}
       <DeliveryBadge l={l} p={p} />
       <Countdown l={l} endsAt={p.countdown_ends_at} />
     </>
@@ -155,6 +189,11 @@ export default function ProductView({ store, product: p, base, preview, reviews,
 
   const chooser = (
     <div style={{ display: 'grid', gap: 16 }}>
+      {pack && articles.length > 0 && (
+        <PackChooser l={l} pack={pack} choice={choice} picks={picks} asked={asked}
+          onPick={(key, option, value) => setPicks((x) => ({ ...x, [key]: { ...x[key], [option]: value } }))}
+          onZoom={(list, start) => setViewer({ list, at: 0, start })} />
+      )}
       {defs.map((d) => {
         const color = isColorOption(d.name)
         return (
@@ -209,18 +248,18 @@ export default function ProductView({ store, product: p, base, preview, reviews,
         <Qty l={l} value={qty} onChange={(q) => setQty(Math.max(1, Math.min(ORDER_LIMITS.quantity, q)))} />
         <span style={{ marginInlineStart: 'auto', fontWeight: 800, fontSize: 18 }}>{l.money(total)}</span>
       </div>
-      {status && <div role="status" style={{ fontSize: 14, fontWeight: 600, color: soldOut || !p.variants.length ? '#dc2626' : 'inherit', opacity: soldOut ? 1 : 0.8 }}>{status}</div>}
+      {status && <div role="status" style={{ fontSize: 14, fontWeight: 600, color: soldOut || (pack ? blocked : !p.variants.length) ? '#dc2626' : 'inherit', opacity: soldOut ? 1 : 0.8 }}>{status}</div>}
     </div>
   )
 
   // Boutique: « Commander maintenant » is the main button; the cart stays one tap away (outlined).
   const cartButton = withCart && (
-    <button type="button" {...(!landing && !formOpen && { [CTA_ATTR]: '' })} onClick={() => addToCart()} disabled={!canBuy} style={ghostBtnStyle(l, { width: '100%' })}>
+    <button type="button" {...(!landing && !formOpen && { [CTA_ATTR]: '' })} onClick={() => addToCart()} disabled={blocked} style={ghostBtnStyle(l, { width: '100%' })}>
       <ShoppingBag size={18} /> {l.tr('Ajouter au panier')}
     </button>
   )
   const buyNowButton = (
-    <button type="button" {...{ [CTA_ATTR]: '' }} onClick={openBuyNow} disabled={!canBuy} aria-expanded={buyNow.open && canBuy} aria-controls="acheter" style={btnStyle(l, { width: '100%' })}>
+    <button type="button" {...{ [CTA_ATTR]: '' }} onClick={openBuyNow} disabled={blocked} aria-expanded={buyNow.open && canBuy} aria-controls="acheter" style={btnStyle(l, { width: '100%' })}>
       <Banknote size={18} /> {l.tr('Commander maintenant')}
     </button>
   )
@@ -231,8 +270,8 @@ export default function ProductView({ store, product: p, base, preview, reviews,
         <button type="button" onClick={() => setBuyNow((b) => ({ ...b, open: false }))} aria-label={l.tr('Fermer le formulaire')}
           style={{ background: 'none', border: 'none', color: 'inherit', cursor: 'pointer', display: 'grid', placeItems: 'center', padding: 4 }}><X size={18} /></button>
       </div>
-      <OrderForm l={l} preview={preview} lines={[{ variantId: variant!.id, quantity: qty }]} total={total} contentIds={[p.id]}
-        summary={[{ name: p.name, variant: variantLabelOf(variant!.options, defs), quantity: qty, total, image: variant!.imageUrl ?? p.images?.[0] ?? null }]} />
+      <OrderForm l={l} preview={preview} lines={orderLines} total={total} contentIds={[p.id]}
+        summary={orderSummary} onIncomplete={onIncomplete} />
     </div>
   )
 
@@ -241,8 +280,8 @@ export default function ProductView({ store, product: p, base, preview, reviews,
   const openForm = formOpen && (
     <div id="acheter" {...{ [CTA_ATTR]: '' }} style={{ padding: 16, borderRadius: Math.max(l.t.radius, 6), background: l.c.secondary, color: l.s.textOnSecondary, scrollMarginTop: 90 }}>
       <strong style={{ display: 'block', fontSize: 17, marginBottom: 12 }}>{l.tr('Commander — paiement à la livraison')}</strong>
-      <OrderForm l={l} preview={preview} lines={canBuy ? [{ variantId: variant!.id, quantity: qty }] : []} total={total} contentIds={[p.id]}
-        summary={canBuy ? [{ name: p.name, variant: variantLabelOf(variant!.options, defs), quantity: qty, total, image: variant!.imageUrl ?? p.images?.[0] ?? null }] : []} />
+      <OrderForm l={l} preview={preview} lines={orderLines} total={total} contentIds={[p.id]}
+        summary={orderSummary} onIncomplete={onIncomplete} />
     </div>
   )
 
@@ -283,14 +322,16 @@ export default function ProductView({ store, product: p, base, preview, reviews,
             <div style={{ display: 'grid', gap: 18 }}>
               {chooser}
               {cartButton}
-              <OrderForm l={l} preview={preview} lines={canBuy ? [{ variantId: variant!.id, quantity: qty }] : []} total={total} contentIds={[p.id]}
-                summary={canBuy ? [{ name: p.name, variant: variantLabelOf(variant!.options, defs), quantity: qty, total, image: variant!.imageUrl ?? p.images?.[0] ?? null }] : []} />
+              <OrderForm l={l} preview={preview} lines={orderLines} total={total} contentIds={[p.id]}
+                summary={orderSummary} onIncomplete={onIncomplete} />
               <BuyBoxTrust l={l} lines={trustLines} />
             </div>
           </Block>
         )
       case 'size_guide': {
         if (guideTable) return <SizeGuide key={b} l={l} table={guideTable} />
+        // A pack: the guide of each article is beside its sizes, in one place only (PackChooser).
+        if (pack) return null
         const sizes = sizeOptions(p).map((d) => ({ name: d.name, values: d.values.map((v) => ({ value: v, available: valueAvailable(p, {}, d.name, v) })) }))
         return <SizeGuide key={b} l={l} sizes={sizes} />
       }
@@ -311,11 +352,12 @@ export default function ProductView({ store, product: p, base, preview, reviews,
   const scrollTo = (id: string) => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
   const orderFromBar = () => {
     if (landing) return scrollTo('commander')
+    if (pack && !canBuy && !blocked) return showMissing()
     if (formOpen) return scrollTo(canBuy ? 'acheter' : 'produit')
     if (canBuy) return openBuyNow()
     scrollTo('produit')
   }
-  const barDisabled = !p.variants.length || soldOut
+  const barDisabled = pack ? blocked : !p.variants.length || soldOut
   return (
     <>
       {blocks.map(render)}
@@ -341,6 +383,7 @@ function LandingHero({ l, p, chosenPrice, image, hasReviews, onZoom }: { l: Look
   const { c, s, t, theme } = l
   const bg = theme === 'impact' ? c.primary : theme === 'essentiel' ? c.secondary : c.background
   const fg = theme === 'impact' ? s.onPrimary : theme === 'essentiel' ? s.textOnSecondary : s.text
+  const saving = p.pack && packSaving(p.price, p.pack.separate)
   return (
     <section id="produit" style={{ background: bg, color: fg }}>
       <div className="sf-wrap sf-product" style={{ padding: t.heroPad, alignItems: 'center' }}>
@@ -352,6 +395,7 @@ function LandingHero({ l, p, chosenPrice, image, hasReviews, onZoom }: { l: Look
           }}>{p.name}</h1>
           {hasReviews && <div style={{ margin: '-4px 0 12px' }}><RatingLine rating={p.rating} size={15} href="#avis" /></div>}
           <div style={{ marginBottom: 12 }}><Price l={l} v={priceView(p, chosenPrice)} size={26} fg={fg} /></div>
+          {saving && <PackSaving l={l} amount={saving.amount} color={fg} />}
           <DeliveryBadge l={l} p={p} color={fg} />
           <div style={{ marginBottom: 20 }}><Countdown l={l} endsAt={p.countdown_ends_at} color={fg} /></div>
           <a href="#commander" {...{ [CTA_ATTR]: '' }} data-sf-btn="" style={btnStyle(l)}>{l.tr('Commander — paiement à la livraison')}</a>
@@ -379,6 +423,11 @@ function BuyBoxTrust({ l, lines }: { l: Look; lines: BuyBoxLine[] }) {
       })}
     </ul>
   )
+}
+
+/** What the pack saves over its articles bought one by one: the real difference, never a number typed by the merchant. */
+function PackSaving({ l, amount, color }: { l: Look; amount: number; color?: string }) {
+  return <div style={{ margin: '-6px 0 12px', fontWeight: 700, fontSize: 14, color: color ?? l.s.accent }}>{l.tr('Vous économisez {0} avec ce pack', [l.money(amount)])}</div>
 }
 
 /** « Livraison gratuite » / « Livraison incluse » under the price, when the product has it (never a fee: it depends on the city). */

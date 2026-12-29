@@ -6,7 +6,7 @@
 // merchant's own texts are shown as written. Not the dashboard language.
 import Link from 'next/link'
 import type { CSSProperties, ReactNode } from 'react'
-import { Banknote, CircleCheck, House, ImageIcon, MapPin, MessageCircle, PackageCheck, Ruler, Sparkles, Truck } from 'lucide-react'
+import { Banknote, CircleCheck, House, ImageIcon, Layers, MapPin, MessageCircle, PackageCheck, Ruler, Sparkles, Truck } from 'lucide-react'
 import { type Colors, type ThemeId } from '@/lib/store-api'
 import { storeFontStack } from '@/lib/store-font-stack'
 import { motionCss, motionOf, type Motion } from '@/lib/store-motion'
@@ -25,7 +25,7 @@ import { ratingOf } from '@/lib/store-reviews'
 import { STORE_LANGS, STORE_LANG_LABELS, dirOf, fmtMoney, fmtRatingIn, st, stApi, stn, type StoreLang } from '@/lib/store-i18n'
 import { BLOCK_TITLES, SIZE_GUIDE_SECTION_ID, benefitItems, howToUseTips, sizeGuideHelp, sizeGuideIntro } from '@/lib/store-blocks'
 import {
-  colorsOf, isConversion, profileIdOf, sizeGuideRowIndex, themeOf, waLink,
+  colorsOf, isConversion, isSoldOut, profileIdOf, sizeGuideRowIndex, themeOf, waLink,
   type PublicCategory, type PublicProduct, type PublicSizeGuide, type PublicStore,
 } from '@/lib/storefront'
 
@@ -159,7 +159,7 @@ export function priceOf(p: PublicProduct): { price: number; from: boolean } {
 /** `priority`: one of the first cards of a page without a hero photo (they are then its main images). */
 export function ProductCard({ l, p, priority }: { l: Look; p: PublicProduct; priority?: boolean }) {
   const view = priceView(p)
-  const soldOut = p.variants.length > 0 && p.variants.every((v) => !v.inStock)
+  const soldOut = isSoldOut(p)
   return (
     <Link href={productHref(l, p)} className="sf-card" data-sf-rv="" style={{
       display: 'block', color: 'inherit', textDecoration: 'none', borderRadius: l.t.radius,
@@ -168,6 +168,7 @@ export function ProductCard({ l, p, priority }: { l: Look; p: PublicProduct; pri
       textAlign: l.theme === 'elegance' ? 'center' : 'start', position: 'relative',
     }}>
       <Img l={l} src={p.images?.[0]} photo="card" alt={p.name} priority={priority} />
+      {p.pack && <span style={{ position: 'absolute', top: 12, insetInlineEnd: 12, display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 11, fontWeight: 700, padding: '4px 8px', borderRadius: 999, background: l.s.fill, color: l.s.onFill }}><Layers size={12} aria-hidden />{l.tn('Pack · {0} articles', p.pack.count)}</span>}
       {soldOut && <span style={{ position: 'absolute', top: 12, insetInlineStart: 12, fontSize: 11, fontWeight: 700, padding: '4px 8px', borderRadius: 999, background: l.s.text, color: l.s.onText }}>{l.tr('Épuisé')}</span>}
       <div style={{ fontSize: 14, fontWeight: l.theme === 'elegance' ? 400 : 600, marginTop: 10, lineHeight: 1.3, overflow: 'hidden', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical' }}>{p.name}</div>
       <CardRating l={l} p={p} center={l.theme === 'elegance'} />
@@ -471,7 +472,11 @@ export interface SizeGuideTableData { guide: PublicSizeGuide; sizeLabel: string;
  * the modal: sticky size column, horizontal scroll, row of the chosen size highlighted, sold-out sizes
  * marked « épuisé », then « Comment mesurer » (text, image).
  */
-export function SizeGuideTable({ l, data }: { l: Look; data: SizeGuideTableData }) {
+export function SizeGuideTable({ l, data, onPick }: {
+  l: Look; data: SizeGuideTableData
+  /** Given: a size in stock is chosen by tapping its row. */
+  onPick?: (size: string) => void
+}) {
   const { c, s } = l
   const { guide, sizeLabel, chosen, soldOut } = data
   const current = sizeGuideRowIndex(guide, chosen)
@@ -480,7 +485,7 @@ export function SizeGuideTable({ l, data }: { l: Look; data: SizeGuideTableData 
   const sticky: CSSProperties = { position: 'sticky', insetInlineStart: 0, zIndex: 1, textAlign: 'start', fontWeight: 700 }
   return (
     <div>
-      {current >= 0 && <p style={{ margin: '0 0 10px', fontSize: 13, opacity: 0.8 }}>{l.tr('La ligne surlignée correspond à la taille choisie ({0}).', [guide.rows[current].size])}</p>}
+      {onPick ? <p style={{ margin: '0 0 10px', fontSize: 14, fontWeight: 600 }}>{l.tr('Touchez votre taille pour la choisir.')}</p> : current >= 0 && <p style={{ margin: '0 0 10px', fontSize: 13, opacity: 0.8 }}>{l.tr('La ligne surlignée correspond à la taille choisie ({0}).', [guide.rows[current].size])}</p>}
       <div tabIndex={0} role="region" aria-label={l.tr('Tableau des tailles, défilement horizontal')} style={{ overflowX: 'auto', border: line, borderRadius: Math.max(l.t.radius, 6) }}>
         <table style={{ borderCollapse: 'separate', borderSpacing: 0, width: '100%', fontSize: 14 }}>
           <thead>
@@ -496,9 +501,11 @@ export function SizeGuideTable({ l, data }: { l: Look; data: SizeGuideTableData 
               const bg = on ? s.fill : c.background
               const fg = on ? s.onFill : s.text
               return (
-                <tr key={r.size} aria-current={on ? 'true' : undefined} style={{ background: bg, color: fg, fontWeight: on ? 700 : 400 }}>
+                <tr key={r.size} aria-current={on ? 'true' : undefined} onClick={onPick && !out ? () => onPick(r.size) : undefined} style={{ background: bg, color: fg, fontWeight: on ? 700 : 400, cursor: onPick && !out ? 'pointer' : undefined }}>
                   <th scope="row" style={{ ...cell, ...sticky, background: bg, color: fg }}>
-                    {r.size}
+                    {onPick && !out
+                      ? <button type="button" aria-pressed={on} style={{ font: 'inherit', color: 'inherit', background: 'none', border: `1.5px solid ${on ? s.onFill : `${s.text}55`}`, borderRadius: 8, minWidth: 44, minHeight: 36, padding: '4px 10px', cursor: 'pointer' }}>{r.size}</button>
+                      : r.size}
                     {out && <span style={{ marginInlineStart: 6, fontSize: 11, fontWeight: 600, opacity: 0.75, textTransform: 'lowercase' }}>{l.tr('épuisé')}</span>}
                   </th>
                   {guide.columns.map((col) => <td key={col.key} style={{ ...cell, opacity: out && !on ? 0.6 : 1 }}>{r.values?.[col.key] ?? '–'}</td>)}
@@ -699,7 +706,7 @@ export function StoreStyles({ l }: { l: Look }) {
       @media (min-width: 720px) { .sf-gallery { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
       /* minmax(0, …): a column never grows to its content's min-content (the photo strip scrolls inside instead of widening the page). */
       .sf-product { display: grid; gap: 32px; grid-template-columns: minmax(0, 1fr); }
-      @media (min-width: 880px) { .sf-product { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); align-items: start; } }
+      @media (min-width: 880px) { .sf-product { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); align-items: start; } .sf-stay { position: sticky; top: 96px; } }
       /* Reviews (Lot C): summary beside the list on desktop, stacked on mobile. */
       .sf-reviews { display: grid; gap: 24px; grid-template-columns: minmax(0, 1fr); }
       @media (min-width: 880px) { .sf-reviews { grid-template-columns: 240px minmax(0, 1fr); gap: 40px; } }

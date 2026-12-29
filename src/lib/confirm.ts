@@ -37,7 +37,7 @@ export interface OrderDetail extends QueueCard {
   address: string; cityRaw: string
   /** The buyer's « Note pour le livreur » (Sellio store form); null = none. Absent from an older API. */
   customerNote?: string | null
-  items: { name: string; quantity: number; price: number; variant: string | null; image?: string | null }[]
+  items: { name: string; quantity: number; price: number; variant: string | null; image?: string | null; /** name of the pack this article was sold in */ pack?: string | null }[]
   shippingFee: number | null; source: string | null; decidable: boolean; shipped: boolean; carrier: string | null
   calls: { outcome: string; note: string | null; recallAt: string | null; at: string; by: string }[]
   customer: CustomerSummary | null
@@ -251,7 +251,7 @@ export const pct = (v: number | null | undefined) => (v == null ? '—' : `${v} 
 export interface PackCard {
   id: string; ref: string | null; name: string; phone: string; city: string; carrier: string | null; tracking: string | null
   createdAt: string; packedAt: string | null; total: number; currency: string
-  items: { name: string; quantity: number; variant: string | null; image?: string | null }[]
+  items: { name: string; quantity: number; variant: string | null; image?: string | null; pack?: string | null }[]
 }
 export interface FollowCard {
   id: string; ref: string | null; status: string; deliveryStatus: string | null; carrier: string | null; tracking: string | null

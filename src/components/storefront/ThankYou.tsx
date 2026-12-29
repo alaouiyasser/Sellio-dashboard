@@ -6,6 +6,7 @@ import Link from 'next/link'
 import { CircleCheck } from 'lucide-react'
 import { enabledSections, type PublicStore } from '@/lib/storefront'
 import { parseSummary, summaryKey } from '@/lib/store-extras'
+import { packContents } from '@/lib/store-packs'
 import { Block, Footer, Img, btnStyle, homeHref, lookOf } from './kit'
 import { useStoreLang } from './lang'
 
@@ -39,7 +40,7 @@ export default function ThankYou({ store, base }: { store: PublicStore; base: st
                 <div style={{ width: 56, flexShrink: 0 }}><Img l={l} src={x.image} photo="thumb" /></div>
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <div style={{ fontWeight: 600, overflowWrap: 'anywhere' }}>{x.name}</div>
-                  <div style={{ fontSize: 13, opacity: 0.75 }}>{[x.variant, l.tr('Quantité : {0}', [x.quantity])].filter(Boolean).join(' · ')}</div>
+                  <div style={{ fontSize: 13, opacity: 0.75, whiteSpace: 'pre-line' }}>{[x.pack && x.variant ? packContents(x.variant) : x.variant, l.tr('Quantité : {0}', [x.quantity])].filter(Boolean).join(x.pack ? '\n' : ' · ')}</div>
                 </div>
                 <strong style={{ flexShrink: 0 }}>{l.money(x.total)}</strong>
               </div>

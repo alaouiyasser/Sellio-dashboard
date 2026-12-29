@@ -9,7 +9,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import {
-  ArrowLeft, ArrowRight, Check, ExternalLink, Eye, ImagePlus, Loader2, Package, PartyPopper, Pencil, Plus, Rocket, RotateCcw, Save, Trash2, X,
+  ArrowLeft, ArrowRight, Check, ExternalLink, Eye, ImagePlus, Layers, Loader2, Package, PartyPopper, Pencil, Plus, Rocket, RotateCcw, Save, Trash2, X,
 } from 'lucide-react'
 import { createClient } from '@/lib/supabase'
 import { useIsMobile } from '@/hooks/useIsMobile'
@@ -20,6 +20,7 @@ import {
 } from '@/lib/store-api'
 import { tx } from '@/lib/i18n'
 import PhonePreview, { type PreviewData, type PreviewFocus } from './PhonePreview'
+import PackEditor from './PackEditor'
 import ProductEditor from './ProductEditor'
 import CategoriesStep from './CategoriesStep'
 import MessagesStep from './MessagesStep'
@@ -31,6 +32,7 @@ import StoreVisitsCard from './StoreVisitsCard'
 import { CopyButton, btn, card, chip, choice, h2, input, label, muted } from './ui'
 import { contrastIssues, fixColors } from '@/lib/store-contrast'
 import { priceView } from '@/lib/store-price'
+import { packProblem, packsWith, withPackView } from '@/lib/store-packs'
 import { HERO_MAX_OPACITY, heroImageOf, heroOf, type Hero } from '@/lib/store-hero'
 import { IMAGE_SHAPE_CHOICES, imageDisplayOf, photoFrame, type ImageDisplay } from '@/lib/store-photos'
 import { motionOf, type Motion } from '@/lib/store-motion'
@@ -109,7 +111,7 @@ export default function StoreWizard() {
     if (el) pointTo(el.getAttribute('data-preview') ?? undefined)
   }
   /** Product being edited: an id, or a new product in a category ('' = landing page, no category). */
-  const [editing, setEditing] = useState<{ id: string | null; categoryId: string } | null>(null)
+  const [editing, setEditing] = useState<{ id: string | null; categoryId: string; pack?: boolean } | null>(null)
   const [uploadingLogo, setUploadingLogo] = useState(false)
   const logoRef = useRef<HTMLInputElement>(null)
   const [uploadingHero, setUploadingHero] = useState(false)
@@ -263,7 +265,10 @@ export default function StoreWizard() {
   }
 
   async function removeProduct(p: Product) {
-    if (!confirm(tx('Retirer « {0} » de la boutique ?', [p.name]))) return
+    const packs = packsWith(p.id, products)
+    if (!confirm(packs.length
+      ? tx('Retirer « {0} » de la boutique ? Il fait partie de : {1}. Ces packs ne seront plus en vente tant que vous ne les modifiez pas.', [p.name, packs.map((x) => x.name).join(', ')])
+      : tx('Retirer « {0} » de la boutique ?', [p.name]))) return
     try { await storeApi.archiveProduct(p.id); setProducts((x) => x.filter((y) => y.id !== p.id)) } catch (e) { toast.error((e as Error).message) }
   }
 
@@ -285,12 +290,16 @@ export default function StoreWizard() {
   }
   const setHero = (patch: Partial<Hero>) => setD((x) => ({ ...x, hero: { ...x.hero, ...patch } }))
 
-  const preview = useMemo(() => <PhonePreview d={d} products={products.filter((p) => p.status === 'active')} categories={categories} focus={focus} />, [d, products, categories, focus])
+  /** What the store shows: active products, the packs with their articles' photos and their real « au lieu de ». */
+  const onSale = useMemo(() => withPackView(products).filter((p) => p.status === 'active'), [products])
+  const preview = useMemo(() => <PhonePreview d={d} products={onSale} categories={categories} focus={focus} />, [d, onSale, categories, focus])
 
   const urlParts = storeUrlParts()
   const tops = categories.filter((c) => !c.parent_id).sort((a, b) => a.position - b.position)
   const childrenOf = (id: string) => categories.filter((c) => c.parent_id === id).sort((a, b) => a.position - b.position)
   const known = new Set(categories.map((c) => c.id))
+  /** A pack needs products already on sale. */
+  const canPack = products.some((p) => !p.pack && p.status === 'active' && (p.store_variants?.length ?? 0) > 0)
 
   if (loading) return <div style={{ padding: 60, textAlign: 'center', color: 'var(--text-muted)' }}>{tx('Chargement...')}</div>
 
@@ -333,7 +342,7 @@ export default function StoreWizard() {
               <button key={t.id} type="button" onClick={() => set({ theme: t.id as ThemeId })} style={{ ...choice(d.theme === t.id), padding: 10 }} aria-pressed={d.theme === t.id}>
                 <div style={{ height: 250, overflow: 'hidden', display: 'flex', justifyContent: 'center', pointerEvents: 'none' }}>
                   <div style={{ transform: 'scale(0.42)', transformOrigin: 'top center' }}>
-                    <PhonePreview d={{ ...d, theme: t.id as ThemeId }} products={products.filter((p) => p.status === 'active')} categories={categories} />
+                    <PhonePreview d={{ ...d, theme: t.id as ThemeId }} products={onSale} categories={categories} />
                   </div>
                 </div>
                 <div style={{ fontWeight: 700, fontSize: 14, marginTop: 6 }}>{tx(t.label)}</div>
@@ -473,26 +482,45 @@ export default function StoreWizard() {
       )
       case CATEGORIES: return (
         <CategoriesStep profile={d.profile} siteType={d.siteType} categories={categories} onChange={setCategories}
-          preview={d} products={products.filter((p) => p.status === 'active')} onAddProduct={addProductIn} />
+          preview={d} products={onSale} onAddProduct={addProductIn} />
       )
       case PRODUCTS: return (
         <Section title={tx('Produits')} hint={needsCategories ? tx('Ajoutez vos produits dans leurs catégories, avec leurs options, prix et stock.') : tx('Ajoutez votre produit avec ses options, prix et stock.')}>
-          {editing ? (
+          {editing && (editing.pack || products.find((p) => p.id === editing.id)?.pack) ? (
+            <PackEditor key={editing.id ?? 'new-pack'} pack={products.find((p) => p.id === editing.id) ?? null} initialCategoryId={editing.categoryId}
+              products={products} categories={categories} requireCategory={needsCategories}
+              onProduct={(p) => setProducts((x) => x.map((y) => (y.id === p.id ? p : y)))}
+              onClose={() => setEditing(null)}
+              onSaved={async () => { setEditing(null); try { setProducts(await storeApi.products()) } catch {} }} />
+          ) : editing ? (
             <ProductEditor key={editing.id ?? `new:${editing.categoryId}`} productId={editing.id} initialCategoryId={editing.categoryId}
               profile={d.profile} categories={categories} requireCategory={needsCategories}
               onClose={() => setEditing(null)}
               onSaved={async () => { setEditing(null); try { setProducts(await storeApi.products()) } catch {} }} />
           ) : !needsCategories ? (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-              {products.map((p) => <ProductRow key={p.id} p={p} onEdit={() => setEditing({ id: p.id, categoryId: p.category_id ?? '' })} onRemove={() => removeProduct(p)} />)}
+              {products.map((p) => <ProductRow key={p.id} p={p} all={products} onEdit={() => setEditing({ id: p.id, categoryId: p.category_id ?? '' })} onRemove={() => removeProduct(p)} />)}
               {products.length === 0 && <p style={muted}>{tx('Aucun produit pour l’instant.')}</p>}
-              <div><button type="button" onClick={() => setEditing({ id: null, categoryId: '' })} style={btn('primary')}>+ {tx('Ajouter un produit')}</button></div>
+              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                <button type="button" onClick={() => setEditing({ id: null, categoryId: '' })} style={btn('primary')}>+ {tx('Ajouter un produit')}</button>
+                {canPack && <button type="button" onClick={() => setEditing({ id: null, categoryId: '', pack: true })} style={btn('ghost')}><Layers size={14} /> {tx('Créer un pack')}</button>}
+              </div>
             </div>
           ) : categories.length === 0 ? (
             <QuickCategory profile={d.profile} onMore={mode === 'manage' ? toCategories : undefined}
               onCreated={(c) => { setCategories([c]); setEditing({ id: null, categoryId: c.id }) }} />
           ) : (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+              {canPack && (
+                <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap', padding: 14, borderRadius: 12, border: '1px solid var(--border)', background: 'color-mix(in srgb, var(--brand) 6%, transparent)' }}>
+                  <Layers size={20} style={{ color: 'var(--brand)', flexShrink: 0 }} />
+                  <div style={{ flex: '1 1 220px' }}>
+                    <strong style={{ fontSize: 14, color: 'var(--text)' }}>{tx('Vendez plusieurs produits en un seul pack')}</strong>
+                    <p style={{ ...muted, fontSize: 12.5 }}>{tx('Réunissez des produits que vous avez déjà, avec un seul prix. Le client choisit sa taille pour chaque article.')}</p>
+                  </div>
+                  <button type="button" onClick={() => setEditing({ id: null, categoryId: '', pack: true })} style={btn('primary')}><Plus size={14} /> {tx('Créer un pack')}</button>
+                </div>
+              )}
               {tops.flatMap((t) => [t, ...childrenOf(t.id)]).map((cat) => {
                 const list = products.filter((p) => p.category_id === cat.id)
                 return (
@@ -504,7 +532,7 @@ export default function StoreWizard() {
                       </button>
                     </div>
                     <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                      {list.map((p) => <ProductRow key={p.id} p={p} onEdit={() => setEditing({ id: p.id, categoryId: cat.id })} onRemove={() => removeProduct(p)} />)}
+                      {list.map((p) => <ProductRow key={p.id} p={p} all={products} onEdit={() => setEditing({ id: p.id, categoryId: cat.id })} onRemove={() => removeProduct(p)} />)}
                       {list.length === 0 && <p style={{ ...muted, fontSize: 12 }}>{tx('Aucun produit dans cette catégorie.')}</p>}
                     </div>
                   </div>
@@ -515,7 +543,7 @@ export default function StoreWizard() {
                   <strong style={{ fontSize: 14, color: 'var(--warning)' }}>{tx('À ranger dans une catégorie')}</strong>
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginTop: 6 }}>
                     {products.filter((p) => !p.category_id || !known.has(p.category_id)).map((p) => (
-                      <ProductRow key={p.id} p={p} onEdit={() => setEditing({ id: p.id, categoryId: '' })} onRemove={() => removeProduct(p)} />
+                      <ProductRow key={p.id} p={p} all={products} onEdit={() => setEditing({ id: p.id, categoryId: '' })} onRemove={() => removeProduct(p)} />
                     ))}
                   </div>
                 </div>
@@ -540,7 +568,7 @@ export default function StoreWizard() {
         </Section>
       )
       case MESSAGES: return (
-        <MessagesStep storeName={d.name} slug={d.slug} whatsapp={store?.whatsapp ?? null} products={products.filter((p) => p.status === 'active')}
+        <MessagesStep storeName={d.name} slug={d.slug} whatsapp={store?.whatsapp ?? null} products={onSale}
           onEditWhatsapp={() => (mode === 'manage' ? setTab('settings') : saveAndGo(4))} />
       )
       default: return null
@@ -781,7 +809,9 @@ function QuickCategory({ profile, onCreated, onMore }: { profile: StoreProfile; 
   )
 }
 
-function ProductRow({ p, onEdit, onRemove }: { p: Product; onEdit: () => void; onRemove: () => void }) {
+function ProductRow({ p: raw, all, onEdit, onRemove }: { p: Product; /** the store's products: what a pack is made of */ all: Product[]; onEdit: () => void; onRemove: () => void }) {
+  const p = raw.pack ? withPackView(all).find((x) => x.id === raw.id) ?? raw : raw
+  const problems = p.pack ? p.pack.items.map((i) => packProblem(all.find((x) => x.id === i.product_id), i.allow)).filter(Boolean) : []
   const vs = p.store_variants ?? []
   const stock = vs.reduce((n, v) => n + (Number(v.stock) || 0), 0)
   // The price the store page shows (the lines' prices), not the editor's "Prix" field alone.
@@ -793,8 +823,13 @@ function ProductRow({ p, onEdit, onRemove }: { p: Product; onEdit: () => void; o
       <div style={{ flex: 1, minWidth: 0 }}>
         <div style={{ fontSize: 14, fontWeight: 600, color: 'var(--text)' }}>{p.name}</div>
         <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
+          {p.pack ? <>
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontWeight: 600, color: 'var(--brand)' }}><Layers size={12} /> {p.pack.items.length === 1 ? tx('Pack de 1 article') : tx('Pack de {0} articles', [p.pack.items.length])}</span> · {tx('{0} DH', [Number(p.price)])}
+            {problems.length > 0 && <span style={{ color: 'var(--warning)' }}> · {problems.some((x) => x !== 'soldOut') ? tx('un article n’est plus disponible : modifiez le pack') : tx('épuisé : un article est en rupture de stock')}</span>}
+          </> : <>
           {shown.from && <>{tx('À partir de')} </>}{tx('{0} DH · {1} variantes · stock {2}', [Math.round(shown.price * 100) / 100, vs.length, stock])}
           {vs.length === 0 && <span style={{ color: 'var(--warning)' }}> · {tx('aucune variante : pas encore commandable')}</span>}
+          </>}
         </div>
       </div>
       <button type="button" onClick={onEdit} style={btn('ghost')} aria-label={tx('Modifier')}><Pencil size={14} /></button>

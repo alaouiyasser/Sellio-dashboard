@@ -14,6 +14,7 @@ import {
 import { Img, btnStyle, type Look } from './kit'
 import { CITY_NOT_DELIVERED, CityField, EMPTY_CITY, useCityRule, type CityValue } from './CityField'
 import { freeItemsLeft, freeShippingProgress, summaryKey, type OrderSummary } from '@/lib/store-extras'
+import { packContents } from '@/lib/store-packs'
 import { orderAttribution, productEvent, track } from '@/lib/meta-pixel'
 import { couponToSend, normalizeCode, type QuoteCoupon } from '@/lib/coupons'
 import { useCoupon } from './coupon'
@@ -24,7 +25,11 @@ export interface CartLine {
   /** productId: absent from carts saved before the Meta pixel (only used for its content_ids). */
   variantId: string; productId?: string; productSlug: string; name: string; variantLabel: string; unitPrice: number
   image: string | null; quantity: number; offers: BundleOffer[]
+  /** A pack (lib/store-packs.ts): the variant of each article. Its variantId is then packLineKey(), not a real variant. */
+  pack?: { id: string; choices: Record<string, string> }
 }
+/** What the order sends for a line of the cart. */
+const toOrderLine = (x: CartLine): OrderLine => (x.pack ? { packId: x.pack.id, choices: x.pack.choices, quantity: x.quantity } : { variantId: x.variantId, quantity: x.quantity })
 
 interface CartCtx {
   lines: CartLine[]; count: number; total: number
@@ -132,7 +137,7 @@ export function CartDrawer({ l, preview }: { l: Look; preview: boolean }) {
                 <div style={{ width: 72, flexShrink: 0 }}><Img l={l} src={line.image} photo="thumb" /></div>
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <div style={{ fontWeight: 600, lineHeight: 1.3 }}>{line.name}</div>
-                  {line.variantLabel && <div style={{ fontSize: 13, opacity: 0.7 }}>{line.variantLabel}</div>}
+                  {line.variantLabel && <div style={{ fontSize: 13, opacity: 0.7, whiteSpace: 'pre-line' }}>{line.pack ? packContents(line.variantLabel) : line.variantLabel}</div>}
                   <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: 8 }}>
                     <Qty l={l} value={line.quantity} onChange={(q) => cart.setQty(line.variantId, q)} />
                     <span style={{ fontWeight: 700 }}>{l.money(lineTotal(line.unitPrice, line.quantity, line.offers))}</span>
@@ -144,9 +149,9 @@ export function CartDrawer({ l, preview }: { l: Look; preview: boolean }) {
             <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 800, fontSize: 18, margin: '16px 0 20px' }}>
               <span>{l.tr('Sous-total')}</span><span>{l.money(cart.total)}</span>
             </div>
-            <OrderForm l={l} preview={preview} lines={cart.lines.map((x) => ({ variantId: x.variantId, quantity: x.quantity }))}
+            <OrderForm l={l} preview={preview} lines={cart.lines.map(toOrderLine)}
               total={cart.total} onDone={() => { cart.clear(); cart.setOpen(false) }} contentIds={cart.lines.map((x) => x.productId ?? '')}
-              summary={cart.lines.map((x) => ({ name: x.name, variant: x.variantLabel, quantity: x.quantity, total: lineTotal(x.unitPrice, x.quantity, x.offers), image: x.image }))} />
+              summary={cart.lines.map((x) => ({ name: x.name, variant: x.variantLabel, ...(x.pack && { pack: true }), quantity: x.quantity, total: lineTotal(x.unitPrice, x.quantity, x.offers), image: x.image }))} />
           </>
         )}
       </div>
@@ -213,12 +218,14 @@ function FreeShippingBar({ l, threshold, subtotal, free }: { l: Look; threshold:
   )
 }
 
-export function OrderForm({ l, preview, lines, total, onDone, slug, contentIds = [], summary = [] }: {
+export function OrderForm({ l, preview, lines, total, onDone, slug, contentIds = [], summary = [], onIncomplete }: {
   l: Look; preview: boolean; lines: OrderLine[]; total: number; onDone?: () => void; slug?: string
   /** Product ids of the lines, for the Meta pixel's content_ids (same ids as the API's CAPI events). */
   contentIds?: string[]
   /** What /merci shows of this order (names, quantities, line totals), saved for this tab only. */
   summary?: SummaryLine[]
+  /** Nothing to order yet, but the page can show what is still to choose (a pack): the button stays on and calls it. */
+  onIncomplete?: () => void
 }) {
   const storeSlug = slug ?? l.store.slug
   const router = useRouter()
@@ -279,6 +286,7 @@ export function OrderForm({ l, preview, lines, total, onDone, slug, contentIds =
   async function submit(e: React.FormEvent) {
     e.preventDefault()
     if (busy || preview) return
+    if (!lines.length && onIncomplete) return onIncomplete()
     const check = checkOrder({ ...v, city: city.text, cityKey: city.key, note }, lines)
     if (!check.ok) {
       setErrors({ [check.field === 'quantity' ? 'items' : check.field]: check.message })
@@ -382,7 +390,7 @@ export function OrderForm({ l, preview, lines, total, onDone, slug, contentIds =
           <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 800, fontSize: 16 }}><dt>{l.tr('Total')}</dt><dd style={{ margin: 0 }}>{l.money(payable)}</dd></div>
         </dl>
       )}
-      <button type="submit" disabled={busy || preview || lines.length === 0} style={btnStyle(l, { width: '100%', marginTop: 4 })}>
+      <button type="submit" disabled={busy || preview || (lines.length === 0 && !onIncomplete)} style={btnStyle(l, { width: '100%', marginTop: 4 })}>
         {busy && <Loader2 size={18} className="animate-spin" />}
         {preview ? l.tr('Commandes désactivées (aperçu)') : l.tr('Commander — {0} à la livraison', [l.money(payable)])}
       </button>

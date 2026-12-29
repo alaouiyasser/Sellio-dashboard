@@ -8,6 +8,7 @@ import {
 import { matchesSearch, searchKey } from './store-extras'
 import type { HomeReview, PublicReview } from './store-reviews'
 import type { QuoteCoupon } from './coupons'
+import type { PublicPack } from './store-packs'
 import { cleanOrderNote } from './order-note'
 export { ORDER_NOTE_MAX, cleanOrderNote } from './order-note'
 export { searchKey }
@@ -54,7 +55,13 @@ export interface PublicProduct {
   rating?: unknown
   /** What the product page may say about delivery (its mode, or the store's « produit ≥ X DH » rule). null/absent = nothing. */
   delivery?: 'free' | 'included' | null
+  /** A pack (lib/store-packs.ts): several products sold as one. Its variants / option_defs are then empty. */
+  pack?: PublicPack | null
 }
+
+/** Nothing of this product (or of this pack) can be delivered now. */
+export const isSoldOut = (p: Pick<PublicProduct, 'pack' | 'variants'>): boolean =>
+  p.pack ? !p.pack.available : p.variants.length > 0 && p.variants.every((v) => !v.inStock)
 
 /** « Livraison gratuite » / « Livraison incluse » under the price, or null (the fee depends on the city and the cart). */
 export function deliveryBadge(p: Pick<PublicProduct, 'delivery'>): string | null {
@@ -187,7 +194,7 @@ export const isSizeOption = (name: string) => SIZE_OPTION.test(name.trim())
  * « Guide des tailles » link of the product page: only when the product has a guide with content AND a
  * size option (the link sits next to that option). The option is the first size-like one.
  */
-export function sizeGuideOf(p: PublicProduct): { guide: PublicSizeGuide; option: OptionDef } | null {
+export function sizeGuideOf(p: Pick<PublicProduct, 'size_guide' | 'option_defs'>): { guide: PublicSizeGuide; option: OptionDef } | null {
   const g = p.size_guide
   if (!g || !g.columns?.length || !g.rows?.length) return null
   const option = sizeOptions(p)[0]
@@ -198,7 +205,7 @@ export function sizeGuideOf(p: PublicProduct): { guide: PublicSizeGuide; option:
  * size chips of the « Guide des tailles » section (valueAvailable with nothing else chosen). A guide
  * size the product does not sell at all is not in the option, so it is never marked.
  */
-export function soldOutSizes(p: PublicProduct, option: OptionDef): Set<string> {
+export function soldOutSizes(p: Pick<PublicProduct, 'variants'>, option: OptionDef): Set<string> {
   return new Set(option.values.filter((v) => !valueAvailable(p, {}, option.name, v)).map((v) => v.trim().toLowerCase()))
 }
 /** Index of the guide row of the size the buyer picked (case and spaces ignored), else -1. */
@@ -208,7 +215,7 @@ export const sizeGuideRowIndex = (g: PublicSizeGuide, chosen: string | undefined
 }
 
 /** Size-like options of a product with their values (« Taille : S, M, L »), for the size guide. */
-export const sizeOptions = (p: PublicProduct) => (p.option_defs ?? []).filter((d) => isSizeOption(d.name) && d.values.length > 0)
+export const sizeOptions = (p: Pick<PublicProduct, 'option_defs'>) => (p.option_defs ?? []).filter((d) => isSizeOption(d.name) && d.values.length > 0)
 
 // ─── Catalogue filters (built from the merchant's real data only) ────────────
 
@@ -221,6 +228,8 @@ export interface FilterState {
   priceMax?: number | null; size?: string | null; color?: string | null; gender?: string | null
   family?: string | null; brand?: string | null; make?: string | null; model?: string | null; year?: number | null
   categoryId?: string | null
+  /** « Packs » chip of the catalogue: packs only */
+  packs?: boolean | null
   /** what the buyer typed in the search box (searchKey: accents and Arabic letter forms ignored) */
   query?: string | null
 }
@@ -301,6 +310,7 @@ export function applyFilters(ps: PublicProduct[], cs: PublicCategory[], s: Filte
   return ps.filter((p) =>
     (!s.query || matchesSearch(searchFields(p, cs), s.query)) &&
     (!cats || (p.category_id !== null && cats.has(p.category_id))) &&
+    (!s.packs || !!p.pack) &&
     (s.priceMax == null || minPrice(p) <= s.priceMax) &&
     (!s.size || optionValues(p, isSizeOption).some((v) => sameText(v, s.size!))) &&
     (!s.color || optionValues(p, isColorOption).some((v) => sameText(v, s.color!))) &&
@@ -328,7 +338,7 @@ export function variantLabelOf(options: Record<string, string> | null | undefine
 }
 
 /** Is any in-stock variant left with this option value, given the other choices? (greys out chips) */
-export function valueAvailable(p: PublicProduct, chosen: Record<string, string>, option: string, value: string): boolean {
+export function valueAvailable(p: Pick<PublicProduct, 'variants'>, chosen: Record<string, string>, option: string, value: string): boolean {
   const want = { ...chosen, [option]: value }
   return p.variants.some((v) => v.inStock && Object.entries(want).every(([k, x]) => !x || v.options?.[k] === x))
 }
@@ -347,7 +357,8 @@ export function countdownLeft(endsAt: string | null | undefined, now = Date.now(
 
 // ─── COD form (same rules as validateStoreOrderInput in the API) ─────────────
 
-export const ORDER_LIMITS = { lines: 20, quantity: 10 } as const
+/** pieces: articles of the order once its packs are opened (same as the API). */
+export const ORDER_LIMITS = { lines: 20, quantity: 10, pieces: 200 } as const
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 /** Same as moroccanPhone in the API (shopify-cod-form.ts): 06…, 07…, 05…, +212…, 00212… → +212XXXXXXXXX. */
@@ -367,7 +378,12 @@ const clean = (v: unknown, max: number) => String(v ?? '').replace(/\s+/g, ' ').
  */
 export interface OrderForm { name: string; phone: string; city: string; address: string; cityKey?: string | null; note?: string }
 
-export interface OrderLine { variantId: string; quantity: number }
+export interface OrderVariantLine { variantId: string; quantity: number }
+/** A pack: the variant chosen for each of its articles ({ article key: variant id }). */
+export interface OrderPackLine { packId: string; choices: Record<string, string>; quantity: number }
+export type OrderLine = OrderVariantLine | OrderPackLine
+const isPackLine = (l: OrderLine): l is OrderPackLine => 'packId' in l
+const orderLineKey = (l: OrderLine) => (isPackLine(l) ? `${l.packId}|${Object.entries(l.choices).map(([k, v]) => `${k}=${v}`).sort().join('|')}` : l.variantId)
 export type OrderCheck =
   | { ok: true; body: OrderForm & { items: OrderLine[] } }
   | { ok: false; field: 'name' | 'phone' | 'city' | 'address' | 'items' | 'quantity'; message: string }
@@ -383,16 +399,20 @@ export function checkOrder(form: OrderForm, lines: OrderLine[]): OrderCheck {
   if (address.length < 4) return { ok: false, field: 'address', message: 'Indiquez votre adresse' }
   if (!lines.length) return { ok: false, field: 'items', message: 'Choisissez un produit' }
   if (lines.length > ORDER_LIMITS.lines) return { ok: false, field: 'items', message: `${ORDER_LIMITS.lines} produits au maximum` }
-  const merged = new Map<string, number>()
+  const merged = new Map<string, OrderLine>()
   for (const l of lines) {
-    if (!UUID_RE.test(l.variantId)) return { ok: false, field: 'items', message: 'Produit introuvable' }
+    const ids = isPackLine(l) ? [l.packId, ...Object.values(l.choices)] : [l.variantId]
+    if (ids.some((id) => !UUID_RE.test(id)) || (isPackLine(l) && ids.length < 2)) return { ok: false, field: 'items', message: 'Produit introuvable' }
     const q = Math.trunc(Number(l.quantity))
     if (!(q >= 1 && q <= ORDER_LIMITS.quantity)) return { ok: false, field: 'quantity', message: `Quantité entre 1 et ${ORDER_LIMITS.quantity}` }
-    merged.set(l.variantId, (merged.get(l.variantId) ?? 0) + q)
+    const key = orderLineKey(l)
+    merged.set(key, { ...l, quantity: (merged.get(key)?.quantity ?? 0) + q })
   }
-  if ([...merged.values()].some((q) => q > ORDER_LIMITS.quantity)) return { ok: false, field: 'quantity', message: `Quantité entre 1 et ${ORDER_LIMITS.quantity}` }
+  const items = [...merged.values()]
+  if (items.reduce((n, l) => n + (isPackLine(l) ? Object.keys(l.choices).length : 1), 0) > ORDER_LIMITS.pieces) return { ok: false, field: 'items', message: `${ORDER_LIMITS.pieces} articles au maximum par commande` }
+  if (items.some((l) => l.quantity > ORDER_LIMITS.quantity)) return { ok: false, field: 'quantity', message: `Quantité entre 1 et ${ORDER_LIMITS.quantity}` }
   const note = cleanOrderNote(form.note)
-  return { ok: true, body: { name, phone: form.phone.trim(), city, ...(form.cityKey ? { cityKey: form.cityKey } : {}), address, ...(note ? { note } : {}), items: [...merged].map(([variantId, quantity]) => ({ variantId, quantity })) } }
+  return { ok: true, body: { name, phone: form.phone.trim(), city, ...(form.cityKey ? { cityKey: form.cityKey } : {}), address, ...(note ? { note } : {}), items } }
 }
 
 // ─── Delivery fees (API: modules/shipping-fees, POST /s/<slug>/shipping-quote, GET /shipping-cities) ─────

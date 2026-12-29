@@ -205,6 +205,14 @@ export const STORE_DICT: Record<string, StoreTranslation> = {
   // Product page
   'Ce produit n’est pas disponible pour le moment.': { en: 'This product is not available at the moment.', ar: 'هذا المنتج غير متوفر حاليًا.' },
   'Choisissez : {0}': { en: 'Choose: {0}', ar: 'اختر: {0}' },
+
+  // Packs (components/storefront/PackChooser.tsx)
+  'Packs': { en: 'Bundles', ar: 'الباقات' },
+  'Contenu du pack': { en: 'What is in the bundle', ar: 'محتوى الباقة' },
+  '{0} sur {1} choisis': { en: '{0} of {1} chosen', ar: 'تم اختيار {0} من {1}' },
+  'Vendu seul : {0}': { en: 'Sold alone: {0}', ar: 'السعر منفردًا: {0}' },
+  'Vous économisez {0} avec ce pack': { en: 'You save {0} with this bundle', ar: 'توفّر {0} مع هذه الباقة' },
+  'Ce pack n’est pas disponible pour le moment.': { en: 'This bundle is not available at the moment.', ar: 'هذه الباقة غير متاحة حاليًا.' },
   'Cette combinaison n’est pas disponible.': { en: 'This combination is not available.', ar: 'هذا الاختيار غير متوفر.' },
   'En rupture de stock': { en: 'Out of stock', ar: 'نفد من المخزون' },
   'Photo {0}': { en: 'Photo {0}', ar: 'الصورة {0}' },
@@ -321,6 +329,12 @@ export const STORE_DICT: Record<string, StoreTranslation> = {
   'Commande refusée': { en: 'Order refused', ar: 'تم رفض الطلب' },
   'Produit introuvable ou plus en vente': { en: 'Product not found or no longer for sale', ar: 'المنتج غير موجود أو لم يعد معروضًا للبيع' },
   '{0} : il en reste {1}': { en: '{0}: only {1} left', ar: '{0}: تبقّى {1} فقط' },
+  'Ce pack vient de changer : rechargez la page et choisissez à nouveau': {
+    en: 'This bundle has just changed: reload the page and choose again',
+    ar: 'تم تعديل هذه الباقة للتو: أعد تحميل الصفحة واختر من جديد',
+  },
+  'Touchez votre taille pour la choisir.': { en: 'Tap your size to choose it.', ar: 'اضغط على مقاسك لاختياره.' },
+  '{0} articles au maximum par commande': { en: '{0} items maximum per order', ar: '{0} منتجًا كحد أقصى في الطلب الواحد' },
   '{0} : en rupture de stock': { en: '{0}: out of stock', ar: '{0}: نفد من المخزون' },
   'La livraison n’est pas disponible dans votre ville': { en: 'Delivery is not available in your city', ar: 'التوصيل غير متوفر في مدينتك' },
   'Cette boutique n’est pas encore en ligne': { en: 'This store is not online yet', ar: 'هذا المتجر غير متاح على الإنترنت بعد' },
@@ -495,6 +509,16 @@ export const STORE_PLURALS: Record<string, { fr: PluralForms; en: PluralForms; a
     en: { one: '{0} review', other: '{0} reviews' },
     ar: { one: 'تقييم واحد', two: 'تقييمان', few: '{0} تقييمات', many: '{0} تقييمًا', other: '{0} تقييم' },
   },
+  'Ce pack contient {0} articles': {
+    fr: { one: 'Ce pack contient {0} article', other: 'Ce pack contient {0} articles' },
+    en: { one: 'This bundle has {0} item', other: 'This bundle has {0} items' },
+    ar: { one: 'تحتوي هذه الباقة على منتج واحد', two: 'تحتوي هذه الباقة على منتجين', few: 'تحتوي هذه الباقة على {0} منتجات', many: 'تحتوي هذه الباقة على {0} منتجًا', other: 'تحتوي هذه الباقة على {0} منتج' },
+  },
+  'Pack · {0} articles': {
+    fr: { one: 'Pack · {0} article', other: 'Pack · {0} articles' },
+    en: { one: 'Bundle · {0} item', other: 'Bundle · {0} items' },
+    ar: { one: 'باقة · منتج واحد', two: 'باقة · منتجان', few: 'باقة · {0} منتجات', many: 'باقة · {0} منتجًا', other: 'باقة · {0} منتج' },
+  },
   '{0} pièces': {
     fr: { one: '{0} pièce', other: '{0} pièces' },
     en: { one: '{0} piece', other: '{0} pieces' },
@@ -571,6 +595,7 @@ export function stApi(lang: StoreLang, msg: string | null | undefined): string {
   const patterns: Array<[RegExp, string]> = [
     [/^([^]+) : il en reste (\d+)$/, '{0} : il en reste {1}'],
     [/^([^]+) : en rupture de stock$/, '{0} : en rupture de stock'],
+    [/^(\d+) articles au maximum par commande$/, '{0} articles au maximum par commande'],
     [/^(\d+) produits au maximum$/, '{0} produits au maximum'],
     [/^Quantité entre 1 et (\d+)$/, 'Quantité entre 1 et {0}'],
     [/^(\d+) photos au maximum$/, '{0} photos au maximum'],
