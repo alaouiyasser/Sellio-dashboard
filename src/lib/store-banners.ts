@@ -17,7 +17,7 @@ export function bannersOf(v: unknown): Banner[] {
   return v.flatMap((x): Banner[] => {
     if (!x || typeof x !== 'object' || Array.isArray(x)) return []
     const o = x as Record<string, unknown>
-    if (typeof o.image_url !== 'string' || !/^https:\/\//i.test(o.image_url)) return []
+    if (typeof o.image_url !== 'string' || !/^https?:\/\//i.test(o.image_url)) return []
     const t = String(o.target ?? '').trim()
     return [{ image_url: o.image_url, title: line(o.title, BANNER_LIMITS.title), text: line(o.text, BANNER_LIMITS.text), cta: line(o.cta, BANNER_LIMITS.cta), target: TARGET_RE.test(t) ? t.toLowerCase() : 'catalog' }]
   }).slice(0, BANNERS_MAX)

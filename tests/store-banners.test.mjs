@@ -10,7 +10,7 @@ const CAT = '0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0'
 
 test('slides read as the API reads them: junk dropped, 6 at most', () => {
   assert.deepEqual(bannersOf(null), [])
-  assert.deepEqual(bannersOf([{ image_url: 'http://x' }, null, { image_url: 'https://a/b.jpg', title: '  Soldes  ', target: 'evil' }]),
+  assert.deepEqual(bannersOf([{ image_url: 'javascript:x' }, null, { image_url: 'https://a/b.jpg', title: '  Soldes  ', target: 'evil' }]),
     [{ image_url: 'https://a/b.jpg', title: 'Soldes', text: '', cta: '', target: 'catalog' }])
   assert.equal(bannersOf(Array.from({ length: 9 }, () => ({ image_url: 'https://a/b.jpg' }))).length, BANNERS_MAX)
 })
