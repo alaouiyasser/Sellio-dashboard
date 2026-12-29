@@ -354,7 +354,7 @@ test('week 3 picks: injoignable count, double orders, live board, upsell page', 
   const app = read('../src/components/confirm/ConfirmApp.tsx')
   assert.match(app, /groupSiblings\(visible\(data\?\.todo\)\)/)
   assert.match(app, /\{me\?\.isOwner && <div className="mb-4"><LiveBoard onOpen=\{setOpenId\} \/><\/div>\}/)
-  assert.match(app, /seg === 'upsell' && <UpsellTab /)
+  assert.match(app, /seg === 'upsell' && !OFFERS_HIDDEN && <UpsellTab /) // hidden with « Offres » (tests/hidden-pages.test.mjs)
   assert.match(app, /tx\('Injoignable \{0\} fois', \[c\.attempts\]\)/)
   const up = read('../src/components/confirm/UpsellTab.tsx')
   assert.match(up, /confirmApi\.upsellResult\(u\.id, accepted\)/)

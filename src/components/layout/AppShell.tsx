@@ -26,6 +26,7 @@ import { useBilling } from '@/components/billing/useBilling'
 import type { Wallets } from '@/lib/billing'
 import { useStoreMode } from '@/components/billing/useStoreMode'
 import { visibleInNav } from '@/lib/store-mode'
+import { isHiddenPage } from '@/lib/hidden-pages'
 import AssistantPanel from './AssistantPanel'
 import NavProgress from './NavProgress'
 import PressFeedback from './PressFeedback'
@@ -85,7 +86,8 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   // 4 groups (Dec 2026 UX review: 19 flat items, « Ma boutique » was 11th). Daily work first, then the store.
   // 27 Dec 2026 (founder): Messages with the AI agent (they are his conversations), Offres and Codes promo with the sales,
   // Retours with the store.
-  // Each page is listed once; visibleInNav() drops the ones of the other store mode (lib/store-mode.ts).
+  // Each page is listed once; visibleInNav() drops the ones of the other store mode (lib/store-mode.ts), and
+  // isHiddenPage() the ones hidden from every merchant (lib/hidden-pages.ts: « Offres » since 29 Dec 2026).
   const groups: { title: string | null; guide?: string; items: NavItem[] }[] = ([
     { title: null, items: [
       { href: '/dashboard', icon: LayoutGrid, label: t('nav.dashboard') },
@@ -131,7 +133,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
     { title: null, items: [
       { href: '/settings', icon: Settings, label: t('nav.settings') },
     ] },
-  ] as { title: string | null; guide?: string; items: NavItem[] }[]).map((g) => ({ ...g, items: g.items.filter((i) => visibleInNav(i.href, storeMode)) }))
+  ] as { title: string | null; guide?: string; items: NavItem[] }[]).map((g) => ({ ...g, items: g.items.filter((i) => visibleInNav(i.href, storeMode) && !isHiddenPage(i.href)) }))
 
   useEffect(() => {
     if (!open) return

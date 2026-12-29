@@ -12,6 +12,7 @@ import { usePagePeriod } from '@/hooks/usePagePeriod'
 import { presetPeriod, periodQuery, type Period } from '@/lib/period'
 
 import { tx } from '@/lib/i18n'
+import { OFFERS_HIDDEN } from '@/lib/hidden-pages'
 const card: React.CSSProperties = { background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 16, padding: 20 }
 const head: React.CSSProperties = { display: 'flex', alignItems: 'center', gap: 7, fontWeight: 600, fontSize: 14, marginBottom: 4, color: 'var(--text)' }
 const sub: React.CSSProperties = { fontSize: 12, color: 'var(--text-muted)', marginBottom: 14, lineHeight: 1.5 }
@@ -230,7 +231,8 @@ export default function AnalyticsPage() {
               )}
             </div>
 
-            <div style={card}>
+            {/* « Offres » is hidden from every merchant (lib/hidden-pages.ts, 29 Dec 2026): no card for its results. */}
+            {!OFFERS_HIDDEN && <div style={card}>
               <div style={head}><Tag size={16} strokeWidth={2.2} color="var(--brand)" /> {tx("Offres")}</div>
               <div style={sub}>
                 {tx("Sur la période :")} {d.upsell.offered} {tx("offre")}{d.upsell.offered > 1 ? 's' : ''} {tx("proposée")}{d.upsell.offered > 1 ? 's' : ''}, {d.upsell.accepted} {tx("acceptée")}{d.upsell.accepted > 1 ? 's' : ''} ({pctTxt(d.upsell.acceptanceRate)}).
@@ -256,7 +258,7 @@ export default function AnalyticsPage() {
                   </table>
                 </div>
               )}
-            </div>
+            </div>}
 
             <div style={{ display: 'flex', gap: 8, alignItems: 'flex-start', fontSize: 12, color: 'var(--text-muted)', lineHeight: 1.5 }}>
               <Info size={14} style={{ flexShrink: 0, marginTop: 2 }} />
