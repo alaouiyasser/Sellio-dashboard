@@ -8,6 +8,8 @@ import Link from 'next/link'
 import PageHeader from '@/components/layout/PageHeader'
 import { useBilling } from '@/components/billing/useBilling'
 import RechargeDialog, { WALLET_NAME, type CartPlan, type CartSeats } from '@/components/billing/RechargeDialog'
+import PriceSimulator from '@/components/billing/PriceSimulator'
+import { Calculator } from 'lucide-react'
 import { teamApi, type TeamOverview } from '@/lib/confirm-api'
 import { casablancaToday, seatsToRenew } from '@/lib/confirm'
 import PlanPicker, { planPrice } from '@/components/billing/PlanPicker'
@@ -21,7 +23,9 @@ const STATE_TEXT: Record<string, string> = { none: 'Aucune formule', setup: 'En 
 export default function BillingPage() {
   const { state, modular, prices, reload } = useBilling()
   // The cart, open with one wallet already in it, or the plan's months (undefined: closed).
-  const [recharge, setRecharge] = useState<{ kind: WalletKind | null; months: number; seats?: { newSeats: number; renewIds: string[] } } | undefined>(undefined)
+  const [recharge, setRecharge] = useState<{ kind: WalletKind | null; months: number; seats?: { newSeats: number; renewIds: string[] }; amounts?: Partial<Record<WalletKind, number>> } | undefined>(undefined)
+  // The pricing simulator (« Voir le simulateur », 29 Dec 2026).
+  const [sim, setSim] = useState(false)
   // Confirmatrice places (null: not loaded, or the SQL has not run / places are free for this account).
   const [team, setTeam] = useState<TeamOverview | null>(null)
   // /billing?team=1 (Équipe « Acheter une place », the place reminders): once the places are known, the cart opens
@@ -139,6 +143,16 @@ export default function BillingPage() {
           </div>
         </section>
 
+        {/* What a month costs for the merchant's volume, at the current prices. */}
+        <section style={{ ...card, display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap', padding: 16 }}>
+          <div style={{ width: 40, height: 40, borderRadius: 12, display: 'grid', placeItems: 'center', background: 'color-mix(in srgb, var(--brand) 12%, var(--card))', color: 'var(--brand)', flexShrink: 0 }}><Calculator size={20} /></div>
+          <div style={{ flex: '1 1 200px', minWidth: 0 }}>
+            <div style={{ fontWeight: 700, fontSize: 15 }}>{tx('Combien allez-vous payer ?')}</div>
+            <div style={{ fontSize: 13, color: 'var(--text-muted)', marginTop: 2 }}>{tx('Calculez votre coût par mois selon votre volume, aux prix actuels.')}</div>
+          </div>
+          <button onClick={() => setSim(true)} style={{ height: 42, padding: '0 18px', borderRadius: 10, border: '1px solid var(--brand)', background: 'transparent', color: 'var(--brand)', fontWeight: 700, cursor: 'pointer', flex: '0 0 auto' }}>{tx('Voir le simulateur')}</button>
+        </section>
+
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(230px, 1fr))', gap: 14 }}>
           {walletCards.filter((c) => c.show).map((c) => (
             <div key={c.kind} style={card}>
@@ -233,9 +247,16 @@ export default function BillingPage() {
         </section>
       </div>
       {recharge !== undefined && (
-        <RechargeDialog prices={prices} initialKind={recharge.kind} plan={cartPlan} initialMonths={recharge.months}
+        <RechargeDialog prices={prices} initialKind={recharge.kind} initialAmounts={recharge.amounts ?? null} plan={cartPlan} initialMonths={recharge.months}
           seats={cartSeats} initialSeats={recharge.seats ?? null}
           kinds={walletCards.filter((c) => c.show).map((c) => c.kind)} onClose={() => setRecharge(undefined)} onSent={() => { reload(); void loadTeam() }} />
+      )}
+      {sim && (
+        <PriceSimulator prices={prices} currentPlan={plan} signupHasSite={modular.signupHasSite} welcomeLeft={modular.siteWelcomeLeft}
+          // The places of this account: the Équipe overview (with a merchant override) once loaded, else the global setting.
+          seats={team ? (team.pricing.billed ? { freeSeats: team.pricing.freeSeats, seatPriceDh: team.pricing.seatPriceDh } : null) : (prices.team ?? null)}
+          kinds={walletCards.filter((c) => c.show).map((c) => c.kind)}
+          onAddToCart={(amounts) => { setSim(false); setRecharge({ kind: null, months: 0, amounts }) }} onClose={() => setSim(false)} />
       )}
     </div>
   )
