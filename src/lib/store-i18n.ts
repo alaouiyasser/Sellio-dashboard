@@ -489,6 +489,11 @@ export const STORE_DICT: Record<string, StoreTranslation> = {
   'Rechercher un produit': { en: 'Search for a product', ar: 'ابحث عن منتج' },
   'Effacer la recherche': { en: 'Clear search', ar: 'مسح البحث' },
   'Tout': { en: 'All', ar: 'الكل' },
+  // Menu of categories (StoreNav, lib/store-nav.ts).
+  'Menu': { en: 'Menu', ar: 'القائمة' },
+  'Tous les produits': { en: 'All products', ar: 'جميع المنتجات' },
+  'Tout voir': { en: 'See all', ar: 'عرض الكل' },
+  'Tout {0}': { en: 'All {0}', ar: 'كل {0}' },
   'Filtres': { en: 'Filters', ar: 'التصفية' },
   'Filtres ({0})': { en: 'Filters ({0})', ar: 'التصفية ({0})' },
   'Prix maximum : {0}': { en: 'Maximum price: {0}', ar: 'السعر الأقصى: {0}' },
@@ -544,6 +549,11 @@ export const STORE_PLURALS: Record<string, { fr: PluralForms; en: PluralForms; a
     fr: { one: 'Pack · {0} article', other: 'Pack · {0} articles' },
     en: { one: 'Bundle · {0} item', other: 'Bundle · {0} items' },
     ar: { one: 'باقة · منتج واحد', two: 'باقة · منتجان', few: 'باقة · {0} منتجات', many: 'باقة · {0} منتجًا', other: 'باقة · {0} منتج' },
+  },
+  '{0} produits': {
+    fr: { one: '{0} produit', other: '{0} produits' },
+    en: { one: '{0} product', other: '{0} products' },
+    ar: { one: 'منتج واحد', two: 'منتجان', few: '{0} منتجات', many: '{0} منتجًا', other: '{0} منتج' },
   },
   '{0} pièces': {
     fr: { one: '{0} pièce', other: '{0} pièces' },

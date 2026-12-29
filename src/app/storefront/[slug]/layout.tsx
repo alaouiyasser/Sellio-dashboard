@@ -5,7 +5,8 @@ import type { Metadata, Viewport } from 'next'
 import { notFound } from 'next/navigation'
 import StoreShell from '@/components/storefront/StoreShell'
 import { STORE_FONT_CLASSES } from '@/components/storefront/fonts'
-import { colorsOf, storeOrigin } from '@/lib/storefront'
+import { colorsOf, siteTypeOf, storeOrigin } from '@/lib/storefront'
+import { navTree } from '@/lib/store-nav'
 import { STORE_ROOT_DOMAIN } from '@/lib/storefront-host'
 import { loadStorePage, storeBasePath, storeLang } from '@/lib/storefront-server'
 import { OG_LOCALE, st } from '@/lib/store-i18n'
@@ -44,5 +45,5 @@ export default async function StoreLayout({ children, params }: { children: Reac
   const data = await loadStorePage(slug)
   if (!data) notFound()
   // The buyer's language (sf_lang cookie): StoreShell holds it and switches it without a reload.
-  return <StoreShell store={data.store} base={await storeBasePath(data.store.slug)} preview={data.preview} lang={await storeLang()} metaPixelId={data.metaPixelId} metaPixelIds={data.metaPixelIds} tiktokPixelIds={data.tiktokPixelIds} shipping={data.shipping} couponsEnabled={data.couponsEnabled === true} fontClasses={STORE_FONT_CLASSES}>{children}</StoreShell>
+  return <StoreShell store={data.store} base={await storeBasePath(data.store.slug)} preview={data.preview} lang={await storeLang()} nav={siteTypeOf(data.store) === 'landing' ? [] : navTree(data.categories, data.products)} metaPixelId={data.metaPixelId} metaPixelIds={data.metaPixelIds} tiktokPixelIds={data.tiktokPixelIds} shipping={data.shipping} couponsEnabled={data.couponsEnabled === true} fontClasses={STORE_FONT_CLASSES}>{children}</StoreShell>
 }

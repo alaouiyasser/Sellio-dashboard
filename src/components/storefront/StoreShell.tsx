@@ -16,16 +16,19 @@ import StoreMotion from './StoreMotion'
 import { shouldCountVisits, visitPrivacyText } from '@/lib/store-visits'
 import { storeLangCookie, type StoreLang } from '@/lib/store-i18n'
 import { StoreLangProvider, storeLangValue } from './lang'
+import type { NavItem } from '@/lib/store-nav'
 
 /**
  * Frame of every store page: announcement, header (language switcher, cart button on boutique / both), drawer,
  * floating WhatsApp. Holds the buyer's language (FR / EN / AR): every store component reads it (useStoreLang), the
  * switch is instant and saved in the sf_lang cookie for the server's next pages.
  */
-export default function StoreShell({ store, base, preview, lang: initialLang = 'fr', metaPixelId, metaPixelIds, tiktokPixelIds, shipping, couponsEnabled = false, fontClasses, children }: {
+export default function StoreShell({ store, base, preview, lang: initialLang = 'fr', nav = [], metaPixelId, metaPixelIds, tiktokPixelIds, shipping, couponsEnabled = false, fontClasses, children }: {
   store: PublicStore; base: string; preview: boolean
   /** The sf_lang cookie as the layout read it (French when absent). */
   lang?: StoreLang
+  /** The menu of categories (lib/store-nav.ts navTree, built by the server layout); empty on a landing page. */
+  nav?: NavItem[]
   metaPixelId?: string | null
   /** GET /s/<slug> → the merchant's pixels that are ON, one per ad account (absent = none ON) */
   metaPixelIds?: string[]; tiktokPixelIds?: string[]
@@ -75,7 +78,7 @@ export default function StoreShell({ store, base, preview, lang: initialLang = '
         {countVisits && <StoreVisitBeacon slug={store.slug} />}
         {preview && <PreviewBanner l={l} />}
         <AnnouncementBar l={l} />
-        <Header l={l} cart={cart ? <CartButton l={l} /> : undefined} onLang={setLang} />
+        <Header l={l} cart={cart ? <CartButton l={l} /> : undefined} onLang={setLang} nav={nav} />
         <main>{children}</main>
         {countVisits && <p style={{ margin: 0, padding: '10px 16px 18px', fontSize: 11, opacity: 0.55, textAlign: 'center' }}>{visitPrivacyText(lang)}</p>}
         {cart && <CartDrawer l={l} preview={preview} />}

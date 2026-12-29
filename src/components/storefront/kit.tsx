@@ -21,6 +21,8 @@ import Swatch from './Swatch'
 import StoreImg from './StoreImg'
 import ZoomButton, { type ZoomStart } from './ZoomButton'
 import Stars from './Stars'
+import { DesktopNav, NavBurger } from './StoreNav'
+import type { NavItem } from '@/lib/store-nav'
 import { ratingOf } from '@/lib/store-reviews'
 import { STORE_LANGS, STORE_LANG_LABELS, dirOf, fmtMoney, fmtRatingIn, st, stApi, stn, type StoreLang } from '@/lib/store-i18n'
 import { BLOCK_TITLES, SIZE_GUIDE_SECTION_ID, benefitItems, howToUseTips, sizeGuideHelp, sizeGuideIntro } from '@/lib/store-blocks'
@@ -229,16 +231,21 @@ export function ProductRow({ l, id, title, products, priorityCount = 0 }: { l: L
  * Store header. `onLang`: the language switcher (FR · EN · ع), next to the cart; on « elegance » (centred name) it sits
  * on the other side of the name, so the name stays centred.
  */
-export function Header({ l, cart, onLang }: { l: Look; cart?: ReactNode; onLang?: (lang: StoreLang) => void }) {
+export function Header({ l, cart, onLang, nav = [] }: { l: Look; cart?: ReactNode; onLang?: (lang: StoreLang) => void
+  /** The menu (lib/store-nav.ts): ☰ side panel on a phone, a row of categories on a computer. Empty: no menu. */
+  nav?: NavItem[]
+}) {
   const { c, s, theme, store } = l
   const bg = theme === 'impact' ? c.primary : c.background
   const fg = theme === 'impact' ? s.onPrimary : s.text
   const elegance = theme === 'elegance'
   const switcher = onLang && <LangSwitcher l={l} fg={fg} bg={bg} onChange={onLang} />
+  const burger = nav.length > 0 && <NavBurger l={l} tree={nav} fg={fg} />
   return (
     <header style={{ position: 'sticky', top: 0, zIndex: 30, background: bg, color: fg, borderBottom: theme === 'essentiel' ? `1px solid ${c.secondary}` : elegance ? `1px solid ${s.text}22` : 'none' }}>
-      <div className="sf-wrap" style={{ display: 'flex', alignItems: 'center', justifyContent: elegance ? 'center' : 'space-between', gap: 12, minHeight: 64, position: 'relative' }}>
-        {elegance && switcher && <div style={{ position: 'absolute', insetInlineStart: 20, top: '50%', transform: 'translateY(-50%)' }}>{switcher}</div>}
+      <div className="sf-wrap" style={{ display: 'flex', alignItems: 'center', justifyContent: elegance ? 'center' : 'flex-start', gap: 12, minHeight: 64, position: 'relative' }}>
+        {elegance && (switcher || burger) && <div style={{ position: 'absolute', insetInlineStart: 20, top: '50%', transform: 'translateY(-50%)', display: 'flex', alignItems: 'center', gap: 4 }}>{burger}{switcher}</div>}
+        {!elegance && burger && <div style={{ marginInlineEnd: -6 }}>{burger}</div>}
         <Link href={homeHref(l)} style={{
           display: 'flex', alignItems: 'center', gap: 10, minWidth: 0, color: 'inherit', textDecoration: 'none',
           // Elegance: room for the switcher and the cart on both sides of the centred name.
@@ -254,8 +261,9 @@ export function Header({ l, cart, onLang }: { l: Look; cart?: ReactNode; onLang?
         </Link>
         {elegance
           ? cart && <div style={{ position: 'absolute', insetInlineEnd: 20, top: '50%', transform: 'translateY(-50%)' }}>{cart}</div>
-          : (switcher || cart) && <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>{switcher}{cart}</div>}
+          : (switcher || cart) && <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0, marginInlineStart: 'auto' }}>{switcher}{cart}</div>}
       </div>
+      <DesktopNav l={l} tree={nav} fg={fg} bg={bg} />
     </header>
   )
 }
@@ -374,42 +382,51 @@ export function Hero({ l, image }: { l: Look; image: string | null }) {
 
 // ─── Categories / banners ────────────────────────────────────────────────────
 
-export function CategoryTiles({ l, categories, selected, onSelect }: { l: Look; categories: PublicCategory[]; selected: string | null; onSelect: (id: string | null) => void }) {
-  if (!categories.length) return null
-  const { c, theme, t } = l
+/**
+ * « Catégories »: the menu's top categories as photo tiles, as big stores show « Homme / Femme ». Up to 4: big tiles
+ * side by side; more: a row that scrolls. The photo is the merchant's category photo, else one of its products'.
+ */
+export function CategoryTiles({ l, tree, selected, onSelect }: { l: Look; tree: NavItem[]; selected: string | null; onSelect: (id: string | null) => void }) {
+  if (!tree.length) return null
+  const big = tree.length <= 4
+  const r = l.theme === 'elegance' ? 2 : Math.max(l.t.imgRadius, 10)
   return (
     <Block l={l} id="categories" title={l.tr('Catégories')}>
-      <div style={{ display: 'flex', gap: 18, overflowX: 'auto', paddingBottom: 6 }}>
-        {categories.map((cat) => (
-          <button key={cat.id} type="button" onClick={() => onSelect(selected === cat.id ? null : cat.id)} aria-pressed={selected === cat.id}
-            style={{ flexShrink: 0, background: 'none', border: 'none', padding: 0, color: 'inherit', font: 'inherit', cursor: 'pointer', width: 96 }}>
-            <div style={{
-              width: 88, height: 88, borderRadius: theme === 'essentiel' ? 999 : t.imgRadius, overflow: 'hidden', margin: '0 auto',
-              background: theme === 'impact' ? c.primary : c.secondary, color: theme === 'impact' ? l.s.onPrimary : l.s.textOnSecondary,
-              display: 'grid', placeItems: 'center', fontWeight: 800, fontSize: 28,
-              boxShadow: selected === cat.id ? `0 0 0 3px ${c.background}, 0 0 0 5px ${l.s.buttonEdge ?? c.button}` : 'none',
-            }}>
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              {cat.image_url ? <StoreImg src={cat.image_url} spot="thumb" style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : cat.name.trim().charAt(0).toUpperCase()}
-            </div>
-            <div style={{ fontSize: 13, fontWeight: 600, marginTop: 8, textAlign: 'center', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{cat.name}</div>
-          </button>
-        ))}
+      <div className={big ? `sf-cat-big sf-cat-${tree.length}` : 'sf-cat-row'}>
+        {tree.map((cat) => {
+          const on = selected === cat.id || cat.children.some((k) => k.id === selected)
+          return (
+            <button key={cat.id} type="button" onClick={() => onSelect(on ? null : cat.id)} aria-pressed={on} className="sf-cat-tile"
+              style={{ position: 'relative', border: 'none', padding: 0, cursor: 'pointer', font: 'inherit', textAlign: 'start', borderRadius: r, overflow: 'hidden', background: l.c.secondary, color: '#fff',
+                boxShadow: on ? `0 0 0 3px ${l.c.background}, 0 0 0 5px ${l.s.buttonEdge ?? l.c.button}` : 'none' }}>
+              {cat.image
+                ? <StoreImg src={cat.image} alt="" spot={big ? 'card' : 'thumb'} style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }} />
+                : <span aria-hidden style={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center', background: `linear-gradient(140deg, ${l.c.primary}, ${l.c.button})`, color: l.s.onPrimary, fontSize: 56, fontWeight: 900, opacity: 0.9 }}>{cat.name.charAt(0).toUpperCase()}</span>}
+              <span aria-hidden style={{ position: 'absolute', inset: 0, background: 'linear-gradient(180deg, rgba(0,0,0,0) 35%, rgba(0,0,0,.62) 100%)' }} />
+              <span style={{ position: 'absolute', insetInline: 14, bottom: 14, display: 'grid', gap: 4, textShadow: '0 1px 8px rgba(0,0,0,.35)' }}>
+                <span style={{ fontWeight: l.theme === 'elegance' ? 500 : 800, fontSize: big ? 'clamp(18px, 3.2vw, 26px)' : 15, lineHeight: 1.15,
+                  textTransform: l.theme === 'elegance' && l.lang !== 'ar' ? 'uppercase' : 'none', letterSpacing: l.theme === 'elegance' && l.lang !== 'ar' ? 2 : 0 }}>{cat.name}</span>
+                {big && <span style={{ fontSize: 13, opacity: 0.9, display: 'inline-flex', alignItems: 'center', gap: 6 }}>{l.tn('{0} produits', cat.count)}<span className="sf-flip" aria-hidden>→</span></span>}
+              </span>
+            </button>
+          )
+        })}
       </div>
     </Block>
   )
 }
 
 /** « Bannières »: the merchant's category photos as wide promo tiles. No photo → nothing (no stock image). */
-export function Banners({ l, categories, onSelect }: { l: Look; categories: PublicCategory[]; onSelect: (id: string) => void }) {
-  const withPhoto = categories.filter((x) => x.image_url).slice(0, 3)
+export function Banners({ l, tree, categories, onSelect }: { l: Look; tree: NavItem[]; categories: PublicCategory[]; onSelect: (id: string) => void }) {
+  const photo = new Map(categories.filter((c) => c.image_url).map((c) => [c.id, c.image_url!]))
+  const withPhoto = tree.flatMap((t) => [t, ...t.children]).filter((x) => photo.has(x.id)).slice(0, 3)
   if (!withPhoto.length) return null
   return (
     <Block l={l} id="bannieres">
       <div className="sf-banners">
         {withPhoto.map((cat) => (
           <button key={cat.id} type="button" onClick={() => onSelect(cat.id)} style={{ position: 'relative', border: 'none', padding: 0, cursor: 'pointer', background: 'none', textAlign: 'start', font: 'inherit' }}>
-            <Img l={l} src={cat.image_url} ratio="16 / 7" alt={cat.name} />
+            <Img l={l} src={photo.get(cat.id)} ratio="16 / 7" alt={cat.name} />
             <span style={{ position: 'absolute', insetInlineStart: 16, bottom: 16, ...btnStyle(l, { padding: '10px 16px', fontSize: 13 }) }}>{cat.name}</span>
           </button>
         ))}
@@ -718,6 +735,29 @@ export function StoreStyles({ l }: { l: Look }) {
       @media (prefers-reduced-motion: reduce) { .sf-root :where(button, [role="button"], a[data-sf-btn]):active { scale: none; } }
       /* Product photos (ZoomButton): they never move on their own. Only a click / tap or two fingers zoom them (Lightbox).
          touch-action: scrolling and pinching stay free, no double-tap page zoom, so a tap answers at once. */
+      /* Category tiles (CategoryTiles): up to 4 big portrait tiles side by side, else a row that scrolls. */
+      .sf-cat-big { display: grid; gap: 12px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .sf-cat-big.sf-cat-1 { grid-template-columns: minmax(0, 1fr); }
+      .sf-cat-big .sf-cat-tile { aspect-ratio: 3 / 4; }
+      .sf-cat-big.sf-cat-1 .sf-cat-tile { aspect-ratio: 16 / 9; }
+      @media (min-width: 720px) { .sf-cat-big.sf-cat-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); } .sf-cat-big.sf-cat-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); } .sf-cat-big .sf-cat-tile { aspect-ratio: 4 / 5; } .sf-cat-big.sf-cat-1 .sf-cat-tile { aspect-ratio: 21 / 8; } }
+      .sf-cat-row { display: flex; gap: 12px; overflow-x: auto; padding-bottom: 6px; scroll-snap-type: x mandatory; scrollbar-width: none; }
+      .sf-cat-row .sf-cat-tile { flex: 0 0 150px; aspect-ratio: 3 / 4; scroll-snap-align: start; }
+      /* Menu (StoreNav): ☰ + side panel on a phone, the row of categories on a computer. */
+      .sf-nav-burger { display: inline-grid; }
+      .sf-nav-desk { display: none; }
+      @media (min-width: 900px) { .sf-nav-burger { display: none; } .sf-nav-desk { display: block; } }
+      .sf-pop-link:hover { background: ${l.c.secondary}; color: ${l.s.textOnSecondary}; }
+      .sf-root[dir="rtl"] .sf-flip { transform: scaleX(-1); }
+      @keyframes sf-slide-in { from { transform: translateX(-100%); } to { transform: none; } }
+      @keyframes sf-slide-in-rtl { from { transform: translateX(100%); } to { transform: none; } }
+      @keyframes sf-fade { from { opacity: 0; } to { opacity: 1; } }
+      @keyframes sf-pop { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
+      .sf-slide-in { animation: sf-slide-in .26s cubic-bezier(.2,.8,.2,1); }
+      .sf-root[dir="rtl"] .sf-slide-in { animation-name: sf-slide-in-rtl; }
+      .sf-fade { animation: sf-fade .2s ease; }
+      .sf-pop { animation: sf-pop .18s ease; }
+      @media (prefers-reduced-motion: reduce) { .sf-slide-in, .sf-fade, .sf-pop { animation: none; } }
       .sf-zoom { position: relative; display: block; width: 100%; padding: 0; margin: 0; border: 0; background: none; cursor: zoom-in; overflow: hidden; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
       .sf-zoom:hover, .sf-zoom:active { scale: none; filter: none; }
       .sf-zoom-hint { position: absolute; inset-inline-end: 10px; bottom: 10px; width: 34px; height: 34px; display: grid; place-items: center;
