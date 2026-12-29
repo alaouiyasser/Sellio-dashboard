@@ -29,6 +29,7 @@ import ZoomButton, { type ZoomStart } from './ZoomButton'
 import { ProductReviews, RatingLine } from './Reviews'
 import type { PublicReview } from '@/lib/store-reviews'
 import { buyBoxLines, type BuyBoxLine } from '@/lib/store-buybox'
+import { EditSlot, EditText, PhotoSlotIcon, useStoreEdit } from './edit'
 import {
   Benefits, Block, Delivery, Faq, Footer, Gallery, HowItWorks, HowToUse, Img, Price, ProductRow, SizeGuide, Trust,
   btnStyle, ghostBtnStyle, lookOf, priceOf, type Look,
@@ -42,6 +43,8 @@ export default function ProductView({ store, product: p, base, preview, reviews,
   const { lang } = useStoreLang()
   const l = lookOf(store, base, lang)
   const cart = useCart()
+  // The dashboard's editor (components/store/studio): the empty parts of the product show as « + » boxes to fill.
+  const editing = useStoreEdit() !== null
   const defs = useMemo(() => (p.option_defs ?? []).filter((d) => d.values.length > 0), [p])
   // Pre-select the only value of an option, and the first in-stock variant's values otherwise.
   const [chosen, setChosen] = useState<Record<string, string>>(() => {
@@ -161,7 +164,10 @@ export default function ProductView({ store, product: p, base, preview, reviews,
   const photos = (
     // The choices of a pack are taller than its photos: on a computer the photos stay in view beside them.
     <div className={pack ? 'sf-stay' : undefined}>
-      <ZoomPhoto l={l} src={mainImage} alt={p.name} onOpen={openMain} />
+      {editing && !images.length
+        ? <EditSlot k="product:photos" label="Ajoutez vos photos" icon={<PhotoSlotIcon />} style={{ width: '100%', aspectRatio: '1 / 1', flexDirection: 'column', gap: 10, fontSize: 15 }} />
+        : <ZoomPhoto l={l} src={mainImage} alt={p.name} onOpen={openMain} />}
+      {editing && images.length > 0 && images.length < 10 && <div style={{ marginTop: 8 }}><EditSlot k="product:photos" label="Ajouter des photos" /></div>}
       {images.length > 1 && (
         <div style={{ display: 'flex', gap: 8, margin: '6px -4px -4px', padding: 4, overflowX: 'auto' }}>
           {images.map((u, i) => (
@@ -177,9 +183,14 @@ export default function ProductView({ store, product: p, base, preview, reviews,
 
   const title = (
     <>
-      <h1 style={{ fontSize: l.theme === 'impact' ? 30 : 26, fontWeight: l.theme === 'elegance' ? 400 : 800, lineHeight: 1.2, margin: '0 0 10px', textTransform: l.theme === 'impact' ? 'uppercase' : 'none', fontStyle: l.theme === 'elegance' ? 'italic' : 'normal' }}>{p.name}</h1>
+      <h1 style={{ fontSize: l.theme === 'impact' ? 30 : 26, fontWeight: l.theme === 'elegance' ? 400 : 800, lineHeight: 1.2, margin: '0 0 10px', textTransform: l.theme === 'impact' ? 'uppercase' : 'none', fontStyle: l.theme === 'elegance' ? 'italic' : 'normal' }}><EditText k="product.name" value={p.name} placeholder="Nom du produit" max={120} /></h1>
       {(reviews?.length ?? 0) > 0 && <div style={{ margin: '-2px 0 10px' }}><RatingLine rating={p.rating} href="#avis" /></div>}
-      <div style={{ marginBottom: 14 }}><Price l={l} v={priceView(p, variant?.price)} size={22} /></div>
+      {editing
+        ? <div style={{ marginBottom: 14, display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+            <span style={{ fontSize: 22, fontWeight: 800, color: l.s.accent }}><EditText k="product.price" value={p.price > 0 ? String(p.price) : ''} placeholder="Prix" max={9} /> DH</span>
+            {p.compare_at_price ? <s style={{ opacity: 0.7 }}>{l.money(p.compare_at_price)}</s> : <EditSlot k="product:compare" label="Prix barré" />}
+          </div>
+        : <div style={{ marginBottom: 14 }}><Price l={l} v={priceView(p, variant?.price)} size={22} /></div>}
       {saving && <PackSaving l={l} amount={saving.amount} />}
       <DeliveryBadge l={l} p={p} />
       <Countdown l={l} endsAt={p.countdown_ends_at} />
@@ -230,6 +241,7 @@ export default function ProductView({ store, product: p, base, preview, reviews,
           </fieldset>
         )
       })}
+      {editing && !pack && <ProductSlots p={p} hasGuide={!!sizeGuide} />}
       {(p.bundle_offers?.length ?? 0) > 0 && (
         <fieldset style={{ border: 'none', padding: 0, margin: 0 }}>
           <legend style={{ fontWeight: 700, fontSize: 14, marginBottom: 8 }}>{l.tr('Offres')}</legend>
@@ -294,7 +306,9 @@ export default function ProductView({ store, product: p, base, preview, reviews,
 
   // Rich description (Lot C) when the merchant wrote one; otherwise the plain text exactly as before.
   const hasDescription = !!p.description?.trim() || !!p.description_doc
-  const description = hasDescription && <RichDescription doc={p.description_doc} text={p.description} />
+  const description = hasDescription
+    ? <RichDescription doc={p.description_doc} text={p.description} />
+    : editing && <EditSlot k="product:description" label="Ajouter une description" style={{ width: '100%', minHeight: 72 }} />
 
   // ─── Blocks ────────────────────────────────────────────────────────────────
   const render = (b: PageBlock) => {
@@ -384,21 +398,37 @@ function ZoomPhoto({ l, src, alt, onOpen }: { l: Look; src: string | null; alt: 
   )
 }
 
+/** Editor only: what the product still lacks, as « + » boxes (sizes, colours, size guide, quantity offer). */
+function ProductSlots({ p, hasGuide }: { p: PublicProduct; hasGuide: boolean }) {
+  const defs = (p.option_defs ?? []).filter((d) => d.values.length > 0)
+  const sizes = defs.some((d) => isSizeOption(d.name)), colors = defs.some((d) => isColorOption(d.name))
+  return (
+    <div data-edit-ui="" style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+      {!sizes && <EditSlot k="product:sizes" label="Tailles" />}
+      {!colors && <EditSlot k="product:colors" label="Couleurs" />}
+      {sizes && !hasGuide && <EditSlot k="product:guide" label="Guide des tailles" />}
+      {!(p.bundle_offers?.length) && <EditSlot k="product:offers" label="Offre 2 pièces" />}
+      <EditSlot k="product:options" label="Autre option" />
+    </div>
+  )
+}
+
 /** Landing hero band (theme look of the wizard preview): name, price, photo, « Commander ». */
 function LandingHero({ l, p, chosenPrice, image, hasReviews, onZoom }: { l: Look; p: PublicProduct; chosenPrice?: number; image: string | null; hasReviews: boolean; onZoom: (start: ZoomStart) => void }) {
   const { c, s, t, theme } = l
   const bg = theme === 'impact' ? c.primary : theme === 'essentiel' ? c.secondary : c.background
   const fg = theme === 'impact' ? s.onPrimary : theme === 'essentiel' ? s.textOnSecondary : s.text
   const saving = p.pack && packSaving(p.price, p.pack.separate)
+  const editing = useStoreEdit() !== null
   return (
     <section id="produit" style={{ background: bg, color: fg }}>
       <div className="sf-wrap sf-product" style={{ padding: t.heroPad, alignItems: 'center' }}>
-        <ZoomPhoto l={l} src={image} alt={p.name} onOpen={onZoom} />
+        {image || !editing ? <ZoomPhoto l={l} src={image} alt={p.name} onOpen={onZoom} /> : <EditSlot k="product:photos" label="Ajoutez vos photos" icon={<PhotoSlotIcon />} style={{ width: '100%', aspectRatio: '1 / 1', flexDirection: 'column', gap: 10, fontSize: 15 }} />}
         <div style={{ textAlign: theme === 'essentiel' ? 'start' : 'center' }}>
           <h1 style={{
             fontSize: `clamp(${Math.round(t.h1 * 0.7)}px, 5vw, ${t.h1}px)`, fontWeight: theme === 'elegance' ? 400 : 900, lineHeight: 1.1, margin: '0 0 14px',
             fontStyle: theme === 'elegance' ? 'italic' : 'normal', textTransform: theme === 'impact' ? 'uppercase' : 'none',
-          }}>{p.name}</h1>
+          }}><EditText k="product.name" value={p.name} placeholder="Nom du produit" max={120} /></h1>
           {hasReviews && <div style={{ margin: '-4px 0 12px' }}><RatingLine rating={p.rating} size={15} href="#avis" /></div>}
           <div style={{ marginBottom: 12 }}><Price l={l} v={priceView(p, chosenPrice)} size={26} fg={fg} /></div>
           {saving && <PackSaving l={l} amount={saving.amount} color={fg} />}

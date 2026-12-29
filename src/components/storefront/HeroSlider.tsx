@@ -8,6 +8,7 @@ import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { SLIDE_MS, bannerHref, type Banner } from '@/lib/store-banners'
 import StoreImg from './StoreImg'
 import { btnStyle, type Look } from './kit'
+import { EditText, useStoreEdit } from './edit'
 
 export default function HeroSlider({ l, banners, categoryIds, productSlugs }: {
   l: Look; banners: Banner[]; categoryIds: ReadonlySet<string>; productSlugs: ReadonlySet<string>
@@ -17,6 +18,8 @@ export default function HeroSlider({ l, banners, categoryIds, productSlugs }: {
   const [active, setActive] = useState(0)
   const [visible, setVisible] = useState(false)
   const [held, setHeld] = useState(false)
+  // The dashboard's editor: the slides stay still while the merchant writes on them.
+  const editing = useStoreEdit() !== null
   const many = banners.length > 1
 
   // Which slide is in view (swipe, arrows, dots or the timer).
@@ -39,12 +42,12 @@ export default function HeroSlider({ l, banners, categoryIds, productSlugs }: {
   }, [many])
   const go = (i: number) => slides.current[(i + banners.length) % banners.length]?.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'start' })
   useEffect(() => {
-    if (!many || !visible || held || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return
+    if (!many || !visible || held || editing || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return
     const t = window.setTimeout(() => go(active + 1), SLIDE_MS)
     return () => window.clearTimeout(t)
     // go only reads refs
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [active, many, visible, held])
+  }, [active, many, visible, held, editing])
 
   const rtl = l.dir === 'rtl'
   const arrow = (side: 'prev' | 'next') => (
@@ -60,7 +63,8 @@ export default function HeroSlider({ l, banners, categoryIds, productSlugs }: {
       <div ref={track} className="sf-slider" style={{ display: 'flex', overflowX: many ? 'auto' : 'hidden', scrollSnapType: 'x mandatory', scrollbarWidth: 'none' }}>
         {banners.map((b, i) => {
           const href = bannerHref(l.base, b, categoryIds, productSlugs)
-          const words = !!(b.title || b.text || b.cta)
+          // In the editor every slide shows its 3 texts (empty ones as a faded hint), to be written in place.
+          const words = editing || !!(b.title || b.text || b.cta)
           return (
             <div key={i} ref={(el) => { slides.current[i] = el }} data-i={i} role="group" aria-roledescription="slide" aria-label={l.tr('Bannière {0} sur {1}', [i + 1, banners.length])}
               style={{ position: 'relative', flex: '0 0 100%', scrollSnapAlign: 'start', minHeight: 'clamp(340px, 62vh, 620px)', display: 'flex', alignItems: 'flex-end', overflow: 'hidden', background: l.c.secondary, color: '#fff' }}>
@@ -70,10 +74,10 @@ export default function HeroSlider({ l, banners, categoryIds, productSlugs }: {
               {words && (
                 <div className="sf-wrap" style={{ position: 'relative', width: '100%', padding: '0 20px 54px', textShadow: '0 2px 14px rgba(0,0,0,.35)',
                   textAlign: l.theme === 'elegance' ? 'center' : 'start' }}>
-                  {b.title && <h2 data-sf-slide="" style={{ margin: '0 0 10px', fontSize: 'clamp(28px, 6vw, 54px)', lineHeight: 1.05, fontWeight: l.theme === 'elegance' ? 400 : 900,
-                    fontStyle: l.theme === 'elegance' && l.lang !== 'ar' ? 'italic' : 'normal', textTransform: l.theme === 'impact' ? 'uppercase' : 'none', maxWidth: 720, marginInline: l.theme === 'elegance' ? 'auto' : undefined }}>{b.title}</h2>}
-                  {b.text && <p data-sf-slide="" style={{ margin: '0 0 20px', fontSize: 'clamp(15px, 2.2vw, 19px)', opacity: 0.92, maxWidth: 560, marginInline: l.theme === 'elegance' ? 'auto' : undefined }}>{b.text}</p>}
-                  <a href={href} data-sf-btn="" data-sf-slide="" style={btnStyle(l, { textShadow: 'none' })}>{b.cta || l.tr('Découvrir')}</a>
+                  {(b.title || editing) && <h2 data-sf-slide="" style={{ margin: '0 0 10px', fontSize: 'clamp(28px, 6vw, 54px)', lineHeight: 1.05, fontWeight: l.theme === 'elegance' ? 400 : 900,
+                    fontStyle: l.theme === 'elegance' && l.lang !== 'ar' ? 'italic' : 'normal', textTransform: l.theme === 'impact' ? 'uppercase' : 'none', maxWidth: 720, marginInline: l.theme === 'elegance' ? 'auto' : undefined }}><EditText k={`banner:${i}:title`} value={b.title} placeholder="Titre de la bannière" max={80} /></h2>}
+                  {(b.text || editing) && <p data-sf-slide="" style={{ margin: '0 0 20px', fontSize: 'clamp(15px, 2.2vw, 19px)', opacity: 0.92, maxWidth: 560, marginInline: l.theme === 'elegance' ? 'auto' : undefined }}><EditText k={`banner:${i}:text`} value={b.text} placeholder="Une phrase sous le titre" max={120} /></p>}
+                  <a href={href} data-sf-btn="" data-sf-slide="" style={btnStyle(l, { textShadow: 'none' })}><EditText k={`banner:${i}:cta`} value={b.cta || l.tr('Découvrir')} placeholder="Texte du bouton" max={30} /></a>
                 </div>
               )}
             </div>

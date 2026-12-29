@@ -10,8 +10,10 @@ import { BANNERS_MAX, BANNER_LIMITS, parseTarget, targetOf, type Banner } from '
 import type { Category, Product } from '@/lib/store-api'
 import { btn, input, label, muted } from './ui'
 
-export default function BannersEditor({ value, onChange, categories, products, upload }: {
+export default function BannersEditor({ value, onChange, categories, products, upload, narrow = false }: {
   value: Banner[]; onChange: (v: Banner[]) => void; categories: Category[]; products: Product[]
+  /** A narrow column (the store editor's side panel): photo above its fields. */
+  narrow?: boolean
   /** Uploads a photo to the merchant's Sellio images (storeApi.uploadImage) and answers its URL. */
   upload: (f: File) => Promise<string>
 }) {
@@ -45,7 +47,7 @@ export default function BannersEditor({ value, onChange, categories, products, u
       <p style={{ ...muted, fontSize: 12, margin: '0 0 10px' }}>{tx('Jusqu’à {0} grandes photos qui défilent en haut de la boutique, chacune avec un titre et un bouton. Elles remplacent la photo d’accueil. Photo large conseillée (1600 × 900).', [BANNERS_MAX])}</p>
       <div style={{ display: 'grid', gap: 12 }}>
         {value.map((b, i) => (
-          <div key={i} style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 150px) minmax(0, 1fr)', gap: 12, padding: 10, borderRadius: 12, border: '1px solid var(--border)', background: 'var(--bg)' }}>
+          <div key={i} style={{ display: 'grid', gridTemplateColumns: narrow ? 'minmax(0, 1fr)' : 'minmax(0, 150px) minmax(0, 1fr)', gap: 12, padding: 10, borderRadius: 12, border: '1px solid var(--border)', background: 'var(--bg)' }}>
             <button type="button" onClick={() => pick(i)} title={tx('Changer la photo')} style={{ padding: 0, border: 'none', background: 'none', cursor: 'pointer', position: 'relative', alignSelf: 'start' }}>
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={b.image_url} alt="" style={{ width: '100%', aspectRatio: '16 / 10', objectFit: 'cover', borderRadius: 8, display: 'block' }} />
@@ -54,7 +56,7 @@ export default function BannersEditor({ value, onChange, categories, products, u
             <div style={{ display: 'grid', gap: 8, minWidth: 0 }}>
               <input value={b.title} maxLength={BANNER_LIMITS.title} onChange={(e) => patch(i, { title: e.target.value })} placeholder={tx('Titre (ex. Nouvelle collection)')} style={input} aria-label={tx('Titre')} />
               <input value={b.text} maxLength={BANNER_LIMITS.text} onChange={(e) => patch(i, { text: e.target.value })} placeholder={tx('Une ligne (ex. Livraison partout au Maroc)')} style={input} aria-label={tx('Texte')} />
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 8 }}>
+              <div style={{ display: 'grid', gridTemplateColumns: narrow ? 'minmax(0, 1fr)' : 'repeat(auto-fit, minmax(150px, 1fr))', gap: 8 }}>
                 <input value={b.cta} maxLength={BANNER_LIMITS.cta} onChange={(e) => patch(i, { cta: e.target.value })} placeholder={tx('Bouton (ex. Découvrir)')} style={input} aria-label={tx('Texte du bouton')} />
                 <select value={b.target} onChange={(e) => patch(i, { target: e.target.value })} style={input} aria-label={tx('Le bouton ouvre')}>
                   <option value={targetOf({ kind: 'catalog' })}>{tx('Tous les produits')}</option>

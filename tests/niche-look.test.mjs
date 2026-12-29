@@ -15,7 +15,7 @@ test('every niche of the store builder has a look made of existing themes, palet
     const look = NICHE_LOOK[n]
     assert.ok(look, n)
     assert.ok(palettes.includes(look.palette), `${n}: ${look.palette}`)
-    assert.ok(['impact', 'essentiel', 'elegance', 'conversion'].includes(look.theme), n)
+    assert.ok(['elegance', 'editorial', 'vitrine', 'naturel', 'tech', 'conversion'].includes(look.theme), n) // one of the 6 styles (lib/store-styles.ts)
     assert.ok(api.includes(`{ id: '${look.font}', label:`), `${n}: ${look.font}`)
   }
   assert.deepEqual([nicheLook('parfums').theme, nicheLook('parfums').palette], ['elegance', 'or'])

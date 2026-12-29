@@ -5,7 +5,16 @@
 // No imports: tested with `node --test` (tests/store-hero.test.mjs).
 
 export type HeroMode = 'dark' | 'light'
-export interface Hero { mode: HeroMode; opacity: number; image_url: string | null }
+/** title / text / cta (Dec 2026): the merchant's own words, written on the store in the editor; absent = the defaults
+ * (the store's name, « Ville · Paiement à la livraison », « Commander — paiement à la livraison »). */
+export interface Hero { mode: HeroMode; opacity: number; image_url: string | null; title?: string; text?: string; cta?: string }
+/** Longest hero texts (same as the API's HERO_TEXT_LIMITS). */
+export const HERO_TEXT_LIMITS = { title: 80, text: 160, cta: 40 } as const
+export type HeroTextKey = keyof typeof HERO_TEXT_LIMITS
+export const HERO_TEXT_KEYS = Object.keys(HERO_TEXT_LIMITS) as HeroTextKey[]
+/** One line of plain text, spaces tidied, cut at the limit; '' when not a string. */
+export const heroText = (v: unknown, max: number): string =>
+  typeof v === 'string' ? v.replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max) : ''
 export const HERO_DEFAULT: Hero = { mode: 'dark', opacity: 35, image_url: null }
 export const HERO_MAX_OPACITY = 70
 
@@ -14,7 +23,9 @@ export function heroOf(v: unknown): Hero {
   const mode: HeroMode = o.mode === 'light' ? 'light' : 'dark'
   const opacity = typeof o.opacity === 'number' && Number.isFinite(o.opacity) ? Math.min(HERO_MAX_OPACITY, Math.max(0, Math.round(o.opacity))) : HERO_DEFAULT.opacity
   const image_url = typeof o.image_url === 'string' && /^https:\/\//i.test(o.image_url) ? o.image_url : null
-  return { mode, opacity, image_url }
+  const out: Hero = { mode, opacity, image_url }
+  for (const k of HERO_TEXT_KEYS) { const t = heroText(o[k], HERO_TEXT_LIMITS[k]); if (t) out[k] = t }
+  return out
 }
 
 /** The hero's background image: the merchant's choice, else the first product photo, else the logo, else null. */

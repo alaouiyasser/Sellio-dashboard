@@ -21,6 +21,8 @@ import { HomeReviews } from './Reviews'
 import { BLOCK_TITLES } from '@/lib/store-blocks'
 import { useStoreLang } from './lang'
 import { NAV_EVENT, categoryFromSearch, navPath, navTree, type NavItem } from '@/lib/store-nav'
+import { SECTIONS } from '@/lib/store-api'
+import { AddSection, EditZone, useStoreEdit } from './edit'
 
 export default function StoreHome({ data, base }: { data: StorePageData; base: string }) {
   const { store, products, preview } = data
@@ -58,6 +60,7 @@ function BoutiqueHome({ data, l }: { data: StorePageData; l: Look }) {
   // Without a hero photo, the first product grid holds the page's main images: its first 2 cards load first.
   const firstGrid = blocks.includes('hero') && (heroImage || slides.length) ? null : blocks.find((b) => b === 'featured' || b === 'new_arrivals' || b === 'catalog') ?? null
   const lead = (b: PageBlock) => (b === firstGrid ? 2 : 0)
+  const editing = useStoreEdit() !== null
 
   const pickCategory = (id: string | null) => {
     setF((x) => ({ ...x, categoryId: id, packs: null }))
@@ -102,7 +105,24 @@ function BoutiqueHome({ data, l }: { data: StorePageData; l: Look }) {
       default: return null
     }
   }
-  return <>{blocks.map(render)}</>
+  if (!editing) return <>{blocks.map(render)}</>
+  // The editor (components/store/studio): each block outlined with its name and « Masquer », « + Ajouter une section »
+  // between them. The catalogue and the footer cannot be hidden (the catalogue is the shop itself).
+  return (
+    <>
+      {blocks.map((b) => {
+        const node = render(b)
+        if (!node) return null
+        const label = b === 'catalog' ? 'Catalogue' : SECTIONS.find((x) => x.id === b)?.label ?? b
+        return (
+          <div key={b}>
+            <EditZone k={`section:${b}`} label={label} hide={b === 'catalog' || b === 'footer' ? undefined : b}>{node}</EditZone>
+            {b !== 'footer' && <AddSection after={b} />}
+          </div>
+        )
+      })}
+    </>
+  )
 }
 
 // ─── A row per category (as big stores show « Homme », « Femme »…) ─────────────

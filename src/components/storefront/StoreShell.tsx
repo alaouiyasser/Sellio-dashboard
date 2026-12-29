@@ -17,6 +17,7 @@ import { shouldCountVisits, visitPrivacyText } from '@/lib/store-visits'
 import { storeLangCookie, type StoreLang } from '@/lib/store-i18n'
 import { StoreLangProvider, storeLangValue } from './lang'
 import type { NavItem } from '@/lib/store-nav'
+import { useStoreEdit } from './edit'
 
 /**
  * Frame of every store page: announcement, header (language switcher, cart button on boutique / both), drawer,
@@ -57,6 +58,8 @@ export default function StoreShell({ store, base, preview, lang: initialLang = '
   }, [lang])
   const l = lookOf(store, base, lang)
   const cart = hasCart(store)
+  // In the dashboard's editor the store is shown as it will be: no « Aperçu » band (orders stay off: preview).
+  const editing = useStoreEdit() !== null
   // base "" = served on <slug>.sellioagency.store (storeBasePath). No id → no pixel component, no script.
   // The review page (/avis/<token>, Lot C) carries a private token in its URL: no Meta or TikTok pixel there (its
   // page view would send the URL to them), and no visit counted.
@@ -76,7 +79,7 @@ export default function StoreShell({ store, base, preview, lang: initialLang = '
         {metaIds.length > 0 && <MetaPixel pixelIds={metaIds} />}
         {tiktokIds.length > 0 && <TikTokPixel codes={tiktokIds} />}
         {countVisits && <StoreVisitBeacon slug={store.slug} />}
-        {preview && <PreviewBanner l={l} />}
+        {preview && !editing && <PreviewBanner l={l} />}
         <AnnouncementBar l={l} />
         <Header l={l} cart={cart ? <CartButton l={l} /> : undefined} onLang={setLang} nav={nav} />
         <main>{children}</main>

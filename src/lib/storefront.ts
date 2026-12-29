@@ -10,6 +10,7 @@ import type { HomeReview, PublicReview } from './store-reviews'
 import type { QuoteCoupon } from './coupons'
 import type { PublicPack } from './store-packs'
 import { cleanOrderNote } from './order-note'
+import { familyOf, themeIdOf } from './store-styles'
 export { ORDER_NOTE_MAX, cleanOrderNote } from './order-note'
 export { searchKey }
 
@@ -81,8 +82,11 @@ export interface ProductPageData { store: PublicStore; product: PublicProduct; p
 
 export const DEFAULT_COLORS: Colors = PALETTES[0].colors
 export const colorsOf = (s: PublicStore): Colors => ({ ...DEFAULT_COLORS, ...(s.colors ?? {}) })
-/** The look family of a store (impact / essentiel / elegance). « Conversion » is drawn with the Essentiel look. */
-export const themeOf = (s: PublicStore): ThemeId => (s.theme === 'essentiel' || s.theme === 'elegance' ? s.theme : s.theme === 'conversion' ? 'essentiel' : 'impact')
+/** The look family of a store (impact / essentiel / elegance): « Conversion » is drawn with the Essentiel look, and so are the
+ * parts of the new styles (Dec 2026, lib/store-styles.ts) that they do not draw their own way. */
+export const themeOf = (s: PublicStore): ThemeId => familyOf(s.theme)
+/** The store's own theme (one of the 8; unknown → impact): what the style-specific parts look at. */
+export const styleOf = (s: { theme: unknown }): ThemeId => themeIdOf(s.theme)
 /** « Conversion » theme (Dec 2026): the COD form already open on the product page, « Commander » on each product card. */
 export const isConversion = (s: { theme: ThemeId | null }): boolean => s.theme === 'conversion'
 export const siteTypeOf = (s: PublicStore): SiteType =>

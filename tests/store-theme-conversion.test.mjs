@@ -3,6 +3,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
+import { familyOf } from '../src/lib/store-styles.ts'
 
 const read = (p) => readFileSync(new URL(p, import.meta.url), 'utf8')
 // store-api.ts / storefront.ts use TypeScript syntax node cannot strip: their lines are read as text.
@@ -18,11 +19,13 @@ const tokens = (name) => {
 }
 const THEME = tokens('THEME'), WEB_THEME = tokens('WEB_THEME')
 const sf = read('../src/lib/storefront.ts')
-const themeOf = new Function(`return ${sf.match(/export const themeOf = \(s: PublicStore\): ThemeId => (.+)/)[1].replace(/^/, '(s) => ')}`)()
+// Dec 2026: themeOf is the family of lib/store-styles.ts (familyOf).
+assert.match(sf, /export const themeOf = \(s: PublicStore\): ThemeId => familyOf\(s\.theme\)/)
+const themeOf = (s) => familyOf(s.theme)
 const isConversion = new Function(`return ${sf.match(/export const isConversion = \(s: \{ theme: ThemeId \| null \}\): boolean => (.+)/)[1].replace(/^/, '(s) => ')}`)()
 
-test('the four themes are offered, with tokens for the preview and the web page', () => {
-  assert.deepEqual(THEMES.map((t) => t.id), ['impact', 'essentiel', 'elegance', 'conversion'])
+test('the themes are offered (the 4 first, then the 4 styles of Dec 2026), with tokens for the preview and the web page', () => {
+  assert.deepEqual(THEMES.map((t) => t.id), ['impact', 'essentiel', 'elegance', 'conversion', 'editorial', 'vitrine', 'naturel', 'tech'])
   for (const t of THEMES) { assert.ok(THEME[t.id], t.id); assert.ok(WEB_THEME[t.id], t.id) }
   assert.ok(WEB_THEME.conversion.btnSize >= WEB_THEME.essentiel.btnSize)
   assert.ok(WEB_THEME.conversion.btnWeight > WEB_THEME.essentiel.btnWeight)
@@ -49,7 +52,8 @@ test('product page: the COD form is open from the start, with no close button, a
 test('product cards: « Commander » only in the Conversion theme, never on a sold-out product', () => {
   const kit = read('../src/components/storefront/kit.tsx')
   assert.match(kit, /\{l\.conversion && !soldOut && \(/)
-  assert.match(kit, /t: WEB_THEME\[conversion \? 'conversion' : theme\]/)
+  // Each theme has its own tokens (« Conversion »: bigger order buttons).
+  assert.match(kit, /t: WEB_THEME\[style\]/)
 })
 
 test('the dashboard texts of the new theme are translated', () => {
