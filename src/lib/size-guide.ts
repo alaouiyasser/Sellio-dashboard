@@ -17,11 +17,129 @@ export interface GuideColumn { key: string; label: string; kind?: GuideKind | nu
 export interface GuideRow { size: string; values: Record<string, string> }
 export interface GuideTable { columns: GuideColumn[]; rows: GuideRow[] }
 
-/** Buyer-facing names of the columns, French like every text the merchant saves; the store pages translate them. */
+/** Names of the columns as they are saved: French. Every screen shows them in its own language (columnLabel). */
 export const KIND_LABEL: Record<GuideKind, string> = {
   weight: 'Poids (kg)', height: 'Hauteur (cm)', waist: 'Tour de taille (cm)', foot: 'Longueur du pied (cm)',
 }
 export const kindUnit = (k: GuideKind | null | undefined) => (k === 'weight' ? 'kg' : 'cm')
+
+// ─── Words of a guide, in every language ─────────────────────────────────────
+// A guide is saved once, in French, and read in French, English, Arabic (store) and Spanish (dashboard). The usual words
+// (measurements, sizes in years, « Taille unique ») are known here in the four languages, whichever one the merchant
+// typed them in; any other word is his own and stays as he wrote it.
+
+export type GuideLang = 'fr' | 'en' | 'ar' | 'es'
+type Words = readonly [fr: string, en: string, ar: string, es: string]
+const LANG: Record<GuideLang, 0 | 1 | 2 | 3> = { fr: 0, en: 1, ar: 2, es: 3 }
+
+/** The body, not the garment: « Hauteur » is how tall the buyer is. */
+const KIND_WORDS: Record<GuideKind, Words> = {
+  weight: ['Poids', 'Weight', 'الوزن', 'Peso'], height: ['Hauteur', 'Height', 'الطول', 'Estatura'],
+  waist: ['Tour de taille', 'Waist', 'محيط الخصر', 'Contorno de cintura'], foot: ['Longueur du pied', 'Foot length', 'طول القدم', 'Longitud del pie'],
+}
+/** Measurements merchants use, then other French ways to write the same one. */
+export const MEASURES: ReadonlyArray<readonly [...Words, ...string[]]> = [
+  ['Longueur', 'Length', 'الطول', 'Largo'],
+  ['Largeur', 'Width', 'العرض', 'Ancho'],
+  ['Largeur (poitrine)', 'Width (chest)', 'العرض (الصدر)', 'Ancho (pecho)'],
+  ['Poitrine', 'Chest', 'الصدر', 'Pecho'],
+  ['Tour de poitrine', 'Chest circumference', 'محيط الصدر', 'Contorno de pecho'],
+  ['Épaules', 'Shoulders', 'الأكتاف', 'Hombros'],
+  ['Carrure', 'Shoulder width', 'عرض الأكتاف', 'Ancho de hombros', 'Largeur des épaules', 'Largeur d’épaules'],
+  ['Manches', 'Sleeves', 'الأكمام', 'Mangas'],
+  ['Longueur des manches', 'Sleeve length', 'طول الأكمام', 'Largo de manga'],
+  KIND_WORDS.waist.concat('Taille') as [...Words, ...string[]],
+  ['Hanches', 'Hips', 'الأرداف', 'Caderas'],
+  ['Tour de hanches', 'Hip circumference', 'محيط الأرداف', 'Contorno de cadera'],
+  ['Cuisse', 'Thigh', 'الفخذ', 'Muslo', 'Tour de cuisse'],
+  ['Entrejambe', 'Inseam', 'طول الساق الداخلي', 'Entrepierna', 'Longueur entrejambe'],
+  ['Bas de jambe', 'Leg opening', 'فتحة الساق', 'Bajo de la pierna', 'Ouverture de jambe'],
+  ['Longueur totale', 'Total length', 'الطول الكلي', 'Largo total'],
+  ['Encolure', 'Neck', 'الرقبة', 'Cuello', 'Col', 'Cou', 'Tour de cou'],
+  ['Bras', 'Arm', 'الذراع', 'Brazo', 'Tour de bras'],
+  ['Poignet', 'Wrist', 'المعصم', 'Muñeca', 'Tour de poignet'],
+  ['Tour de tête', 'Head circumference', 'محيط الرأس', 'Contorno de cabeza'],
+  ['Tour de doigt', 'Finger circumference', 'محيط الإصبع', 'Contorno de dedo'],
+  ['Hauteur', 'Garment height', 'الارتفاع', 'Altura'],
+  ['Hauteur du talon', 'Heel height', 'ارتفاع الكعب', 'Altura del tacón', 'Talon'],
+  KIND_WORDS.foot,
+  ['Semelle', 'Insole', 'النعل الداخلي', 'Plantilla', 'Longueur de la semelle', 'Semelle intérieure'],
+  ['Diamètre', 'Diameter', 'القطر', 'Diámetro'],
+  ['Circonférence', 'Circumference', 'المحيط', 'Circunferencia'],
+  ['Profondeur', 'Depth', 'العمق', 'Profundidad'],
+  KIND_WORDS.weight,
+  ['Stature', 'Body height', 'طول القامة', 'Estatura', 'Taille du corps'],
+  ['Âge', 'Age', 'العمر', 'Edad'],
+]
+const UNITS: Record<string, string> = { cm: 'سم', kg: 'كغ', mm: 'مم' }
+/** « cm » → « سم » in Arabic, the same letters everywhere else. */
+export const unitText = (unit: string, lang: GuideLang) => (lang === 'ar' ? UNITS[unit] ?? unit : unit)
+
+/** Same word whatever the case, the accents, the plural or the little words: « Largeurs de poitrine » = « largeur (poitrine) ». */
+const wordKey = (s: string) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[’']/g, ' ').replace(/[^\p{L}\p{M}\d]+/gu, ' ')
+  .trim().split(' ').filter((w) => !/^(de|du|des|d|la|le|les|l|del)$/.test(w)).map((w) => (/^[a-z]{4,}[sx]$/.test(w) ? w.slice(0, -1) : w)).join(' ')
+const BY_WORD = new Map(MEASURES.flatMap((m) => m.map((w) => [wordKey(w), m] as const)))
+/** « Longueur (cm) » → the measurement and its unit; null = the merchant's own word. */
+function measureOf(label: string): { words: readonly string[]; unit: string | null; french: boolean } | null {
+  const m = /^(.*?)(?:\s*\(\s*(cm|kg|mm|سم|كغ|مم)\s*\)|\s+(?:en\s+)?(cm|kg|mm|سم|كغ|مم))?\s*$/i.exec(label.trim())
+  const key = m ? wordKey(m[1]) : '', words = BY_WORD.get(key)
+  if (!m || !words) return null
+  const u = (m[2] ?? m[3] ?? '').toLowerCase()
+  return { words, unit: Object.keys(UNITS).find((k) => k === u || UNITS[k] === u) ?? null, french: words.some((w, i) => (i === 0 || i > 3) && wordKey(w) === key) }
+}
+/** A label the merchant typed, in the form that is saved: French when he used a known word of another language, else his own. */
+export function savedLabel(label: string): string {
+  const m = measureOf(label)
+  return m && !m.french ? `${m.words[0]}${m.unit ? ` (${m.unit})` : ''}` : label.trim()
+}
+
+/** Name of a column in the reader's language. */
+export function columnLabel(c: Pick<GuideColumn, 'label'>, lang: GuideLang): string {
+  const kind = GUIDE_KINDS.find((k) => KIND_LABEL[k] === c.label)
+  const m = kind ? { words: KIND_WORDS[kind], unit: kindUnit(kind), french: true } : measureOf(c.label)
+  if (!m || (lang === 'fr' && m.french)) return c.label
+  return `${m.words[LANG[lang]]}${m.unit ? ` (${unitText(m.unit, lang)})` : ''}`
+}
+
+const ONE_SIZE: Words = ['Taille unique', 'One size', 'مقاس واحد', 'Talla única']
+const STANDARD: Words = ['Standard', 'Standard', 'مقاس موحّد', 'Estándar']
+/** « 2-3 ans », « 6 mois »: the numbers and whether they are months. */
+function yearsOf(size: string): { n: string; last: number; months: boolean } | null {
+  const s = size.trim()
+  if (/^(سنتان|سنتين)$/.test(s)) return { n: '2', last: 2, months: false }
+  if (/^(شهران|شهرين)$/.test(s)) return { n: '2', last: 2, months: true }
+  const m = /^(\d{1,2})(?:\s*[-/]\s*(\d{1,2}))?\s*(ans?|mois|years?|months?|años?|mes(?:es)?|سنوات|سنة|أشهر|شهر|شهرًا)$/i.exec(s)
+  return m && { n: m[2] ? `${m[1]}-${m[2]}` : m[1], last: Number(m[2] ?? m[1]), months: /^(mo|mes|أشهر|شهر)/i.test(m[3]) }
+}
+/** A size in the reader's language. Letters and numbers are the same everywhere. */
+export function sizeText(size: string, lang: GuideLang): string {
+  const word = [ONE_SIZE, STANDARD].find((x) => x.some((w) => wordKey(w) === wordKey(size)))
+  if (word) return lang === 'fr' && wordKey(size) === wordKey(word[0]) ? size : word[LANG[lang]]
+  const y = yearsOf(size)
+  if (!y) return size
+  const { n, last, months } = y, one = last === 1
+  if (lang === 'fr') return `${n} ${months ? 'mois' : one ? 'an' : 'ans'}`
+  if (lang === 'en') return `${n} ${months ? 'month' : 'year'}${one ? '' : 's'}`
+  if (lang === 'es') return `${n} ${months ? (one ? 'mes' : 'meses') : one ? 'año' : 'años'}`
+  if (n === '2') return months ? 'شهران' : 'سنتان'
+  const few = last >= 3 && last <= 10
+  return `${n} ${months ? (few ? 'أشهر' : 'شهرًا') : few ? 'سنوات' : 'سنة'}`
+}
+/** The same size, whichever language or case it was typed in. */
+export const sizeKey = (size: string) => sizeText(size, 'fr').trim().toLowerCase()
+
+/** « S, M, L »: sizes one after the other, with the comma of the language. */
+export const sizeList = (sizes: string[], lang: GuideLang) => sizes.map((x) => sizeText(x, lang)).join(lang === 'ar' ? '، ' : ', ')
+
+/** Options of a product that the store names itself (« Taille », « Pointure »); any other name is the merchant's. */
+const OPTIONS: readonly Words[] = [
+  ['Taille', 'Size', 'المقاس', 'Talla'], ['Pointure', 'Shoe size', 'مقاس الحذاء', 'Número'], ['Couleur', 'Colour', 'اللون', 'Color'],
+  ['Longueur', 'Length', 'الطول', 'Largo'], ['Âge', 'Age', 'العمر', 'Edad'], ['Taille de bague', 'Ring size', 'مقاس الخاتم', 'Talla de anillo'],
+]
+export const optionName = (name: string, lang: GuideLang) => {
+  const o = OPTIONS.find((x) => x.some((w) => wordKey(w) === wordKey(name)))
+  return !o || (lang === 'fr' && !/[\u0600-\u06ff]/.test(name)) ? name : o[LANG[lang]]
+}
 
 /** What a column measures. Guides made before `kind` existed: a foot length or a weight is recognised by its name. */
 export function kindOf(c: GuideColumn): GuideKind | null {
@@ -44,7 +162,7 @@ const isNumber = (size: string) => { const p = parts(size); return p.length > 0 
 
 /** « 3 ans », « 6 mois », « 2-3A », « 8Y » → months [from, to]; a plain number is an age in years. */
 export function ageOf(size: string): [number, number] | null {
-  const m = /^(\d{1,2})(?:\s*(?:[-/]|À|A(?=\s*\d))\s*(\d{1,2}))?\s*(MOIS|M|ANS?|A|Y|YEARS?|سنوات|سنة|أشهر|شهر)?$/.exec(norm(size))
+  const m = /^(\d{1,2})(?:\s*(?:[-/]|À|A(?=\s*\d))\s*(\d{1,2}))?\s*(MOIS|M|ANS?|A|Y|YEARS?|سنوات|سنة|أشهر|شهر)?$/.exec(norm(sizeText(size, 'fr')))
   if (!m) return null
   const k = /^(MOIS|M|أشهر|شهر)$/.test(m[3] ?? '') ? 1 : 12
   const a = Number(m[1]) * k, b = Number(m[2] ?? m[1]) * k
@@ -269,7 +387,7 @@ export function adviseSize(g: GuideTable, body: BodyInput): Advice {
 
 // ─── On the store page ───────────────────────────────────────────────────────
 
-const sameSize = (a: string, b: string | undefined) => !!b && a.trim().toLowerCase() === b.trim().toLowerCase()
+export const sameSize = (a: string, b: string | undefined) => !!b && sizeKey(a) === sizeKey(b)
 
 /** The guide without the sizes this product does not offer (every row when none matches: a guide written another way). */
 export function guideForSizes<G extends Pick<GuideTable, 'rows'>>(guide: G, sizes: string[]): G {
@@ -277,18 +395,17 @@ export function guideForSizes<G extends Pick<GuideTable, 'rows'>>(guide: G, size
   return rows.length ? { ...guide, rows } : guide
 }
 
-/** Name of a column on the store page: ours in the buyer's language, the merchant's own words as written. */
-export const columnLabel = (c: GuideColumn, tr: (fr: string) => string) => (Object.values(KIND_LABEL).includes(c.label) ? tr(c.label) : c.label)
-export const withoutUnit = (label: string) => label.replace(/\s*\([^()]*\)$/, '')
+/** « Poids (kg) » → « Poids »; « Largeur (poitrine) » keeps its detail. */
+export const withoutUnit = (label: string) => label.replace(/\s*\((?:cm|kg|mm|سم|كغ|مم)\)$/i, '')
 
-/** The measurements of one size, shown under the sizes. A plain number gets its unit. */
-export function sizeMeasures(guide: GuideTable, size: string | undefined): Array<{ column: GuideColumn; value: string; kind: GuideKind | null }> {
+/** The measurements of one size, shown under the sizes. A plain number has its unit apart (unitText). */
+export function sizeMeasures(guide: GuideTable, size: string | undefined): Array<{ column: GuideColumn; value: string; unit: 'cm' | 'kg' | null; kind: GuideKind | null }> {
   const row = guide.rows.find((r) => sameSize(r.size, size))
   if (!row) return []
   return guide.columns.flatMap((c) => {
     const v = String(row.values?.[c.key] ?? '').trim(), kind = kindOf(c)
     if (!v || v === '-' || v === '–') return []
-    return [{ column: c, value: /^[\d.,\s–-]+$/.test(v) ? `${v} ${kindUnit(kind)}` : v, kind }]
+    return [{ column: c, value: v, unit: /^[\d.,\s–-]+$/.test(v) ? kindUnit(kind) : null, kind }]
   })
 }
 

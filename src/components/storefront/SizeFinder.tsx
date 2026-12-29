@@ -5,7 +5,7 @@
 import { useId, useSyncExternalStore } from 'react'
 import { Check, Ruler, Sparkles } from 'lucide-react'
 import {
-  adviseSize, columnLabel, finderFields, isChildGuide, sizeMeasures, withoutUnit, type Advice, type BodyField, type BodyInput,
+  adviseSize, columnLabel, finderFields, isChildGuide, sameSize, sizeKey, sizeMeasures, sizeText, unitText, withoutUnit, type Advice, type BodyField, type BodyInput,
 } from '@/lib/size-guide'
 import type { PublicSizeGuide } from '@/lib/storefront'
 import { btnStyle, type Look } from './kit'
@@ -30,7 +30,6 @@ export function useBody(child: boolean): [BodyInput, (patch: BodyInput) => void]
   }]
 }
 
-const sameSize = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase()
 /** The product's own value for a size of the guide (« xl » → « XL »); undefined = the product does not sell it. */
 export const optionValue = (sizes: string[], size: string) => sizes.find((x) => sameSize(x, size))
 
@@ -84,18 +83,18 @@ function Result({ l, guide, advice, soldOut, sizes, onPick }: { l: Look; guide: 
   const box = { padding: 14, borderRadius: Math.max(l.t.radius, 10), background: l.c.secondary, color: l.s.textOnSecondary }
   if (advice.state !== 'ok') {
     const row = advice.state === 'big' ? guide.rows[guide.rows.length - 1] : guide.rows[0]
-    return <div style={{ ...box, fontSize: 14, lineHeight: 1.5 }}>{l.tr(advice.state === 'big' ? 'Ces mesures dépassent la plus grande taille ({0}).' : 'Ces mesures sont en dessous de la plus petite taille ({0}).', [row.size])}</div>
+    return <div style={{ ...box, fontSize: 14, lineHeight: 1.5 }}>{l.tr(advice.state === 'big' ? 'Ces mesures dépassent la plus grande taille ({0}).' : 'Ces mesures sont en dessous de la plus petite taille ({0}).', [sizeText(row.size, l.lang)])}</div>
   }
-  const value = optionValue(sizes, advice.size), out = soldOut.has(advice.size.trim().toLowerCase())
+  const value = optionValue(sizes, advice.size), out = soldOut.has(sizeKey(advice.size))
   return (
     <div style={{ ...box, display: 'grid', gap: 12 }}>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
         <span style={{ fontWeight: 700, fontSize: 15 }}>{l.tr('Votre taille conseillée')}</span>
-        <strong style={{ fontSize: 30, lineHeight: 1 }}><bdi>{advice.size}</bdi></strong>
+        <strong style={{ fontSize: 30, lineHeight: 1 }}><bdi>{sizeText(advice.size, l.lang)}</bdi></strong>
       </div>
-      {advice.next && <div style={{ fontSize: 13.5 }}>{l.tr('Pour être plus à l’aise, prenez {0}.', [advice.next])}</div>}
+      {advice.next && <div style={{ fontSize: 13.5 }}>{l.tr('Pour être plus à l’aise, prenez {0}.', [sizeText(advice.next, l.lang)])}</div>}
       {out ? <div style={{ fontSize: 13.5, fontWeight: 600 }}>{l.tr('Cette taille est épuisée pour le moment.')}</div>
-        : value && <button type="button" data-sf-btn="" onClick={() => onPick(value)} style={btnStyle(l, { width: '100%' })}><Check size={18} aria-hidden /> {l.tr('Choisir {0}', [value])}</button>}
+        : value && <button type="button" data-sf-btn="" onClick={() => onPick(value)} style={btnStyle(l, { width: '100%' })}><Check size={18} aria-hidden /> {l.tr('Choisir {0}', [sizeText(value, l.lang)])}</button>}
     </div>
   )
 }
@@ -109,20 +108,21 @@ export function SizeHint({ l, guide, sizes, chosen, soldOut, onPick }: {
 }) {
   const [body] = useBody(isChildGuide(guide))
   const advice = adviseSize(guide, body)
-  const best = advice.state === 'ok' && !soldOut.has(advice.size.trim().toLowerCase()) ? optionValue(sizes, advice.size) : undefined
+  const best = advice.state === 'ok' && !soldOut.has(sizeKey(advice.size)) ? optionValue(sizes, advice.size) : undefined
   const measures = sizeMeasures(guide, chosen)
   if (!measures.length && !best) return null
   // Whom the size fits needs no name (« 60-70 kg · 165-174 cm »); the other measurements keep theirs.
   const isBody = (m: (typeof measures)[number]) => m.kind === 'weight' || m.kind === 'height'
   const fits = measures.filter(isBody), others = measures.filter((m) => !isBody(m))
+  const amount = (m: (typeof measures)[number]) => <><bdi dir={m.unit ? 'ltr' : undefined}>{m.value}</bdi>{m.unit && ` ${unitText(m.unit, l.lang)}`}</>
   return (
     <div role="status" style={{ display: 'grid', gap: 8, marginTop: 10, fontSize: 13.5, lineHeight: 1.5 }}>
       {measures.length > 0 && (
         <div style={{ display: 'flex', alignItems: 'flex-start', gap: 6 }}>
           <Ruler size={15} aria-hidden style={{ flexShrink: 0, marginTop: 3, opacity: 0.6 }} />
           <span style={{ display: 'flex', flexWrap: 'wrap', columnGap: 14 }}>
-            {fits.length > 0 && <span>{l.tr('Convient à : {0}', [''])}<strong><bdi dir="ltr">{fits.map((m) => m.value).join(' · ')}</bdi></strong></span>}
-            {others.map((m) => <span key={m.column.key}><bdi>{withoutUnit(columnLabel(m.column, l.tr))}</bdi> : <strong><bdi dir="ltr">{m.value}</bdi></strong></span>)}
+            {fits.length > 0 && <span>{l.tr('Convient à : {0}', [''])}<strong>{fits.map((m, i) => <span key={m.column.key}>{i > 0 && ' · '}{amount(m)}</span>)}</strong></span>}
+            {others.map((m) => <span key={m.column.key}><bdi>{withoutUnit(columnLabel(m.column, l.lang))}</bdi> : <strong>{amount(m)}</strong></span>)}
           </span>
         </div>
       )}
@@ -130,7 +130,7 @@ export function SizeHint({ l, guide, sizes, chosen, soldOut, onPick }: {
         ? <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontWeight: 600, color: l.s.accent }}><Check size={15} aria-hidden /> {l.tr('Votre taille conseillée')}</span>
         : (
           <button type="button" onClick={() => onPick(best)} style={{ justifySelf: 'start', display: 'inline-flex', alignItems: 'center', gap: 6, font: 'inherit', fontWeight: 700, color: l.s.accent, background: 'none', border: `1.5px solid ${l.s.accentUi}`, borderRadius: 999, padding: '6px 12px', cursor: 'pointer' }}>
-            <Sparkles size={15} aria-hidden /> {l.tr('Conseillée pour vous : {0}', [best])}
+            <Sparkles size={15} aria-hidden /> {l.tr('Conseillée pour vous : {0}', [sizeText(best, l.lang)])}
           </button>
         ))}
     </div>

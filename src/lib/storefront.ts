@@ -5,6 +5,7 @@ import {
   FILTERS, PALETTES, SECTIONS, filtersFor, isColorOption, presetSections, profileOf, sectionsFor,
   type Colors, type OptionDef, type SiteType, type StoreProfile, type ThemeId,
 } from './store-api'
+import { sameSize, sizeKey } from './size-guide'
 import { matchesSearch, searchKey } from './store-extras'
 import type { HomeReview, PublicReview } from './store-reviews'
 import type { QuoteCoupon } from './coupons'
@@ -206,12 +207,11 @@ export function sizeGuideOf(p: Pick<PublicProduct, 'size_guide' | 'option_defs'>
  * size the product does not sell at all is not in the option, so it is never marked.
  */
 export function soldOutSizes(p: Pick<PublicProduct, 'variants'>, option: OptionDef): Set<string> {
-  return new Set(option.values.filter((v) => !valueAvailable(p, {}, option.name, v)).map((v) => v.trim().toLowerCase()))
+  return new Set(option.values.filter((v) => !valueAvailable(p, {}, option.name, v)).map(sizeKey))
 }
-/** Index of the guide row of the size the buyer picked (case and spaces ignored), else -1. */
+/** Index of the guide row of the size the buyer picked (case, spaces and language ignored), else -1. */
 export const sizeGuideRowIndex = (g: PublicSizeGuide, chosen: string | undefined): number => {
-  const k = (chosen ?? '').trim().toLowerCase()
-  return k ? g.rows.findIndex((r) => r.size.trim().toLowerCase() === k) : -1
+  return g.rows.findIndex((r) => sameSize(r.size, chosen))
 }
 
 /** Size-like options of a product with their values (« Taille : S, M, L »), for the size guide. */

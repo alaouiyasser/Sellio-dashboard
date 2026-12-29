@@ -19,7 +19,7 @@ import Swatch from './Swatch'
 import { SizeHint, optionValue } from './SizeFinder'
 import { SizeGuideLink } from './SizeGuideModal'
 import StickyOrderBar, { CTA_ATTR } from './StickyOrderBar'
-import { guideForSizes } from '@/lib/size-guide'
+import { guideForSizes, optionName, sizeText } from '@/lib/size-guide'
 import { productEvent, track } from '@/lib/meta-pixel'
 import { tiktokProps, ttTrack } from '@/lib/tiktok-pixel'
 import RichDescription from './RichDescription'
@@ -108,10 +108,10 @@ export default function ProductView({ store, product: p, base, preview, reviews,
   const firstOpen = choice.articles.find((x) => x.state !== 'ready')
   const status = pack ? (blocked ? l.tr('Ce pack n’est pas disponible pour le moment.')
     : !firstOpen ? null
-      : firstOpen.state === 'missing' ? l.tr('Choisissez : {0}', [`${firstOpen.name} (${firstOpen.missing.join(', ').toLowerCase()})`])
+      : firstOpen.state === 'missing' ? l.tr('Choisissez : {0}', [`${firstOpen.name} (${firstOpen.missing.map((o) => optionName(o, l.lang)).join(', ').toLowerCase()})`])
         : `${firstOpen.name} : ${firstOpen.state === 'soldOut' ? l.tr('En rupture de stock') : l.tr('Cette combinaison n’est pas disponible.')}`)
     : !p.variants.length ? l.tr('Ce produit n’est pas disponible pour le moment.')
-    : missing.length ? l.tr('Choisissez : {0}', [missing.join(', ').toLowerCase()])
+    : missing.length ? l.tr('Choisissez : {0}', [missing.map((o) => optionName(o, l.lang)).join(', ').toLowerCase()])
       : !variant ? l.tr('Cette combinaison n’est pas disponible.')
         : soldOut ? l.tr('En rupture de stock') : null
   // Labels of the full-screen photo viewer, in the buyer's language.
@@ -202,10 +202,11 @@ export default function ProductView({ store, product: p, base, preview, reviews,
       )}
       {defs.map((d) => {
         const color = isColorOption(d.name)
+        const text = (v: string) => (isSizeOption(d.name) ? sizeText(v, l.lang) : v)
         return (
           <fieldset key={d.name} style={{ border: 'none', padding: 0, margin: 0 }}>
             <legend style={{ fontWeight: 700, fontSize: 14, marginBottom: 8, padding: 0, width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
-              <span>{d.name}{chosen[d.name] ? ` : ${chosen[d.name]}` : ''}</span>
+              <span>{optionName(d.name, l.lang)}{chosen[d.name] ? ` : ${text(chosen[d.name])}` : ''}</span>
               {guideTable && guideTable.sizeLabel === d.name && <SizeGuideLink l={l} data={guideTable} article={{ name: p.name, image: mainImage }} sizes={d.values} onPick={(v) => chooseOption(d, v)} />}
             </legend>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
@@ -215,13 +216,13 @@ export default function ProductView({ store, product: p, base, preview, reviews,
                 const sw = color ? swatchColors(d, v) : null
                 return (
                   <button key={v} type="button" aria-pressed={sel} onClick={() => chooseOption(d, v)}
-                    title={avail ? v : l.tr('{0} (épuisé)', [v])}
+                    title={avail ? text(v) : l.tr('{0} (épuisé)', [text(v)])}
                     style={{
                       font: 'inherit', fontSize: 14, cursor: 'pointer', paddingBlock: color ? 6 : 8, paddingInlineStart: color ? 6 : 14, paddingInlineEnd: color ? 12 : 14, display: 'inline-flex', alignItems: 'center', gap: 8,
                       borderRadius: l.theme === 'elegance' ? 0 : Math.max(l.t.radius, 6), background: sel ? l.s.fill : 'transparent', color: sel ? l.s.onFill : 'inherit',
                       border: `1.5px solid ${sel ? l.s.fill : `${l.s.text}33`}`, opacity: avail ? 1 : 0.45, textDecoration: avail ? 'none' : 'line-through',
                     }}>
-                    {color && <Swatch colors={sw} size={22} bg={sel ? l.s.fill : l.c.background} />}{v}
+                    {color && <Swatch colors={sw} size={22} bg={sel ? l.s.fill : l.c.background} />}{text(v)}
                   </button>
                 )
               })}

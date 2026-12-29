@@ -24,7 +24,7 @@ import Stars from './Stars'
 import { ratingOf } from '@/lib/store-reviews'
 import { STORE_LANGS, STORE_LANG_LABELS, dirOf, fmtMoney, fmtRatingIn, st, stApi, stn, type StoreLang } from '@/lib/store-i18n'
 import { BLOCK_TITLES, SIZE_GUIDE_SECTION_ID, benefitItems, howToUseTips, sizeGuideHelp, sizeGuideIntro } from '@/lib/store-blocks'
-import { columnLabel } from '@/lib/size-guide'
+import { columnLabel, optionName, sizeKey, sizeText } from '@/lib/size-guide'
 import {
   colorsOf, isConversion, isSoldOut, profileIdOf, sizeGuideRowIndex, themeOf, waLink,
   type PublicCategory, type PublicProduct, type PublicSizeGuide, type PublicStore,
@@ -491,22 +491,22 @@ export function SizeGuideTable({ l, data, onPick }: {
         <table style={{ borderCollapse: 'separate', borderSpacing: 0, width: '100%', fontSize: 14 }}>
           <thead>
             <tr>
-              <th scope="col" style={{ ...cell, ...sticky, background: c.secondary, color: s.textOnSecondary }}>{sizeLabel}</th>
-              {guide.columns.map((col) => <th key={col.key} scope="col" style={{ ...cell, background: c.secondary, color: s.textOnSecondary, fontWeight: 700 }}>{columnLabel(col, l.tr)}</th>)}
+              <th scope="col" style={{ ...cell, ...sticky, background: c.secondary, color: s.textOnSecondary }}>{optionName(sizeLabel, l.lang)}</th>
+              {guide.columns.map((col) => <th key={col.key} scope="col" style={{ ...cell, background: c.secondary, color: s.textOnSecondary, fontWeight: 700 }}>{columnLabel(col, l.lang)}</th>)}
             </tr>
           </thead>
           <tbody>
             {guide.rows.map((r, i) => {
               const on = i === current
-              const out = soldOut.has(r.size.trim().toLowerCase())
+              const out = soldOut.has(sizeKey(r.size))
               const bg = on ? s.fill : c.background
               const fg = on ? s.onFill : s.text
               return (
                 <tr key={r.size} aria-current={on ? 'true' : undefined} onClick={!out ? () => onPick(r.size) : undefined} style={{ background: bg, color: fg, fontWeight: on ? 700 : 400, cursor: !out ? 'pointer' : undefined }}>
                   <th scope="row" style={{ ...cell, ...sticky, background: bg, color: fg }}>
                     {!out
-                      ? <button type="button" aria-pressed={on} style={{ font: 'inherit', color: 'inherit', background: 'none', border: `1.5px solid ${on ? s.onFill : `${s.text}55`}`, borderRadius: 8, minWidth: 44, minHeight: 36, padding: '4px 10px', cursor: 'pointer' }}>{r.size}</button>
-                      : r.size}
+                      ? <button type="button" aria-pressed={on} style={{ font: 'inherit', color: 'inherit', background: 'none', border: `1.5px solid ${on ? s.onFill : `${s.text}55`}`, borderRadius: 8, minWidth: 44, minHeight: 36, padding: '4px 10px', cursor: 'pointer' }}>{sizeText(r.size, l.lang)}</button>
+                      : sizeText(r.size, l.lang)}
                     {out && <span style={{ marginInlineStart: 6, fontSize: 11, fontWeight: 600, opacity: 0.75, textTransform: 'lowercase' }}>{l.tr('épuisé')}</span>}
                   </th>
                   {guide.columns.map((col) => <td key={col.key} style={{ ...cell, opacity: out && !on ? 0.6 : 1 }}>{r.values?.[col.key] ?? '–'}</td>)}
@@ -545,10 +545,10 @@ export function SizeGuide({ l, sizes }: { l: Look; sizes?: Array<{ name: string;
       </p>
       {sizes?.map((o) => (
         <div key={o.name} style={{ marginTop: 10 }}>
-          <div style={{ fontWeight: 700, fontSize: 14, marginBottom: 6 }}>{l.tr('{0} : choix disponibles', [o.name])}</div>
+          <div style={{ fontWeight: 700, fontSize: 14, marginBottom: 6 }}>{l.tr('{0} : choix disponibles', [optionName(o.name, l.lang)])}</div>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
             {o.values.map((v) => (
-              <span key={v.value} style={{ fontSize: 13, padding: '5px 10px', borderRadius: l.t.radius, border: `1px solid ${l.s.text}33`, opacity: v.available ? 1 : 0.4, textDecoration: v.available ? 'none' : 'line-through' }}>{v.value}</span>
+              <span key={v.value} style={{ fontSize: 13, padding: '5px 10px', borderRadius: l.t.radius, border: `1px solid ${l.s.text}33`, opacity: v.available ? 1 : 0.4, textDecoration: v.available ? 'none' : 'line-through' }}>{sizeText(v.value, l.lang)}</span>
             ))}
           </div>
         </div>

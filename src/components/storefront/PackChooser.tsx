@@ -3,8 +3,8 @@
 // and a tick once it is chosen. Colours are pre-selected, sizes never are.
 import { Check, Layers } from 'lucide-react'
 import { colorOptionOf, galleryFor, isColorOption, swatchColors } from '@/lib/store-colors'
-import { sizeGuideOf, soldOutSizes, valueAvailable } from '@/lib/storefront'
-import { guideForSizes } from '@/lib/size-guide'
+import { isSizeOption, sizeGuideOf, soldOutSizes, valueAvailable } from '@/lib/storefront'
+import { guideForSizes, optionName, sizeText } from '@/lib/size-guide'
 import { articleOptions, type PackArticle, type PackPicks, type PublicPack, type packChoice } from '@/lib/store-packs'
 import { Img, type Look, type SizeGuideTableData } from './kit'
 import Swatch from './Swatch'
@@ -70,10 +70,11 @@ export default function PackChooser({ l, pack, choice, picks, asked, onPick, onZ
               </div>
               {articleOptions(a).map((d) => {
                 const color = isColorOption(d.name), chosen = picks[a.key]?.[d.name]
+                const text = (v: string) => (isSizeOption(d.name) ? sizeText(v, l.lang) : v)
                 return (
                   <fieldset key={d.name} style={{ border: 'none', padding: 0, margin: '12px 0 0' }}>
                     <legend style={{ fontWeight: 700, fontSize: 14, marginBottom: 8, padding: 0, width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
-                      <span>{d.name}{chosen ? ` : ${chosen}` : ''}</span>
+                      <span>{optionName(d.name, l.lang)}{chosen ? ` : ${text(chosen)}` : ''}</span>
                       {guide && guide.sizeLabel === d.name && (
                         <SizeGuideLink l={l} data={guide} article={{ name, image: photos[0] ?? null }} sizes={d.values} onPick={(size) => {
                           const v = optionValue(d.values, size)
@@ -86,13 +87,13 @@ export default function PackChooser({ l, pack, choice, picks, asked, onPick, onZ
                         const sel = chosen === v
                         const avail = valueAvailable(a, picks[a.key] ?? {}, d.name, v)
                         return (
-                          <button key={v} type="button" aria-pressed={sel} title={avail ? v : l.tr('{0} (épuisé)', [v])} onClick={() => onPick(a.key, d.name, v)} style={{
+                          <button key={v} type="button" aria-pressed={sel} title={avail ? text(v) : l.tr('{0} (épuisé)', [text(v)])} onClick={() => onPick(a.key, d.name, v)} style={{
                             font: 'inherit', fontSize: 14, cursor: 'pointer', minWidth: 44, minHeight: 40, justifyContent: 'center', paddingBlock: 6, paddingInlineStart: color ? 6 : 12, paddingInlineEnd: 12,
                             display: 'inline-flex', alignItems: 'center', gap: 8, borderRadius: l.theme === 'elegance' ? 0 : Math.max(l.t.radius, 6),
                             background: sel ? l.s.fill : 'transparent', color: sel ? l.s.onFill : 'inherit', border: `1.5px solid ${sel ? l.s.fill : `${l.s.text}33`}`,
                             opacity: avail ? 1 : 0.45, textDecoration: avail ? 'none' : 'line-through',
                           }}>
-                            {color && <Swatch colors={swatchColors(d, v)} size={22} bg={sel ? l.s.fill : l.c.background} />}{v}
+                            {color && <Swatch colors={swatchColors(d, v)} size={22} bg={sel ? l.s.fill : l.c.background} />}{text(v)}
                           </button>
                         )
                       })}
@@ -103,7 +104,7 @@ export default function PackChooser({ l, pack, choice, picks, asked, onPick, onZ
               })}
               {(flagged || state === 'soldOut' || state === 'unavailable') && (
                 <div role="status" style={{ marginTop: 10, fontSize: 13.5, fontWeight: 600, color: '#dc2626' }}>
-                  {state === 'missing' ? l.tr('Choisissez : {0}', [missing.join(', ').toLowerCase()]) : state === 'soldOut' ? l.tr('En rupture de stock') : l.tr('Cette combinaison n’est pas disponible.')}
+                  {state === 'missing' ? l.tr('Choisissez : {0}', [missing.map((o) => optionName(o, l.lang)).join(', ').toLowerCase()]) : state === 'soldOut' ? l.tr('En rupture de stock') : l.tr('Cette combinaison n’est pas disponible.')}
                 </div>
               )}
             </li>
