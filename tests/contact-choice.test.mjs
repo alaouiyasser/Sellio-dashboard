@@ -18,9 +18,9 @@ test('waiting screen: WhatsApp or a call, slots from the API, WhatsApp opened in
 
 test('call list: the merchant’s choice shows with its time', () => {
   const page = read('../src/app/admin/stores/page.tsx')
-  assert.match(page, /it\.contact\.channel === 'whatsapp' \? 'Préfère WhatsApp' : 'Préfère un appel'/)
-  const r = read('../src/components/admin/CallResults.tsx')
-  assert.ok(r.indexOf('calls?.callbackDue') < r.indexOf('if (!calls?.last) return null'))
+  // In « Planifiés » with its time; the fiche keeps it too.
+  assert.match(page, /plannedByMerchant\(it\) && it\.contact && <span[^>]*> · \{it\.contact\.channel === 'whatsapp' \? 'il préfère WhatsApp' : 'il préfère un appel'\} \(son choix\)/)
+  assert.match(page, /\{it\.contact\.channel === 'whatsapp' \? 'WhatsApp' : 'Un appel'\} : \{dateFr\(it\.contact\.at, true\)\}/)
 })
 
 test('no « Et maintenant ? » block (it spoke only of the call); shorter WhatsApp button in every language', () => {

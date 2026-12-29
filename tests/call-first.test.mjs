@@ -39,17 +39,17 @@ test('every gate sends a waiting account to /en-attente; the page polls and save
 test('founder call list: hot leads first with an alert, call summary, quiz passed without an account, activation explained', () => {
   const admin = read('../src/app/admin/stores/page.tsx')
   assert.match(admin, /adminApi\.calls\(\)/)
-  assert.match(admin, /const ORDER: CallPriority\[\] = \['hot', 'warm', 'normal', 'zero'\]/)
-  assert.match(admin, /role="alert"/)
-  assert.match(admin, /lead\{c\.hot > 1 \? 's' : ''\} chaud/)
-  assert.match(admin, /it\.callMoment \? CALL_MOMENT\[it\.callMoment\]/)
-  assert.match(admin, /zero: \{ title: '« 0 commande » : en dernier', badge: '0 commande'/)
+  // One page per status (29 Dec 2026): hot leads first inside each page, the volume on the card.
+  assert.match(admin, /for \(const st of STAGES\) g\[st\.id\] = sortStage\(st\.id, g\[st\.id\]\)/)
+  assert.match(admin, /hot: \{ tone: 'destructive'/)
+  assert.match(admin, /zero: \{ tone: 'muted'/)
+  assert.match(admin, /CALL_MOMENT\[it\.callMoment\]/)
   assert.match(admin, /it\.kind === 'quiz' && <Badge tone="brand"><UserX size=\{11\} \/> Compte pas créé<\/Badge>/)
   assert.match(admin, /adminApi\.dismissCall\(it\.sessionId!, removing\.reason\)/)
   assert.match(admin, /it\.summary\.facts\.map/)
   assert.match(admin, /it\.summary\.talkingPoints\.map/)
   assert.match(admin, /navigator\.clipboard\.writeText\(it\.summaryText\)/)
-  assert.match(admin, /const isOpen = \(it: CallItem\) => open\[it\.key\] \?\? it\.priority === 'hot'/)
+  assert.match(admin, /const opened = open\[it\.key\] \?\? false/)
   // Modular billing: no free deliveries at activation, the merchant then chooses his plan.
   assert.match(admin, /modular === true \? 'sa formule s’active avec' : 'il reçoit 20 livraisons offertes'/)
   assert.match(admin, /Son dashboard s’ouvre et \$\{gift\}/)
