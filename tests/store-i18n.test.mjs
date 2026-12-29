@@ -269,3 +269,9 @@ test('the photo viewer gets translated labels and the direction', () => {
   const pv = read('../src/components/storefront/ProductView.tsx')
   assert.match(pv, /<Lightbox [^>]*labels=\{viewerLabels\} dir=\{l\.dir\}/)
 })
+
+test('Arabic: nothing is pushed off screen, or the buyer scrolls sideways into an empty page', () => {
+  // The document is left to right around an Arabic store: 10 000 px on the inline start is 10 000 px of page on the right.
+  for (const f of STORE_FILES) assert.ok(!/(?:insetInline(?:Start|End)|left|right): ?'?-\d{3,}/.test(read(f)), f)
+  assert.match(read('../src/components/storefront/cart.tsx'), /name="sf_x7q"[\s\S]{0,700}clipPath: 'inset\(50%\)'/)
+})

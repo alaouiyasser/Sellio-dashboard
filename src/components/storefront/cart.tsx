@@ -510,7 +510,7 @@ function CouponBox({ l, code, answer, checking, orderError, onApply }: {
  * - Browsers and password managers guess a field from its name, id and label: it has no id, no label
  *   and a meaningless name (`sellio_hp` is only the key of the request body).
  * - autoComplete="off" is not always obeyed, so it is also read-only until focused: autofill skips
- *   read-only fields, and a person never focuses it (off screen, tabIndex -1).
+ *   read-only fields, and a person never focuses it (clipped to nothing, tabIndex -1).
  * - The data-* attributes opt out of LastPass, 1Password, Bitwarden and Dashlane.
  */
 function Honeypot({ value, onChange }: { value: string; onChange: (v: string) => void }) {
@@ -519,8 +519,9 @@ function Honeypot({ value, onChange }: { value: string; onChange: (v: string) =>
     <input type="text" name="sf_x7q" value={value} onChange={(e) => onChange(e.target.value)}
       readOnly={locked} onFocus={() => setLocked(false)} tabIndex={-1} autoComplete="off" aria-hidden
       data-lpignore="true" data-1p-ignore="true" data-bwignore="true" data-form-type="other"
-      // inline-start: off screen on the side that never adds a scrollbar (left in French / English, right in Arabic).
-      style={{ position: 'absolute', insetInlineStart: -10000, width: 1, height: 1, opacity: 0 }} />
+      // Clipped where it stands, never moved off screen: the page is left to right around an Arabic store, and a field
+      // pushed 10 000 px to the right let the buyer scroll sideways into nothing.
+      style={{ position: 'absolute', width: 1, height: 1, padding: 0, border: 0, margin: -1, opacity: 0, clipPath: 'inset(50%)', pointerEvents: 'none' }} />
   )
 }
 
