@@ -8,7 +8,8 @@ import { usePathname } from 'next/navigation'
 import { ChevronDown, ChevronRight, Menu, X } from 'lucide-react'
 import { NAV_EVENT, categoryHref, type NavItem } from '@/lib/store-nav'
 import StoreImg from './StoreImg'
-import { homeHref, type Look } from './kit'
+import { LangSwitcher, homeHref, type Look } from './kit'
+import type { StoreLang } from '@/lib/store-i18n'
 
 /** On the home page: filter at once (no reload). Elsewhere: the link loads the home page on that category. */
 function useGo(l: Look, done?: () => void) {
@@ -25,7 +26,7 @@ function useGo(l: Look, done?: () => void) {
 }
 
 /** ☰ on a phone (hidden on a computer by .sf-nav-burger): opens the side panel. */
-export function NavBurger({ l, tree, fg }: { l: Look; tree: NavItem[]; fg: string }) {
+export function NavBurger({ l, tree, fg, onLang }: { l: Look; tree: NavItem[]; fg: string; onLang?: (lang: StoreLang) => void }) {
   const [open, setOpen] = useState(false)
   if (!tree.length) return null
   return (
@@ -34,12 +35,12 @@ export function NavBurger({ l, tree, fg }: { l: Look; tree: NavItem[]; fg: strin
         style={{ width: 40, height: 40, borderRadius: 999, border: 'none', background: 'transparent', color: fg, cursor: 'pointer', placeItems: 'center', flexShrink: 0, padding: 0 }}>
         <Menu size={22} />
       </button>
-      {open && <NavDrawer l={l} tree={tree} onClose={() => setOpen(false)} />}
+      {open && <NavDrawer l={l} tree={tree} onClose={() => setOpen(false)} onLang={onLang} />}
     </>
   )
 }
 
-function NavDrawer({ l, tree, onClose }: { l: Look; tree: NavItem[]; onClose: () => void }) {
+function NavDrawer({ l, tree, onClose, onLang }: { l: Look; tree: NavItem[]; onClose: () => void; onLang?: (lang: StoreLang) => void }) {
   const go = useGo(l, onClose)
   const [opened, setOpened] = useState<string | null>(tree.length === 1 ? tree[0].id : null)
   const panel = useRef<HTMLDivElement>(null)
@@ -97,6 +98,12 @@ function NavDrawer({ l, tree, onClose }: { l: Look; tree: NavItem[]; onClose: ()
             )
           })}
         </nav>
+        {onLang && (
+          <div style={{ marginTop: 'auto', padding: '14px 18px calc(14px + env(safe-area-inset-bottom))', borderTop: `1px solid ${l.s.text}14`, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+            <span style={{ fontSize: 14, opacity: 0.7 }}>{l.tr('Langue')}</span>
+            <LangSwitcher l={l} fg={l.s.text} bg={l.c.background} onChange={onLang} />
+          </div>
+        )}
       </div>
     </div>
   )
@@ -122,7 +129,7 @@ export function DesktopNav({ l, tree, fg, bg }: { l: Look; tree: NavItem[]; fg: 
   if (!tree.length) return null
   const enter = (id: string) => { if (timer.current) window.clearTimeout(timer.current); setOpen(id) }
   const leave = () => { if (timer.current) window.clearTimeout(timer.current); timer.current = window.setTimeout(() => setOpen(null), 160) }
-  const link = { color: 'inherit', textDecoration: 'none', font: 'inherit', fontSize: 14.5, fontWeight: 600, padding: '12px 2px', background: 'none', border: 'none', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 4, whiteSpace: 'nowrap' } as const
+  const link = { color: 'inherit', textDecoration: 'none', font: 'inherit', textTransform: 'inherit', letterSpacing: 'inherit', fontSize: 14.5, fontWeight: 600, padding: '12px 2px', background: 'none', border: 'none', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 4, whiteSpace: 'nowrap' } as const
   const upper = l.theme === 'elegance' && l.lang !== 'ar'
   return (
     <nav className="sf-nav-desk" aria-label={l.tr('Catégories')} style={{ borderTop: `1px solid ${fg}14`, background: bg, color: fg }}>

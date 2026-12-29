@@ -66,15 +66,14 @@ function BoutiqueHome({ data, l }: { data: StorePageData; l: Look }) {
   // A menu link: ?c=<id> when the page opens from another page, the menu's event on this page.
   useEffect(() => {
     const first = categoryFromSearch(window.location.search, tree)
-    if (first) {
+    // After the first paint (the page is server-rendered on « Tout »), then down to the catalogue.
+    const frame = first ? window.requestAnimationFrame(() => {
       setF((x) => ({ ...x, categoryId: first }))
-      window.requestAnimationFrame(() => document.getElementById('catalogue')?.scrollIntoView({ block: 'start' }))
-    }
+      document.getElementById('catalogue')?.scrollIntoView({ block: 'start' })
+    }) : 0
     const onNav = (e: Event) => pickCategory(((e as CustomEvent).detail as string | null) ?? null)
     window.addEventListener(NAV_EVENT, onNav)
-    return () => window.removeEventListener(NAV_EVENT, onNav)
-    // pickCategory only sets state: the listener is set once per menu
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    return () => { window.cancelAnimationFrame(frame); window.removeEventListener(NAV_EVENT, onNav) }
   }, [tree])
 
   const render = (b: PageBlock) => {

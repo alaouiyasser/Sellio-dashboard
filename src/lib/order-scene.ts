@@ -23,10 +23,10 @@ const BY_NICHE: Record<string, { kind: SceneKind; item: SceneItem }> = {
 
 /** The mist of a spray (fanning out from the nozzle) or the bubbles of a jar: fixed numbers, same on every visit. */
 function particles(kind: SceneKind): Particle[] {
-  if (kind === 'spray') return Array.from({ length: 16 }, (_, i) => {
-    const a = (-38 + (i % 8) * 9) * (Math.PI / 180)
-    const d = 90 + (i % 3) * 34
-    return { dx: Math.round(Math.cos(a) * d), dy: Math.round(Math.sin(a) * d), r: 3 + (i % 4), delay: 200 + i * 38 }
+  if (kind === 'spray') return Array.from({ length: 22 }, (_, i) => {
+    const a = (-34 + (i % 11) * 5) * (Math.PI / 180)
+    const d = 70 + (i % 4) * 40
+    return { dx: Math.round(Math.cos(a) * d), dy: Math.round(Math.sin(a) * d), r: 3 + (i % 5), delay: 200 + i * 28 }
   })
   if (kind === 'glow') return Array.from({ length: 9 }, (_, i) => ({ dx: (i - 4) * 14, dy: -60 - (i % 3) * 22, r: 4 + (i % 3) * 2, delay: 350 + i * 70 }))
   return []

@@ -15,7 +15,7 @@ test('each niche has its scene: perfume sprays, clothes go in a bag, others in a
   assert.deepEqual([sceneOf('beaute').kind, sceneOf('beldi').kind, sceneOf('beldi').drop], ['glow', 'glow', true])
   assert.deepEqual([sceneOf('gadgets').item, sceneOf('auto').item, sceneOf('maison').item], ['phone', 'gear', 'vase'])
   for (const n of ['autre', 'mono', null, 'nouveau']) assert.deepEqual([sceneOf(n).kind, sceneOf(n).item], ['box', 'parcel'])
-  assert.equal(sceneOf('parfums').particles.length, 16)
+  assert.equal(sceneOf('parfums').particles.length, 22)
   assert.deepEqual(sceneOf('parfums'), sceneOf('parfums'))   // same mist on every visit
   assert.ok(SCENE_MS <= 2000)
 })

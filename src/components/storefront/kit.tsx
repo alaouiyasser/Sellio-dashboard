@@ -239,17 +239,16 @@ export function Header({ l, cart, onLang, nav = [] }: { l: Look; cart?: ReactNod
   const bg = theme === 'impact' ? c.primary : c.background
   const fg = theme === 'impact' ? s.onPrimary : s.text
   const elegance = theme === 'elegance'
-  const switcher = onLang && <LangSwitcher l={l} fg={fg} bg={bg} onChange={onLang} />
-  const burger = nav.length > 0 && <NavBurger l={l} tree={nav} fg={fg} />
+  // With a menu, a phone gets the language switcher inside the menu (the header keeps room for the store's name).
+  const switcher = onLang && <span className={nav.length ? 'sf-lang-desk' : undefined}><LangSwitcher l={l} fg={fg} bg={bg} onChange={onLang} /></span>
+  const burger = nav.length > 0 && <NavBurger l={l} tree={nav} fg={fg} onLang={onLang} />
   return (
     <header style={{ position: 'sticky', top: 0, zIndex: 30, background: bg, color: fg, borderBottom: theme === 'essentiel' ? `1px solid ${c.secondary}` : elegance ? `1px solid ${s.text}22` : 'none' }}>
       <div className="sf-wrap" style={{ display: 'flex', alignItems: 'center', justifyContent: elegance ? 'center' : 'flex-start', gap: 12, minHeight: 64, position: 'relative' }}>
         {elegance && (switcher || burger) && <div style={{ position: 'absolute', insetInlineStart: 20, top: '50%', transform: 'translateY(-50%)', display: 'flex', alignItems: 'center', gap: 4 }}>{burger}{switcher}</div>}
         {!elegance && burger && <div style={{ marginInlineEnd: -6 }}>{burger}</div>}
-        <Link href={homeHref(l)} style={{
+        <Link href={homeHref(l)} className={elegance && (switcher || cart) ? (nav.length ? 'sf-brand-c sf-brand-menu' : 'sf-brand-c') : undefined} style={{
           display: 'flex', alignItems: 'center', gap: 10, minWidth: 0, color: 'inherit', textDecoration: 'none',
-          // Elegance: room for the switcher and the cart on both sides of the centred name.
-          ...(elegance && (switcher || cart) ? { maxWidth: 'calc(100% - 216px)' } : {}),
         }}>
           {/* eslint-disable-next-line @next/next/no-img-element */}
           {store.logo_url && <img src={store.logo_url} alt="" style={{ width: 36, height: 36, borderRadius: 8, objectFit: 'cover' }} />}
@@ -741,6 +740,10 @@ export function StoreStyles({ l }: { l: Look }) {
       .sf-cat-big .sf-cat-tile { aspect-ratio: 3 / 4; }
       .sf-cat-big.sf-cat-1 .sf-cat-tile { aspect-ratio: 16 / 9; }
       @media (min-width: 720px) { .sf-cat-big.sf-cat-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); } .sf-cat-big.sf-cat-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); } .sf-cat-big .sf-cat-tile { aspect-ratio: 4 / 5; } .sf-cat-big.sf-cat-1 .sf-cat-tile { aspect-ratio: 21 / 8; } }
+      @media (max-width: 719px) { .sf-cat-big.sf-cat-3 .sf-cat-tile:first-child { grid-column: span 2; aspect-ratio: 16 / 9; } }
+      /* A section reached by a link (menu, « Tout voir ») starts under the sticky header, not behind it. */
+      .sf-root section[id] { scroll-margin-top: 76px; }
+      @media (min-width: 900px) { .sf-root section[id] { scroll-margin-top: 124px; } }
       .sf-cat-row { display: flex; gap: 12px; overflow-x: auto; padding-bottom: 6px; scroll-snap-type: x mandatory; scrollbar-width: none; }
       .sf-cat-row .sf-cat-tile { flex: 0 0 150px; aspect-ratio: 3 / 4; scroll-snap-align: start; }
       /* Home banners (HeroSlider): no scrollbar, arrows only with a mouse. */
@@ -748,9 +751,13 @@ export function StoreStyles({ l }: { l: Look }) {
       .sf-slider-arrow { display: none; }
       @media (hover: hover) and (min-width: 900px) { .sf-slider-arrow { display: inline-grid; } }
       /* Menu (StoreNav): ☰ + side panel on a phone, the row of categories on a computer. */
+      /* Elegance: the centred name leaves room for the switcher and the cart on its sides (on a phone with a menu: ☰ and the cart only). */
+      .sf-brand-c { max-width: calc(100% - 216px); }
+      @media (max-width: 899px) { .sf-brand-c.sf-brand-menu { max-width: calc(100% - 120px); } }
       .sf-nav-burger { display: inline-grid; }
       .sf-nav-desk { display: none; }
-      @media (min-width: 900px) { .sf-nav-burger { display: none; } .sf-nav-desk { display: block; } }
+      .sf-lang-desk { display: none; }
+      @media (min-width: 900px) { .sf-nav-burger { display: none; } .sf-nav-desk { display: block; } .sf-lang-desk { display: inline-flex; } }
       .sf-pop-link:hover { background: ${l.c.secondary}; color: ${l.s.textOnSecondary}; }
       .sf-root[dir="rtl"] .sf-flip { transform: scaleX(-1); }
       @keyframes sf-slide-in { from { transform: translateX(-100%); } to { transform: none; } }

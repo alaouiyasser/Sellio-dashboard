@@ -4,18 +4,20 @@
 // store's logo, the bag goes into a delivery van; jewellery: the case closes on a glint; beauty / natural: a jar fills
 // and shines; other stores: a parcel closes and leaves in the van. About 2 seconds, never longer than the order itself
 // needs plus that; skipped when the buyer's phone asks for reduced motion, or when the merchant turned it off.
-import type { CSSProperties, ReactNode } from 'react'
+import { useId, type CSSProperties, type ReactNode } from 'react'
 import { Check } from 'lucide-react'
 import { sceneOf, type SceneItem } from '@/lib/order-scene'
 import type { Look } from './kit'
 
 /** The store's logo on the bag / parcel: its image, else its initial in the store's colours. */
 function Mark({ l, x, y, size }: { l: Look; x: number; y: number; size: number }) {
+  // One clip per mark (the bag and the van each carry the logo).
+  const clip = `sf-oc-${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`
   if (l.store.logo_url) return (
     <g>
       <circle cx={x} cy={y} r={size / 2 + 3} fill="#fff" />
-      <clipPath id="sf-oc-logo"><circle cx={x} cy={y} r={size / 2} /></clipPath>
-      <image href={l.store.logo_url} x={x - size / 2} y={y - size / 2} width={size} height={size} clipPath="url(#sf-oc-logo)" preserveAspectRatio="xMidYMid slice" />
+      <clipPath id={clip}><circle cx={x} cy={y} r={size / 2} /></clipPath>
+      <image href={l.store.logo_url} x={x - size / 2} y={y - size / 2} width={size} height={size} clipPath={`url(#${clip})`} preserveAspectRatio="xMidYMid slice" />
     </g>
   )
   return (
@@ -70,8 +72,9 @@ export default function OrderCelebration({ l, done }: { l: Look; done: boolean }
           <rect x={136} y={92} width={16} height={58} rx={8} fill="#fff" opacity={0.35} />
           <Mark l={l} x={170} y={124} size={28} />
         </g>
+        <ellipse className="oc-cloud" cx={240} cy={44} rx={70} ry={34} fill={l.c.primary} />
         {scene.particles.map((q, i) => (
-          <circle key={i} className="oc-mist" cx={176} cy={58} r={q.r} fill={l.c.button}
+          <circle key={i} className="oc-mist" cx={176} cy={58} r={q.r} fill={i % 2 ? l.c.primary : l.c.secondary}
             style={{ '--dx': `${q.dx}px`, '--dy': `${q.dy}px`, animationDelay: `${q.delay}ms` } as CSSProperties} />
         ))}
       </g>
@@ -95,7 +98,7 @@ export default function OrderCelebration({ l, done }: { l: Look; done: boolean }
         <rect x={124} y={112} width={14} height={44} rx={7} fill="#fff" opacity={0.3} />
         <Mark l={l} x={172} y={135} size={28} />
         {scene.particles.map((q, i) => (
-          <circle key={i} className="oc-bubble" cx={160 + q.dx / 3} cy={100} r={q.r} fill="#fff" stroke={l.c.button} strokeWidth={1.5}
+          <circle key={i} className="oc-bubble" cx={160 + q.dx / 3} cy={100} r={q.r} fill={i % 3 ? l.c.primary : '#facc15'} fillOpacity={0.45}
             style={{ '--dx': `${q.dx}px`, '--dy': `${q.dy}px`, animationDelay: `${q.delay}ms` } as CSSProperties} />
         ))}
       </g>
@@ -134,7 +137,7 @@ export default function OrderCelebration({ l, done }: { l: Look; done: boolean }
     }}>
       <style>{CSS}</style>
       <div style={{ display: 'grid', justifyItems: 'center', gap: 6, padding: 24, textAlign: 'center' }}>
-        <svg viewBox="0 0 320 200" width="min(86vw, 360px)" aria-hidden style={{ overflow: 'visible' }}>
+        <svg viewBox="0 0 320 200" width="min(92vw, 440px)" aria-hidden style={{ overflow: 'visible' }}>
           <line x1={20} y1={180} x2={300} y2={180} stroke={l.s.text} strokeOpacity={0.12} strokeWidth={2} />
           {art}
         </svg>
@@ -156,25 +159,27 @@ const CSS = `
 @keyframes oc-rise { from { opacity: 0; transform: translateY(10px) scale(.96) } to { opacity: 1; transform: none } }
 .sf-oc .oc-item { animation: oc-drop .55s cubic-bezier(.5,0,.75,0) both; }
 @keyframes oc-drop { 0% { transform: translate(160px, -40px) rotate(-14deg); opacity: 0 } 15% { opacity: 1 } 80% { transform: translate(160px, 118px) rotate(4deg); opacity: 1 } 100% { transform: translate(160px, 128px) scale(.6); opacity: 0 } }
-.sf-oc .oc-pack { transform-box: fill-box; transform-origin: 50% 100%; animation: oc-squash .3s ease .5s both, oc-load .35s cubic-bezier(.6,0,.4,1) 1.15s forwards; }
+.sf-oc .oc-pack { transform-box: view-box; transform-origin: 160px 172px; animation: oc-squash .3s ease .5s both, oc-load .4s cubic-bezier(.5,0,.3,1) 1.15s forwards; }
 @keyframes oc-squash { 0% { transform: none } 40% { transform: scale(1.06, .92) } 100% { transform: none } }
-@keyframes oc-load { to { transform: translate(-58px, 12px) scale(.42); opacity: 0 } }
+@keyframes oc-load { 0% { transform: none } 45% { transform: translate(-70px, -46px) scale(.55) } 100% { transform: translate(-129px, -14px) scale(.3); opacity: 0 } }
 .sf-oc .oc-flap-l, .sf-oc .oc-flap-r { transform-box: fill-box; animation: oc-flap .25s ease .5s both; }
 .sf-oc .oc-flap-l { transform-origin: 100% 100%; } .sf-oc .oc-flap-r { transform-origin: 0% 100%; }
 @keyframes oc-flap { from { transform: rotateX(0) } to { transform: scaleY(-.35) } }
 .sf-oc .oc-tape { animation: oc-tape .2s ease .75s forwards; }
 @keyframes oc-tape { to { height: 8px; y: 104px } }
 .sf-oc .oc-van { animation: oc-van-in .45s cubic-bezier(.2,.8,.2,1) .7s both, oc-van-out .55s cubic-bezier(.6,0,.9,.4) 1.4s forwards; }
-@keyframes oc-van-in { from { transform: translateX(-60px); opacity: 0 } to { transform: translateX(170px); opacity: 1 } }
-@keyframes oc-van-out { from { transform: translateX(170px) } to { transform: translateX(520px) } }
+@keyframes oc-van-in { from { transform: translateX(-60px); opacity: 0 } to { transform: translateX(118px); opacity: 1 } }
+@keyframes oc-van-out { from { transform: translateX(118px) } to { transform: translateX(520px) } }
 .sf-oc .oc-lines { opacity: 0; animation: oc-lines .5s ease 1.4s both; }
-@keyframes oc-lines { 0% { opacity: 0; transform: translateX(60px) } 40% { opacity: .4 } 100% { opacity: 0; transform: translateX(160px) } }
+@keyframes oc-lines { 0% { opacity: 0; transform: translateX(10px) } 40% { opacity: .4 } 100% { opacity: 0; transform: translateX(160px) } }
 .sf-oc .oc-cap { animation: oc-press .9s ease .2s both; }
 @keyframes oc-press { 0%, 100% { transform: none } 15%, 60% { transform: translateY(6px) } }
 .sf-oc .oc-bottle { transform-box: fill-box; transform-origin: 50% 100%; animation: oc-pop .35s cubic-bezier(.2,.8,.2,1) both; }
 @keyframes oc-pop { from { transform: scale(.6); opacity: 0 } to { transform: none; opacity: 1 } }
-.sf-oc .oc-mist { opacity: 0; animation: oc-mist 1.1s ease-out both; filter: blur(.6px); }
-@keyframes oc-mist { 0% { transform: translate(0, 0) scale(.3); opacity: 0 } 15% { opacity: .55 } 100% { transform: translate(var(--dx), var(--dy)) scale(1.8); opacity: 0 } }
+.sf-oc .oc-cloud { opacity: 0; transform-box: fill-box; transform-origin: 0% 60%; filter: blur(14px); animation: oc-cloud 1.3s ease-out .25s both; }
+@keyframes oc-cloud { 0% { opacity: 0; transform: scale(.2) } 30% { opacity: .35 } 100% { opacity: 0; transform: scale(1.5) translateX(30px) } }
+.sf-oc .oc-mist { opacity: 0; animation: oc-mist 1.2s ease-out both; filter: blur(1.2px); }
+@keyframes oc-mist { 0% { transform: translate(0, 0) scale(.3); opacity: 0 } 15% { opacity: .8 } 100% { transform: translate(var(--dx), var(--dy)) scale(2.6); opacity: 0 } }
 .sf-oc .oc-lid { transform-box: fill-box; transform-origin: 50% 100%; animation: oc-lid-open .3s ease both, oc-lid-close .3s cubic-bezier(.6,0,.4,1) .8s forwards; }
 @keyframes oc-lid-open { from { transform: none } to { transform: translateY(-34px) rotate(-12deg) } }
 @keyframes oc-lid-close { from { transform: translateY(-34px) rotate(-12deg) } to { transform: translateY(0) } }
