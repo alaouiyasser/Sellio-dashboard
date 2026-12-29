@@ -180,10 +180,15 @@ export function buildGuide({ type, who, fit, sizes }: { type: GuideType; who: Gu
   }
 }
 
+const whoOf = (name: string): GuideWho => {
+  const n = name.toLowerCase()
+  return /femme|fille|women|woman|dame|نساء|نسائي|للنساء|امرأة/.test(n) ? 'femme' : /homme|garçon|\bmen\b|\bman\b|رجال|رجالي|للرجال/.test(n) ? 'homme' : 'mixte'
+}
+
 /** What the name of a product says about it, so the merchant finds the right model already chosen. */
 export function guessGuide(name: string, sizeOption: string, sizes: string[]): { type: GuideType; who: GuideWho } | null {
   const n = name.toLowerCase()
-  const who: GuideWho = /femme|fille|women|woman|dame|نساء|نسائي|للنساء|امرأة/.test(n) ? 'femme' : /homme|garçon|\bmen\b|\bman\b|رجال|رجالي|للرجال/.test(n) ? 'homme' : 'mixte'
+  const who = whoOf(name)
   const ages = sizes.length > 0 && sizes.every((s) => ageOf(s) && !NUMBER.test(norm(s)) && !isLetter(s))
   if (/pointure/i.test(sizeOption) || /chaussure|basket|sneaker|sandale|espadrille|mocassin|bottine|\bbottes?\b|babouche|claquette|\btalons?\b|حذاء|سبادري|صندل/.test(n)) return { type: 'chaussures', who }
   if (ages || /enfant|bébé|bebe|\bkids?\b|أطفال|اطفال/.test(n)) return { type: 'enfant', who }
@@ -290,19 +295,40 @@ export function sizeMeasures(guide: GuideTable, size: string | undefined): Array
 /** Children's guide: the finder speaks about the child. */
 export const isChildGuide = (g: GuideTable) => !!g.columns[0] && kindOf(g.columns[0]) === 'height' && !!columnOf(g, 'weight')
 
-// ─── In the merchant's products ──────────────────────────────────────────────
+// ─── In the merchant's store ─────────────────────────────────────────────────
+// Like delivery: the merchant sets a guide once per kind of article (applies_to), every product of that kind uses it, and
+// one product can still have a guide of its own (applies_to null). A product always points to its guide (size_guide_id):
+// saving a store guide gives it to the products it fits, and a new product takes the one that fits it (matchGuide).
 
-interface GuideProduct { id: string; name: string; pack?: unknown; size_guide_id?: string | null; option_defs?: Array<{ name: string; values: string[] }> | null }
-export interface SizedProduct<P> { product: P; sizeLabel: string; sizes: string[]; guess: { type: GuideType; who: GuideWho } | null }
+/** « autre »: a category the merchant names himself (belts, rings…). */
+export type GuideKindOfArticle = GuideType | 'autre'
+export interface GuideScope { type: GuideKindOfArticle; who: GuideWho }
+export interface SizedArticle { name: string; category?: string | null; sizeLabel: string; sizes: string[] }
+interface GuideProduct { id: string; name: string; pack?: unknown; size_guide_id?: string | null; category_id?: string | null; option_defs?: Array<{ name: string; values: string[] }> | null }
+export interface SizedProduct<P> extends SizedArticle { product: P; guess: { type: GuideType; who: GuideWho } | null }
 
-/** Products whose buyer has to choose between sizes with no guide to help him (a single size needs none). */
-export function withoutGuide<P extends GuideProduct>(products: P[], isSize: (option: string) => boolean): SizedProduct<P>[] {
+/** What an article is: from its name, else from the name of its category. */
+export function guessArticle(a: SizedArticle): { type: GuideType; who: GuideWho } | null {
+  const byName = guessGuide(a.name, a.sizeLabel, a.sizes), byCategory = a.category ? guessGuide(a.category, a.sizeLabel, a.sizes) : null
+  const type = byName?.type ?? byCategory?.type
+  if (!type) return null
+  // « Femme » as a category says who wears it even when the name does not.
+  const who = byName && byName.who !== 'mixte' ? byName.who : a.category ? whoOf(a.category) : 'mixte'
+  return { type, who: who === 'mixte' ? byName?.who ?? 'mixte' : who }
+}
+
+/** Products with a size option, and what each one is. A pack has no size of its own. */
+export function sizedProducts<P extends GuideProduct>(products: P[], isSize: (option: string) => boolean, categories: Array<{ id: string; name: string }> = []): SizedProduct<P>[] {
+  const names = new Map(categories.map((c) => [c.id, c.name]))
   return products.flatMap((product) => {
-    if (product.pack || product.size_guide_id) return []
-    const o = (product.option_defs ?? []).find((d) => isSize(d.name) && d.values.length > 0)
-    return o && o.values.length > 1 ? [{ product, sizeLabel: o.name, sizes: o.values, guess: guessGuide(product.name, o.name, o.values) }] : []
+    const o = product.pack ? undefined : (product.option_defs ?? []).find((d) => isSize(d.name) && d.values.length > 0)
+    if (!o) return []
+    const a = { name: product.name, category: product.category_id ? names.get(product.category_id) : null, sizeLabel: o.name, sizes: o.values }
+    return [{ ...a, product, guess: guessArticle(a) }]
   })
 }
+/** The ones whose buyer has to choose between sizes with nothing to help him (a single size needs no guide). */
+export const withoutGuide = <P extends GuideProduct>(list: SizedProduct<P>[]) => list.filter((x) => !x.product.size_guide_id && x.sizes.length > 1)
 
 /** The sizes of a product all have their place in the guide of this kind, next to the sizes it already has. */
 export function sizesFit(type: GuideType, who: GuideWho, own: string[], sizes: string[]): boolean {
@@ -313,9 +339,65 @@ export function sizesFit(type: GuideType, who: GuideWho, own: string[], sizes: s
   return known && (type !== 'bas' || a === null || b === null || a === b)
 }
 
-/** Where to start: the kind of article most products without a guide share. */
-export function firstWithoutGuide<P>(list: SizedProduct<P>[]): SizedProduct<P> | null {
-  const key = (x: SizedProduct<P>) => (x.guess ? `${x.guess.type}/${x.guess.who}` : '')
-  const count = (x: SizedProduct<P>) => (x.guess ? list.filter((y) => key(y) === key(x)).length : 0)
-  return list.reduce<SizedProduct<P> | null>((best, x) => (!best || count(x) > count(best) ? x : best), null)
+const count = (from: number, to: number, step = 1) => Array.from({ length: Math.floor((to - from) / step) + 1 }, (_, i) => String(from + i * step))
+/** Sizes of a store guide: the usual ones of the kind, so the next products find theirs, and every size already sold. */
+export function storeSizes({ type, who }: { type: GuideType; who: GuideWho }, used: string[]): string[] {
+  const usual = type === 'chaussures' ? (who === 'femme' ? count(35, 42) : who === 'homme' ? count(39, 46) : count(35, 46))
+    : type === 'enfant' ? DEFAULT_SIZES.enfant
+      : type !== 'bas' ? DEFAULT_SIZES[type]
+        : [...DEFAULT_SIZES.bas, ...(used.some(isNumber) && places(type, who, used).inches ? count(28, 38) : who === 'femme' ? count(34, 46, 2) : count(36, 50, 2))]
+  return sortSizes([...usual, ...used])
+}
+
+/** A men's article and a women's one of the same kind exist: each needs its own guide. Otherwise one guide does for all. */
+const apart = (whos: GuideWho[]) => whos.includes('homme') && whos.includes('femme')
+
+/** Shoes and children's clothes: the same measurements for everyone. */
+export const forAll = (type: GuideKindOfArticle) => type === 'chaussures' || type === 'enfant'
+
+/** Products without a guide that a store guide of this kind suits. */
+export function suitedTo<P extends GuideProduct>(all: SizedProduct<P>[], { type, who }: GuideScope, own: string[] = []): SizedProduct<P>[] {
+  if (type === 'autre') return []
+  const two = apart(all.filter((x) => x.guess?.type === type).map((x) => x.guess!.who))
+  const suits = (w: GuideWho) => forAll(type) || w === who || (!two && (w === 'mixte' || who === 'mixte'))
+  return withoutGuide(all).filter((x) => x.guess?.type === type && suits(x.guess.who) && sizesFit(type, who, own, x.sizes))
+}
+
+export interface GuideGroup<P> { type: GuideType; who: GuideWho; items: SizedProduct<P>[] }
+/** Products without a guide, by the store guide that would suit them; the biggest group first. */
+export function guideGroups<P extends GuideProduct>(all: SizedProduct<P>[]): GuideGroup<P>[] {
+  const groups: GuideGroup<P>[] = []
+  for (const x of withoutGuide(all)) {
+    if (!x.guess) continue
+    const { type } = x.guess
+    const whos = forAll(type) ? [] : all.filter((y) => y.guess?.type === type).map((y) => y.guess!.who)
+    const said = whos.filter((w) => w !== 'mixte')
+    const who = apart(whos) ? x.guess.who : said.length > 0 && said.length * 2 >= whos.length ? said[0] : 'mixte'
+    const g = groups.find((y) => y.type === type && y.who === who && sizesFit(type, who, y.items.flatMap((z) => z.sizes), x.sizes))
+    if (g) g.items.push(x)
+    else if (sizesFit(type, who, [], x.sizes)) groups.push({ type, who, items: [x] })
+  }
+  return groups.sort((a, b) => b.items.length - a.items.length)
+}
+
+const plain = (s: string) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+/** « Ceintures » is the guide of « Ceinture en cuir », or of the products of a category of that name. */
+export function namedLike(guideName: string, a: Pick<SizedArticle, 'name' | 'category'>): boolean {
+  const word = plain(guideName).trim().replace(/[sx]$/, '')
+  return word.length > 2 && [a.name, a.category ?? ''].some((x) => ` ${plain(x)}`.includes(` ${word}`))
+}
+
+interface StoreGuide { id: string; name: string; rows: GuideRow[]; applies_to?: GuideScope | null }
+/** The store guide of an article, or null: a category the merchant named, else the kind, for the right person and sizes. */
+export function matchGuide<G extends StoreGuide>(a: SizedArticle, guides: G[]): G | null {
+  const covered = (g: G) => a.sizes.filter((x) => g.rows.some((r) => sameSize(r.size, x))).length
+  const best = (list: G[]) => list.filter((g) => covered(g) > 0).sort((x, y) => covered(y) - covered(x))[0] ?? null
+  const named = best(guides.filter((g) => g.applies_to?.type === 'autre' && namedLike(g.name, a)))
+  if (named) return named
+  const guess = guessArticle(a)
+  if (!guess) return null
+  const { type, who } = guess
+  const kind = guides.filter((g) => g.applies_to?.type === type && sizesFit(type, g.applies_to.who, g.rows.map((r) => r.size), a.sizes))
+  const of = (w: GuideWho) => best(kind.filter((g) => g.applies_to?.who === w))
+  return of(who) ?? of('mixte') ?? (who === 'mixte' && !apart(kind.map((g) => g.applies_to!.who)) ? best(kind) : null)
 }

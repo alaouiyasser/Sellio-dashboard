@@ -11,6 +11,7 @@ import { STORE_ROOT_DOMAIN } from './storefront-host'
 import { ownerUrl } from './store-visits'
 import type { DescriptionDoc } from './rich-description'
 import type { StoredPack } from './store-packs'
+import type { GuideScope } from './size-guide'
 import type { MerchantReview, MerchantReviewInput } from './store-reviews'
 import type { AdjustMode, AdjustReason, Inventory, MovementsPage } from './stock'
 
@@ -115,8 +116,11 @@ export interface SizeGuideRow { size: string; values: Record<string, string> }
 export interface SizeGuide {
   id: string; name: string; columns: SizeGuideColumn[]; rows: SizeGuideRow[]
   how_to_measure: string | null; image_url: string | null; position: number
+  /** Guide of the whole store for a kind of article; null = guide of one product (lib/size-guide.ts). */
+  applies_to?: GuideScope | null
 }
 export interface SizeGuideInput {
+  appliesTo?: GuideScope | null
   name?: string; columns?: SizeGuideColumn[]; rows?: SizeGuideRow[]; howToMeasure?: string | null; imageUrl?: string | null
 }
 export const SIZE_GUIDE_MAX = { columns: 8, rows: 30, label: 30, size: 20, value: 12, howToMeasure: 600 } as const

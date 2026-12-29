@@ -16,7 +16,7 @@ import { docIsRich, docToPlain, docToTextarea, normalizeDoc, plainToDoc, type De
 import { tx } from '@/lib/i18n'
 import Swatch from '@/components/storefront/Swatch'
 import RichDescriptionEditor from './RichDescriptionEditor'
-import SizeGuideEditor from './SizeGuideEditor'
+import SizeGuideField from './SizeGuideField'
 import { btn, card, chip, input, label, muted } from './ui'
 
 const MAX_IMAGES = 10
@@ -62,7 +62,6 @@ export default function PackEditor({ pack, products, categories, requireCategory
   const [picking, setPicking] = useState(!pack)
   const [query, setQuery] = useState('')
   const [guides, setGuides] = useState<SizeGuide[] | null>(null)
-  const [guideFor, setGuideFor] = useState<{ product: Product; guide: SizeGuide | null } | null>(null)
   const [saving, setSaving] = useState(false)
   const [uploading, setUploading] = useState(false)
   const fileRef = useRef<HTMLInputElement>(null)
@@ -182,7 +181,6 @@ export default function PackEditor({ pack, products, categories, requireCategory
               const prices = kept.map((v) => Number(v.price) || 0)
               const stock = kept.reduce((n, v) => n + (Number(v.stock) || 0), 0)
               const sizeOption = (p?.option_defs ?? []).find((o) => isSizeOption(o.name) && o.values.length > 0)
-              const guide = guides?.find((g) => g.id === p?.size_guide_id) ?? null
               return (
                 <div key={it.uid} style={{ ...box, borderColor: problem ? 'var(--warning)' : 'var(--border)' }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
@@ -232,36 +230,13 @@ export default function PackEditor({ pack, products, categories, requireCategory
                           </div>
                         )
                       })}
-                      {sizeOption && guides !== null && (
+                      {sizeOption && guides !== null && items.findIndex((x) => x.productId === p.id) === at && (
                         <div>
                           <span style={{ ...label, display: 'flex', alignItems: 'center', gap: 6 }}><Ruler size={13} /> {tx('Guide des tailles de cet article')}</span>
-                          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-                            <select value={guide?.id ?? ''} onChange={(e) => setGuide(p, e.target.value || null)} aria-label={tx('Guide des tailles')} style={{ ...input, background: 'var(--card)', flex: '1 1 180px', width: 'auto' }}>
-                              <option value="">{tx('Aucun guide')}</option>
-                              {guides.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
-                            </select>
-                            {/* Side by side, also on a phone. */}
-                            <span style={{ display: 'flex', gap: 8, flexWrap: 'wrap', flex: '0 1 auto' }}>
-                              {guide && <button type="button" onClick={() => setGuideFor({ product: p, guide })} style={{ ...btn('ghost'), padding: '10px 12px' }}><Pencil size={14} /> {tx('Modifier')}</button>}
-                              <button type="button" onClick={() => setGuideFor({ product: p, guide: null })} style={{ ...btn('ghost'), padding: '10px 12px' }}><Plus size={14} /> {tx('Nouveau guide')}</button>
-                            </span>
-                          </div>
-                          {!guide && <p style={{ ...muted, fontSize: 12.5, marginTop: 6, color: 'var(--warning)' }}>{tx('Sans guide, le client choisit sa taille sans vos mesures : ajoutez-en un pour éviter les retours.')}</p>}
-                          {guideFor?.product.id === p.id && items.findIndex((x) => x.productId === p.id) === at && (
-                            <div style={{ marginTop: 10 }}>
-                              <SizeGuideEditor guide={guideFor.guide} product={p} products={products} sizeLabel={sizeOption.name} productSizes={sizeOption.values} onClose={() => setGuideFor(null)}
-                                onSaved={(g, attached) => {
-                                  setGuides((gs) => ((gs ?? []).some((x) => x.id === g.id) ? (gs ?? []).map((x) => (x.id === g.id ? g : x)) : [...(gs ?? []), g]))
-                                  setGuideFor(null)
-                                  for (const x of products) if (attached.includes(x.id)) onProduct({ ...x, size_guide_id: g.id })
-                                }}
-                                onDeleted={(id) => {
-                                  setGuides((gs) => (gs ?? []).filter((x) => x.id !== id))
-                                  setGuideFor(null)
-                                  for (const x of products) if (x.size_guide_id === id) onProduct({ ...x, size_guide_id: null })
-                                }} />
-                            </div>
-                          )}
+                          <SizeGuideField product={{ id: p.id, name: p.name, category: categories.find((c) => c.id === p.category_id)?.name ?? null, sizeLabel: sizeOption.name, sizes: sizeOption.values }}
+                            value={p.size_guide_id ?? ''} onChange={(id) => { if (id !== (p.size_guide_id ?? '')) setGuide(p, id || null) }} guides={guides} onGuides={setGuides}
+                            products={products} categories={categories} onProduct={onProduct} />
+                          {!p.size_guide_id && <p style={{ ...muted, fontSize: 12.5, marginTop: 6, color: 'var(--warning)' }}>{tx('Sans guide, le client choisit sa taille sans vos mesures : ajoutez-en un pour éviter les retours.')}</p>}
                         </div>
                       )}
                     </div>

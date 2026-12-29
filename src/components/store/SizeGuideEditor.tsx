@@ -1,16 +1,18 @@
 'use client'
-// Size guide editor (modal, opened from a product, a pack or the list of products). The merchant says what the article is,
-// who wears it and how it runs: the table fills itself (lib/size-guide.ts) with usual values to check, and the same guide
-// goes to every similar product at once. Every cell stays editable; the rest (name, own measurements, photo) is folded.
+// Size guide editor (modal). Two uses, like delivery fees:
+// - scope « store »: the guide of a kind of article for the whole store. The merchant says what the article is, who wears
+//   it and how it runs: the table fills itself (lib/size-guide.ts) with usual values to check, and every product of that
+//   kind gets the guide in the same save.
+// - scope « product »: a guide for one product only, starting from the store's one when there is one.
 // Guide content is buyer-facing, so what we write in it is French like the storefront, which translates it.
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { toast } from 'sonner'
 import { Check, ChevronDown, ImagePlus, Loader2, Plus, Sparkles, Trash2, TriangleAlert, X } from 'lucide-react'
-import { SIZE_GUIDE_MAX, storeApi, type Product, type SizeGuide, type SizeGuideColumn, type SizeGuideRow } from '@/lib/store-api'
+import { SIZE_GUIDE_MAX, storeApi, type Category, type Product, type SizeGuide, type SizeGuideColumn, type SizeGuideRow } from '@/lib/store-api'
 import {
-  adviseSize, buildGuide, finderFields, guessGuide, kindOf, kindUnit, sizesFit, sortSizes, withoutGuide, KIND_LABEL,
-  type BodyInput, type GuideFit, type GuideType, type GuideWho,
+  adviseSize, buildGuide, finderFields, forAll, guessArticle, kindOf, kindUnit, namedLike, sizedProducts, sortSizes, storeSizes, suitedTo, withoutGuide, KIND_LABEL,
+  type BodyInput, type GuideFit, type GuideKindOfArticle, type GuideScope, type GuideType, type GuideWho,
 } from '@/lib/size-guide'
 import { isSizeOption } from '@/lib/storefront'
 import { tx } from '@/lib/i18n'
@@ -21,14 +23,14 @@ import { btn, chip, choice, input, label, muted } from './ui'
 const nextKey = (cols: SizeGuideColumn[]) => `c${cols.reduce((m, c) => Math.max(m, Number(c.key.replace(/\D/g, '')) || 0), 0) + 1}`
 const sameSize = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase()
 
-const TYPES: Array<{ id: GuideType | 'autre'; label: string; hint: string; name: string }> = [
+export const TYPES: Array<{ id: GuideKindOfArticle; label: string; hint: string; name: string }> = [
   { id: 'haut', label: 'Haut', hint: 'T-shirt, pull, veste', name: 'Hauts' },
   { id: 'bas', label: 'Pantalon', hint: 'Jean, jogging, short', name: 'Pantalons' },
   { id: 'robe', label: 'Robe', hint: 'Robe, abaya, djellaba', name: 'Robes' },
   { id: 'ensemble', label: 'Ensemble', hint: 'Survêtement, pyjama', name: 'Ensembles' },
   { id: 'chaussures', label: 'Chaussures', hint: 'Baskets, sandales', name: 'Chaussures' },
   { id: 'enfant', label: 'Enfant', hint: 'Tailles par âge', name: 'Enfants' },
-  { id: 'autre', label: 'Autre', hint: 'Mes propres mesures', name: 'Guide' },
+  { id: 'autre', label: 'Autre', hint: 'Ceinture, bague, chapeau', name: '' },
 ]
 const WHO: Array<{ id: GuideWho; label: string }> = [{ id: 'homme', label: 'Homme' }, { id: 'femme', label: 'Femme' }, { id: 'mixte', label: 'Mixte' }]
 const FIT: Array<{ id: GuideFit; label: string; hint: string }> = [
@@ -44,46 +46,54 @@ const SAMPLES: Record<string, { body: BodyInput; text: string }> = {
   adult: { body: { height: '175', weight: '72' }, text: '1,75 m et 72 kg' },
 }
 
-type Kind = GuideType | 'autre'
-const guideName = (type: Kind, who: GuideWho, fit: GuideFit) => {
-  const base = TYPES.find((t) => t.id === type)!.name
-  const whom = type === 'enfant' || type === 'autre' || who === 'mixte' ? '' : ` ${who}`
-  return `${base}${whom}${fit === 'small' ? ' (taille petit)' : fit === 'large' ? ' (taille grand)' : ''}`
-}
+/** « Hauts femme »: the merchant's own name for it, French like the rest of the guide. */
+export const scopeName = ({ type, who }: GuideScope) => `${TYPES.find((t) => t.id === type)!.name}${forAll(type) || type === 'autre' || who === 'mixte' ? '' : ` ${who}`}`
 
-export default function SizeGuideEditor({ guide, product, sizeLabel, productSizes, products, onSaved, onDeleted, onClose }: {
+const sameTable = (a: SizeGuideRow[], b: SizeGuideRow[]) => JSON.stringify(a.map((r) => [r.size, Object.entries(r.values).sort()])) === JSON.stringify(b.map((r) => [r.size, Object.entries(r.values).sort()]))
+
+export default function SizeGuideEditor({ guide, scope, start, base, product, products, categories, onSaved, onDeleted, onClose }: {
   /** null = new guide */
   guide: SizeGuide | null
+  scope: 'store' | 'product'
+  /** Store guide to create: the kind it is for (null = the merchant picks it). */
+  start?: { type: GuideType; who: GuideWho } | null
+  /** Guide of one product: the store's one it starts from. */
+  base?: SizeGuide | null
   /** The product it was opened from; id null = not saved yet (its own form attaches the guide). */
-  product: { id: string | null; name: string }
-  /** Name of the product's size option (« Taille », « Pointure »): header of the first column. */
-  sizeLabel: string
-  /** Values of the product's size option: the rows of a new guide. */
-  productSizes: string[]
-  /** The store's products: the ones without a guide can receive this one in the same save. */
-  products: Product[]
-  /** attached: the products that now use the guide. */
-  onSaved: (g: SizeGuide, attached: string[]) => void; onDeleted: (id: string) => void; onClose: () => void
+  product?: { id: string | null; name: string; category?: string | null; sizeLabel: string; sizes: string[] } | null
+  products: Product[]; categories: Category[]
+  /** attached / detached: the products whose guide changed. */
+  onSaved: (g: SizeGuide, attached: string[], detached: string[]) => void; onDeleted: (id: string) => void; onClose: () => void
 }) {
-  // A new guide opens already filled when the product's name says what it is.
-  const [start] = useState(() => {
-    const guess = guide ? null : guessGuide(product.name, sizeLabel, productSizes)
-    const like = guess ? withoutGuide(products, isSizeOption).filter((x) => x.product.id !== product.id && x.guess?.type === guess.type && x.guess.who === guess.who && sizesFit(guess.type, guess.who, productSizes, x.sizes)) : []
-    const sizes = like.reduce((all, x) => [...all, ...x.sizes], productSizes)
-    return { guess, also: like.map((x) => x.product.id), table: guess && buildGuide({ ...guess, fit: 'normal', sizes }) }
+  const forStore = scope === 'store'
+  const ownSizes = product?.sizes ?? []
+  const all = useMemo(() => sizedProducts(products, isSizeOption, categories), [products, categories])
+  // A new guide opens already filled when we know what it is for.
+  const [first] = useState(() => {
+    const guess = guide?.applies_to ? null : start ?? (product ? guessArticle(product) : guide ? guessArticle({ name: guide.name, sizeLabel: '', sizes: [] }) : null)
+    const type: GuideKindOfArticle | null = guide?.applies_to?.type ?? guess?.type ?? null, who = guide?.applies_to?.who ?? guess?.who ?? 'mixte'
+    const using = guide ? all.filter((x) => x.product.size_guide_id === guide.id).map((x) => x.product.id) : []
+    const also = !forStore ? [] : guide ? using : type ? suitedTo(all, { type, who }, ownSizes).map((x) => x.product.id) : product?.id ? [product.id] : []
+    const used = [...ownSizes, ...all.filter((x) => also.includes(x.product.id)).flatMap((x) => x.sizes)]
+    const table = guide ?? base ?? (type && type !== 'autre' ? buildGuide({ type, who, fit: 'normal', sizes: forStore ? storeSizes({ type, who }, used) : ownSizes }) : null)
+    const rows = table?.rows ?? sortSizes(used).map((size) => ({ size, values: {} }))
+    // The fit is not saved: found again from the table when nobody corrected it by hand.
+    const fit = type && type !== 'autre' ? FIT.find((f) => sameTable(rows, buildGuide({ type, who, fit: f.id, sizes: rows.map((x) => x.size) }).rows))?.id ?? null : 'normal' as const
+    return { type, who, using, also, fit, columns: table?.columns ?? [], rows }
   })
-  const [type, setType] = useState<Kind | null>(start.guess?.type ?? null)
-  const [who, setWho] = useState<GuideWho>(start.guess?.who ?? 'mixte')
-  const [fit, setFit] = useState<GuideFit>('normal')
-  /** Other products that receive the guide. */
-  const [also, setAlso] = useState<string[]>(start.also)
+  const [type, setType] = useState<GuideKindOfArticle | null>(first.type)
+  const [who, setWho] = useState<GuideWho>(first.who)
+  const [fit, setFit] = useState<GuideFit | null>(first.fit)
+  /** Products that use the store guide once saved. */
+  const [also, setAlso] = useState<string[]>(first.also)
+  const [picked, setPicked] = useState(!!guide)   // the merchant chose the products himself
   const [allShown, setAllShown] = useState(false)
   const [ownName, setOwnName] = useState<string | null>(guide?.name ?? null)
   const [taken, setTaken] = useState<string[]>([])
-  const [columns, setColumns] = useState<SizeGuideColumn[]>(guide?.columns ?? start.table?.columns ?? [])
-  const [rows, setRows] = useState<SizeGuideRow[]>(guide?.rows ?? start.table?.rows ?? sortSizes(productSizes).map((size) => ({ size, values: {} })))
-  /** The merchant typed in the table: it is never refilled without asking. */
-  const [edited, setEdited] = useState(!!guide)
+  const [columns, setColumns] = useState<SizeGuideColumn[]>(first.columns)
+  const [rows, setRows] = useState<SizeGuideRow[]>(first.rows)
+  /** The table holds the merchant's own values: it is never refilled without asking. */
+  const [edited, setEdited] = useState((!!guide || !!base) && !(first.type && first.type !== 'autre' && first.fit))
   const [howTo, setHowTo] = useState(guide?.how_to_measure ?? '')
   const [imageUrl, setImageUrl] = useState<string | null>(guide?.image_url ?? null)
   const [saving, setSaving] = useState(false)
@@ -105,52 +115,52 @@ export default function SizeGuideEditor({ guide, product, sizeLabel, productSize
     return () => { window.removeEventListener('keydown', onKey); document.body.style.overflow = prev }
   }, [])
 
-  // The name is only for the merchant's list: written for him, never twice the same.
+  // The name is only for the merchant's list: written for him, never twice the same. A category of his own needs his word.
   const autoName = useMemo(() => {
-    const base = type ? guideName(type, who, fit) : ''
-    let n = base
-    for (let i = 2; n && taken.includes(n.toLowerCase()); i++) n = `${base} ${i}`
+    const own = (forStore ? type ? scopeName({ type, who }) : '' : product?.name ?? '').trim().slice(0, 36)
+    let n = own
+    for (let i = 2; n && taken.includes(n.toLowerCase()); i++) n = `${own} ${i}`
     return n
-  }, [type, who, fit, taken])
+  }, [forStore, type, who, product?.name, taken])
   const name = ownName ?? autoName
 
-  // ─── Products that can receive it ──────────────────────────────────────────
-  const others = useMemo(() => withoutGuide(products, isSizeOption).filter((x) => x.product.id !== product.id), [products, product.id])
-  const similar = (t: Kind | null, w: GuideWho) => (!t || t === 'autre' ? [] : others.filter((x) => x.guess?.type === t && x.guess.who === w && sizesFit(t, w, productSizes, x.sizes)).map((x) => x.product.id))
-  // Those that look like it first; the others are one tap away.
+  // ─── Products of a store guide ─────────────────────────────────────────────
+  const free = useMemo(() => (forStore ? all.filter((x) => first.using.includes(x.product.id) || withoutGuide([x]).length > 0 || x.product.id === product?.id) : []), [forStore, all, first.using, product?.id])
+  // Those that use it or look like it first; the others are one tap away.
   const listed = useMemo(() => {
-    const near = (x: (typeof others)[number]) => also.includes(x.product.id) || (type && x.guess?.type === type)
-    const first = others.filter(near)
-    return allShown ? [...first, ...others.filter((x) => !near(x))] : first
-  }, [others, also, type, allShown])
+    const near = (x: (typeof free)[number]) => also.includes(x.product.id) || first.using.includes(x.product.id) || (!!type && x.guess?.type === type)
+    const close = free.filter(near)
+    return allShown || !close.length ? [...close, ...free.filter((x) => !near(x))] : close
+  }, [free, also, first.using, type, allShown])
 
   // ─── Table ─────────────────────────────────────────────────────────────────
-  const sizesOf = (ids: string[]) => {
-    const extra = others.filter((x) => ids.includes(x.product.id)).flatMap((x) => x.sizes)
-    return [...(guide ? guide.rows.map((r) => r.size) : []), ...productSizes, ...extra]
+  const sizesOf = (ids: string[], t: GuideKindOfArticle | null, w: GuideWho) => {
+    const used = [...ownSizes, ...free.filter((x) => ids.includes(x.product.id)).flatMap((x) => x.sizes)]
+    return sortSizes([...(guide ? rows.map((x) => x.size) : []), ...(forStore && t && t !== 'autre' ? storeSizes({ type: t, who: w }, used) : used)])
   }
-  function fill(next: { type?: Kind; who?: GuideWho; fit?: GuideFit }) {
-    const t = next.type ?? type, w = next.who ?? who, f = next.fit ?? fit
+  function fill(next: { type?: GuideKindOfArticle; who?: GuideWho; fit?: GuideFit }) {
+    const t = next.type ?? type, f = next.fit ?? fit ?? 'normal'
     if (!t || (next.type === type && next.type && !edited)) return
+    const w = forAll(t) || t === 'autre' ? 'mixte' : next.who ?? who
     const typed = edited && rows.some((r) => Object.values(r.values).some((v) => v.trim()))
     if (typed && !confirm(tx('Remplacer les mesures actuelles ? Les valeurs déjà saisies seront effacées.'))) return
-    // Another kind of article: other products look like it. A new guide only: an existing one is not spread by itself.
-    const ids = guide || (t === type && w === who) ? also : similar(t, w)
+    // Another kind of article: other products look like it, unless the merchant already chose them.
+    const ids = !forStore || picked || (t === type && w === who) ? also : t === 'autre' ? free.filter((x) => namedLike(ownName ?? '', x)).map((x) => x.product.id) : suitedTo(all, { type: t, who: w }, ownSizes).map((x) => x.product.id)
     setType(t); setWho(w); setFit(f); setAlso(ids); setEdited(false); touch()
-    if (t === 'autre') { setColumns([{ key: 'c1', label: '' }]); setRows(sortSizes(sizesOf(ids)).map((size) => ({ size, values: {} }))); return }
-    const table = buildGuide({ type: t, who: w, fit: f, sizes: sizesOf(ids) })
+    if (t === 'autre') { setColumns([{ key: 'c1', label: '' }]); setRows(sizesOf(ids, t, w).map((size) => ({ size, values: {} }))); return }
+    const table = buildGuide({ type: t, who: w, fit: f, sizes: sizesOf(ids, t, w) })
     setColumns(table.columns); setRows(table.rows)
   }
-  function toggle(id: string) {
-    const ids = also.includes(id) ? also.filter((x) => x !== id) : [...also, id]
+  function choose(ids: string[]) {
     setAlso(ids); touch()
-    const filled = type && type !== 'autre' ? buildGuide({ type, who, fit, sizes: sizesOf(ids) }).rows : null
-    if (filled && !edited) return setRows(filled)
+    if (type && type !== 'autre' && !edited) return setRows(buildGuide({ type, who, fit: fit ?? 'normal', sizes: sizesOf(ids, type, who) }).rows)
     // Typed by hand: only the sizes that are missing are added.
-    const missing = sortSizes(sizesOf(ids)).filter((s) => !rows.some((r) => sameSize(r.size, s)))
+    const used = [...ownSizes, ...free.filter((x) => ids.includes(x.product.id)).flatMap((x) => x.sizes)]
+    const missing = sortSizes(used).filter((x) => !rows.some((r) => sameSize(r.size, x)))
     if (missing.length) setRows((rs) => [...rs, ...missing.map((size) => ({ size, values: {} }))])
   }
-  const missingSizes = productSizes.filter((s) => !rows.some((r) => sameSize(r.size, s)))
+  function toggle(id: string) { setPicked(true); choose(also.includes(id) ? also.filter((x) => x !== id) : [...also, id]) }
+  const missingSizes = ownSizes.filter((s) => !rows.some((r) => sameSize(r.size, s)))
 
   function addColumn() {
     if (columns.length >= SIZE_GUIDE_MAX.columns) { toast.error(tx('{0} mesures au maximum', [SIZE_GUIDE_MAX.columns])); return }
@@ -188,7 +198,7 @@ export default function SizeGuideEditor({ guide, product, sizeLabel, productSize
 
   async function save() {
     if (!columns.length) { toast.error(tx('Choisissez le type d’article : le tableau se remplit tout seul')); return }
-    if (name.trim().length < 2) { toast.error(tx('Donnez un nom au guide (ex : T-shirts homme)')); return }
+    if (name.trim().length < 2) { toast.error(type === 'autre' ? tx('Donnez un nom à cette catégorie (ex : Ceintures)') : tx('Donnez un nom au guide (ex : T-shirts homme)')); return }
     if (columns.some((c) => !c.label.trim())) { toast.error(tx('Donnez un nom à chaque mesure')); return }
     if (rows.length > SIZE_GUIDE_MAX.rows) { toast.error(tx('{0} tailles au maximum', [SIZE_GUIDE_MAX.rows])); return }
     if (!rows.length) { toast.error(tx('Ajoutez au moins une taille')); return }
@@ -197,6 +207,8 @@ export default function SizeGuideEditor({ guide, product, sizeLabel, productSize
     if (!rows.some((r) => columns.some((c) => (r.values[c.key] ?? '').trim()))) { toast.error(tx('Remplissez au moins une mesure')); return }
     if (dup) { toast.error(tx('Taille « {0} » en double', [dup.size.trim()])); return }
     const body = {
+      // A guide of the store says which articles it is for: the next products of that kind take it by themselves.
+      appliesTo: forStore ? { type: type ?? 'autre' as const, who } : null,
       name: name.trim(),
       columns: columns.map((c) => ({ key: c.key, label: c.label.trim(), ...(c.kind && { kind: c.kind }) })),
       rows: rows.map((r) => ({ size: r.size.trim(), values: Object.fromEntries(columns.map((c) => [c.key, (r.values[c.key] ?? '').trim()]).filter(([, v]) => v)) })),
@@ -206,14 +218,23 @@ export default function SizeGuideEditor({ guide, product, sizeLabel, productSize
     try {
       const g = guide ? await storeApi.updateSizeGuide(guide.id, body) : await storeApi.createSizeGuide(body)
       // One by one: a product that refuses it does not stop the others.
-      const attached: string[] = []
+      const attached: string[] = [], detached: string[] = []
       let failed = 0
-      for (const id of [...(product.id ? [product.id] : []), ...also]) {
+      const wanted = new Set(forStore ? also : [])
+      // The product it was opened from, unless he unticked it in the list.
+      if (product?.id && !free.some((x) => x.product.id === product.id)) wanted.add(product.id)
+      const has = (id: string) => products.some((p) => p.id === id && p.size_guide_id === g.id)
+      for (const id of wanted) {
+        if (has(id)) continue
         try { await storeApi.updateProduct(id, { sizeGuideId: g.id }); attached.push(id) } catch { failed++ }
       }
-      if (failed) toast.error(tx('Le guide est enregistré, mais {0} produit(s) ne l’ont pas reçu : réessayez depuis leur fiche.', [failed]))
-      else toast.success(attached.length > 1 ? tx('Guide des tailles enregistré sur {0} produits', [attached.length]) : tx('Guide des tailles enregistré'))
-      onSaved(g, attached)
+      for (const id of forStore ? first.using : []) {
+        if (wanted.has(id)) continue
+        try { await storeApi.updateProduct(id, { sizeGuideId: null }); detached.push(id) } catch { failed++ }
+      }
+      if (failed) toast.error(tx('Le guide est enregistré, mais {0} produit(s) n’ont pas été mis à jour : réessayez depuis leur fiche.', [failed]))
+      else toast.success(wanted.size > 1 ? tx('Guide des tailles enregistré pour {0} produits', [wanted.size]) : tx('Guide des tailles enregistré'))
+      onSaved(g, attached, detached)
     } catch (e) { toast.error((e as Error).message) }
     finally { setSaving(false) }
   }
@@ -232,7 +253,10 @@ export default function SizeGuideEditor({ guide, product, sizeLabel, productSize
       <div onClick={close} style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,.5)' }} />
       <div style={{ position: 'relative', width: 'min(820px, 100%)', background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 16, padding: 20, display: 'flex', flexDirection: 'column', gap: 16 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>
-          <strong style={{ fontSize: 16, color: 'var(--text)' }}>{guide ? tx('Modifier le guide des tailles') : tx('Nouveau guide des tailles')}</strong>
+          <div>
+            <strong style={{ fontSize: 16, color: 'var(--text)', overflowWrap: 'anywhere' }}>{forStore ? tx('Guide de la boutique') : tx('Guide de « {0} »', [product?.name.trim() || tx('ce produit')])}</strong>
+            <p style={{ ...muted, fontSize: 12.5, marginTop: 2 }}>{forStore ? tx('Réglé une seule fois : tous les produits de ce type l’utilisent.') : tx('Pour ce produit seulement : le guide de la boutique ne change pas.')}</p>
+          </div>
           <button type="button" onClick={close} aria-label={tx('Fermer')} style={{ background: 'none', border: 'none', color: 'var(--text-muted)', cursor: 'pointer' }}><X size={18} /></button>
         </div>
         <div role="group" aria-label={tx('Type d’article')}>
@@ -249,9 +273,18 @@ export default function SizeGuideEditor({ guide, product, sizeLabel, productSize
           </div>
         </div>
 
+        {type === 'autre' && forStore && (
+          <div>
+            <span style={label}>{tx('2. Quelle catégorie ?')}</span>
+            <input value={name} maxLength={40} placeholder={tx('ex : Ceintures, Bagues, Chapeaux')} style={input}
+              onChange={(e) => { setOwnName(e.target.value); touch() }}
+              onBlur={() => { if (!picked && !guide) choose(free.filter((x) => namedLike(name, x)).map((x) => x.product.id)) }} />
+          </div>
+        )}
+
         {type && type !== 'autre' && (
           <div style={{ display: 'grid', gap: 14, gridTemplateColumns: 'repeat(auto-fit, minmax(230px, 1fr))' }}>
-            {type !== 'enfant' && type !== 'chaussures' && (
+            {!forAll(type) && (
               <div role="group" aria-label={tx('Pour qui ?')}>
                 <span style={label}>{tx('2. Pour qui ?')}</span>
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
@@ -260,11 +293,11 @@ export default function SizeGuideEditor({ guide, product, sizeLabel, productSize
               </div>
             )}
             <div role="group" aria-label={tx('Comment taille cet article ?')}>
-              <span style={label}>{type === 'enfant' || type === 'chaussures' ? tx('2. Comment taille cet article ?') : tx('3. Comment taille cet article ?')}</span>
+              <span style={label}>{forAll(type) ? tx('2. Comment taille cet article ?') : tx('3. Comment taille cet article ?')}</span>
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
                 {FIT.map((f) => <button key={f.id} type="button" aria-pressed={fit === f.id} onClick={() => fit !== f.id && fill({ fit: f.id })} style={{ ...chip(fit === f.id), padding: '9px 14px' }}>{tx(f.label)}</button>)}
               </div>
-              <p style={{ ...muted, fontSize: 12, marginTop: 6 }}>{tx(FIT.find((f) => f.id === fit)!.hint)}</p>
+              <p style={{ ...muted, fontSize: 12, marginTop: 6 }}>{fit ? tx(FIT.find((f) => f.id === fit)!.hint) : tx('Vos propres valeurs : choisir ici remplit de nouveau le tableau.')}</p>
             </div>
           </div>
         )}
@@ -280,7 +313,7 @@ export default function SizeGuideEditor({ guide, product, sizeLabel, productSize
             <table style={{ borderCollapse: 'collapse', fontSize: 13, color: 'var(--text)', minWidth: '100%' }}>
               <thead>
                 <tr style={{ background: 'var(--bg)' }}>
-                  <th style={{ ...th, paddingInlineStart: 32 }}>{sizeLabel}</th>
+                  <th style={{ ...th, paddingInlineStart: 32 }}>{product?.sizeLabel ?? (type === 'chaussures' ? tx('Pointure') : tx('Taille'))}</th>
                   {columns.map((c) => (
                     <th key={c.key} style={th}>
                       <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
@@ -331,10 +364,10 @@ export default function SizeGuideEditor({ guide, product, sizeLabel, productSize
           )}
         </div>}
 
-        {others.length > 0 && columns.length > 0 && (
-          <div role="group" aria-label={tx('Utiliser aussi pour')}>
-            <span style={label}>{tx('Utiliser aussi pour ({0} choisis)', [also.length])}</span>
-            <p style={{ ...muted, fontSize: 12.5, marginBottom: 8 }}>{tx('Ces produits n’ont pas encore de guide. Cochez ceux qui taillent pareil.')}</p>
+        {free.length > 0 && columns.length > 0 && (
+          <div role="group" aria-label={tx('Produits qui utilisent ce guide')}>
+            <span style={label}>{tx('Produits qui utilisent ce guide ({0})', [also.length])}</span>
+            <p style={{ ...muted, fontSize: 12.5, marginBottom: 8 }}>{tx('Décochez ceux qui ont une coupe différente : vous pourrez leur donner leur propre guide. Vos prochains produits de ce type le prendront tout seuls.')}</p>
             <div style={{ display: 'grid', gap: 6, gridTemplateColumns: 'repeat(auto-fill, minmax(230px, 1fr))', maxHeight: 260, overflowY: 'auto' }}>
               {listed.map((x) => {
                 const on = also.includes(x.product.id)
@@ -353,8 +386,8 @@ export default function SizeGuideEditor({ guide, product, sizeLabel, productSize
                 )
               })}
             </div>
-            {!allShown && listed.length < others.length && (
-              <button type="button" onClick={() => setAllShown(true)} style={{ ...btn('ghost'), marginTop: 8 }}>{tx('Voir les autres produits sans guide ({0})', [others.length - listed.length])}</button>
+            {!allShown && listed.length < free.length && (
+              <button type="button" onClick={() => setAllShown(true)} style={{ ...btn('ghost'), marginTop: 8 }}>{tx('Voir les autres produits sans guide ({0})', [free.length - listed.length])}</button>
             )}
           </div>
         )}
@@ -362,10 +395,10 @@ export default function SizeGuideEditor({ guide, product, sizeLabel, productSize
         <details style={{ border: '1px solid var(--border)', borderRadius: 12, padding: '0 14px' }}>
           <summary style={{ cursor: 'pointer', padding: '12px 0', fontSize: 13, fontWeight: 600, color: 'var(--text)', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, listStyle: 'none' }}>{tx('Personnaliser : nom, autres mesures, photo (facultatif)')} <ChevronDown size={16} aria-hidden style={{ flexShrink: 0 }} /></summary>
           <div style={{ display: 'grid', gap: 14, paddingBottom: 14 }}>
-        <div>
+        {!(type === 'autre' && forStore) && <div>
           <span style={label}>{tx('Nom du guide, visible par vous seul')}</span>
           <input value={name} onChange={(e) => { setOwnName(e.target.value); touch() }} maxLength={40} placeholder={tx('ex : T-shirts homme, Espadrilles')} style={input} />
-        </div>
+        </div>}
         <div>
           <button type="button" onClick={addColumn} disabled={columns.length >= SIZE_GUIDE_MAX.columns} style={btn('ghost', columns.length >= SIZE_GUIDE_MAX.columns)}><Plus size={14} /> {tx('Ajouter une mesure')}</button>
         </div>
@@ -400,7 +433,7 @@ export default function SizeGuideEditor({ guide, product, sizeLabel, productSize
           <div style={{ display: 'flex', gap: 8 }}>
             <button type="button" onClick={close} style={btn('ghost')}>{tx('Annuler')}</button>
             <button type="button" onClick={save} disabled={saving || uploading} style={btn('primary', saving || uploading)}>
-              {saving && <Loader2 size={14} className="animate-spin" />} {also.length > 0 ? tx('Enregistrer pour {0} produits', [also.length + 1]) : tx('Enregistrer le guide')}
+              {saving && <Loader2 size={14} className="animate-spin" />} {tx('Enregistrer le guide')}
             </button>
           </div>
         </div>

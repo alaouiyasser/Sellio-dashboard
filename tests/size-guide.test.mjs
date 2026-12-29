@@ -3,8 +3,8 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import {
-  KIND_LABEL, adviseSize, ageOf, bodyNumber, buildGuide, columnLabel, finderFields, firstWithoutGuide, footOf, guessGuide, guideForSizes, kindOf,
-  rangeOf, sizeMeasures, sizesFit, sortSizes, withoutGuide, withoutUnit,
+  KIND_LABEL, adviseSize, ageOf, bodyNumber, buildGuide, columnLabel, finderFields, footOf, guessGuide, guideForSizes, guideGroups, kindOf, matchGuide,
+  namedLike, rangeOf, sizeMeasures, sizedProducts, sizesFit, sortSizes, storeSizes, suitedTo, withoutGuide, withoutUnit,
 } from '../src/lib/size-guide.ts'
 import { STORE_DICT } from '../src/lib/store-i18n.ts'
 
@@ -120,19 +120,62 @@ test('on the store: only the sizes on sale, and the measurements of the size cho
   assert.equal(columnLabel({ key: 'c1', label: 'Coupe' }, () => 'x'), 'Coupe')   // the merchant's own words
 })
 
-test('merchant: products without a guide, starting with the kind most of them share', () => {
-  const p = (id, name, values, more = {}) => ({ id, name, option_defs: values ? [{ name: 'Taille', values }] : [], size_guide_id: null, ...more })
-  const list = withoutGuide([
-    p('1', 'Jean droit homme', ['38', '40']), p('2', 'T-shirt homme noir', ['S', 'M']), p('3', 'Pull homme', ['M', 'L']), p('4', 'Casquette', null),
-    p('5', 'Sac', ['Standard']), p('6', 'Polo homme', ['S', 'M'], { size_guide_id: 'g' }), p('7', 'Pack', ['S', 'M'], { pack: { items: [] } }), p('8', 'Produit 12', ['S', 'M']),
-  ], (o) => o === 'Taille')
-  assert.deepEqual(list.map((x) => x.product.id), ['1', '2', '3', '8'])
-  assert.equal(firstWithoutGuide(list).product.id, '2')
-  assert.equal(firstWithoutGuide([]), null)
+const isSize = (o) => o === 'Taille' || o === 'Pointure'
+const item = (id, name, values, more = {}) => ({ id, name, option_defs: values ? [{ name: 'Taille', values }] : [], size_guide_id: null, ...more })
+const sized = (...list) => sizedProducts(list, isSize, [{ id: 'c1', name: 'Chaussures' }, { id: 'c2', name: 'Femme' }, { id: 'c3', name: 'Ceintures' }])
+
+test('store guides: what is missing, one guide per kind of article, the biggest group first', () => {
+  const all = sized(
+    item('1', 'Jean droit', ['38', '40']), item('2', 'T-shirt noir', ['S', 'M']), item('3', 'Pull homme', ['M', 'L']), item('4', 'Casquette', null),
+    item('5', 'Sac', ['Standard']), item('6', 'Polo', ['S', 'M'], { size_guide_id: 'g' }), item('7', 'Pack', ['S', 'M'], { pack: { items: [] } }), item('8', 'Produit 12', ['S', 'M']),
+    item('9', 'Jean slim', ['30', '32']), item('10', 'Air one', ['40', '41'], { category_id: 'c1' }),
+  )
+  assert.deepEqual(withoutGuide(all).map((x) => x.product.id), ['1', '2', '3', '8', '9', '10'])
+  assert.deepEqual(guideGroups(all).map((x) => [x.type, x.who, x.items.map((y) => y.product.id).join()]), [
+    ['haut', 'mixte', '2,3'], ['bas', 'mixte', '1'], ['bas', 'mixte', '9'], ['chaussures', 'mixte', '10'],   // French sizes and inches: two tables
+  ])
+  assert.deepEqual(guideGroups([]), [])
+  assert.deepEqual(suitedTo(all, { type: 'haut', who: 'homme' }).map((x) => x.product.id), ['2', '3'])
+  assert.deepEqual(suitedTo(all, { type: 'autre', who: 'mixte' }), [])
+  // Men's and women's tops together: two guides, nothing given to the wrong one.
+  const both = sized(item('a', 'Pull homme', ['M']), item('b', 'Pull homme', ['M', 'L']), item('c', 'Pull', ['M', 'L'], { category_id: 'c2' }), item('d', 'Pull femme', ['S', 'M']))
+  assert.deepEqual(guideGroups(both).map((x) => [x.who, x.items.map((y) => y.product.id).join()]), [['femme', 'c,d'], ['homme', 'b']])
+  assert.deepEqual(suitedTo(both, { type: 'haut', who: 'mixte' }), [])
   assert.equal(sizesFit('haut', 'homme', ['S', 'M'], ['L', 'XXL']), true)
   assert.equal(sizesFit('haut', 'homme', ['S', 'M'], ['Standard']), false)
-  assert.equal(sizesFit('bas', 'homme', ['38', '40'], ['30', '32']), false)   // French sizes and inches: two tables
-  assert.equal(sizesFit('bas', 'homme', ['38', '40'], ['42', '44']), true)
+  assert.equal(sizesFit('bas', 'homme', ['38', '40'], ['30', '32']), false)
+})
+
+test('store guides: the usual sizes are in from the start, so the next product finds its own', () => {
+  assert.deepEqual(storeSizes({ type: 'chaussures', who: 'mixte' }, ['40', '47']), ['35', '36', '37', '38', '39', '40', '41', '42', '43', '44', '45', '46', '47'])
+  assert.deepEqual(storeSizes({ type: 'haut', who: 'homme' }, []), ['S', 'M', 'L', 'XL', 'XXL'])
+  assert.ok(['S', '38', '44'].every((x) => storeSizes({ type: 'bas', who: 'homme' }, []).includes(x)))
+  const inches = storeSizes({ type: 'bas', who: 'homme' }, ['30', '32'])
+  assert.ok(inches.includes('29') && !inches.includes('44'))
+  for (const type of ['haut', 'bas', 'robe', 'ensemble', 'chaussures', 'enfant']) for (const who of ['homme', 'femme', 'mixte']) {
+    const t = g(type, storeSizes({ type, who }, []), who)
+    assert.ok(t.rows.length <= 30 && t.rows.every((r) => Object.values(r.values).length === t.columns.length), `${type} ${who}`)
+  }
+})
+
+test('store guides: every product takes the one of its kind, like the store’s delivery fee', () => {
+  const guide = (id, type, who = 'mixte', used = [], name = id) => ({ id, name, applies_to: { type, who }, rows: g(type, storeSizes({ type, who }, used), who).rows })
+  const shoes = guide('shoes', 'chaussures'), pants = guide('pants', 'bas'), inch = guide('inch', 'bas', 'mixte', ['30']), men = guide('men', 'haut', 'homme'), women = guide('women', 'haut', 'femme')
+  const belts = { id: 'belts', name: 'Ceintures', applies_to: { type: 'autre', who: 'mixte' }, rows: [{ size: '90', values: {} }, { size: '100', values: {} }] }
+  const own = { id: 'own', name: 'Pull', applies_to: null, rows: men.rows }
+  const guides = [own, shoes, pants, inch, men, women, belts]
+  const of = (name, sizes, more = {}, list = guides) => matchGuide({ name, sizeLabel: 'Taille', sizes, ...more }, list)?.id ?? null
+  assert.equal(of('Baskets blanches', ['41', '42']), 'shoes')
+  assert.equal(of('Air one', ['41', '42'], { category: 'Chaussures' }), 'shoes')
+  assert.deepEqual([of('Jean slim', ['38', '40']), of('Jean slim', ['30', '32']), of('Jogging', ['S', 'M'])], ['pants', 'inch', 'pants'])
+  assert.deepEqual([of('Pull homme', ['M']), of('Pull femme', ['M']), of('Pull', ['M'])], ['men', 'women', null])   // two guides, nothing says which
+  assert.equal(of('Pull', ['M'], {}, [men]), 'men')
+  assert.equal(of('Pull femme', ['M'], {}, [men]), null)
+  assert.equal(of('Pull femme', ['M'], {}, [guide('all', 'haut')]), 'all')
+  assert.equal(of('Ceinture en cuir', ['90', '100']), 'belts')
+  assert.equal(of('Modèle Atlas', ['90'], { category: 'Ceintures' }), 'belts')
+  assert.deepEqual([of('Ceinture en cuir', ['S']), of('Produit 12', ['S']), of('Pull', ['M'], {}, [own])], [null, null, null])
+  assert.ok(namedLike('Bagues', { name: 'Bague argent' }) && namedLike('Chapeaux', { name: 'Chapeau de paille' }) && !namedLike('', { name: 'x' }) && !namedLike('Sac', { name: 'Ressac' }))
 })
 
 test('texts: the finder in the three store languages, the editor in the three dashboard dictionaries; one place on the page', () => {
@@ -141,8 +184,8 @@ test('texts: the finder in the three store languages, the editor in the three da
   shown.push(...[...finder.matchAll(/'((?:Votre|Longueur|Taille de|Poids de|Ces mesures|si vous|facultatif)[^']*)'/g)].map((m) => m[1]), 'Trouver ma taille', 'Guide des tailles', ...Object.values(KIND_LABEL))
   assert.ok(new Set(shown).size > 24, String(new Set(shown).size))
   for (const k of shown) assert.ok(STORE_DICT[k]?.en && STORE_DICT[k]?.ar, k)
-  const editor = read('../src/components/store/SizeGuideEditor.tsx') + read('../src/components/store/SizeGuideBanner.tsx')
-  const keys = new Set([...Object.values(KIND_LABEL), ...[...editor.matchAll(/tx\('([^'\n]+)'/g)].map((m) => m[1]), ...[...editor.matchAll(/(?:label|hint|text): '([^'\n]+)'/g)].map((m) => m[1])])
+  const editor = ['Editor', 'Banner', 'Field', 'sPanel'].map((x) => read(`../src/components/store/SizeGuide${x}.tsx`)).join('\n')
+  const keys = new Set([...Object.values(KIND_LABEL), ...[...editor.matchAll(/tx\('([^'\n]+)'/g)].map((m) => m[1]), ...[...editor.matchAll(/(?:label|hint|text|name): '([^'\n]+)'/g)].map((m) => m[1])])
   assert.ok(keys.size > 60, String(keys.size))
   for (const lang of ['en', 'ar', 'es']) {
     const d = JSON.parse(read(`../messages/ui/${lang}.json`))
