@@ -3476,5 +3476,16 @@
  "Connectez-vous avec votre numéro WhatsApp, pas avec un email. Compte créé avec Google ? Utilisez « Continuer avec Google ».": "Sign in with your WhatsApp number, not an email. Account created with Google? Use « Continue with Google ».",
  "Connectez-vous avec votre numéro WhatsApp et votre mot de passe.": "Sign in with your WhatsApp number and your password.",
  "Créer un compte": "Create an account",
- "Connectez-vous avec votre numéro WhatsApp, pas avec un email. Compte créé avec Google ? Ouvrez cette page dans Chrome ou Safari.": "Sign in with your WhatsApp number, not an email. Account created with Google? Open this page in Chrome or Safari."
+ "Connectez-vous avec votre numéro WhatsApp, pas avec un email. Compte créé avec Google ? Ouvrez cette page dans Chrome ou Safari.": "Sign in with your WhatsApp number, not an email. Account created with Google? Open this page in Chrome or Safari.",
+ "Animation du bouton Commander": "Order button animation",
+ "Quand le client commande, une courte animation selon votre niche, puis la page de remerciement. Elle ne retarde pas la commande.": "When a customer orders, a short animation that fits your niche plays, then the thank-you page. It does not delay the order.",
+ "Selon ma niche": "Based on my niche",
+ "Sans animation": "No animation",
+ "Le client arrive directement sur la page de remerciement": "The customer goes straight to the thank-you page",
+ "Voir l’animation": "See the animation",
+ "Le flacon vaporise son parfum": "The bottle sprays its perfume",
+ "L’article entre dans un sac à votre logo, puis part en camion": "The item goes into a bag with your logo, then leaves in a van",
+ "L’écrin se ferme sur un éclat": "The case closes with a sparkle",
+ "Le pot se remplit et brille": "The jar fills up and shines",
+ "Le colis se ferme à votre logo, puis part en camion": "The parcel closes with your logo, then leaves in a van"
 }

@@ -489,6 +489,9 @@ export const STORE_DICT: Record<string, StoreTranslation> = {
   'Rechercher un produit': { en: 'Search for a product', ar: 'ابحث عن منتج' },
   'Effacer la recherche': { en: 'Clear search', ar: 'مسح البحث' },
   'Tout': { en: 'All', ar: 'الكل' },
+  // « Commander » scene (OrderCelebration).
+  'Commande envoyée !': { en: 'Order sent!', ar: 'تم إرسال طلبك!' },
+  'Un instant…': { en: 'One moment…', ar: 'لحظة من فضلك…' },
   // Menu of categories (StoreNav, lib/store-nav.ts).
   'Menu': { en: 'Menu', ar: 'القائمة' },
   'Tous les produits': { en: 'All products', ar: 'جميع المنتجات' },

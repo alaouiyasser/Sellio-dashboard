@@ -2,6 +2,8 @@
 // Cart (boutique / both) and the COD form shared by the cart and the landing pages.
 // The cart lives in localStorage, one per store. Prices here are only shown to the buyer: the API
 // prices the order again from the merchant's variants (priceStoreOrder) and answers the real total.
+import OrderCelebration from './OrderCelebration'
+import { SCENE_MS, orderAnimationOn } from '@/lib/order-scene'
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { useRouter } from 'next/navigation'
 import { Loader2, Minus, NotebookPen, Plus, ShoppingBag, TicketPercent, Trash2, Truck, X } from 'lucide-react'
@@ -240,6 +242,9 @@ export function OrderForm({ l, preview, lines, total, onDone, slug, contentIds =
   // Promo code: the one applied for this tab (typed here or brought by a ?code= link), checked by every quote.
   const coupon = useCoupon()
   const [busy, setBusy] = useState(false)
+  // The « Commander » scene of the store's niche (OrderCelebration): from the press until the thank-you page.
+  const [celebrating, setCelebrating] = useState(false)
+  const [sent, setSent] = useState(false)
   // One id per filled form: a retry or a double click is the same order (API: clientOrderId).
   const clientOrderId = useRef<string | null>(null)
   // Meta pixel: InitiateCheckout once, at the first interaction with this form (no-op without the merchant's pixel).
@@ -299,6 +304,10 @@ export function OrderForm({ l, preview, lines, total, onDone, slug, contentIds =
     }
     setErrors({})
     setBusy(true)
+    // The scene plays while the order is sent; never when the buyer's phone asks for less motion or the merchant turned it off.
+    const play = orderAnimationOn(l.store.sections) && !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+    const started = Date.now()
+    if (play) { setSent(false); setCelebrating(true) }
     clientOrderId.current ??= newId()
     const sentCode = couponToSend(coupon.code, quote?.coupon)
     try {
@@ -326,10 +335,14 @@ export function OrderForm({ l, preview, lines, total, onDone, slug, contentIds =
         setNote('')
         // A code used by this order is not kept for the next one (most codes are once per customer).
         if (data.couponCode) coupon.apply(null)
+        // The scene ends on its own (SCENE_MS from the press): a fast answer waits for it, a slow one does not wait more.
+        // onDone after it: in the cart drawer it closes the drawer, which would cut the scene.
+        if (play) { setSent(true); await new Promise((r) => setTimeout(r, Math.max(0, SCENE_MS - (Date.now() - started)))) }
         onDone?.()
         router.push(`${l.base}/merci`)
         return
       }
+      setCelebrating(false)
       // Code refused when the order was placed (already used by this phone, limit reached meanwhile...): the buyer
       // sees why and the price without it, and presses again. Never dropped silently.
       if (data.field === 'coupon') {
@@ -342,6 +355,7 @@ export function OrderForm({ l, preview, lines, total, onDone, slug, contentIds =
       if (field && ['name', 'phone', 'city', 'address', 'items'].includes(field)) setErrors({ [field]: message })
       else setErrors({ form: message })
     } catch {
+      setCelebrating(false)
       setErrors({ form: 'Connexion impossible. Vérifiez votre connexion et réessayez.' })
     } finally { setBusy(false) }
   }
@@ -361,6 +375,7 @@ export function OrderForm({ l, preview, lines, total, onDone, slug, contentIds =
   )
   return (
     <form onSubmit={submit} onFocus={startCheckout} onInput={startCheckout} noValidate style={{ display: 'grid', gap: 12 }}>
+      {celebrating && <OrderCelebration l={l} done={sent} />}
       {quote && <FreeShippingBar l={l} threshold={quote.freeThreshold} subtotal={quote.subtotal - discount} free={quote.freeShipping} />}
       {quote && freeItemsLeft(quote) !== null && (
         <p aria-live="polite" style={{ display: 'flex', alignItems: 'center', gap: 8, margin: 0, padding: '9px 13px', borderRadius: Math.max(l.t.radius, 6), background: l.c.secondary, color: l.s.textOnSecondary, fontSize: 13.5, fontWeight: 600 }}>

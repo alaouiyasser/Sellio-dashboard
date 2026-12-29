@@ -41,6 +41,8 @@ import { HERO_MAX_OPACITY, heroImageOf, heroOf, type Hero } from '@/lib/store-he
 import { IMAGE_SHAPE_CHOICES, imageDisplayOf, photoFrame, type ImageDisplay } from '@/lib/store-photos'
 import { motionOf, type Motion } from '@/lib/store-motion'
 import MotionPicker from './MotionPicker'
+import OrderScenePicker from './OrderScenePicker'
+import { orderAnimationOn } from '@/lib/order-scene'
 import DomainPanel from './DomainPanel'
 import { ANNOUNCEMENT_MAX, SOCIAL_LABELS, SOCIAL_NETWORKS, announcementLink, announcementOf, socialOf, socialUrlFromInput, type Announcement, type SocialNetwork } from '@/lib/store-extras'
 import { sessionUser } from '@/lib/session-user'
@@ -186,7 +188,7 @@ export default function StoreWizard() {
     } else if (!s) {
       toast.error(tx('Choisissez d’abord ce que vous vendez')); setStep(0); return null
     } else if (at === 1) s = await storeApi.update({ siteType: d.siteType })
-    else if (at === 2) s = await storeApi.update({ theme: d.theme, motion: d.motion })
+    else if (at === 2) s = await storeApi.update({ theme: d.theme, motion: d.motion, sections: d.sections })
     else if (at === 3) {
       s = await storeApi.update({ colors: d.colors, font: d.font, hero: d.hero, imageDisplay: d.imageDisplay })
       // An older API (or the SQL not run yet) returns no image_display: keep the merchant's choice on screen.
@@ -357,6 +359,9 @@ export default function StoreWizard() {
             ))}
           </div>
           <MotionPicker value={d.motion} onChange={(motion) => set({ motion })} />
+          <OrderScenePicker on={orderAnimationOn(d.sections)} onChange={(on) => set({ sections: { ...d.sections, order_animation: on } })}
+            store={{ id: store?.id ?? '', slug: d.slug, name: d.name || tx('Ma boutique'), profile: d.profile, site_type: d.siteType, theme: d.theme, colors: d.colors, font: d.font, logo_url: d.logoUrl,
+              whatsapp: null, city: null, delivery_text: null, return_text: null, sections: d.sections, status: 'draft' }} />
         </Section>
       )
       case 3: return (

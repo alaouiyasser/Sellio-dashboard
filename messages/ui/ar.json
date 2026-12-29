@@ -3584,5 +3584,16 @@
  "Connectez-vous avec votre numéro WhatsApp, pas avec un email. Compte créé avec Google ? Utilisez « Continuer avec Google ».": "سجّل الدخول برقم واتساب، وليس بالبريد الإلكتروني. حساب أنشأته بـ Google؟ استعمل « المتابعة مع Google ».",
  "Connectez-vous avec votre numéro WhatsApp et votre mot de passe.": "سجّل الدخول برقم واتساب وكلمة المرور.",
  "Créer un compte": "إنشاء حساب",
- "Connectez-vous avec votre numéro WhatsApp, pas avec un email. Compte créé avec Google ? Ouvrez cette page dans Chrome ou Safari.": "سجّل الدخول برقم واتساب، وليس بالبريد الإلكتروني. حساب أنشأته بـ Google؟ افتح هذه الصفحة في Chrome أو Safari."
+ "Connectez-vous avec votre numéro WhatsApp, pas avec un email. Compte créé avec Google ? Ouvrez cette page dans Chrome ou Safari.": "سجّل الدخول برقم واتساب، وليس بالبريد الإلكتروني. حساب أنشأته بـ Google؟ افتح هذه الصفحة في Chrome أو Safari.",
+ "Animation du bouton Commander": "حركة زر الطلب",
+ "Quand le client commande, une courte animation selon votre niche, puis la page de remerciement. Elle ne retarde pas la commande.": "عند الطلب، تظهر حركة قصيرة تناسب مجالك، ثم صفحة الشكر. لا تؤخر الطلب.",
+ "Selon ma niche": "حسب مجالي",
+ "Sans animation": "بدون حركة",
+ "Le client arrive directement sur la page de remerciement": "ينتقل العميل مباشرة إلى صفحة الشكر",
+ "Voir l’animation": "شاهد الحركة",
+ "Le flacon vaporise son parfum": "القارورة ترش عطرها",
+ "L’article entre dans un sac à votre logo, puis part en camion": "يدخل المنتج في كيس بشعارك، ثم ينطلق في شاحنة التوصيل",
+ "L’écrin se ferme sur un éclat": "تُغلق العلبة مع لمعة",
+ "Le pot se remplit et brille": "يمتلئ الوعاء ويلمع",
+ "Le colis se ferme à votre logo, puis part en camion": "يُغلق الطرد بشعارك، ثم ينطلق في شاحنة التوصيل"
 }
