@@ -58,7 +58,7 @@ test('the store marks its blocks and cards, renders the observer and the CSS of 
 
 test('Apparence: the picker is saved with the theme; its texts are translated', () => {
   const w = read('../src/components/store/StoreWizard.tsx')
-  assert.match(w, /storeApi\.update\(\{ theme: d\.theme, motion: d\.motion \}\)/)
+  assert.match(w, /storeApi\.update\(\{ theme: d\.theme, motion: d\.motion, sections: d\.sections \}\)/)
   assert.match(w, /<MotionPicker value=\{d\.motion\}/)
   assert.match(w, /\['theme', 'motion',/)
   const picker = read('../src/components/store/MotionPicker.tsx')
