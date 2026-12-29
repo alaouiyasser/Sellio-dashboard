@@ -3487,5 +3487,16 @@
  "L’article entre dans un sac à votre logo, puis part en camion": "The item goes into a bag with your logo, then leaves in a van",
  "L’écrin se ferme sur un éclat": "The case closes with a sparkle",
  "Le pot se remplit et brille": "The jar fills up and shines",
- "Le colis se ferme à votre logo, puis part en camion": "The parcel closes with your logo, then leaves in a van"
+ "Le colis se ferme à votre logo, puis part en camion": "The parcel closes with your logo, then leaves in a van",
+ "Bannières d’accueil": "Home banners",
+ "Jusqu’à {0} grandes photos qui défilent en haut de la boutique, chacune avec un titre et un bouton. Elles remplacent la photo d’accueil. Photo large conseillée (1600 × 900).": "Up to {0} large photos that slide at the top of your store, each with a title and a button. They replace the home photo. A wide photo is best (1600 × 900).",
+ "Changer la photo": "Change the photo",
+ "Titre (ex. Nouvelle collection)": "Title (e.g. New collection)",
+ "Une ligne (ex. Livraison partout au Maroc)": "One line (e.g. Delivery all over Morocco)",
+ "Bouton (ex. Découvrir)": "Button (e.g. Discover)",
+ "Texte du bouton": "Button text",
+ "Le bouton ouvre": "The button opens",
+ "Plus dans la boutique (ouvre tous les produits)": "No longer in the store (opens all products)",
+ "Ajouter une bannière": "Add a banner",
+ "Découvrir": "Discover"
 }

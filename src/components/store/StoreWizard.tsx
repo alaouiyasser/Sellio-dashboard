@@ -42,6 +42,8 @@ import { IMAGE_SHAPE_CHOICES, imageDisplayOf, photoFrame, type ImageDisplay } fr
 import { motionOf, type Motion } from '@/lib/store-motion'
 import MotionPicker from './MotionPicker'
 import OrderScenePicker from './OrderScenePicker'
+import BannersEditor from './BannersEditor'
+import { bannersOf, type Banner } from '@/lib/store-banners'
 import { orderAnimationOn } from '@/lib/order-scene'
 import DomainPanel from './DomainPanel'
 import { ANNOUNCEMENT_MAX, SOCIAL_LABELS, SOCIAL_NETWORKS, announcementLink, announcementOf, socialOf, socialUrlFromInput, type Announcement, type SocialNetwork } from '@/lib/store-extras'
@@ -76,6 +78,8 @@ interface Draft extends PreviewData {
   announcement: Announcement
   /** what the merchant typed (a URL or @name), '' = none */
   social: Record<SocialNetwork, string>
+  /** The home slides (stores.banners, lib/store-banners.ts). */
+  banners: Banner[]
 }
 
 function fromStore(s: Store | null, fallbackName: string): Draft {
@@ -91,6 +95,7 @@ function fromStore(s: Store | null, fallbackName: string): Draft {
     hero: heroOf(s?.hero), imageDisplay: imageDisplayOf(s?.image_display), motion: motionOf(s?.motion),
     announcement: { ...announcementOf(s?.announcement), link: announcementOf(s?.announcement).link ?? '' } as Announcement,
     social: socialDraft(s?.social),
+    banners: bannersOf(s?.banners),
   }
 }
 const socialDraft = (v: unknown): Record<SocialNetwork, string> => {
@@ -190,7 +195,7 @@ export default function StoreWizard() {
     } else if (at === 1) s = await storeApi.update({ siteType: d.siteType })
     else if (at === 2) s = await storeApi.update({ theme: d.theme, motion: d.motion, sections: d.sections })
     else if (at === 3) {
-      s = await storeApi.update({ colors: d.colors, font: d.font, hero: d.hero, imageDisplay: d.imageDisplay })
+      s = await storeApi.update({ colors: d.colors, font: d.font, hero: d.hero, imageDisplay: d.imageDisplay, banners: d.banners })
       // An older API (or the SQL not run yet) returns no image_display: keep the merchant's choice on screen.
       setD((x) => ({ ...x, hero: heroOf(s!.hero), ...(s!.image_display !== undefined && { imageDisplay: imageDisplayOf(s!.image_display) }) }))
     }
@@ -395,6 +400,7 @@ export default function StoreWizard() {
               uploading={uploadingHero} onUpload={() => heroRef.current?.click()} onChange={setHero} /></div>
           )}
           <input ref={heroRef} type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={(e) => uploadHero(e.target.files?.[0])} />
+          {d.siteType !== 'landing' && <BannersEditor value={d.banners} onChange={(banners) => set({ banners })} categories={categories} products={products} upload={storeApi.uploadImage} />}
           <div data-preview="products"><PhotoSettings value={d.imageDisplay} theme={d.theme} sample={products.find((p) => p.status === 'active' && p.images?.[0])?.images[0] ?? null}
             onChange={(patch) => set({ imageDisplay: { ...d.imageDisplay, ...patch } })} /></div>
           <span style={{ ...label, marginTop: 16 }}>{tx('Police')}</span>
@@ -617,7 +623,7 @@ export default function StoreWizard() {
       case 'appearance': return (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
           {bodyOf(2)}{bodyOf(3)}{bodyOf(SECTIONS_STEP)}
-          {saveBar([2, 3, SECTIONS_STEP], ['theme', 'motion', 'colors', 'font', 'hero', 'imageDisplay', 'sections'])}
+          {saveBar([2, 3, SECTIONS_STEP], ['theme', 'motion', 'colors', 'font', 'hero', 'imageDisplay', 'banners', 'sections'])}
         </div>
       )
       case 'messages': return bodyOf(MESSAGES)

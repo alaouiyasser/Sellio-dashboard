@@ -743,6 +743,10 @@ export function StoreStyles({ l }: { l: Look }) {
       @media (min-width: 720px) { .sf-cat-big.sf-cat-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); } .sf-cat-big.sf-cat-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); } .sf-cat-big .sf-cat-tile { aspect-ratio: 4 / 5; } .sf-cat-big.sf-cat-1 .sf-cat-tile { aspect-ratio: 21 / 8; } }
       .sf-cat-row { display: flex; gap: 12px; overflow-x: auto; padding-bottom: 6px; scroll-snap-type: x mandatory; scrollbar-width: none; }
       .sf-cat-row .sf-cat-tile { flex: 0 0 150px; aspect-ratio: 3 / 4; scroll-snap-align: start; }
+      /* Home banners (HeroSlider): no scrollbar, arrows only with a mouse. */
+      .sf-slider::-webkit-scrollbar { display: none; }
+      .sf-slider-arrow { display: none; }
+      @media (hover: hover) and (min-width: 900px) { .sf-slider-arrow { display: inline-grid; } }
       /* Menu (StoreNav): ☰ + side panel on a phone, the row of categories on a computer. */
       .sf-nav-burger { display: inline-grid; }
       .sf-nav-desk { display: none; }

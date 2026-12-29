@@ -3489,5 +3489,16 @@
  "L’article entre dans un sac à votre logo, puis part en camion": "El artículo entra en una bolsa con su logo y sale en furgoneta",
  "L’écrin se ferme sur un éclat": "El estuche se cierra con un destello",
  "Le pot se remplit et brille": "El tarro se llena y brilla",
- "Le colis se ferme à votre logo, puis part en camion": "El paquete se cierra con su logo y sale en furgoneta"
+ "Le colis se ferme à votre logo, puis part en camion": "El paquete se cierra con su logo y sale en furgoneta",
+ "Bannières d’accueil": "Banners de inicio",
+ "Jusqu’à {0} grandes photos qui défilent en haut de la boutique, chacune avec un titre et un bouton. Elles remplacent la photo d’accueil. Photo large conseillée (1600 × 900).": "Hasta {0} fotos grandes que pasan en la parte superior de la tienda, cada una con un título y un botón. Sustituyen la foto de inicio. Mejor una foto ancha (1600 × 900).",
+ "Changer la photo": "Cambiar la foto",
+ "Titre (ex. Nouvelle collection)": "Título (ej. Nueva colección)",
+ "Une ligne (ex. Livraison partout au Maroc)": "Una línea (ej. Envío a todo Marruecos)",
+ "Bouton (ex. Découvrir)": "Botón (ej. Descubrir)",
+ "Texte du bouton": "Texto del botón",
+ "Le bouton ouvre": "El botón abre",
+ "Plus dans la boutique (ouvre tous les produits)": "Ya no está en la tienda (abre todos los productos)",
+ "Ajouter une bannière": "Añadir un banner",
+ "Découvrir": "Descubrir"
 }

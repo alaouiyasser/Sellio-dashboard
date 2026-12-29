@@ -3595,5 +3595,16 @@
  "L’article entre dans un sac à votre logo, puis part en camion": "يدخل المنتج في كيس بشعارك، ثم ينطلق في شاحنة التوصيل",
  "L’écrin se ferme sur un éclat": "تُغلق العلبة مع لمعة",
  "Le pot se remplit et brille": "يمتلئ الوعاء ويلمع",
- "Le colis se ferme à votre logo, puis part en camion": "يُغلق الطرد بشعارك، ثم ينطلق في شاحنة التوصيل"
+ "Le colis se ferme à votre logo, puis part en camion": "يُغلق الطرد بشعارك، ثم ينطلق في شاحنة التوصيل",
+ "Bannières d’accueil": "لافتات الصفحة الرئيسية",
+ "Jusqu’à {0} grandes photos qui défilent en haut de la boutique, chacune avec un titre et un bouton. Elles remplacent la photo d’accueil. Photo large conseillée (1600 × 900).": "حتى {0} صور كبيرة تتوالى أعلى متجرك، لكل منها عنوان وزر. تحل محل صورة الصفحة الرئيسية. يُنصح بصورة عريضة (1600 × 900).",
+ "Changer la photo": "تغيير الصورة",
+ "Titre (ex. Nouvelle collection)": "العنوان (مثال: تشكيلة جديدة)",
+ "Une ligne (ex. Livraison partout au Maroc)": "سطر واحد (مثال: التوصيل لجميع مدن المغرب)",
+ "Bouton (ex. Découvrir)": "الزر (مثال: اكتشف)",
+ "Texte du bouton": "نص الزر",
+ "Le bouton ouvre": "الزر يفتح",
+ "Plus dans la boutique (ouvre tous les produits)": "لم يعد في المتجر (يفتح جميع المنتجات)",
+ "Ajouter une bannière": "إضافة لافتة",
+ "Découvrir": "اكتشف"
 }

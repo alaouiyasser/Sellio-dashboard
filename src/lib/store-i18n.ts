@@ -489,6 +489,13 @@ export const STORE_DICT: Record<string, StoreTranslation> = {
   'Rechercher un produit': { en: 'Search for a product', ar: 'ابحث عن منتج' },
   'Effacer la recherche': { en: 'Clear search', ar: 'مسح البحث' },
   'Tout': { en: 'All', ar: 'الكل' },
+  // Home banners (HeroSlider, lib/store-banners.ts).
+  'Bannières': { en: 'Banners', ar: 'اللافتات' },
+  'Bannière précédente': { en: 'Previous banner', ar: 'اللافتة السابقة' },
+  'Bannière suivante': { en: 'Next banner', ar: 'اللافتة التالية' },
+  'Bannière {0} sur {1}': { en: 'Banner {0} of {1}', ar: 'اللافتة {0} من {1}' },
+  'Voir': { en: 'View', ar: 'عرض' },
+  'Découvrir': { en: 'Discover', ar: 'اكتشف' },
   // « Commander » scene (OrderCelebration).
   'Commande envoyée !': { en: 'Order sent!', ar: 'تم إرسال طلبك!' },
   'Un instant…': { en: 'One moment…', ar: 'لحظة من فضلك…' },

@@ -15,6 +15,8 @@ import {
   SizeGuide, Trust, ghostBtnStyle, lookOf, type Look,
 } from './kit'
 import ProductView from './ProductView'
+import HeroSlider from './HeroSlider'
+import { bannersOf } from '@/lib/store-banners'
 import { HomeReviews } from './Reviews'
 import { BLOCK_TITLES } from '@/lib/store-blocks'
 import { useStoreLang } from './lang'
@@ -49,8 +51,12 @@ function BoutiqueHome({ data, l }: { data: StorePageData; l: Look }) {
   const featured = useMemo(() => featuredProducts(ordered), [ordered])
   const fresh = useMemo(() => newArrivals(products), [products])
   const heroImage = heroImageOf(l.hero, ordered, store.logo_url)
+  // The merchant's home banners take the place of the single hero photo; their buttons only lead to what the store shows.
+  const slides = useMemo(() => bannersOf(store.banners), [store.banners])
+  const liveCategoryIds = useMemo(() => new Set(tree.flatMap((t) => [t.id, ...t.children.map((k) => k.id)])), [tree])
+  const liveSlugs = useMemo(() => new Set(products.map((p) => p.slug)), [products])
   // Without a hero photo, the first product grid holds the page's main images: its first 2 cards load first.
-  const firstGrid = blocks.includes('hero') && heroImage ? null : blocks.find((b) => b === 'featured' || b === 'new_arrivals' || b === 'catalog') ?? null
+  const firstGrid = blocks.includes('hero') && (heroImage || slides.length) ? null : blocks.find((b) => b === 'featured' || b === 'new_arrivals' || b === 'catalog') ?? null
   const lead = (b: PageBlock) => (b === firstGrid ? 2 : 0)
 
   const pickCategory = (id: string | null) => {
@@ -73,7 +79,7 @@ function BoutiqueHome({ data, l }: { data: StorePageData; l: Look }) {
 
   const render = (b: PageBlock) => {
     switch (b) {
-      case 'hero': return <Hero key={b} l={l} image={heroImage} />
+      case 'hero': return slides.length ? <HeroSlider key={b} l={l} banners={slides} categoryIds={liveCategoryIds} productSlugs={liveSlugs} /> : <Hero key={b} l={l} image={heroImage} />
       case 'vehicle_search': return vehicleFacets ? <VehicleSearch key={b} l={l} facets={vehicleFacets} f={f} setF={setF} /> : null
       case 'categories': return <CategoryTiles key={b} l={l} tree={tree} selected={f.categoryId ?? null} onSelect={pickCategory} />
       case 'featured': return <ProductRow key={b} l={l} id="selection" title={l.tr(BLOCK_TITLES.featured)} products={featured} priorityCount={lead(b)} />

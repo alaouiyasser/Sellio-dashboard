@@ -41,6 +41,8 @@ export interface Store {
   image_display?: unknown
   /** stores.motion: how blocks appear while scrolling ('aucune' … 'elegante'). Read through motionOf() (lib/store-motion.ts). */
   motion?: unknown
+  /** stores.banners: the home slides. Read through bannersOf() (lib/store-banners.ts): absent on an older API. */
+  banners?: unknown
 }
 /** Body of POST/PATCH /store (camelCase, as the API reads it). */
 export interface StoreInput {
@@ -57,6 +59,8 @@ export interface StoreInput {
   imageDisplay?: { shape?: 'auto' | 'square' | 'portrait' | 'original'; fill?: boolean }
   /** How blocks appear while scrolling (lib/store-motion.ts). */
   motion?: Motion
+  /** The home slides (lib/store-banners.ts), at most 6; [] = none. */
+  banners?: Array<{ image_url: string; title: string; text: string; cta: string; target: string }>
 }
 
 export interface Category { id: string; parent_id: string | null; name: string; image_url: string | null; position: number }
