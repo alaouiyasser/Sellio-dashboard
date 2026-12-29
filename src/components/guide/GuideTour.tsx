@@ -251,7 +251,8 @@ function navLabel(href: string): string | null {
   return document.querySelector(`.shell-nav nav a[href="${href}"] span`)?.textContent?.trim() || null
 }
 const MENU: Partial<Record<GuideStepId, string[]>> = {
-  'menu-sales': ['/orders', '/offers', '/coupons', '/equipe'],
+  // « Offres » left the menu on 29 Dec 2026 (lib/hidden-pages.ts); navLabel() would skip it anyway.
+  'menu-sales': ['/orders', '/coupons', '/equipe'],
   'menu-clients': ['/clients', '/avis', '/blacklist', '/agent-ia', '/logs'],
   'menu-store': ['/store', '/ma-boutique', '/stock', '/returns'],
   'menu-money': ['/cash', '/profit', '/billing', '/credits', '/analytics'],

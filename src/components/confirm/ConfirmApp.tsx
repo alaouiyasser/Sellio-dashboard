@@ -31,8 +31,11 @@ import { NotifySettings } from './NotifySettings'
 import AfterConfirm, { type AfterPhase } from './AfterConfirm'
 import LiveBoard from './LiveBoard'
 import { UpsellTab } from './UpsellTab'
+import { OFFERS_HIDDEN } from '@/lib/hidden-pages'
 
 const HEARTBEAT_MS = 60_000
+// « Upsell » lists the orders of the merchant's « Offres »: hidden with that page (lib/hidden-pages.ts, 29 Dec 2026).
+const SEGMENTS = OFFERS_HIDDEN ? (['todo', 'recall'] as const) : (['todo', 'recall', 'upsell'] as const)
 type Pending = { orderId: string; decision: Decision; timer: ReturnType<typeof setTimeout>; until: number }
 
 const OUTCOME_LABEL: Record<string, string> = { confirmed: 'Confirmée', canceled: 'Annulée', unreachable: 'Injoignable', postponed: 'Rappel prévu' }
@@ -316,7 +319,7 @@ export default function ConfirmApp() {
         </div>
         {current === 'confirm' && (
           <div className="mt-3 flex gap-1 rounded-xl bg-muted p-1" role="tablist">
-            {(['todo', 'recall', 'upsell'] as const).map((k) => (
+            {SEGMENTS.map((k) => (
               <button key={k} type="button" role="tab" aria-selected={seg === k} onClick={() => setSeg(k)}
                 className={`flex h-10 flex-1 items-center justify-center gap-1.5 rounded-lg text-sm font-semibold ${seg === k ? 'bg-card shadow-sm' : 'text-muted-foreground'}`}>
                 {tx(k === 'todo' ? 'À appeler' : k === 'recall' ? 'Rappels' : 'Upsell')}
@@ -377,7 +380,7 @@ export default function ConfirmApp() {
           : withAi.length
             ? <AiList list={withAi} onOpen={setOpenId} alone />
             : <Empty title={tx('Rien à appeler')} hint={tx('Les nouvelles commandes à confirmer arrivent ici.')} />)}
-        {data && current === 'confirm' && seg === 'upsell' && <UpsellTab shop={me?.shop ?? ''} onCount={setUpsellCount} onOpenOrder={setOpenId} />}
+        {data && current === 'confirm' && seg === 'upsell' && !OFFERS_HIDDEN && <UpsellTab shop={me?.shop ?? ''} onCount={setUpsellCount} onOpenOrder={setOpenId} />}
         {data && current === 'confirm' && seg === 'recall' && (recall.length ? <CardList list={recall} onOpen={setOpenId} recall />
           : <Empty title={tx('Aucun rappel prévu')} hint={tx('Les clients à rappeler plus tard s’affichent ici.')} />)}
         {data && current === 'delivery' && <DeliveryTab shop={me?.shop ?? ''} onCount={setProblems} focusId={focusId} onFocused={() => setFocusId(null)} />}

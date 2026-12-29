@@ -5,6 +5,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync, existsSync } from 'node:fs'
+import { isHiddenPage } from '../src/lib/hidden-pages.ts'
 
 const read = (p) => readFileSync(new URL(p, import.meta.url), 'utf8')
 const shell = read('../src/components/layout/AppShell.tsx')
@@ -25,7 +26,7 @@ test('groups and pages in the founder’s order', () => {
   ]
   for (let i = 1; i < order.length; i++) assert.ok(at(order[i - 1]) < at(order[i]), `${order[i - 1]} before ${order[i]}`)
   // One mode at a time: lib/store-mode.ts visibleInNav filters every group; empty groups are not drawn.
-  assert.match(shell, /items: g\.items\.filter\(\(i\) => visibleInNav\(i\.href, storeMode\)\)/)
+  assert.match(shell, /items: g\.items\.filter\(\(i\) => visibleInNav\(i\.href, storeMode\) && !isHiddenPage\(i\.href\)\)/)
   assert.match(shell, /groups\.filter\(\(g\) => g\.items\.length > 0\)/)
 })
 
@@ -47,7 +48,8 @@ test('group and page names exist in en, ar and es', () => {
 test('the guided tour lists each page under the group the menu puts it in, in every language', () => {
   const tour = read('../src/components/guide/GuideTour.tsx')
   const texts = read('../src/lib/guide-texts.ts')
-  const group = (guide) => { const from = at(`guide: '${guide}'`); const end = menu.indexOf('    ] },', from); return [...menu.slice(from, end).matchAll(/href: '([^']+)'/g)].map((m) => m[1]) }
+  // A page hidden from every merchant (lib/hidden-pages.ts) is in no menu, so in no step of the tour.
+  const group = (guide) => { const from = at(`guide: '${guide}'`); const end = menu.indexOf('    ] },', from); return [...menu.slice(from, end).matchAll(/href: '([^']+)'/g)].map((m) => m[1]).filter((h) => !isHiddenPage(h)) }
   const steps = { 'menu-sales': ['nav-sales'], 'menu-clients': ['nav-clients', 'nav-agent'], 'menu-store': ['nav-store'] }
   for (const [step, guides] of Object.entries(steps)) {
     const listed = [...tour.match(new RegExp(`'${step}': \\[([^\\]]+)\\]`))[1].matchAll(/'([^']+)'/g)].map((m) => m[1])
