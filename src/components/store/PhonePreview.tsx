@@ -1,4 +1,5 @@
 'use client'
+import type { Banner } from '@/lib/store-banners'
 import { useEffect, useRef } from 'react'
 // Live phone preview of the store while the merchant fills the wizard. It only shows what the
 // merchant entered (no invented products, reviews or counters): empty parts show a placeholder.
@@ -28,6 +29,8 @@ export interface PreviewData {
   announcement?: Announcement
   /** How product photos are framed (stores.image_display). Absent = the default (theme frame, whole photo). */
   imageDisplay?: ImageDisplay
+  /** Home slides (stores.banners): the first one takes the hero's place, as on the public store (HeroSlider). */
+  banners?: Banner[]
 }
 
 /** Edit mode of the « Vos catégories » row (categories step): tiles are buttons, a + tile adds one,
@@ -197,7 +200,26 @@ export default function PhonePreview({ d: data, products, categories, edit, focu
         <div ref={screen} style={{ flex: 1, overflowY: 'auto', overflowX: 'hidden', position: 'relative' }}>
           {/* Hero. Boutique: the hero image as background under the merchant's layer (stores.hero), as on the
               public store (kit.tsx Hero). Landing: the product's band, unchanged (no overlay). */}
-          {on('hero') && (() => {
+          {on('hero') && !landing && !!d.banners?.length && (() => {
+            const b = d.banners[0]
+            return (
+              <div data-pv="hero" data-hero="slides" style={{ position: 'relative', minHeight: 230, display: 'flex', alignItems: 'flex-end', color: '#fff', backgroundColor: c.secondary,
+                backgroundImage: `url(${JSON.stringify(b.image_url)})`, backgroundSize: 'cover', backgroundPosition: 'center' }}>
+                <div aria-hidden style={{ position: 'absolute', inset: 0, background: 'linear-gradient(180deg, rgba(0,0,0,0) 30%, rgba(0,0,0,.62) 100%)' }} />
+                <div style={{ position: 'relative', padding: '0 14px 24px', textShadow: '0 2px 10px rgba(0,0,0,.35)', width: '100%', textAlign: d.theme === 'elegance' ? 'center' : 'left' }}>
+                  {b.title && <div style={{ fontSize: 20, fontWeight: d.theme === 'elegance' ? 400 : 900, lineHeight: 1.1, marginBottom: 6 }}>{b.title}</div>}
+                  {b.text && <div style={{ fontSize: 11.5, opacity: 0.92, marginBottom: 10 }}>{b.text}</div>}
+                  <div style={{ textShadow: 'none' }}>{btnEl(b.cta || tx('Découvrir'))}</div>
+                </div>
+                {d.banners.length > 1 && (
+                  <div style={{ position: 'absolute', insetInline: 0, bottom: 8, display: 'flex', justifyContent: 'center', gap: 4 }}>
+                    {d.banners.map((_, i) => <span key={i} style={{ width: i === 0 ? 14 : 5, height: 5, borderRadius: 9, background: i === 0 ? '#fff' : 'rgba(255,255,255,.55)' }} />)}
+                  </div>
+                )}
+              </div>
+            )
+          })()}
+          {on('hero') && (landing || !d.banners?.length) && (() => {
             const heroImg = landing ? null : heroImageOf(hero, products, d.logoUrl)
             const o = heroImg ? heroOverlay(hero) : null
             const solidBg = d.theme === 'impact' ? c.primary : d.theme === 'essentiel' ? c.secondary : c.background

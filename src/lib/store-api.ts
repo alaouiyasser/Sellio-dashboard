@@ -22,7 +22,7 @@ export type StoreProfile =
   | 'streetwear' | 'mode' | 'modeste' | 'parfums' | 'beaute' | 'beldi' | 'bijoux'
   | 'maison' | 'enfants' | 'gadgets' | 'auto' | 'mono' | 'autre'
 export type SiteType = 'landing' | 'boutique' | 'both'
-export type ThemeId = 'impact' | 'essentiel' | 'elegance' | 'conversion'
+export type ThemeId = 'impact' | 'essentiel' | 'elegance' | 'conversion' | 'editorial' | 'vitrine' | 'naturel' | 'tech'
 export type StoreStatus = 'draft' | 'pending' | 'online' | 'suspended'
 export type ColorKey = 'primary' | 'secondary' | 'button' | 'background' | 'text'
 export type Colors = Record<ColorKey, string>
@@ -41,6 +41,8 @@ export interface Store {
   image_display?: unknown
   /** stores.motion: how blocks appear while scrolling ('aucune' … 'elegante'). Read through motionOf() (lib/store-motion.ts). */
   motion?: unknown
+  /** stores.banners: the home slides. Read through bannersOf() (lib/store-banners.ts): absent on an older API. */
+  banners?: unknown
 }
 /** Body of POST/PATCH /store (camelCase, as the API reads it). */
 export interface StoreInput {
@@ -57,6 +59,8 @@ export interface StoreInput {
   imageDisplay?: { shape?: 'auto' | 'square' | 'portrait' | 'original'; fill?: boolean }
   /** How blocks appear while scrolling (lib/store-motion.ts). */
   motion?: Motion
+  /** The home slides (lib/store-banners.ts), at most 6; [] = none. */
+  banners?: Array<{ image_url: string; title: string; text: string; cta: string; target: string }>
 }
 
 export interface Category { id: string; parent_id: string | null; name: string; image_url: string | null; position: number }
@@ -250,8 +254,9 @@ export const storeApi = {
   deleteSizeGuide: (id: string) => call(`/store/size-guides/${id}`, { method: 'DELETE' }),
 
   /** Draft description by AI (gpt-4o-mini) from the first photo, name, niche and options. Nothing is saved. */
-  describeProduct: (b: { imageUrl: string; name: string; niche: StoreProfile; options: OptionDef[]; lang: string }) =>
-    call<{ description: string }>('/store/products/describe', json('POST', b)).then((d) => d.description),
+  /** AI draft from the first photo. suggest (Dec 2026): the name may be empty, and a name and one of `categories` are proposed too. */
+  describeProduct: (b: { imageUrl: string; name: string; niche: StoreProfile; options: OptionDef[]; lang: string; suggest?: boolean; categories?: Array<{ id: string; name: string }> }) =>
+    call<{ description: string; name?: string; categoryId?: string | null }>('/store/products/describe', json('POST', b)),
 
   shipping: () => call<{ shipping: ShippingSettings }>('/store/shipping').then((d) => d.shipping),
   /** `zones` is the complete list; with zones, `shippingFee` must be sent too (0 accepted). */
@@ -474,6 +479,10 @@ export const THEMES: Array<{ id: ThemeId; label: string; hint: string }> = [
   { id: 'essentiel', label: 'Essentiel', hint: 'Clair et simple, les produits d’abord' },
   { id: 'elegance', label: 'Élégance', hint: 'Aéré et raffiné, pour le haut de gamme' },
   { id: 'conversion', label: 'Conversion', hint: 'Formulaire de commande ouvert sur la page produit, pour vendre plus' },
+  { id: 'editorial', label: 'Éditorial', hint: 'Style magazine, très épuré' },
+  { id: 'vitrine', label: 'Vitrine', hint: 'Beaucoup de produits, promos visibles' },
+  { id: 'naturel', label: 'Naturel', hint: 'Formes douces, tons crème et vert' },
+  { id: 'tech', label: 'Tech', hint: 'Sombre et net, pour les gadgets' },
 ]
 
 export const PALETTES: Array<{ id: string; label: string; colors: Colors }> = [
@@ -483,6 +492,12 @@ export const PALETTES: Array<{ id: string; label: string; colors: Colors }> = [
   { id: 'nuit', label: 'Nuit', colors: { primary: '#facc15', secondary: '#1f2937', button: '#facc15', background: '#111827', text: '#f9fafb' } },
   { id: 'rose', label: 'Rose', colors: { primary: '#be185d', secondary: '#fdf0f6', button: '#db2777', background: '#fffafc', text: '#3a1328' } },
   { id: 'or', label: 'Noir et or', colors: { primary: '#a16207', secondary: '#f5f0e6', button: '#1c1917', background: '#fcfaf6', text: '#1c1917' } },
+  // The starting palettes of the styles (lib/store-styles.ts).
+  { id: 'encre', label: 'Encre', colors: { primary: '#111111', secondary: '#f2f1ee', button: '#111111', background: '#ffffff', text: '#111111' } },
+  { id: 'promo', label: 'Promo', colors: { primary: '#e11d48', secondary: '#fff1f2', button: '#e11d48', background: '#ffffff', text: '#18181b' } },
+  { id: 'nature', label: 'Nature', colors: { primary: '#4d7c0f', secondary: '#e8edd9', button: '#4d7c0f', background: '#f7f3e8', text: '#2b2a1f' } },
+  { id: 'neon', label: 'Néon', colors: { primary: '#38bdf8', secondary: '#141d38', button: '#38bdf8', background: '#0b1020', text: '#e5e7eb' } },
+  { id: 'flamme', label: 'Flamme', colors: { primary: '#ea580c', secondary: '#fff1e6', button: '#ea580c', background: '#fffbf7', text: '#431407' } },
 ]
 export const COLOR_LABELS: Record<ColorKey, string> = {
   primary: 'Principale', secondary: 'Secondaire', button: 'Boutons', background: 'Fond', text: 'Texte',

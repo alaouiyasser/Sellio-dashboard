@@ -1,10 +1,10 @@
 'use client'
 // Home page of a store. Boutique / both: hero, catalogue sections, then the generic ones, in the
 // order of homeBlocks(). Landing: the first product's landing page (as in the wizard preview).
-import { useMemo, useState, type CSSProperties } from 'react'
+import { useEffect, useMemo, useState, type CSSProperties } from 'react'
 import { Layers, Search, SlidersHorizontal, X } from 'lucide-react'
 import {
-  applyFilters, byMerchantOrder, enabledFilters, facetsFor, featuredProducts, homeBlocks, newArrivals, siteTypeOf, topCategories,
+  applyFilters, byMerchantOrder, enabledFilters, facetsFor, featuredProducts, homeBlocks, newArrivals, siteTypeOf,
   type FilterState, type PageBlock, type StorePageData,
 } from '@/lib/storefront'
 import { colorOptionOf, swatchColors } from '@/lib/store-colors'
@@ -15,9 +15,14 @@ import {
   SizeGuide, Trust, ghostBtnStyle, lookOf, type Look,
 } from './kit'
 import ProductView from './ProductView'
+import HeroSlider from './HeroSlider'
+import { bannersOf } from '@/lib/store-banners'
 import { HomeReviews } from './Reviews'
 import { BLOCK_TITLES } from '@/lib/store-blocks'
 import { useStoreLang } from './lang'
+import { NAV_EVENT, categoryFromSearch, navPath, navTree, type NavItem } from '@/lib/store-nav'
+import { SECTIONS } from '@/lib/store-api'
+import { AddSection, EditZone, useStoreEdit } from './edit'
 
 export default function StoreHome({ data, base }: { data: StorePageData; base: string }) {
   const { store, products, preview } = data
@@ -39,7 +44,8 @@ function BoutiqueHome({ data, l }: { data: StorePageData; l: Look }) {
   const [f, setF] = useState<FilterState>({})
   const blocks = homeBlocks(store)
   const ordered = useMemo(() => byMerchantOrder(products), [products])
-  const tops = useMemo(() => topCategories(categories), [categories])
+  // The menu's categories (only those with products): tiles, chips and banners use the same list.
+  const tree = useMemo(() => navTree(categories, products), [categories, products])
   const filters = useMemo(() => enabledFilters(store), [store])
   const facets = useMemo(() => facetsFor(filters, products, categories), [filters, products, categories])
   const vehicleFacets = useMemo(() => facetsFor(['filter_vehicle'], products, categories).vehicle, [products, categories])
@@ -47,24 +53,46 @@ function BoutiqueHome({ data, l }: { data: StorePageData; l: Look }) {
   const featured = useMemo(() => featuredProducts(ordered), [ordered])
   const fresh = useMemo(() => newArrivals(products), [products])
   const heroImage = heroImageOf(l.hero, ordered, store.logo_url)
+  // The merchant's home banners take the place of the single hero photo; their buttons only lead to what the store shows.
+  const slides = useMemo(() => bannersOf(store.banners), [store.banners])
+  const liveCategoryIds = useMemo(() => new Set(tree.flatMap((t) => [t.id, ...t.children.map((k) => k.id)])), [tree])
+  const liveSlugs = useMemo(() => new Set(products.map((p) => p.slug)), [products])
   // Without a hero photo, the first product grid holds the page's main images: its first 2 cards load first.
-  const firstGrid = blocks.includes('hero') && heroImage ? null : blocks.find((b) => b === 'featured' || b === 'new_arrivals' || b === 'catalog') ?? null
+  const firstGrid = blocks.includes('hero') && (heroImage || slides.length) ? null : blocks.find((b) => b === 'featured' || b === 'new_arrivals' || b === 'catalog') ?? null
   const lead = (b: PageBlock) => (b === firstGrid ? 2 : 0)
+  const editing = useStoreEdit() !== null
 
   const pickCategory = (id: string | null) => {
-    setF((x) => ({ ...x, categoryId: id }))
+    setF((x) => ({ ...x, categoryId: id, packs: null }))
     document.getElementById('catalogue')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
   }
+  // A menu link: ?c=<id> when the page opens from another page, the menu's event on this page.
+  useEffect(() => {
+    const first = categoryFromSearch(window.location.search, tree)
+    // After the first paint (the page is server-rendered on « Tout »), then down to the catalogue.
+    const frame = first ? window.requestAnimationFrame(() => {
+      setF((x) => ({ ...x, categoryId: first }))
+      document.getElementById('catalogue')?.scrollIntoView({ block: 'start' })
+    }) : 0
+    const onNav = (e: Event) => pickCategory(((e as CustomEvent).detail as string | null) ?? null)
+    window.addEventListener(NAV_EVENT, onNav)
+    return () => { window.cancelAnimationFrame(frame); window.removeEventListener(NAV_EVENT, onNav) }
+  }, [tree])
 
   const render = (b: PageBlock) => {
     switch (b) {
-      case 'hero': return <Hero key={b} l={l} image={heroImage} />
+      case 'hero': return slides.length ? <HeroSlider key={b} l={l} banners={slides} categoryIds={liveCategoryIds} productSlugs={liveSlugs} /> : <Hero key={b} l={l} image={heroImage} />
       case 'vehicle_search': return vehicleFacets ? <VehicleSearch key={b} l={l} facets={vehicleFacets} f={f} setF={setF} /> : null
-      case 'categories': return <CategoryTiles key={b} l={l} categories={tops} selected={f.categoryId ?? null} onSelect={pickCategory} />
+      case 'categories': return (
+        <div key={b}>
+          <CategoryTiles l={l} tree={tree} selected={f.categoryId ?? null} onSelect={pickCategory} />
+          <CategoryRows l={l} tree={tree} categories={categories} products={ordered} onSelect={pickCategory} />
+        </div>
+      )
       case 'featured': return <ProductRow key={b} l={l} id="selection" title={l.tr(BLOCK_TITLES.featured)} products={featured} priorityCount={lead(b)} />
       case 'new_arrivals': return <ProductRow key={b} l={l} id="nouveautes" title={l.tr(BLOCK_TITLES.new_arrivals)} products={fresh} priorityCount={lead(b)} />
-      case 'catalog': return <Catalog key={b} l={l} data={data} f={f} setF={setF} facets={facets} shown={shown} tops={tops} priorityCount={lead(b)} />
-      case 'banners': return <Banners key={b} l={l} categories={tops} onSelect={pickCategory} />
+      case 'catalog': return <Catalog key={b} l={l} data={data} f={f} setF={setF} facets={facets} shown={shown} tree={tree} priorityCount={lead(b)} />
+      case 'banners': return <Banners key={b} l={l} tree={tree} categories={categories} onSelect={pickCategory} />
       case 'reviews': return <HomeReviews key={b} l={l} reviews={data.reviews} />
       case 'benefits': return <Benefits key={b} l={l} />
       case 'how_it_works': return <HowItWorks key={b} l={l} />
@@ -77,15 +105,66 @@ function BoutiqueHome({ data, l }: { data: StorePageData; l: Look }) {
       default: return null
     }
   }
-  return <>{blocks.map(render)}</>
+  if (!editing) return <>{blocks.map(render)}</>
+  // The editor (components/store/studio): each block outlined with its name and « Masquer », « + Ajouter une section »
+  // between them. The catalogue and the footer cannot be hidden (the catalogue is the shop itself).
+  return (
+    <>
+      {blocks.map((b) => {
+        const node = render(b)
+        if (!node) return null
+        const label = b === 'catalog' ? 'Catalogue' : SECTIONS.find((x) => x.id === b)?.label ?? b
+        return (
+          <div key={b}>
+            <EditZone k={`section:${b}`} label={label} hide={b === 'catalog' || b === 'footer' ? undefined : b}>{node}</EditZone>
+            {b !== 'footer' && <AddSection after={b} />}
+          </div>
+        )
+      })}
+    </>
+  )
+}
+
+// ─── A row per category (as big stores show « Homme », « Femme »…) ─────────────
+
+/**
+ * Under the category tiles: the first products of each category, with « Voir tout » to its catalogue. Only when at
+ * least 2 categories have 2 products or more (else it would repeat the catalogue).
+ */
+function CategoryRows({ l, tree, categories, products, onSelect }: {
+  l: Look; tree: NavItem[]; categories: StorePageData['categories']; products: StorePageData['products']; onSelect: (id: string) => void
+}) {
+  const rows = tree.map((t) => {
+    const ids = new Set([t.id, ...t.children.map((k) => k.id)])
+    // A deeper level counts in its parent too (as navTree).
+    for (const c of categories) if (c.parent_id && ids.has(c.parent_id)) ids.add(c.id)
+    return { t, ps: products.filter((p) => p.category_id && ids.has(p.category_id)).slice(0, 4) }
+  }).filter((r) => r.ps.length >= 2)
+  if (rows.length < 2) return null
+  return (
+    <>
+      {rows.map(({ t, ps }) => (
+        <Block key={t.id} l={l} id={`categorie-${t.id}`} title={
+          <span style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 12, width: '100%' }}>
+            <span>{t.name}</span>
+            <button type="button" onClick={() => onSelect(t.id)} style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer', font: 'inherit', fontSize: 14, fontWeight: 700, color: l.s.accentUi, textTransform: 'none', letterSpacing: 0, fontStyle: 'normal', whiteSpace: 'nowrap' }}>
+              {l.tr('Tout voir')} <span className="sf-flip" aria-hidden style={{ display: 'inline-block' }}>›</span>
+            </button>
+          </span>
+        }>
+          <div className="sf-grid">{ps.map((p) => <ProductCard key={p.id} l={l} p={p} />)}</div>
+        </Block>
+      ))}
+    </>
+  )
 }
 
 // ─── Catalogue (filters + grid) ──────────────────────────────────────────────
 
 type SetF = React.Dispatch<React.SetStateAction<FilterState>>
 
-function Catalog({ l, data, f, setF, facets, shown, tops, priorityCount = 0 }: {
-  l: Look; data: StorePageData; f: FilterState; setF: SetF; facets: ReturnType<typeof facetsFor>; shown: StorePageData['products']; tops: StorePageData['categories']
+function Catalog({ l, data, f, setF, facets, shown, tree, priorityCount = 0 }: {
+  l: Look; data: StorePageData; f: FilterState; setF: SetF; facets: ReturnType<typeof facetsFor>; shown: StorePageData['products']; tree: NavItem[]
   /** First cards that load first (no hero photo above). */
   priorityCount?: number
 }) {
@@ -100,6 +179,13 @@ function Catalog({ l, data, f, setF, facets, shown, tops, priorityCount = 0 }: {
     fontSize: 13, padding: '7px 12px', borderRadius: l.theme === 'elegance' ? 0 : 999, cursor: 'pointer', font: 'inherit',
     border: `1.5px solid ${selected ? l.s.fill : `${onSecondary ? l.s.textOnSecondary : l.s.text}33`}`, background: selected ? l.s.fill : 'transparent',
     color: selected ? l.s.onFill : onSecondary ? l.s.textOnSecondary : l.s.text, display: 'inline-flex', alignItems: 'center', gap: 6,
+  })
+  const path = navPath(tree, f.categoryId)
+  // Sub-categories: underlined tabs on the page's own background, so the two rows never look alike.
+  const subChip = (selected: boolean): CSSProperties => ({
+    flexShrink: 0, fontSize: 13.5, padding: '6px 2px', margin: '0 8px', cursor: 'pointer', font: 'inherit', background: 'none', border: 'none', color: l.s.text,
+    borderBottom: `2px solid ${selected ? l.s.accentUi : 'transparent'}`, fontWeight: selected ? 700 : 500, opacity: selected ? 1 : 0.8,
+    display: 'inline-flex', alignItems: 'center', gap: 6, borderRadius: 0, whiteSpace: 'nowrap',
   })
   const chips = (label: string, values: string[] | undefined, key: 'size' | 'color' | 'gender' | 'family' | 'brand') => values && (
     <fieldset style={{ border: 'none', padding: 0, margin: '0 0 14px' }}>
@@ -119,7 +205,7 @@ function Catalog({ l, data, f, setF, facets, shown, tops, priorityCount = 0 }: {
   )
 
   return (
-    <Block l={l} id="catalogue" title={l.tr('Nos produits')}>
+    <Block l={l} id="catalogue" title={path ? (path.sub ? <>{path.top.name} <span style={{ opacity: 0.45, fontWeight: 400 }}>›</span> {path.sub.name}</> : path.top.name) : l.tr('Nos produits')}>
       {data.products.length > 1 && (
         <div role="search" style={{ position: 'relative', marginBottom: 14 }}>
           <Search size={18} aria-hidden style={{ position: 'absolute', insetInlineStart: 14, top: '50%', transform: 'translateY(-50%)', opacity: 0.55, pointerEvents: 'none' }} />
@@ -134,16 +220,30 @@ function Catalog({ l, data, f, setF, facets, shown, tops, priorityCount = 0 }: {
           )}
         </div>
       )}
-      {(tops.length > 0 || hasFacets || hasPacks) && (
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 18, alignItems: 'center' }}>
-          {(tops.length > 0 || hasPacks) && <button type="button" style={chip(!f.categoryId && !f.packs)} onClick={() => setF((x) => ({ ...x, categoryId: null, packs: null }))}>{l.tr('Tout')}</button>}
+      {(tree.length > 0 || hasFacets || hasPacks) && (
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: path?.top.children.length ? 10 : 18, alignItems: 'center' }}>
+          {(tree.length > 0 || hasPacks) && <button type="button" style={chip(!f.categoryId && !f.packs)} onClick={() => setF((x) => ({ ...x, categoryId: null, packs: null }))}>{l.tr('Tout')}</button>}
           {hasPacks && <button type="button" style={chip(!!f.packs)} aria-pressed={!!f.packs} onClick={() => setF((x) => ({ ...x, packs: x.packs ? null : true }))}><Layers size={14} aria-hidden /> {l.tr('Packs')}</button>}
-          {tops.map((c) => <button key={c.id} type="button" style={chip(f.categoryId === c.id)} aria-pressed={f.categoryId === c.id} onClick={() => setF((x) => ({ ...x, categoryId: x.categoryId === c.id ? null : c.id }))}>{c.name}</button>)}
+          {tree.map((c) => {
+            const on = path?.top.id === c.id
+            return <button key={c.id} type="button" style={chip(on)} aria-pressed={on} onClick={() => setF((x) => ({ ...x, categoryId: on && !path?.sub ? null : c.id }))}>{c.name}</button>
+          })}
           {hasFacets && (
             <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} style={{ ...ghostBtnStyle(l, { padding: '7px 14px', fontSize: 13 }), marginInlineStart: 'auto' }}>
               <SlidersHorizontal size={15} /> {active ? l.tr('Filtres ({0})', [active]) : l.tr('Filtres')}
             </button>
           )}
+        </div>
+      )}
+      {path && path.top.children.length > 0 && (
+        // Sub-categories of the chosen category (Homme › T-shirts, Pantalons…), in a second, lighter row.
+        <div role="group" aria-label={path.top.name} style={{ display: 'flex', gap: 8, overflowX: 'auto', margin: '0 0 18px', paddingBottom: 4, scrollbarWidth: 'none' }}>
+          <button type="button" style={subChip(!path.sub)} aria-pressed={!path.sub} onClick={() => setF((x) => ({ ...x, categoryId: path.top.id }))}>{l.tr('Tout {0}', [path.top.name])}</button>
+          {path.top.children.map((k) => (
+            <button key={k.id} type="button" style={subChip(path.sub?.id === k.id)} aria-pressed={path.sub?.id === k.id} onClick={() => setF((x) => ({ ...x, categoryId: k.id }))}>
+              {k.name}<span style={{ opacity: 0.55, fontWeight: 500 }}>{k.count}</span>
+            </button>
+          ))}
         </div>
       )}
       {open && hasFacets && (

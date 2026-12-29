@@ -4,7 +4,7 @@
 // for the niches that have colours), the table of every combination (tick what you sell, price
 // and stock per line, bulk fill), the size guide when the product has a size option, and for car
 // parts only the compatible vehicles.
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, type MutableRefObject } from 'react'
 import { toast } from 'sonner'
 import { Check, ImagePlus, Loader2, Pencil, Star, Plus, Sparkles, Trash2, X } from 'lucide-react'
 import {
@@ -22,6 +22,18 @@ import Swatch from '@/components/storefront/Swatch'
 import { colorsOf, merchantSwatch, pruneOptionExtras, swatchColors } from '@/lib/store-colors'
 import { tx, txLocale } from '@/lib/i18n'
 import { btn, card, chip, input, label, muted } from './ui'
+import type { ProductDraft } from '@/lib/studio'
+
+/** What the store editor (components/store/studio) does on the form from the store page: a text written there, « + » boxes. */
+export interface ProductEditorControl {
+  setName: (v: string) => void
+  setPrice: (v: string) => void
+  pickPhotos: () => void
+  /** The AI draft from the first photo (name and category too when they are missing). */
+  fromPhoto: () => void
+  /** Scrolls to a part of the form and puts the cursor in it: photos, name, price, compare, options, guide, offers, description, category, stock. */
+  focus: (field: string) => void
+}
 
 const MAX_OPTIONS = 3, MAX_VALUES = 30, MAX_VARIANTS = 200, MAX_IMAGES = 10, MAX_FITMENTS = 300
 
@@ -48,11 +60,15 @@ const SHIP_HELP: Record<ShippingMode, string> = {
   included: 'Votre prix couvre déjà la livraison : le client ne paie rien en plus. La page produit affiche « Livraison incluse ».',
 }
 
-export default function ProductEditor({ productId, initialCategoryId = '', requireCategory = true, profile, categories, products, onProduct, onSaved, onClose }: {
+export default function ProductEditor({ productId, initialCategoryId = '', requireCategory = true, profile, categories, products, onProduct, onSaved, onClose, onDraft, control }: {
   productId: string | null; initialCategoryId?: string; requireCategory?: boolean; profile: StoreProfile; categories: Category[]
   /** The store's products: a size guide made here can go to the similar ones too. onProduct: one of them changed. */
   products: Product[]; onProduct: (p: Product) => void
   onSaved: (p: Product) => void; onClose: () => void
+  /** The store editor: what the form holds, on every change (it draws the product page from it). */
+  onDraft?: (d: ProductDraft) => void
+  /** The store editor: acts on the form from the store page. */
+  control?: MutableRefObject<ProductEditorControl | null>
 }) {
   const preset = profileOf(profile)
   const [describing, setDescribing] = useState(false)
@@ -124,6 +140,7 @@ export default function ProductEditor({ productId, initialCategoryId = '', requi
   }, [productId]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const combos = useMemo(() => combinations(options), [options])
+  const root = useRef<HTMLDivElement>(null)
   // The storefront shows the guide next to the first size-like option (lib/storefront.ts sizeGuideOf).
   const sizeOption = options.find((o) => isSizeOption(o.name) && o.values.length > 0) ?? null
   const article = sizeOption && { name, category: categories.find((c) => c.id === categoryId)?.name ?? null, sizeLabel: sizeOption.name, sizes: sizeOption.values }
@@ -131,6 +148,33 @@ export default function ProductEditor({ productId, initialCategoryId = '', requi
   const tooMany = combos.length > MAX_VARIANTS
   const rowOf = (k: string): Row => rows[k] ?? { sold: true, price, stock: '0', sku: '' }
   const setRow = (k: string, patch: Partial<Row>) => setRows((r) => ({ ...r, [k]: { ...rowOf(k), ...patch } }))
+  // The store editor draws the product page from the form (onDraft) and writes in it from the page (control).
+  useEffect(() => {
+    if (!onDraft || loading) return
+    const lines = combos.map((c) => ({ c, r: rows[comboKey(options, c)] ?? { sold: true, price, stock: '0', sku: '' } })).filter((x) => x.r.sold)
+      .map(({ c, r }) => ({ options: c, price: r.price, stock: r.stock }))
+    onDraft({
+      id: productId, name, price, compareAt, images, options, categoryId, offers,
+      description: docDirty ? docToPlain(doc) : description, lines,
+    })
+  }, [onDraft, loading, productId, name, price, compareAt, images, options, categoryId, offers, doc, docDirty, description, rows, combos])
+  useEffect(() => {
+    if (!control) return
+    control.current = {
+      setName: (v) => setName(v.slice(0, 120)),
+      setPrice: (v) => changePrice(v.replace(/[^\d.,]/g, '').slice(0, 9)),
+      pickPhotos: () => fileRef.current?.click(),
+      fromPhoto: () => { void generateDescription() },
+      focus: (field) => {
+        const el = root.current?.querySelector<HTMLElement>(`[data-field="${field}"]`)
+        if (!el) return
+        el.scrollIntoView({ behavior: 'smooth', block: 'center' })
+        el.animate?.([{ boxShadow: '0 0 0 3px var(--brand)' }, { boxShadow: '0 0 0 0 transparent' }], { duration: 1400 })
+        el.querySelector<HTMLElement>('input:not([type=file]),textarea,select,[contenteditable=true]')?.focus({ preventScroll: true })
+      },
+    }
+    return () => { control.current = null }
+  })
   /** The store page shows the lines' prices: the lines at the product price follow it (AZN bug, Dec 18). */
   function changePrice(next: string) {
     const keys = linked.current ?? linkedKeys(rows, price)
@@ -239,13 +283,21 @@ export default function ProductEditor({ productId, initialCategoryId = '', requi
   /** AI draft (gpt-4o-mini) from the first photo + name + niche + options: the merchant edits it, then saves. */
   async function generateDescription() {
     if (!images[0]) { toast.error(tx('Ajoutez d’abord une photo du produit')); return }
-    if (name.trim().length < 2) { toast.error(tx('Donnez d’abord un nom au produit')); return }
     if (docToPlain(doc).trim() && !confirm(tx('Remplacer la description actuelle ?'))) return
+    // « À partir d’une photo » (Dec 2026): without a name or a category yet, the AI proposes them too.
+    const suggest = name.trim().length < 2 || (!categoryId && categories.length > 0)
+    const parentName = (c: Category) => categories.find((x) => x.id === c.parent_id)?.name
     setDescribing(true)
     try {
-      const text = await storeApi.describeProduct({ imageUrl: images[0], name: name.trim(), niche: profile, options, lang: txLocale() })
-      setDoc(plainToDoc(text)); setDocKey((k) => k + 1); setDocDirty(true)
-      toast.success(tx('Description prête : relisez-la et modifiez-la avant d’enregistrer'))
+      const r = await storeApi.describeProduct({
+        imageUrl: images[0], name: name.trim(), niche: profile, options, lang: txLocale(),
+        ...(suggest && { suggest: true, categories: categories.map((c) => ({ id: c.id, name: parentName(c) ? `${parentName(c)} › ${c.name}` : c.name })) }),
+      })
+      setDoc(plainToDoc(r.description)); setDocKey((k) => k + 1); setDocDirty(true)
+      const named = !!r.name && name.trim().length < 2
+      if (named) setName(r.name!)
+      if (r.categoryId && !categoryId) setCategoryId(r.categoryId)
+      toast.success(named || r.categoryId ? tx('Nom, catégorie et description proposés : relisez-les avant d’enregistrer') : tx('Description prête : relisez-la et modifiez-la avant d’enregistrer'))
     } catch (e) { toast.error((e as Error).message) }
     finally { setDescribing(false) }
   }
@@ -341,14 +393,14 @@ export default function ProductEditor({ productId, initialCategoryId = '', requi
   const tops = categories.filter((c) => !c.parent_id).sort((a, b) => a.position - b.position)
 
   return (
-    <div style={{ ...card, display: 'flex', flexDirection: 'column', gap: 18 }}>
+    <div ref={root} style={{ ...card, display: 'flex', flexDirection: 'column', gap: 18 }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
         <strong style={{ fontSize: 16, color: 'var(--text)' }}>{productId ? tx('Modifier le produit') : tx('Nouveau produit')}</strong>
         <button type="button" onClick={onClose} aria-label={tx('Fermer')} style={{ background: 'none', border: 'none', color: 'var(--text-muted)', cursor: 'pointer' }}><X size={18} /></button>
       </div>
 
       {/* Photos */}
-      <div>
+      <div data-field="photos" style={{ borderRadius: 10 }}>
         <span style={label}>{tx('Photos ({0}/{1}) — la première est la photo principale', [images.length, MAX_IMAGES])}</span>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
           {images.map((u, i) => (
@@ -371,17 +423,17 @@ export default function ProductEditor({ productId, initialCategoryId = '', requi
       </div>
 
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 12 }}>
-        <div style={{ gridColumn: '1 / -1' }}>
+        <div data-field="name" style={{ gridColumn: '1 / -1', borderRadius: 10 }}>
           <span style={label}>{tx('Nom du produit')}</span>
           <input value={name} onChange={(e) => setName(e.target.value)} style={input} maxLength={120} />
         </div>
-        <div>
+        <div data-field="price" style={{ borderRadius: 10 }}>
           <span style={label}>{tx('Prix (DH)')}</span>
           <input inputMode="decimal" value={price} onChange={(e) => changePrice(e.target.value)}
             onFocus={() => { linked.current = linkedKeys(rows, price) }} onBlur={() => { linked.current = null }} style={input} />
           {options.length > 0 && <span style={{ ...muted, fontSize: 11, display: 'block', marginTop: 4 }}>{tx('Les lignes au même prix suivent ce prix.')}</span>}
         </div>
-        <div>
+        <div data-field="compare" style={{ borderRadius: 10 }}>
           <span style={label}>{tx('Ancien prix barré (DH, facultatif)')}</span>
           <input inputMode="decimal" value={compareAt} onChange={(e) => setCompareAt(e.target.value)} style={input} />
         </div>
@@ -393,7 +445,7 @@ export default function ProductEditor({ productId, initialCategoryId = '', requi
             <button type="button" onClick={alignLines} style={{ ...btn('primary'), padding: '6px 12px' }}>{tx('Mettre toutes les lignes à {0} DH', [price.trim()])}</button>
           </div>
         )}
-        <div style={{ gridColumn: '1 / -1' }}>
+        <div data-field="offers" style={{ gridColumn: '1 / -1', borderRadius: 10 }}>
           <span style={label}>{tx('Offres de quantité (facultatif)')}</span>
           <p style={{ ...muted, marginTop: 0, marginBottom: 6, fontSize: 12 }}>{tx('Exemple : 2 pièces pour 349 DH. Le client choisit l’offre sur la page produit, le prix total s’applique à la commande.')}</p>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
@@ -446,7 +498,7 @@ export default function ProductEditor({ productId, initialCategoryId = '', requi
           <p style={{ ...muted, marginTop: 2, fontSize: 12 }}>{tx('Une commande paie une seule livraison : la plus élevée de ses produits. Les règles de livraison gratuite de la boutique s’appliquent aussi.')}</p>
         </div>
         {(requireCategory || tops.length > 0) && (
-          <div>
+          <div data-field="category" style={{ borderRadius: 10 }}>
             <span style={label}>{tx('Catégorie')}{requireCategory && ' *'}</span>
             <select value={categoryId} onChange={(e) => setCategoryId(e.target.value)} style={input} required={requireCategory}>
               {requireCategory ? <option value="" disabled>{tx('Choisissez une catégorie')}</option> : <option value="">{tx('Sans catégorie')}</option>}
@@ -458,13 +510,13 @@ export default function ProductEditor({ productId, initialCategoryId = '', requi
             </select>
           </div>
         )}
-        <div style={{ gridColumn: '1 / -1' }}>
+        <div data-field="description" style={{ gridColumn: '1 / -1', borderRadius: 10 }}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap', marginBottom: 6 }}>
             <span style={{ ...label, marginBottom: 0 }}>{tx('Description')}</span>
             <button type="button" onClick={generateDescription} disabled={describing || uploading}
               title={!images[0] ? tx('Ajoutez d’abord une photo du produit') : undefined}
               style={{ ...btn('ghost', describing || uploading), padding: '6px 12px' }}>
-              {describing ? <Loader2 size={14} className="animate-spin" /> : <Sparkles size={14} />} {tx('Générer la description')}
+              {describing ? <Loader2 size={14} className="animate-spin" /> : <Sparkles size={14} />} {tx(name.trim().length < 2 ? 'Remplir depuis la photo' : 'Générer la description')}
             </button>
           </div>
           <p style={{ ...muted, fontSize: 11.5, marginBottom: 6 }}>{tx('Écrite depuis la 1re photo, le nom et les options. Rien n’est inventé (matière, origine, garantie) : relisez et complétez avant d’enregistrer.')}</p>
@@ -473,7 +525,7 @@ export default function ProductEditor({ productId, initialCategoryId = '', requi
       </div>
 
       {/* Options as chips */}
-      <div>
+      <div data-field="options" style={{ borderRadius: 10 }}>
         <span style={label}>{tx('Options (taille, couleur…) — cochez les valeurs que vous vendez')}</span>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
           {optionBlocks.map((b) => {
@@ -535,7 +587,7 @@ export default function ProductEditor({ productId, initialCategoryId = '', requi
 
       {/* Size guide (only with a size option: the storefront shows it next to that option) */}
       {sizeOption && guides !== null && (
-        <div style={{ padding: 12, borderRadius: 12, border: '1px solid var(--border)', background: 'var(--bg)' }}>
+        <div data-field="guide" style={{ padding: 12, borderRadius: 12, border: '1px solid var(--border)', background: 'var(--bg)' }}>
           <span style={label}>{tx('Guide des tailles')}</span>
           <SizeGuideField product={{ id: productId, ...article! }} value={guideId} onChange={setChosenGuide} guides={guides} onGuides={setGuides}
             products={products} categories={categories} onProduct={onProduct} />
@@ -543,7 +595,7 @@ export default function ProductEditor({ productId, initialCategoryId = '', requi
       )}
 
       {/* Combinations */}
-      <div>
+      <div data-field="stock" style={{ borderRadius: 10 }}>
         <span style={label}>{options.length ? tx('{0} combinaisons — cochez celles que vous vendez', [combos.length]) : tx('Prix et stock')}</span>
         {tooMany ? (
           <p style={{ ...muted, color: 'var(--destructive)' }}>{tx('{0} combinaisons au maximum : retirez des valeurs', [MAX_VARIANTS])}</p>

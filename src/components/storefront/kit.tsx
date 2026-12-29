@@ -8,6 +8,7 @@ import Link from 'next/link'
 import type { CSSProperties, ReactNode } from 'react'
 import { Banknote, CircleCheck, House, ImageIcon, Layers, MapPin, MessageCircle, PackageCheck, Ruler, Sparkles, Truck } from 'lucide-react'
 import { type Colors, type ThemeId } from '@/lib/store-api'
+import { EDIT_CSS, EditText, useStoreEdit } from './edit'
 import { storeFontStack } from '@/lib/store-font-stack'
 import { motionCss, motionOf, type Motion } from '@/lib/store-motion'
 import { WEB_THEME, type ThemeTokens } from '@/lib/store-theme'
@@ -21,12 +22,14 @@ import Swatch from './Swatch'
 import StoreImg from './StoreImg'
 import ZoomButton, { type ZoomStart } from './ZoomButton'
 import Stars from './Stars'
+import { DesktopNav, NavBurger } from './StoreNav'
+import type { NavItem } from '@/lib/store-nav'
 import { ratingOf } from '@/lib/store-reviews'
 import { STORE_LANGS, STORE_LANG_LABELS, dirOf, fmtMoney, fmtRatingIn, st, stApi, stn, type StoreLang } from '@/lib/store-i18n'
 import { BLOCK_TITLES, SIZE_GUIDE_SECTION_ID, benefitItems, howToUseTips, sizeGuideHelp, sizeGuideIntro } from '@/lib/store-blocks'
 import { columnLabel, optionName, sizeKey, sizeText } from '@/lib/size-guide'
 import {
-  colorsOf, isConversion, isSoldOut, profileIdOf, sizeGuideRowIndex, themeOf, waLink,
+  colorsOf, isConversion, isSoldOut, profileIdOf, sizeGuideRowIndex, styleOf, themeOf, waLink,
   type PublicCategory, type PublicProduct, type PublicSizeGuide, type PublicStore,
 } from '@/lib/storefront'
 
@@ -36,6 +39,9 @@ import {
  */
 export interface Look {
   store: PublicStore; c: Colors; s: SafeColors; t: ThemeTokens; theme: ThemeId; font: string; base: string; hero: HeroSetting
+  /** The store's own theme (lib/store-styles.ts): the new styles (editorial, vitrine, naturel, tech) draw some parts their own
+   * way; `theme` is then their family, for everything else. */
+  style: ThemeId
   /** « Conversion » theme: `theme` is then 'essentiel' (its look), the COD form is open on the product page. */
   conversion: boolean
   /** How blocks appear while scrolling (stores.motion, lib/store-motion.ts; components/storefront/StoreMotion.tsx). */
@@ -56,10 +62,11 @@ export interface Look {
 /** `lang`: the buyer's language (useStoreLang().lang); French by default (the dashboard's wizard preview). */
 export const lookOf = (store: PublicStore, base: string, lang: StoreLang = 'fr'): Look => {
   const theme = themeOf(store)
+  const style = styleOf(store)
   const conversion = isConversion(store)
   const c = colorsOf(store)
   return {
-    store, c, s: resolveColors(c), t: WEB_THEME[conversion ? 'conversion' : theme], theme, conversion, motion: motionOf(store.motion), font: storeFontStack(store.font, lang), base, hero: heroOf(store.hero), photos: imageDisplayOf(store.image_display),
+    store, c, s: resolveColors(c), t: WEB_THEME[style], theme, style, conversion, motion: motionOf(store.motion), font: storeFontStack(store.font, lang), base, hero: heroOf(store.hero), photos: imageDisplayOf(store.image_display),
     lang, dir: dirOf(lang),
     tr: (fr, vars) => st(lang, fr, vars),
     tn: (fr, n, vars) => stn(lang, fr, n, vars),
@@ -77,8 +84,9 @@ export function btnStyle(l: Look, extra?: CSSProperties): CSSProperties {
   return {
     display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 8, cursor: 'pointer',
     background: c.button, color: s.onButton, fontWeight: t.btnWeight, fontSize: t.btnSize, fontFamily: 'inherit',
-    padding: t.btnPad, borderRadius: t.radius, textTransform: t.upper ? 'uppercase' : 'none', letterSpacing: t.upper && l.lang !== 'ar' ? 0.6 : 0,
-    boxShadow: theme === 'impact' ? `0 8px 22px ${c.button}55` : l.conversion ? `0 6px 18px ${c.button}40` : 'none',
+    padding: t.btnPad, borderRadius: t.btnRadius ?? t.radius, textTransform: t.upper ? 'uppercase' : 'none',
+    letterSpacing: t.upper && l.lang !== 'ar' ? (l.style === 'editorial' ? 1.6 : 0.6) : 0,
+    boxShadow: theme === 'impact' ? `0 8px 22px ${c.button}55` : l.conversion ? `0 6px 18px ${c.button}40` : l.style === 'tech' ? `0 0 0 1px ${c.button}66, 0 8px 26px ${c.button}44` : 'none',
     border: theme === 'elegance' ? `1px solid ${s.text}` : s.buttonEdge ? `1.5px solid ${s.buttonEdge}` : 'none', textDecoration: 'none', lineHeight: 1.2, maxWidth: '100%', textAlign: 'center', ...extra,
   }
 }
@@ -120,11 +128,21 @@ export function Block({ l, id, title, children, tinted, narrow, style }: { l: Lo
   )
 }
 // Arabic: no letter spacing (it breaks the joined letters) and no slanted italic.
-export const h2Style = (l: Look): CSSProperties => ({
-  fontSize: l.theme === 'impact' ? 26 : 22, fontWeight: l.theme === 'elegance' ? 400 : 800, margin: '0 0 18px',
-  textTransform: l.theme === 'impact' ? 'uppercase' : 'none', letterSpacing: l.theme === 'elegance' && l.lang !== 'ar' ? 1.5 : 0,
-  fontStyle: l.theme === 'elegance' && l.lang !== 'ar' ? 'italic' : 'normal', textAlign: l.theme === 'elegance' ? 'center' : 'start',
-})
+export const h2Style = (l: Look): CSSProperties => {
+  const latin = l.lang !== 'ar'
+  switch (l.style) {
+    // Magazine: big, tight capitals.
+    case 'editorial': return { fontSize: 'clamp(24px, 4vw, 34px)', fontWeight: 800, margin: '0 0 22px', textTransform: latin ? 'uppercase' : 'none', letterSpacing: latin ? -0.5 : 0, lineHeight: 1.05, textAlign: 'start' }
+    case 'vitrine': return { fontSize: 24, fontWeight: 900, margin: '0 0 16px', textAlign: 'start' }
+    case 'naturel': return { fontSize: 'clamp(24px, 3.4vw, 30px)', fontWeight: 400, margin: '0 0 22px', textAlign: 'center' }
+    case 'tech': return { fontSize: 24, fontWeight: 700, margin: '0 0 18px', letterSpacing: latin ? -0.3 : 0, textAlign: 'start' }
+  }
+  return {
+    fontSize: l.theme === 'impact' ? 26 : 22, fontWeight: l.theme === 'elegance' ? 400 : 800, margin: '0 0 18px',
+    textTransform: l.theme === 'impact' ? 'uppercase' : 'none', letterSpacing: l.theme === 'elegance' && latin ? 1.5 : 0,
+    fontStyle: l.theme === 'elegance' && latin ? 'italic' : 'normal', textAlign: l.theme === 'elegance' ? 'center' : 'start',
+  }
+}
 
 /**
  * A price as lib/store-price.ts decides it (one price / « À partir de », struck price only when higher, « -X% »).
@@ -158,22 +176,41 @@ export function priceOf(p: PublicProduct): { price: number; from: boolean } {
 }
 
 /** `priority`: one of the first cards of a page without a hero photo (they are then its main images). */
+/** How a product card is framed in each style (the older themes keep their look). */
+function cardFrame(l: Look): CSSProperties {
+  switch (l.style) {
+    case 'editorial': return { background: 'transparent', border: 'none', padding: 0, textAlign: 'start' }
+    case 'vitrine': return { background: l.c.background, border: `1px solid ${l.s.text}14`, padding: 8, textAlign: 'start', boxShadow: '0 4px 14px rgba(0,0,0,.06)' }
+    case 'naturel': return { background: 'transparent', border: 'none', padding: 0, textAlign: 'center' }
+    case 'tech': return { background: l.c.secondary, border: `1px solid ${l.c.primary}2e`, padding: 10, textAlign: 'start' }
+  }
+  return {
+    background: l.theme === 'essentiel' ? l.c.background : 'transparent',
+    border: l.theme === 'essentiel' ? `1px solid ${l.c.secondary}` : 'none', padding: l.theme === 'essentiel' ? 8 : 0,
+    textAlign: l.theme === 'elegance' ? 'center' : 'start',
+  }
+}
+
 export function ProductCard({ l, p, priority }: { l: Look; p: PublicProduct; priority?: boolean }) {
   const view = priceView(p)
   const soldOut = isSoldOut(p)
+  const center = l.theme === 'elegance' || l.style === 'naturel'
+  const onTint = l.style === 'tech'
   return (
     <Link href={productHref(l, p)} className="sf-card" data-sf-rv="" style={{
-      display: 'block', color: 'inherit', textDecoration: 'none', borderRadius: l.t.radius,
-      background: l.theme === 'essentiel' ? l.c.background : 'transparent',
-      border: l.theme === 'essentiel' ? `1px solid ${l.c.secondary}` : 'none', padding: l.theme === 'essentiel' ? 8 : 0,
-      textAlign: l.theme === 'elegance' ? 'center' : 'start', position: 'relative',
+      display: 'block', color: onTint ? l.s.textOnSecondary : 'inherit', textDecoration: 'none', borderRadius: l.t.radius, position: 'relative', ...cardFrame(l),
     }}>
       <Img l={l} src={p.images?.[0]} photo="card" alt={p.name} priority={priority} />
       {p.pack && <span style={{ position: 'absolute', top: 12, insetInlineEnd: 12, display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 11, fontWeight: 700, padding: '4px 8px', borderRadius: 999, background: l.s.fill, color: l.s.onFill }}><Layers size={12} aria-hidden />{l.tn('Pack · {0} articles', p.pack.count)}</span>}
       {soldOut && <span style={{ position: 'absolute', top: 12, insetInlineStart: 12, fontSize: 11, fontWeight: 700, padding: '4px 8px', borderRadius: 999, background: l.s.text, color: l.s.onText }}>{l.tr('Épuisé')}</span>}
-      <div style={{ fontSize: 14, fontWeight: l.theme === 'elegance' ? 400 : 600, marginTop: 10, lineHeight: 1.3, overflow: 'hidden', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical' }}>{p.name}</div>
-      <CardRating l={l} p={p} center={l.theme === 'elegance'} />
-      <div style={{ marginTop: 4 }}><Price l={l} v={view} size={15} /></div>
+      {/* Vitrine: the discount stands on the photo, as in promo shops. */}
+      {l.style === 'vitrine' && !soldOut && view.percentOff !== null && <span dir="ltr" style={{ position: 'absolute', top: 14, insetInlineStart: 14, fontSize: 12, fontWeight: 900, padding: '4px 8px', borderRadius: 6, background: l.s.badge, color: l.s.onBadge }}>-{view.percentOff}%</span>}
+      <div style={l.style === 'editorial' ? {
+        fontSize: 12.5, fontWeight: 600, marginTop: 12, lineHeight: 1.35, textTransform: l.lang !== 'ar' ? 'uppercase' : 'none', letterSpacing: l.lang !== 'ar' ? 0.8 : 0,
+        overflow: 'hidden', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical',
+      } : { fontSize: l.style === 'naturel' ? 15 : 14, fontWeight: l.theme === 'elegance' ? 400 : 600, marginTop: 10, lineHeight: 1.3, overflow: 'hidden', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical' }}>{p.name}</div>
+      <CardRating l={l} p={p} center={center} />
+      <div style={{ marginTop: 4 }}><Price l={l} v={l.style === 'vitrine' ? { ...view, percentOff: null } : view} size={l.style === 'vitrine' ? 16 : 15} on={onTint ? 'secondary' : 'background'} /></div>
       <CardSwatches l={l} p={p} />
       {/* « Conversion »: the order button of the card (the whole card opens the product, where the form is open). */}
       {l.conversion && !soldOut && (
@@ -206,7 +243,7 @@ function CardSwatches({ l, p }: { l: Look; p: PublicProduct }) {
   const shown = def.values.slice(0, 5), more = def.values.length - shown.length
   return (
     <div aria-label={l.tn('{0} couleurs : {1}', def.values.length, [def.values.length, def.values.join(', ')])} title={def.values.join(', ')} style={{
-      display: 'flex', alignItems: 'center', gap: 5, marginTop: 6, justifyContent: l.theme === 'elegance' ? 'center' : 'flex-start',
+      display: 'flex', alignItems: 'center', gap: 5, marginTop: 6, justifyContent: l.theme === 'elegance' || l.style === 'naturel' ? 'center' : 'flex-start',
     }}>
       {shown.map((v) => <Swatch key={v} colors={swatchColors(def, v)} size={14} bg={bg} />)}
       {more > 0 && <span style={{ fontSize: 12, opacity: 0.75, fontWeight: 600 }}>+{more}</span>}
@@ -229,33 +266,43 @@ export function ProductRow({ l, id, title, products, priorityCount = 0 }: { l: L
  * Store header. `onLang`: the language switcher (FR · EN · ع), next to the cart; on « elegance » (centred name) it sits
  * on the other side of the name, so the name stays centred.
  */
-export function Header({ l, cart, onLang }: { l: Look; cart?: ReactNode; onLang?: (lang: StoreLang) => void }) {
+export function Header({ l, cart, onLang, nav = [] }: { l: Look; cart?: ReactNode; onLang?: (lang: StoreLang) => void
+  /** The menu (lib/store-nav.ts): ☰ side panel on a phone, a row of categories on a computer. Empty: no menu. */
+  nav?: NavItem[]
+}) {
   const { c, s, theme, store } = l
-  const bg = theme === 'impact' ? c.primary : c.background
-  const fg = theme === 'impact' ? s.onPrimary : s.text
+  // Vitrine (impact family) keeps a white header: its colour is in the promo banner below.
+  const bold = theme === 'impact' && l.style !== 'vitrine'
+  const bg = bold ? c.primary : c.background
+  const fg = bold ? s.onPrimary : s.text
   const elegance = theme === 'elegance'
-  const switcher = onLang && <LangSwitcher l={l} fg={fg} bg={bg} onChange={onLang} />
+  const latin = l.lang !== 'ar'
+  const nameStyle: CSSProperties = l.style === 'editorial'
+    ? { fontWeight: 800, fontSize: 17, letterSpacing: latin ? 3 : 0, textTransform: latin ? 'uppercase' : 'none' }
+    : l.style === 'naturel' ? { fontWeight: 400, fontSize: 23 }
+    : l.style === 'tech' ? { fontWeight: 800, fontSize: 19, letterSpacing: latin ? -0.3 : 0 }
+    : { fontWeight: elegance ? 400 : 800, fontSize: elegance ? 22 : 19, letterSpacing: elegance && latin ? 3 : 0, textTransform: elegance ? 'uppercase' : 'none' }
+  const line = theme === 'essentiel' || l.style === 'vitrine' ? `1px solid ${l.style === 'tech' ? `${c.primary}26` : l.style === 'vitrine' ? `${s.text}14` : c.secondary}` : elegance ? `1px solid ${s.text}22` : 'none'
+  // With a menu, a phone gets the language switcher inside the menu (the header keeps room for the store's name).
+  const switcher = onLang && <span className={nav.length ? 'sf-lang-desk' : undefined}><LangSwitcher l={l} fg={fg} bg={bg} onChange={onLang} /></span>
+  const burger = nav.length > 0 && <NavBurger l={l} tree={nav} fg={fg} onLang={onLang} />
   return (
-    <header style={{ position: 'sticky', top: 0, zIndex: 30, background: bg, color: fg, borderBottom: theme === 'essentiel' ? `1px solid ${c.secondary}` : elegance ? `1px solid ${s.text}22` : 'none' }}>
-      <div className="sf-wrap" style={{ display: 'flex', alignItems: 'center', justifyContent: elegance ? 'center' : 'space-between', gap: 12, minHeight: 64, position: 'relative' }}>
-        {elegance && switcher && <div style={{ position: 'absolute', insetInlineStart: 20, top: '50%', transform: 'translateY(-50%)' }}>{switcher}</div>}
-        <Link href={homeHref(l)} style={{
+    <header style={{ position: 'sticky', top: 0, zIndex: 30, background: bg, color: fg, borderBottom: line }}>
+      <div className="sf-wrap" style={{ display: 'flex', alignItems: 'center', justifyContent: elegance ? 'center' : 'flex-start', gap: 12, minHeight: 64, position: 'relative' }}>
+        {elegance && (switcher || burger) && <div style={{ position: 'absolute', insetInlineStart: 20, top: '50%', transform: 'translateY(-50%)', display: 'flex', alignItems: 'center', gap: 4 }}>{burger}{switcher}</div>}
+        {!elegance && burger && <div style={{ marginInlineEnd: -6 }}>{burger}</div>}
+        <Link href={homeHref(l)} className={elegance && (switcher || cart) ? (nav.length ? 'sf-brand-c sf-brand-menu' : 'sf-brand-c') : undefined} style={{
           display: 'flex', alignItems: 'center', gap: 10, minWidth: 0, color: 'inherit', textDecoration: 'none',
-          // Elegance: room for the switcher and the cart on both sides of the centred name.
-          ...(elegance && (switcher || cart) ? { maxWidth: 'calc(100% - 216px)' } : {}),
         }}>
           {/* eslint-disable-next-line @next/next/no-img-element */}
           {store.logo_url && <img src={store.logo_url} alt="" style={{ width: 36, height: 36, borderRadius: 8, objectFit: 'cover' }} />}
-          <span style={{
-            fontWeight: elegance ? 400 : 800, fontSize: elegance ? 22 : 19,
-            letterSpacing: elegance && l.lang !== 'ar' ? 3 : 0, textTransform: elegance ? 'uppercase' : 'none',
-            whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis',
-          }}>{store.name}</span>
+          <span style={{ ...nameStyle, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}><EditText k="store.name" value={store.name} placeholder="Nom de la boutique" max={60} /></span>
         </Link>
         {elegance
           ? cart && <div style={{ position: 'absolute', insetInlineEnd: 20, top: '50%', transform: 'translateY(-50%)' }}>{cart}</div>
-          : (switcher || cart) && <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>{switcher}{cart}</div>}
+          : (switcher || cart) && <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0, marginInlineStart: 'auto' }}>{switcher}{cart}</div>}
       </div>
+      <DesktopNav l={l} tree={nav} fg={fg} bg={bg} />
     </header>
   )
 }
@@ -344,7 +391,11 @@ export function WhatsappFloat({ l }: { l: Look }) {
  * is white on a dark layer, near-black on a light one. Without any image: the theme's solid band, as before.
  */
 export function Hero({ l, image }: { l: Look; image: string | null }) {
-  const { c, s, t, theme, store } = l
+  const w = useHeroWords(l)
+  switch (l.style) {
+    case 'editorial': case 'vitrine': case 'naturel': case 'tech': return <StyledHero l={l} image={image} w={w} />
+  }
+  const { c, s, t, theme } = l
   const bg = theme === 'impact' ? c.primary : theme === 'essentiel' ? c.secondary : c.background
   const solidFg = theme === 'impact' ? s.onPrimary : theme === 'essentiel' ? s.textOnSecondary : s.text
   const o = image ? heroOverlay(l.hero) : null
@@ -357,6 +408,7 @@ export function Hero({ l, image }: { l: Look; image: string | null }) {
       {o && image && <StoreImg src={image} spot="hero" priority style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', objectPosition: 'center' }} />}
       {o && <div aria-hidden style={{ position: 'absolute', inset: 0, background: o.layer }} />}
       {o?.scrim && <div aria-hidden style={{ position: 'absolute', inset: 0, background: o.scrim }} />}
+      <HeroPhotoButton />
       <div className="sf-wrap" style={{
         position: 'relative', width: '100%', padding: t.heroPad, textAlign: theme === 'essentiel' ? 'start' : 'center', maxWidth: theme === 'elegance' ? 900 : undefined,
         textShadow: o?.shadow,
@@ -364,9 +416,105 @@ export function Hero({ l, image }: { l: Look; image: string | null }) {
         <h1 style={{
           fontSize: `clamp(${Math.round(t.h1 * 0.7)}px, 6vw, ${t.h1}px)`, fontWeight: theme === 'elegance' ? 400 : 900, lineHeight: 1.1, margin: '0 0 14px',
           fontStyle: theme === 'elegance' ? 'italic' : 'normal', textTransform: theme === 'impact' ? 'uppercase' : 'none',
-        }}>{store.name}</h1>
-        {store.city && <p style={{ margin: '0 0 22px', opacity: 0.85 }}>{l.tr('{0} · Paiement à la livraison', [store.city])}</p>}
-        <a href="#catalogue" data-sf-btn="" style={btnStyle(l, { textShadow: 'none' })}>{l.tr('Commander — paiement à la livraison')}</a>
+        }}>{w.title}</h1>
+        {w.text && <p style={{ margin: '0 0 22px', opacity: 0.85 }}>{w.text}</p>}
+        <a href="#catalogue" data-sf-btn="" style={btnStyle(l, { textShadow: 'none' })}>{w.cta}</a>
+      </div>
+    </section>
+  )
+}
+
+/**
+ * The hero's words: the merchant's own (stores.hero title / text / cta, written on the store in the editor), else the
+ * defaults (store name, « Ville · Paiement à la livraison », « Commander — paiement à la livraison »). In the editor each
+ * one is written in place (EditText); on the public store they are plain text.
+ */
+type HeroWords = { title: ReactNode; text: ReactNode; cta: ReactNode }
+function useHeroWords(l: Look): HeroWords {
+  const { store, hero } = l
+  const editing = useStoreEdit() !== null
+  const title = hero.title || store.name
+  const text = hero.text ?? (store.city ? l.tr('{0} · Paiement à la livraison', [store.city]) : '')
+  const cta = hero.cta || l.tr('Commander — paiement à la livraison')
+  return {
+    title: <EditText k="hero.title" value={title} placeholder="Titre de la bannière" max={80} />,
+    text: text || editing ? <EditText k="hero.text" value={text} placeholder="Une phrase sous le titre" max={160} /> : null,
+    cta: <EditText k="hero.cta" value={cta} placeholder="Texte du bouton" max={40} />,
+  }
+}
+
+/** Editor only: « Changer la photo » on the hero (the public store draws nothing). */
+function HeroPhotoButton() {
+  const edit = useStoreEdit()
+  if (!edit) return null
+  return (
+    <button type="button" data-edit-ui="" className="sf-slot" onClick={(e) => { e.preventDefault(); e.stopPropagation(); edit.act('photo:hero') }}
+      style={{ position: 'absolute', top: 12, insetInlineEnd: 12, zIndex: 4, background: 'rgba(255,255,255,.92)' }}>
+      <ImageIcon size={15} /> {edit.ui('Changer la photo')}
+    </button>
+  )
+}
+
+/**
+ * The banner of the 4 new styles: Éditorial (huge capitals beside a tall photo), Vitrine (a coloured promo band), Naturel (an
+ * arch-shaped photo over a soft title), Tech (dark, the photo on a glow). Same words as the classic hero (useHeroWords).
+ */
+function StyledHero({ l, image, w }: { l: Look; image: string | null; w: HeroWords }) {
+  const { c, s } = l
+  const latin = l.lang !== 'ar'
+  const button = <a href="#catalogue" data-sf-btn="" style={btnStyle(l)}>{w.cta}</a>
+  const photo = (style: CSSProperties) => image
+    ? <StoreImg src={image} spot="hero" priority style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block', ...style }} />
+    : <div aria-hidden style={{ width: '100%', height: '100%', display: 'grid', placeItems: 'center', background: c.secondary, color: s.textOnSecondary, opacity: 0.6, ...style }}><ImageIcon size={36} /></div>
+  if (l.style === 'editorial') return (
+    <section data-hero="editorial" style={{ background: c.background, color: s.text, position: 'relative' }}>
+      <div className="sf-wrap sf-hero-ed">
+        <div>
+          <h1 style={{ fontSize: 'clamp(44px, 8.6vw, 92px)', fontWeight: 900, lineHeight: 0.92, margin: '0 0 18px', letterSpacing: latin ? -2 : 0, textTransform: latin ? 'uppercase' : 'none', overflowWrap: 'anywhere' }}>{w.title}</h1>
+          {w.text && <p style={{ margin: '0 0 24px', fontSize: 16, opacity: 0.75, maxWidth: 460 }}>{w.text}</p>}
+          {button}
+        </div>
+        <div className="sf-hero-ed-img" style={{ position: 'relative' }}>{photo({ aspectRatio: '4 / 5', height: 'auto' })}<HeroPhotoButton /></div>
+      </div>
+    </section>
+  )
+  if (l.style === 'vitrine') return (
+    <section data-hero="vitrine" style={{ padding: '18px 0 6px' }}>
+      <div className="sf-wrap">
+        <div className="sf-hero-vt" style={{ background: `linear-gradient(115deg, ${c.button} 0%, ${c.primary} 100%)`, color: s.onButton, borderRadius: 18 }}>
+          <div style={{ padding: 'clamp(22px, 4vw, 44px)' }}>
+            <h1 style={{ fontSize: 'clamp(30px, 5vw, 50px)', fontWeight: 900, lineHeight: 1.02, margin: '0 0 12px' }}>{w.title}</h1>
+            {w.text && <p style={{ margin: '0 0 20px', fontSize: 15.5, opacity: 0.92 }}>{w.text}</p>}
+            <a href="#catalogue" data-sf-btn="" style={btnStyle(l, { background: s.onButton, color: c.button, border: 'none', boxShadow: '0 8px 20px rgba(0,0,0,.18)' })}>{w.cta}</a>
+          </div>
+          <div className="sf-hero-vt-img" style={{ position: 'relative' }}>{photo({ borderRadius: 14 })}<HeroPhotoButton /></div>
+        </div>
+      </div>
+    </section>
+  )
+  if (l.style === 'naturel') return (
+    <section data-hero="naturel" style={{ background: c.background, color: s.text, padding: '26px 0 40px' }}>
+      <div className="sf-wrap" style={{ textAlign: 'center' }}>
+        <div style={{ position: 'relative', width: 'min(100%, 560px)', margin: '0 auto' }}><div className="sf-hero-arch" style={{ background: c.secondary }}>{photo({})}</div><HeroPhotoButton /></div>
+        <h1 style={{ fontSize: 'clamp(30px, 5vw, 48px)', fontWeight: 400, lineHeight: 1.12, margin: '26px auto 12px', maxWidth: 760 }}>{w.title}</h1>
+        {w.text && <p style={{ margin: '0 auto 24px', fontSize: 16, opacity: 0.78, maxWidth: 560 }}>{w.text}</p>}
+        {button}
+      </div>
+    </section>
+  )
+  // Tech
+  return (
+    <section data-hero="tech" style={{ background: c.background, color: s.text, overflow: 'hidden' }}>
+      <div className="sf-wrap sf-hero-tech">
+        <div>
+          <h1 style={{ fontSize: 'clamp(34px, 5.6vw, 58px)', fontWeight: 800, lineHeight: 1.02, margin: '0 0 14px', letterSpacing: latin ? -1.2 : 0 }}>{w.title}</h1>
+          {w.text && <p style={{ margin: '0 0 24px', fontSize: 16, opacity: 0.72, maxWidth: 480 }}>{w.text}</p>}
+          {button}
+        </div>
+        <div style={{ position: 'relative', borderRadius: 22, padding: 18, background: `radial-gradient(circle at 50% 45%, ${c.primary}55 0%, ${c.secondary} 62%)`, border: `1px solid ${c.primary}33` }}>
+          {photo({ aspectRatio: '1 / 1', height: 'auto', objectFit: 'contain', borderRadius: 14, background: 'transparent' })}
+          <HeroPhotoButton />
+        </div>
       </div>
     </section>
   )
@@ -374,42 +522,75 @@ export function Hero({ l, image }: { l: Look; image: string | null }) {
 
 // ─── Categories / banners ────────────────────────────────────────────────────
 
-export function CategoryTiles({ l, categories, selected, onSelect }: { l: Look; categories: PublicCategory[]; selected: string | null; onSelect: (id: string | null) => void }) {
-  if (!categories.length) return null
-  const { c, theme, t } = l
+/**
+ * « Catégories »: the menu's top categories as photo tiles, as big stores show « Homme / Femme ». Up to 4: big tiles
+ * side by side; more: a row that scrolls. The photo is the merchant's category photo, else one of its products'.
+ */
+export function CategoryTiles({ l, tree, selected, onSelect }: { l: Look; tree: NavItem[]; selected: string | null; onSelect: (id: string | null) => void }) {
+  if (!tree.length) return null
+  if (l.style === 'vitrine' || l.style === 'naturel') return <CategoryCircles l={l} tree={tree} selected={selected} onSelect={onSelect} />
+  const big = tree.length <= 4
+  const r = l.theme === 'elegance' || l.style === 'editorial' ? 2 : Math.max(l.t.imgRadius, 10)
   return (
     <Block l={l} id="categories" title={l.tr('Catégories')}>
-      <div style={{ display: 'flex', gap: 18, overflowX: 'auto', paddingBottom: 6 }}>
-        {categories.map((cat) => (
-          <button key={cat.id} type="button" onClick={() => onSelect(selected === cat.id ? null : cat.id)} aria-pressed={selected === cat.id}
-            style={{ flexShrink: 0, background: 'none', border: 'none', padding: 0, color: 'inherit', font: 'inherit', cursor: 'pointer', width: 96 }}>
-            <div style={{
-              width: 88, height: 88, borderRadius: theme === 'essentiel' ? 999 : t.imgRadius, overflow: 'hidden', margin: '0 auto',
-              background: theme === 'impact' ? c.primary : c.secondary, color: theme === 'impact' ? l.s.onPrimary : l.s.textOnSecondary,
-              display: 'grid', placeItems: 'center', fontWeight: 800, fontSize: 28,
-              boxShadow: selected === cat.id ? `0 0 0 3px ${c.background}, 0 0 0 5px ${l.s.buttonEdge ?? c.button}` : 'none',
-            }}>
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              {cat.image_url ? <StoreImg src={cat.image_url} spot="thumb" style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : cat.name.trim().charAt(0).toUpperCase()}
-            </div>
-            <div style={{ fontSize: 13, fontWeight: 600, marginTop: 8, textAlign: 'center', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{cat.name}</div>
-          </button>
-        ))}
+      <div className={big ? `sf-cat-big sf-cat-${tree.length}` : 'sf-cat-row'}>
+        {tree.map((cat) => {
+          const on = selected === cat.id || cat.children.some((k) => k.id === selected)
+          return (
+            <button key={cat.id} type="button" onClick={() => onSelect(on ? null : cat.id)} aria-pressed={on} className="sf-cat-tile"
+              style={{ position: 'relative', border: 'none', padding: 0, cursor: 'pointer', font: 'inherit', textAlign: 'start', borderRadius: r, overflow: 'hidden', background: l.c.secondary, color: '#fff',
+                boxShadow: on ? `0 0 0 3px ${l.c.background}, 0 0 0 5px ${l.s.buttonEdge ?? l.c.button}` : 'none' }}>
+              {cat.image
+                ? <StoreImg src={cat.image} alt="" spot={big ? 'card' : 'thumb'} style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }} />
+                : <span aria-hidden style={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center', background: `linear-gradient(140deg, ${l.c.primary}, ${l.c.button})`, color: l.s.onPrimary, fontSize: 56, fontWeight: 900, opacity: 0.9 }}>{cat.name.charAt(0).toUpperCase()}</span>}
+              <span aria-hidden style={{ position: 'absolute', inset: 0, background: 'linear-gradient(180deg, rgba(0,0,0,0) 35%, rgba(0,0,0,.62) 100%)' }} />
+              <span style={{ position: 'absolute', insetInline: 14, bottom: 14, display: 'grid', gap: 4, textShadow: '0 1px 8px rgba(0,0,0,.35)' }}>
+                <span style={{ fontWeight: l.theme === 'elegance' ? 500 : 800, fontSize: big ? 'clamp(18px, 3.2vw, 26px)' : 15, lineHeight: 1.15,
+                  textTransform: (l.theme === 'elegance' || l.style === 'editorial') && l.lang !== 'ar' ? 'uppercase' : 'none', letterSpacing: (l.theme === 'elegance' || l.style === 'editorial') && l.lang !== 'ar' ? 2 : 0 }}><EditText k={`category:${cat.id}`} value={cat.name} placeholder="Nom" max={60} /></span>
+                {big && <span style={{ fontSize: 13, opacity: 0.9, display: 'inline-flex', alignItems: 'center', gap: 6 }}>{l.tn('{0} produits', cat.count)}<span className="sf-flip" aria-hidden>→</span></span>}
+              </span>
+            </button>
+          )
+        })}
+      </div>
+    </Block>
+  )
+}
+
+/** Vitrine and Naturel: the categories as round photos with their name under them, in a row that scrolls. */
+function CategoryCircles({ l, tree, selected, onSelect }: { l: Look; tree: NavItem[]; selected: string | null; onSelect: (id: string | null) => void }) {
+  return (
+    <Block l={l} id="categories" title={l.tr('Catégories')}>
+      <div className="sf-cat-circles" style={{ justifyContent: l.style === 'naturel' && tree.length <= 5 ? 'center' : 'flex-start' }}>
+        {tree.map((cat) => {
+          const on = selected === cat.id || cat.children.some((k) => k.id === selected)
+          return (
+            <button key={cat.id} type="button" onClick={() => onSelect(on ? null : cat.id)} aria-pressed={on} className="sf-cat-circle">
+              <span className="sf-cat-dot" style={{ background: l.c.secondary, boxShadow: on ? `0 0 0 3px ${l.c.background}, 0 0 0 5px ${l.s.buttonEdge ?? l.c.button}` : `0 0 0 1px ${l.s.text}14` }}>
+                {cat.image
+                  ? <StoreImg src={cat.image} alt="" spot="thumb" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                  : <span aria-hidden style={{ fontSize: 30, fontWeight: 800, color: l.s.textOnSecondary }}>{cat.name.charAt(0).toUpperCase()}</span>}
+              </span>
+              <span style={{ fontSize: 13.5, fontWeight: 700, lineHeight: 1.2 }}><EditText k={`category:${cat.id}`} value={cat.name} placeholder="Nom" max={60} /></span>
+            </button>
+          )
+        })}
       </div>
     </Block>
   )
 }
 
 /** « Bannières »: the merchant's category photos as wide promo tiles. No photo → nothing (no stock image). */
-export function Banners({ l, categories, onSelect }: { l: Look; categories: PublicCategory[]; onSelect: (id: string) => void }) {
-  const withPhoto = categories.filter((x) => x.image_url).slice(0, 3)
+export function Banners({ l, tree, categories, onSelect }: { l: Look; tree: NavItem[]; categories: PublicCategory[]; onSelect: (id: string) => void }) {
+  const photo = new Map(categories.filter((c) => c.image_url).map((c) => [c.id, c.image_url!]))
+  const withPhoto = tree.flatMap((t) => [t, ...t.children]).filter((x) => photo.has(x.id)).slice(0, 3)
   if (!withPhoto.length) return null
   return (
     <Block l={l} id="bannieres">
       <div className="sf-banners">
         {withPhoto.map((cat) => (
           <button key={cat.id} type="button" onClick={() => onSelect(cat.id)} style={{ position: 'relative', border: 'none', padding: 0, cursor: 'pointer', background: 'none', textAlign: 'start', font: 'inherit' }}>
-            <Img l={l} src={cat.image_url} ratio="16 / 7" alt={cat.name} />
+            <Img l={l} src={photo.get(cat.id)} ratio="16 / 7" alt={cat.name} />
             <span style={{ position: 'absolute', insetInlineStart: 16, bottom: 16, ...btnStyle(l, { padding: '10px 16px', fontSize: 13 }) }}>{cat.name}</span>
           </button>
         ))}
@@ -657,8 +838,11 @@ export function announcementBand(c: Colors, s: SafeColors, theme: ThemeId): { bg
 /** The merchant's announcement (stores.announcement), above the header, on every page. Off, or no text → nothing. */
 export function AnnouncementBar({ l }: { l: Look }) {
   const a = announcementOf(l.store.announcement)
+  const editing = useStoreEdit() !== null
   if (!a.enabled) return null
-  const { bg, fg } = announcementBand(l.c, l.s, l.theme)
+  // Vitrine keeps a white header (Header): its band follows the Essentiel rule.
+  const { bg, fg } = announcementBand(l.c, l.s, l.style === 'vitrine' ? 'essentiel' : l.theme)
+  if (editing) return <div role="region" aria-label={l.tr('Annonce')} style={{ background: bg, color: fg }}><div style={{ display: 'block', padding: '9px 16px', fontSize: 13.5, fontWeight: 600, lineHeight: 1.4, textAlign: 'center', color: fg }}><EditText k="announcement.text" value={a.text} placeholder="Votre annonce" max={120} /></div></div>
   const link = announcementHref(a, l.base)
   const box: CSSProperties = { display: 'block', padding: '9px 16px', fontSize: 13.5, fontWeight: 600, lineHeight: 1.4, textAlign: 'center', color: fg, overflowWrap: 'anywhere' }
   return (
@@ -674,14 +858,33 @@ export function AnnouncementBar({ l }: { l: Look }) {
 
 /** Global styles of the store page (responsive grids: inline styles cannot hold media queries). */
 export function StoreStyles({ l }: { l: Look }) {
+  const editing = useStoreEdit() !== null
+  const grid = l.style === 'vitrine' ? { gap: 12, cols: 4, wide: 5 } : l.style === 'editorial' ? { gap: 26, cols: 3, wide: 3 }
+    : l.style === 'naturel' ? { gap: 24, cols: 3, wide: 4 } : { gap: l.theme === 'elegance' ? 28 : 18, cols: l.theme === 'elegance' ? 3 : 4, wide: l.theme === 'elegance' ? 3 : 4 }
   return (
     <style>{`
       .sf-root { min-height: 100vh; background: ${l.c.background}; color: ${l.s.text}; font-family: ${l.font}; }
       .sf-root *, .sf-root *::before, .sf-root *::after { box-sizing: border-box; }
       ${motionCss(l.motion)}
       .sf-wrap { max-width: 1180px; margin: 0 auto; padding: 0 20px; }
-      .sf-grid { display: grid; gap: ${l.theme === 'elegance' ? 28 : 18}px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
-      @media (min-width: 720px) { .sf-grid { grid-template-columns: repeat(${l.theme === 'elegance' ? 3 : 4}, minmax(0, 1fr)); } }
+      .sf-grid { display: grid; gap: ${Math.min(grid.gap, 16)}px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      @media (min-width: 720px) { .sf-grid { gap: ${grid.gap}px; grid-template-columns: repeat(${grid.cols}, minmax(0, 1fr)); } }
+      @media (min-width: 1100px) { .sf-grid { grid-template-columns: repeat(${grid.wide}, minmax(0, 1fr)); } }
+      /* Banners of the new styles (StyledHero). */
+      .sf-hero-ed { display: grid; gap: 22px; grid-template-columns: minmax(0, 1fr); padding: 26px 20px 40px; }
+      @media (min-width: 880px) { .sf-hero-ed { grid-template-columns: minmax(0, 1.15fr) minmax(0, .85fr); align-items: end; gap: 40px; padding-top: 40px; } }
+      .sf-hero-vt { display: grid; grid-template-columns: minmax(0, 1fr); overflow: hidden; }
+      .sf-hero-vt-img { padding: 0 16px 16px; aspect-ratio: 16 / 10; }
+      @media (min-width: 880px) { .sf-hero-vt { grid-template-columns: minmax(0, 1.1fr) minmax(0, .9fr); align-items: center; } .sf-hero-vt-img { padding: 18px; aspect-ratio: 5 / 4; } }
+      .sf-hero-arch { width: min(100%, 560px); aspect-ratio: 4 / 3.4; margin: 0 auto; border-radius: 999px 999px 28px 28px; overflow: hidden; }
+      .sf-hero-tech { display: grid; gap: 26px; grid-template-columns: minmax(0, 1fr); padding: 34px 20px 44px; align-items: center; }
+      @media (min-width: 880px) { .sf-hero-tech { grid-template-columns: minmax(0, 1fr) minmax(0, .9fr); gap: 48px; padding: 56px 20px; } }
+      .sf-cat-circles { display: flex; gap: 18px; overflow-x: auto; padding: 4px 4px 8px; scrollbar-width: none; }
+      .sf-cat-circles::-webkit-scrollbar { display: none; }
+      .sf-cat-circle { flex: 0 0 auto; width: 92px; display: grid; justify-items: center; gap: 8px; padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; text-align: center; }
+      .sf-cat-dot { width: 84px; height: 84px; border-radius: 999px; overflow: hidden; display: grid; place-items: center; }
+      @media (min-width: 720px) { .sf-cat-circle { width: 120px; } .sf-cat-dot { width: 108px; height: 108px; } }
+      ${editing ? EDIT_CSS : ''}
       .sf-cards { display: grid; gap: 16px; grid-template-columns: 1fr; }
       @media (min-width: 720px) { .sf-cards { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
       .sf-banners { display: grid; gap: 16px; grid-template-columns: 1fr; }
@@ -718,6 +921,41 @@ export function StoreStyles({ l }: { l: Look }) {
       @media (prefers-reduced-motion: reduce) { .sf-root :where(button, [role="button"], a[data-sf-btn]):active { scale: none; } }
       /* Product photos (ZoomButton): they never move on their own. Only a click / tap or two fingers zoom them (Lightbox).
          touch-action: scrolling and pinching stay free, no double-tap page zoom, so a tap answers at once. */
+      /* Category tiles (CategoryTiles): up to 4 big portrait tiles side by side, else a row that scrolls. */
+      .sf-cat-big { display: grid; gap: 12px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .sf-cat-big.sf-cat-1 { grid-template-columns: minmax(0, 1fr); }
+      .sf-cat-big .sf-cat-tile { aspect-ratio: 3 / 4; }
+      .sf-cat-big.sf-cat-1 .sf-cat-tile { aspect-ratio: 16 / 9; }
+      @media (min-width: 720px) { .sf-cat-big.sf-cat-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); } .sf-cat-big.sf-cat-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); } .sf-cat-big .sf-cat-tile { aspect-ratio: 4 / 5; } .sf-cat-big.sf-cat-1 .sf-cat-tile { aspect-ratio: 21 / 8; } }
+      @media (max-width: 719px) { .sf-cat-big.sf-cat-3 .sf-cat-tile:first-child { grid-column: span 2; aspect-ratio: 16 / 9; } }
+      /* A section reached by a link (menu, « Tout voir ») starts under the sticky header, not behind it. */
+      .sf-root section[id] { scroll-margin-top: 76px; }
+      @media (min-width: 900px) { .sf-root section[id] { scroll-margin-top: 124px; } }
+      .sf-cat-row { display: flex; gap: 12px; overflow-x: auto; padding-bottom: 6px; scroll-snap-type: x mandatory; scrollbar-width: none; }
+      .sf-cat-row .sf-cat-tile { flex: 0 0 150px; aspect-ratio: 3 / 4; scroll-snap-align: start; }
+      /* Home banners (HeroSlider): no scrollbar, arrows only with a mouse. */
+      .sf-slider::-webkit-scrollbar { display: none; }
+      .sf-slider-arrow { display: none; }
+      @media (hover: hover) and (min-width: 900px) { .sf-slider-arrow { display: inline-grid; } }
+      /* Menu (StoreNav): ☰ + side panel on a phone, the row of categories on a computer. */
+      /* Elegance: the centred name leaves room for the switcher and the cart on its sides (on a phone with a menu: ☰ and the cart only). */
+      .sf-brand-c { max-width: calc(100% - 216px); }
+      @media (max-width: 899px) { .sf-brand-c.sf-brand-menu { max-width: calc(100% - 120px); } }
+      .sf-nav-burger { display: inline-grid; }
+      .sf-nav-desk { display: none; }
+      .sf-lang-desk { display: none; }
+      @media (min-width: 900px) { .sf-nav-burger { display: none; } .sf-nav-desk { display: block; } .sf-lang-desk { display: inline-flex; } }
+      .sf-pop-link:hover { background: ${l.c.secondary}; color: ${l.s.textOnSecondary}; }
+      .sf-root[dir="rtl"] .sf-flip { transform: scaleX(-1); }
+      @keyframes sf-slide-in { from { transform: translateX(-100%); } to { transform: none; } }
+      @keyframes sf-slide-in-rtl { from { transform: translateX(100%); } to { transform: none; } }
+      @keyframes sf-fade { from { opacity: 0; } to { opacity: 1; } }
+      @keyframes sf-pop { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
+      .sf-slide-in { animation: sf-slide-in .26s cubic-bezier(.2,.8,.2,1); }
+      .sf-root[dir="rtl"] .sf-slide-in { animation-name: sf-slide-in-rtl; }
+      .sf-fade { animation: sf-fade .2s ease; }
+      .sf-pop { animation: sf-pop .18s ease; }
+      @media (prefers-reduced-motion: reduce) { .sf-slide-in, .sf-fade, .sf-pop { animation: none; } }
       .sf-zoom { position: relative; display: block; width: 100%; padding: 0; margin: 0; border: 0; background: none; cursor: zoom-in; overflow: hidden; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
       .sf-zoom:hover, .sf-zoom:active { scale: none; filter: none; }
       .sf-zoom-hint { position: absolute; inset-inline-end: 10px; bottom: 10px; width: 34px; height: 34px; display: grid; place-items: center;

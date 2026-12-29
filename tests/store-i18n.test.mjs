@@ -239,7 +239,7 @@ test('StoreShell: language state, direction and lang from it (no more hard-coded
   assert.match(shell, /<div className=\{fontClasses \? `sf-root \$\{fontClasses\}` : 'sf-root'\} dir=\{l\.dir\} lang=\{lang\}>/)
   assert.match(shell, /<StoreLangProvider value=\{langValue\}>/)
   assert.match(shell, /document\.cookie = storeLangCookie\(next\)/)
-  assert.match(shell, /<Header l=\{l\} cart=\{cart \? <CartButton l=\{l\} \/> : undefined\} onLang=\{setLang\} \/>/)
+  assert.match(shell, /<Header l=\{l\} cart=\{cart \? <CartButton l=\{l\} \/> : undefined\} onLang=\{setLang\} nav=\{nav\} \/>/)
   const layout = read('../src/app/storefront/[slug]/layout.tsx')
   assert.match(layout, /lang=\{await storeLang\(\)\}/)
   const server = read('../src/lib/storefront-server.ts')
