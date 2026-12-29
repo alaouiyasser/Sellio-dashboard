@@ -40,6 +40,8 @@ export interface Prices {
   minRecharge: { site_commission: number; ai_confirmation: number; actions: number }
   actionCosts: { carrier_push: number }
   graceDays: number
+  /** Confirmatrice places (global setting; a merchant override comes with the Équipe overview). Null before the SQL. */
+  team?: { freeSeats: number; seatPriceDh: number } | null
 }
 export interface LedgerRow { id: number; kind: WalletKind; amount: number | string; balance_after: number | string; reason: string; order_id: string | null; created_at: string; meta?: Record<string, unknown> | null }
 

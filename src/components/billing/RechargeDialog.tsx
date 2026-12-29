@@ -29,13 +29,21 @@ export interface CartPlan { plan: Plan; priceDh: number }
 /** The merchant's places, to buy more or renew them: the price per place per month and the places he has. */
 export interface CartSeats { priceDh: number; seats: PaidSeat[] }
 
-export default function RechargeDialog({ prices, initialKind, kinds = WALLET_KINDS as WalletKind[], plan = null, initialMonths = 0, seats = null, initialSeats = null, onClose, onSent }: {
+export default function RechargeDialog({ prices, initialKind, initialAmounts = null, kinds = WALLET_KINDS as WalletKind[], plan = null, initialMonths = 0, seats = null, initialSeats = null, onClose, onSent }: {
   prices: Prices; initialKind?: WalletKind | null; kinds?: WalletKind[]; plan?: CartPlan | null; initialMonths?: number
+  /** Amounts already in the cart (the pricing simulator's « Mettre dans le panier »), wallets of `kinds` only. */
+  initialAmounts?: Partial<Record<WalletKind, number>> | null
   seats?: CartSeats | null; initialSeats?: { newSeats: number; renewIds: string[] } | null
   onClose: () => void; onSent: () => void
 }) {
-  const [amounts, setAmounts] = useState<Partial<Record<WalletKind, string>>>(() =>
-    initialKind && kinds.includes(initialKind) ? { [initialKind]: String(prices.minRecharge[initialKind] ?? '') } : {})
+  const [amounts, setAmounts] = useState<Partial<Record<WalletKind, string>>>(() => {
+    if (initialAmounts) {
+      const out: Partial<Record<WalletKind, string>> = {}
+      for (const k of kinds) { const a = initialAmounts[k]; if (typeof a === 'number' && a > 0) out[k] = a.toFixed(2) }
+      return out
+    }
+    return initialKind && kinds.includes(initialKind) ? { [initialKind]: String(prices.minRecharge[initialKind] ?? '') } : {}
+  })
   const [months, setMonths] = useState(plan ? Math.max(0, Math.min(12, initialMonths)) : 0)
   // The places line (null: not in the cart).
   const [team, setTeam] = useState<CartTeam | null>(() => seats && initialSeats && initialSeats.newSeats + initialSeats.renewIds.length > 0
