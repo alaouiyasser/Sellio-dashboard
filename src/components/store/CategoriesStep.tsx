@@ -13,6 +13,7 @@ import { normName, TREE_TEMPLATES, type TplNode } from '@/lib/store-templates'
 import { tx } from '@/lib/i18n'
 import { useIsMobile } from '@/hooks/useIsMobile'
 import PhonePreview, { type PreviewData } from './PhonePreview'
+import CategoryProducts from './CategoryProducts'
 import { btn, card, h2, input, label, muted } from './ui'
 import { IMAGE_ACCEPT } from '@/lib/image-file'
 
@@ -23,11 +24,13 @@ export function examplesFor(profile: StoreProfile): TplNode[] {
   return TREE_TEMPLATES[profile] ?? profileOf(profile).categories.map((name) => ({ name }))
 }
 
-export default function CategoriesStep({ profile, siteType, categories, onChange, preview, products, onAddProduct }: {
+export default function CategoriesStep({ profile, siteType, categories, onChange, preview, products, catalog, onProducts, onAddProduct }: {
   profile: StoreProfile; siteType: SiteType; categories: Category[]; onChange: (c: Category[]) => void
   /** What the phone shows around the categories row. */
   preview: PreviewData; products: Product[]
-  /** « Ajouter un produit » of the panel: opens the product editor in that category. */
+  /** Every product of the store (drafts too), for « Produits de la catégorie ». */
+  catalog: Product[]; onProducts: (update: (list: Product[]) => Product[]) => void
+  /** « Nouveau produit ici »: opens the product editor in that category (or sub-category). */
   onAddProduct: (categoryId: string) => void
 }) {
   const isMobile = useIsMobile()
@@ -92,7 +95,7 @@ export default function CategoriesStep({ profile, siteType, categories, onChange
             <NewCategory categories={categories} busy={busy} run={run} onDone={(c) => { setAdding(false); if (c) setSelected(c.id) }} onChange={onChange} />
           ) : current ? (
             <CategoryPanel key={current.id} cat={current} categories={categories} products={products} busy={busy} run={run} onChange={onChange}
-              onClose={() => setSelected(null)} onAddProduct={() => onAddProduct(current.id)} />
+              onClose={() => setSelected(null)} catalog={catalog} onProducts={onProducts} onAddProduct={onAddProduct} />
           ) : (
             <div style={{ ...card, padding: 16, background: 'var(--bg)' }}>
               <div style={{ display: 'flex', gap: 10, alignItems: 'flex-start' }}>
@@ -152,9 +155,10 @@ function NewCategory({ categories, busy, run, onDone, onChange }: {
   )
 }
 
-function CategoryPanel({ cat, categories, products, busy, run, onChange, onClose, onAddProduct }: {
+function CategoryPanel({ cat, categories, products, busy, run, onChange, onClose, catalog, onProducts, onAddProduct }: {
   cat: Category; categories: Category[]; products: Product[]; busy: boolean; run: Run
-  onChange: (c: Category[]) => void; onClose: () => void; onAddProduct: () => void
+  onChange: (c: Category[]) => void; onClose: () => void
+  catalog: Product[]; onProducts: (update: (list: Product[]) => Product[]) => void; onAddProduct: (categoryId: string) => void
 }) {
   const [name, setName] = useState(cat.name)
   const [error, setError] = useState('')
@@ -275,8 +279,11 @@ function CategoryPanel({ cat, categories, products, busy, run, onChange, onClose
         {kidError && <p role="alert" style={errStyle}>{kidError}</p>}
       </div>
 
-      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', justifyContent: 'space-between', borderTop: '1px solid var(--border)', paddingTop: 14 }}>
-        <button type="button" onClick={onAddProduct} disabled={busy} style={btn('primary', busy)}><Plus size={14} /> {tx('Ajouter un produit')}</button>
+      <div style={{ borderTop: '1px solid var(--border)', paddingTop: 14 }}>
+        <CategoryProducts category={cat} categories={categories} products={catalog} onProducts={onProducts} onNewProduct={onAddProduct} />
+      </div>
+
+      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', justifyContent: 'flex-end', borderTop: '1px solid var(--border)', paddingTop: 14 }}>
         <button type="button" onClick={remove} disabled={busy} style={btn('danger', busy)}><Trash2 size={14} /> {tx('Supprimer la catégorie')}</button>
       </div>
     </div>

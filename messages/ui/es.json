@@ -3629,5 +3629,17 @@
  "Choisissez une photo (JPG, PNG, WebP, AVIF, HEIC…)": "Elija una foto (JPG, PNG, WebP, AVIF, HEIC…)",
  "Photo trop lourde (30 Mo au maximum)": "Foto demasiado pesada (30 MB como máximo)",
  "Ce navigateur ne peut pas ouvrir cette photo : enregistrez-la en JPG ou PNG, puis réessayez": "Este navegador no puede abrir esta foto: guárdela en JPG o PNG y vuelva a intentarlo",
- "Photo HEIC illisible : enregistrez-la en JPG, puis réessayez": "Foto HEIC ilegible: guárdela en JPG y vuelva a intentarlo"
+ "Photo HEIC illisible : enregistrez-la en JPG, puis réessayez": "Foto HEIC ilegible: guárdela en JPG y vuelva a intentarlo",
+ "Ajouter ({0})": "Añadir ({0})",
+ "Ajouter des produits existants": "Añadir productos existentes",
+ "Aucun produit dans « {0} » pour l’instant.": "Todavía no hay productos en «{0}».",
+ "Dans : {0}": "En: {0}",
+ "Déplacer « {0} »": "Mover «{0}»",
+ "Glissez un produit par la poignée pour changer l’ordre dans la boutique.": "Arrastre un producto por el asa para cambiar su orden en la tienda.",
+ "Nouveau produit ici": "Nuevo producto aquí",
+ "Produits de la catégorie": "Productos de la categoría",
+ "Retirer de la catégorie": "Quitar de la categoría",
+ "Tous vos produits sont déjà dans cette catégorie.": "Todos sus productos ya están en esta categoría.",
+ "Tout désélectionner": "Deseleccionar todo",
+ "Un produit n’a qu’une catégorie : {0} produit(s) quitteront leur catégorie actuelle.": "Un producto solo tiene una categoría: {0} producto(s) dejarán su categoría actual."
 }

@@ -232,6 +232,9 @@ export const storeApi = {
   updateCategory: (id: string, b: { name?: string; parentId?: string | null; imageUrl?: string | null }) =>
     call<{ category: Category }>(`/store/categories/${id}`, json('PATCH', b)).then((d) => d.category),
   deleteCategory: (id: string) => call(`/store/categories/${id}`, { method: 'DELETE' }),
+  /** The category holds exactly these products, in this order; the API answers with the products that moved. */
+  setCategoryProducts: (id: string, productIds: string[]) =>
+    call<{ products: Array<{ id: string; category_id: string | null; position: number }> }>(`/store/categories/${id}/products`, json('PUT', { productIds })).then((d) => d.products),
   reorderCategories: (order: Array<{ id: string; parentId: string | null; position: number }>) =>
     call<{ categories: Category[] }>('/store/categories/order', json('PUT', { order })).then((d) => d.categories),
 

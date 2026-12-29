@@ -3735,5 +3735,17 @@
  "Choisissez une photo (JPG, PNG, WebP, AVIF, HEIC…)": "اختر صورة (JPG أو PNG أو WebP أو AVIF أو HEIC…)",
  "Photo trop lourde (30 Mo au maximum)": "الصورة كبيرة جدًا (30 ميغابايت كحد أقصى)",
  "Ce navigateur ne peut pas ouvrir cette photo : enregistrez-la en JPG ou PNG, puis réessayez": "لا يستطيع هذا المتصفح فتح هذه الصورة: احفظها بصيغة JPG أو PNG ثم أعد المحاولة",
- "Photo HEIC illisible : enregistrez-la en JPG, puis réessayez": "تعذّرت قراءة صورة HEIC: احفظها بصيغة JPG ثم أعد المحاولة"
+ "Photo HEIC illisible : enregistrez-la en JPG, puis réessayez": "تعذّرت قراءة صورة HEIC: احفظها بصيغة JPG ثم أعد المحاولة",
+ "Ajouter ({0})": "إضافة ({0})",
+ "Ajouter des produits existants": "إضافة منتجات موجودة",
+ "Aucun produit dans « {0} » pour l’instant.": "لا يوجد أي منتج في « {0} » حاليًا.",
+ "Dans : {0}": "في: {0}",
+ "Déplacer « {0} »": "تحريك « {0} »",
+ "Glissez un produit par la poignée pour changer l’ordre dans la boutique.": "اسحب المنتج من المقبض لتغيير ترتيبه في المتجر.",
+ "Nouveau produit ici": "منتج جديد هنا",
+ "Produits de la catégorie": "منتجات الفئة",
+ "Retirer de la catégorie": "إزالة من الفئة",
+ "Tous vos produits sont déjà dans cette catégorie.": "كل منتجاتك موجودة بالفعل في هذه الفئة.",
+ "Tout désélectionner": "إلغاء تحديد الكل",
+ "Un produit n’a qu’une catégorie : {0} produit(s) quitteront leur catégorie actuelle.": "للمنتج فئة واحدة فقط: سيغادر {0} منتج(ات) فئته الحالية."
 }
