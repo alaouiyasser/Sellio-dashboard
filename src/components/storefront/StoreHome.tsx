@@ -2,7 +2,7 @@
 // Home page of a store. Boutique / both: hero, catalogue sections, then the generic ones, in the
 // order of homeBlocks(). Landing: the first product's landing page (as in the wizard preview).
 import { useEffect, useMemo, useState, type CSSProperties } from 'react'
-import { Layers, Search, SlidersHorizontal, X } from 'lucide-react'
+import { LayoutGrid, Layers, Search, SlidersHorizontal, X } from 'lucide-react'
 import {
   applyFilters, byMerchantOrder, enabledFilters, facetsFor, featuredProducts, homeBlocks, newArrivals, siteTypeOf,
   type FilterState, type PageBlock, type StorePageData,
@@ -20,7 +20,8 @@ import { bannersOf } from '@/lib/store-banners'
 import { HomeReviews } from './Reviews'
 import { BLOCK_TITLES } from '@/lib/store-blocks'
 import { useStoreLang } from './lang'
-import { NAV_EVENT, categoryFromSearch, navPath, navTree, type NavItem } from '@/lib/store-nav'
+import { NAV_EVENT, categoryFromSearch, categorySections, navPath, navTree, type NavItem } from '@/lib/store-nav'
+import StoreImg from './StoreImg'
 import { SECTIONS } from '@/lib/store-api'
 import { AddSection, EditZone, useStoreEdit } from './edit'
 
@@ -181,12 +182,8 @@ function Catalog({ l, data, f, setF, facets, shown, tree, priorityCount = 0 }: {
     color: selected ? l.s.onFill : onSecondary ? l.s.textOnSecondary : l.s.text, display: 'inline-flex', alignItems: 'center', gap: 6,
   })
   const path = navPath(tree, f.categoryId)
-  // Sub-categories: underlined tabs on the page's own background, so the two rows never look alike.
-  const subChip = (selected: boolean): CSSProperties => ({
-    flexShrink: 0, fontSize: 13.5, padding: '6px 2px', margin: '0 8px', cursor: 'pointer', font: 'inherit', background: 'none', border: 'none', color: l.s.text,
-    borderBottom: `2px solid ${selected ? l.s.accentUi : 'transparent'}`, fontWeight: selected ? 700 : 500, opacity: selected ? 1 : 0.8,
-    display: 'inline-flex', alignItems: 'center', gap: 6, borderRadius: 0, whiteSpace: 'nowrap',
-  })
+  // A main category with sub-categories, nothing searched or filtered: one section per sub-category, not a mixed grid.
+  const grouped = path && !path.sub && path.top.children.length > 0 && !f.query?.trim() && !f.packs && active === 0 ? path.top : null
   const chips = (label: string, values: string[] | undefined, key: 'size' | 'color' | 'gender' | 'family' | 'brand') => values && (
     <fieldset style={{ border: 'none', padding: 0, margin: '0 0 14px' }}>
       <legend style={{ fontWeight: 700, fontSize: 14, marginBottom: 8 }}>{label}</legend>
@@ -221,7 +218,7 @@ function Catalog({ l, data, f, setF, facets, shown, tree, priorityCount = 0 }: {
         </div>
       )}
       {(tree.length > 0 || hasFacets || hasPacks) && (
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: path?.top.children.length ? 10 : 18, alignItems: 'center' }}>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: path?.top.children.length ? 12 : 18, alignItems: 'center' }}>
           {(tree.length > 0 || hasPacks) && <button type="button" style={chip(!f.categoryId && !f.packs)} onClick={() => setF((x) => ({ ...x, categoryId: null, packs: null }))}>{l.tr('Tout')}</button>}
           {hasPacks && <button type="button" style={chip(!!f.packs)} aria-pressed={!!f.packs} onClick={() => setF((x) => ({ ...x, packs: x.packs ? null : true }))}><Layers size={14} aria-hidden /> {l.tr('Packs')}</button>}
           {tree.map((c) => {
@@ -236,15 +233,8 @@ function Catalog({ l, data, f, setF, facets, shown, tree, priorityCount = 0 }: {
         </div>
       )}
       {path && path.top.children.length > 0 && (
-        // Sub-categories of the chosen category (Homme › T-shirts, Pantalons…), in a second, lighter row.
-        <div role="group" aria-label={path.top.name} style={{ display: 'flex', gap: 8, overflowX: 'auto', margin: '0 0 18px', paddingBottom: 4, scrollbarWidth: 'none' }}>
-          <button type="button" style={subChip(!path.sub)} aria-pressed={!path.sub} onClick={() => setF((x) => ({ ...x, categoryId: path.top.id }))}>{l.tr('Tout {0}', [path.top.name])}</button>
-          {path.top.children.map((k) => (
-            <button key={k.id} type="button" style={subChip(path.sub?.id === k.id)} aria-pressed={path.sub?.id === k.id} onClick={() => setF((x) => ({ ...x, categoryId: k.id }))}>
-              {k.name}<span style={{ opacity: 0.55, fontWeight: 500 }}>{k.count}</span>
-            </button>
-          ))}
-        </div>
+        // Sub-categories of the chosen category (Homme › T-shirts, Pantalons…): photo tiles to pick one.
+        <SubCategoryTiles l={l} top={path.top} selected={path.sub?.id ?? null} onPick={(id) => setF((x) => ({ ...x, categoryId: id }))} />
       )}
       {open && hasFacets && (
         <div style={{ padding: 18, borderRadius: l.t.radius, background: l.c.secondary, color: l.s.textOnSecondary, marginBottom: 20 }}>
@@ -265,7 +255,9 @@ function Catalog({ l, data, f, setF, facets, shown, tree, priorityCount = 0 }: {
           {active > 0 && <button type="button" onClick={() => setF((x) => ({ query: x.query, packs: x.packs }))} style={ghostBtnStyle(l, { padding: '7px 14px', fontSize: 13, color: l.s.textOnSecondary, border: `1.5px solid ${l.s.textOnSecondary}` })}><X size={14} /> {l.tr('Effacer les filtres')}</button>}
         </div>
       )}
-      {shown.length > 0 ? (
+      {shown.length > 0 && grouped ? (
+        <GroupedCatalog l={l} top={grouped} categories={data.categories} products={shown} onPick={(id) => setF((x) => ({ ...x, categoryId: id }))} priorityCount={priorityCount} />
+      ) : shown.length > 0 ? (
         <div className="sf-grid">{shown.map((p, i) => <ProductCard key={p.id} l={l} p={p} priority={i < priorityCount} />)}</div>
       ) : (
         <div style={{ textAlign: 'center', padding: 40, opacity: 0.7, border: `1px dashed ${l.s.text}44`, borderRadius: l.t.radius }}>
@@ -274,6 +266,74 @@ function Catalog({ l, data, f, setF, facets, shown, tree, priorityCount = 0 }: {
         </div>
       )}
     </Block>
+  )
+}
+
+// ─── Sub-categories of a chosen category (Dec 2026) ──────────────────────────
+
+/** « Tout Homme », then one photo tile per sub-category (its photo, else one of its products), with its count. */
+function SubCategoryTiles({ l, top, selected, onPick }: { l: Look; top: NavItem; selected: string | null; onPick: (id: string) => void }) {
+  const r = l.theme === 'elegance' ? 0 : Math.max(10, Math.min(l.t.radius, 16))
+  const tile = (): CSSProperties => ({
+    flex: '0 0 auto', width: 104, padding: 0, background: 'none', border: 'none', cursor: 'pointer', font: 'inherit', color: l.s.text, textAlign: 'center',
+  })
+  const frame = (on: boolean): CSSProperties => ({
+    width: 104, height: 104, borderRadius: r, overflow: 'hidden', background: l.c.secondary, display: 'grid', placeItems: 'center',
+    outline: on ? `2.5px solid ${l.s.accentUi}` : `1px solid ${l.s.text}1f`, outlineOffset: on ? 2 : 0, transition: 'outline-color .15s',
+  })
+  const caption = (on: boolean): CSSProperties => ({ marginTop: 8, fontSize: 13.5, fontWeight: on ? 800 : 600, lineHeight: 1.25, overflow: 'hidden', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical' })
+  return (
+    <div role="group" aria-label={top.name} className="sf-subcats" style={{ display: 'flex', gap: 12, overflowX: 'auto', margin: '0 0 22px', padding: '5px 5px 6px', scrollbarWidth: 'none' }}>
+      <button type="button" style={tile()} aria-pressed={!selected} onClick={() => onPick(top.id)}>
+        <div style={{ ...frame(!selected), color: l.s.textOnSecondary }}><LayoutGrid size={30} aria-hidden /></div>
+        <div style={caption(!selected)}>{l.tr('Tout {0}', [top.name])}</div>
+        <div style={{ fontSize: 12, opacity: 0.6 }}>{top.count}</div>
+      </button>
+      {top.children.map((k) => {
+        const on = selected === k.id
+        return (
+          <button key={k.id} type="button" style={tile()} aria-pressed={on} onClick={() => onPick(k.id)}>
+            <div style={frame(on)}>
+              {k.image
+                ? <StoreImg src={k.image} alt="" spot="thumb" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                : <span style={{ fontSize: 30, fontWeight: 800, color: l.s.textOnSecondary }}>{k.name.slice(0, 1).toUpperCase()}</span>}
+            </div>
+            <div style={caption(on)}>{k.name}</div>
+            <div style={{ fontSize: 12, opacity: 0.6 }}>{k.count}</div>
+          </button>
+        )
+      })}
+    </div>
+  )
+}
+
+/** A main category opened: a section per sub-category (the merchant's order), its first products and « Tout voir ». */
+function GroupedCatalog({ l, top, categories, products, onPick, priorityCount }: {
+  l: Look; top: NavItem; categories: StorePageData['categories']; products: StorePageData['products']; onPick: (id: string) => void; priorityCount: number
+}) {
+  const { sections, own } = categorySections(top, categories, products)
+  const all = own.length ? [...sections, { id: top.id, name: l.tr('Autres produits {0}', [top.name]), products: own }] : sections
+  let n = 0
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 30 }}>
+      {all.map((s) => {
+        const ps = s.id === top.id ? s.products : s.products.slice(0, 4)
+        const more = s.id !== top.id && s.products.length > ps.length
+        return (
+          <section key={s.id} aria-label={s.name}>
+            <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 12, marginBottom: 12, borderBottom: `1px solid ${l.s.text}1a`, paddingBottom: 8 }}>
+              <h3 style={{ margin: 0, fontSize: 18, fontWeight: 800 }}>{s.name} <span style={{ fontSize: 13, fontWeight: 500, opacity: 0.55 }}>{s.products.length}</span></h3>
+              {s.id !== top.id && (
+                <button type="button" onClick={() => onPick(s.id)} style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer', font: 'inherit', fontSize: 14, fontWeight: 700, color: l.s.accentUi, whiteSpace: 'nowrap' }}>
+                  {more ? l.tr('Tout voir ({0})', [s.products.length]) : l.tr('Tout voir')} <span className="sf-flip" aria-hidden style={{ display: 'inline-block' }}>›</span>
+                </button>
+              )}
+            </div>
+            <div className="sf-grid">{ps.map((p) => <ProductCard key={p.id} l={l} p={p} priority={n++ < priorityCount} />)}</div>
+          </section>
+        )
+      })}
+    </div>
   )
 }
 
