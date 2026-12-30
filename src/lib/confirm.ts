@@ -152,7 +152,7 @@ export const MEMBER_STATUS: Record<string, { label: string; tone: 'success' | 'b
 /** The WhatsApp message the merchant sends with the invite link (Darija, Latin letters). */
 export function inviteText(name: string, shop: string, link: string): string {
   const first = name.split(' ')[0] || name
-  return `Salam ${first}, hada lien dyal l'app Sellio Team${shop ? ` dyal ${shop}` : ''} bach tkhdmi 3la les commandes mn tlifoun:\n${link}\nHlih, khtari mot de passe, w mn b3d dkhli b numéro dyalk. Lien kaykhdem 7 iyam, mrra wa7da.`
+  return `Salam ${first}, hada lien dyal l'app Confirmation${shop ? ` dyal ${shop}` : ''} bach tkhdmi 3la les commandes mn tlifoun:\n${link}\nHlih, khtari mot de passe, w mn b3d dkhli b numéro dyalk. Lien kaykhdem 7 iyam, mrra wa7da.`
 }
 
 /** « 1 gratuite, puis 99 DH / mois » for the pricing line (the numbers come from the API). */
@@ -424,12 +424,20 @@ export const AFTER_POLL_MAX_MS = 40_000
 /** Only a wa.me link opens WhatsApp (the API builds it; this guards what the phone opens). */
 export const safeWaUrl = (u: unknown): string | null => typeof u === 'string' && /^https:\/\/wa\.me\/\d*\?text=/.test(u) ? u : null
 
-/** Swipe between orders on the call screen (founder: « scroll bash ydoz l commande li moraha »). */
-export const SWIPE_MIN_PX = 70
-/** A sideways swipe: long enough and clearly more sideways than up/down (reading the sheet scrolls vertically). */
-export function swipeDir(dx: number, dy: number): 'next' | 'prev' | null {
-  if (Math.abs(dx) < SWIPE_MIN_PX || Math.abs(dx) < 2 * Math.abs(dy)) return null
-  return dx < 0 ? 'next' : 'prev'
+/**
+ * Swipe between orders on the call screen, up and down like Reels (founder, 30 Dec 2026: « mn lfo9 l ta7t, b7al
+ * Instagram f les reels »): up = next order, down = previous. Only from the end of the sheet (next) or its top
+ * (previous), so reading a long sheet still scrolls it.
+ */
+export const SWIPE_MIN_PX = 80
+export function swipeDir(dx: number, dy: number, edge: { atTop: boolean; atBottom: boolean } = { atTop: true, atBottom: true }): 'next' | 'prev' | null {
+  if (Math.abs(dy) < SWIPE_MIN_PX || Math.abs(dy) < 1.5 * Math.abs(dx)) return null
+  if (dy < 0) return edge.atBottom ? 'next' : null
+  return edge.atTop ? 'prev' : null
+}
+/** Where the page is when a swipe starts (2 px of slack for phones that round the scroll). */
+export function scrollEdge(scrollY: number, viewport: number, height: number): { atTop: boolean; atBottom: boolean } {
+  return { atTop: scrollY <= 2, atBottom: scrollY + viewport >= height - 2 }
 }
 /** The orders around the open one in the list it came from: previous, next, and « 3 / 12 ». */
 export function neighbours(list: { id: string }[], id: string): { prev: string | null; next: string | null; pos: number; total: number } {
@@ -491,4 +499,20 @@ export function upsellWaText(name: string, shop: string, u: UpsellCard): string 
   const who = name ? ` ${name.split(' ')[0]}` : ''
   const from = shop ? ` mn ${shop}` : ''
   return `Salam${who}, m3ak l'équipe${from}. 3ndna 3ard khass lik: zid ${u.offer.extraQty} mn ${u.product} b ${u.offer.extra} DH ghir (blast ${u.offer.normal} DH). L'total ywli ${u.offer.newTotal} DH. Wach nzidoh lik?`
+}
+
+// ─── Accounts given by the merchant (founder, 30 Dec 2026) ─────────────────────────────────────────────────────────
+
+/** Letters and digits that can't be misread when typed from a message (no 0/o, 1/l/i). */
+const PASSWORD_CHARS = 'abcdefghjkmnpqrstuvwxyz23456789'
+/** A password the merchant can give as is: 8 easy characters, « k7m2-q9fa ». */
+export function newPassword(rand: (n: number) => number = (n) => crypto.getRandomValues(new Uint32Array(1))[0]! % n): string {
+  let s = ''
+  for (let i = 0; i < 8; i++) s += PASSWORD_CHARS[rand(PASSWORD_CHARS.length)]
+  return `${s.slice(0, 4)}-${s.slice(4)}`
+}
+/** The message with her login: the app link, her number and her password (French, sent by the merchant). */
+export function credentialsText(name: string, shop: string, link: string, phone: string, password: string): string {
+  const first = name.split(' ')[0] || name
+  return `Bonjour ${first},\nVoici votre accès à l’app Confirmation${shop ? ` de ${shop}` : ''} :\n${link}\nIdentifiant : ${phone}\nMot de passe : ${password}\nOuvrez le lien, connectez-vous, puis installez l’app sur votre téléphone.`
 }

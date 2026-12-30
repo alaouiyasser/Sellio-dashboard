@@ -51,6 +51,8 @@ export default function ConfirmApp() {
   const [packCount, setPackCount] = useState<number | null>(null)
   const [openId, setOpenId] = useState<string | null>(null)
   // After « Confirmer »: the parcel and its tracking link before the next order (founder, 22 Dec 2026).
+  // How the open order came in: slides from below (next) or above (previous); none when opened from the list.
+  const [enter, setEnter] = useState<'next' | 'prev' | null>(null)
   const [after, setAfter] = useState<{ orderId: string; name: string; phase: AfterPhase; next: string | null } | null>(null)
   const afterRef = useRef(after)
   afterRef.current = after
@@ -178,8 +180,8 @@ export default function ConfirmApp() {
   async function send(p: Pending, keepalive: boolean) {
     try {
       await confirmApi.decide(p.orderId, p.decision.body, keepalive)
+      // Confirmed in the background: no message when she has already moved on (founder: « confirmé safi, dooz »).
       if (afterRef.current?.orderId === p.orderId) setAfter((a) => a && a.orderId === p.orderId ? { ...a, phase: 'sent' } : a)
-      else if (p.decision.body.action === 'confirm') toast.success(tx('Commande confirmée'))
     } catch (e) {
       if (isOffline(e)) {
         if (afterRef.current?.orderId === p.orderId) setAfter((a) => a && a.orderId === p.orderId ? { ...a, phase: 'offline' } : a)
@@ -190,9 +192,11 @@ export default function ConfirmApp() {
         toast.message(tx('Hors ligne : la décision est gardée et partira dès le retour du réseau.'))
         return
       }
+      // Refused: the order comes back in the list, and she is told which one.
       setHidden((h) => { const n = new Set(h); n.delete(p.orderId); return n })
       if (afterRef.current?.orderId === p.orderId) setAfter(null)
-      toast.error(e instanceof ApiError ? tx(e.message) : tx('Pas de connexion : la décision n’est pas partie. Réessayez.'))
+      const why = e instanceof ApiError ? tx(e.message) : tx('Pas de connexion : la décision n’est pas partie. Réessayez.')
+      toast.error(p.decision.name ? `${p.decision.name} · ${why}` : why, { duration: 8000 })
     } finally { load() }
   }
 
@@ -202,15 +206,18 @@ export default function ConfirmApp() {
     const list = groupSiblings(data?.todo.filter((c) => !hidden.has(c.id)) ?? [])
     const next = (nav ?? 'confirm') === 'confirm' && seg === 'todo' ? nextAfterWithSiblings(list, orderId) : null
     setHidden((h) => new Set(h).add(orderId))
+    if (decision.body.action === 'confirm') {
+      // A confirmed order (founder, 30 Dec 2026): sent at once, nothing to wait for. The parcel and tracking link
+      // screen shows right away with « Commande suivante »; an error, if any, comes back as a message.
+      setAfter({ orderId, name: decision.name, phase: 'pending', next: next && next !== orderId ? next : null })
+      setOpenId(null)
+      void send({ orderId, decision, until: 0, timer: setTimeout(() => {}, 0) }, false)
+      return
+    }
     const p: Pending = { orderId, decision, until: Date.now() + UNDO_MS, timer: setTimeout(() => flush(), UNDO_MS) }
     pendingRef.current = p
     setPending(p)
-    if (decision.body.action === 'confirm') {
-      // A confirmed order: its parcel and tracking link first, then the next one.
-      setAfter({ orderId, name: decision.name, phase: 'pending', next: next && next !== orderId ? next : null })
-      setOpenId(null)
-      return
-    }
+    setEnter('next')
     setOpenId(next && next !== orderId ? next : null)
   }
 
@@ -219,6 +226,7 @@ export default function ConfirmApp() {
     const a = afterRef.current
     setAfter(null)
     const still = a?.next && !hidden.has(a.next) && data?.todo.some((c) => c.id === a.next) ? a.next : null
+    setEnter('next')
     setOpenId(still)
     if (!still) load()
   }
@@ -274,9 +282,7 @@ export default function ConfirmApp() {
 
   if (after && !openId) {
     return (
-      <AfterConfirm key={after.orderId} orderId={after.orderId} name={after.name} phase={after.phase} hasNext={!!after.next}
-        until={pending?.orderId === after.orderId ? pending.until : null}
-        onUndo={undo} onNow={() => flush()} onNext={afterNext} />
+      <AfterConfirm key={after.orderId} orderId={after.orderId} name={after.name} phase={after.phase} hasNext={!!after.next} onNext={afterNext} />
     )
   }
 
@@ -288,9 +294,9 @@ export default function ConfirmApp() {
       <>
         <CallScreen key={openId} orderId={openId} shop={data?.me.shop ?? ''} canShip={!!data?.me.canShip}
           canEdit={!data?.me.perms || data.me.perms.includes('edit_order')}
-          nav={around ? { ...around, go: (id) => setOpenId(id) } : undefined}
+          nav={around ? { ...around, go: (id, dir) => { setEnter(dir); setOpenId(id) } } : undefined} enter={enter}
           siblings={(from?.find((c) => c.id === openId)?.siblings ?? []).filter((s) => from?.some((c) => c.id === s))}
-          onClose={() => { setOpenId(null); load() }} onDecide={onDecide} />
+          onClose={() => { setOpenId(null); setEnter(null); load() }} onDecide={onDecide} />
         {pending && <UndoBar pending={pending} onUndo={undo} />}
       </>
     )
@@ -301,7 +307,7 @@ export default function ConfirmApp() {
   const items = navFor(me ? { isOwner: me.isOwner, perms: me.perms ?? (me.tabs ? permsFromTabs(me.tabs) : undefined) } : null)
   const current: NavKey = nav && (items.includes(nav) || (me?.isOwner && (nav === 'pack' || nav === 'returns'))) ? nav : items[0]!
   const counts: Partial<Record<NavKey, number>> = { confirm: todo.length, delivery: problems ?? data?.problems ?? 0, ...(packCount != null && { pack: packCount }) }
-  const title = current === 'home' ? (me ? tx('Salam {0}', [me.name.split(' ')[0]]) : 'Sellio Team') : tx(NAV_LABEL[current])
+  const title = current === 'home' ? (me ? tx('Salam {0}', [me.name.split(' ')[0]]) : 'Confirmation') : tx(NAV_LABEL[current])
   const go = (k: NavKey, c?: OrderChip) => { setNav(k); if (c) setChip(c); window.scrollTo({ top: 0 }) }
 
   return (

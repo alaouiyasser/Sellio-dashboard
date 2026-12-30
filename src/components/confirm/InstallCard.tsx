@@ -21,7 +21,7 @@ export default function InstallCard({ install, onInstalled }: { install: Install
       <button type="button" onClick={() => { install?.prompt().catch(() => {}); onInstalled() }}
         className="flex w-full items-center gap-3 rounded-2xl border border-brand/30 bg-brand/5 p-4 text-start">
         <Download size={22} className="shrink-0 text-brand" />
-        <span><b className="block">{tx('Installer Sellio Team sur ce téléphone')}</b><span className="text-sm text-muted-foreground">{tx('Une icône sur l’écran d’accueil, comme une vraie app.')}</span></span>
+        <span><b className="block">{tx('Installer l’app Confirmation sur ce téléphone')}</b><span className="text-sm text-muted-foreground">{tx('Une app à part, seulement pour la confirmation, avec sa propre icône et sa connexion.')}</span></span>
       </button>
     )
   }
@@ -33,7 +33,7 @@ export default function InstallCard({ install, onInstalled }: { install: Install
         <li className="flex items-center gap-2"><span className="flex h-6 w-6 items-center justify-center rounded-full bg-brand text-xs font-bold text-brand-foreground">2</span>{tx('Touchez Partager')}<Share size={16} className="text-brand" /></li>
         <li className="flex items-center gap-2"><span className="flex h-6 w-6 items-center justify-center rounded-full bg-brand text-xs font-bold text-brand-foreground">3</span>{tx('Puis « Sur l’écran d’accueil »')}<PlusSquare size={16} className="text-brand" /></li>
       </ol>
-      <p className="mt-3 text-xs text-muted-foreground">{tx('Ouvrez ensuite Sellio Team depuis l’icône : les notifications marchent seulement comme ça sur iPhone.')}</p>
+      <p className="mt-3 text-xs text-muted-foreground">{tx('Ouvrez ensuite Confirmation depuis l’icône : les notifications marchent seulement comme ça sur iPhone.')}</p>
     </section>
   )
 }

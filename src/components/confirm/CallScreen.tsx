@@ -4,13 +4,13 @@
 // address (fixable during the call), Appeler / WhatsApp, and the four results at thumb height. While it is open
 // the order is locked for the others (10 minutes, renewed), so two people never call the same customer.
 import { useEffect, useRef, useState } from 'react'
-import { WifiOff, ChevronLeft, ChevronRight, Clock, Layers, Loader2, MapPin, MessageCircle, NotebookPen, Pencil, Phone, PhoneOff, ShieldAlert, Truck, X, Check } from 'lucide-react'
+import { WifiOff, ChevronDown, ChevronLeft, ChevronUp, Clock, Layers, Loader2, MapPin, MessageCircle, NotebookPen, Pencil, Phone, PhoneOff, ShieldAlert, Truck, X, Check } from 'lucide-react'
 import { toast } from 'sonner'
 import { tx } from '@/lib/i18n'
 import { confirmApi, ApiError } from '@/lib/confirm-api'
 import { clock as hhmm, isOffline, offlineStore } from '@/lib/confirm-offline'
 import {
-  CANCEL_REASONS, CLAIM_RENEW_MS, swipeDir, callTiming, customerTone, decisionBody, money, recallPresets, since, telHref, waHref, waText,
+  CANCEL_REASONS, CLAIM_RENEW_MS, scrollEdge, swipeDir, callTiming, customerTone, decisionBody, money, recallPresets, since, telHref, waHref, waText,
   type OrderDetail, type Outcome,
 } from '@/lib/confirm'
 import Badge from './Badge'
@@ -25,10 +25,12 @@ const STATUS_LABEL: Record<string, string> = {
   delivered: 'Livrée', returned: 'Retournée', canceled: 'Annulée', cancelled: 'Annulée', confirmed: 'Confirmée', in_delivery: 'En livraison', blocked: 'Bloquée',
 }
 
-export default function CallScreen({ orderId, shop, canShip, canEdit = true, onClose, onDecide, nav, siblings = [] }: {
+export default function CallScreen({ orderId, shop, canShip, canEdit = true, onClose, onDecide, nav, siblings = [], enter = null }: {
   orderId: string; shop: string; canShip: boolean; canEdit?: boolean; onClose: () => void; onDecide: (orderId: string, d: Decision) => void
-  /** The orders around this one in its list: swipe sideways or the arrows move to them. */
-  nav?: { prev: string | null; next: string | null; pos: number; total: number; go: (id: string) => void }
+  /** The orders around this one in its list: swipe up / down (or the arrows) moves to them. */
+  nav?: { prev: string | null; next: string | null; pos: number; total: number; go: (id: string, dir: 'next' | 'prev') => void }
+  /** Where it came from: slides in from below (next) or from above (previous). */
+  enter?: 'next' | 'prev' | null
   /** The customer's other open orders in the same list: shown, each decided on its own. */
   siblings?: string[]
 }) {
@@ -36,7 +38,15 @@ export default function CallScreen({ orderId, shop, canShip, canEdit = true, onC
   const [error, setError] = useState<string | null>(null)
   const [busyBy, setBusyBy] = useState<string | null>(null)
   const [sheet, setSheet] = useState<Sheet>(null)
-  const touch = useRef<{ x: number; y: number } | null>(null)
+  const touch = useRef<{ x: number; y: number; edge: { atTop: boolean; atBottom: boolean } } | null>(null)
+  // Each order starts at its top, and pulling down at the top changes order instead of reloading the page.
+  useEffect(() => {
+    window.scrollTo(0, 0)
+    const root = document.documentElement
+    const before = root.style.overscrollBehaviorY
+    root.style.overscrollBehaviorY = 'contain'
+    return () => { root.style.overscrollBehaviorY = before }
+  }, [])
   const [editing, setEditing] = useState(false)
   const [shipping, setShipping] = useState(false)
   const [savedAt, setSavedAt] = useState<number | null>(null)
@@ -99,21 +109,21 @@ export default function CallScreen({ orderId, shop, canShip, canEdit = true, onC
   const locked = !!busyBy
 
   return (
-    <main className="mx-auto flex min-h-dvh max-w-lg flex-col" style={{ paddingTop: 'env(safe-area-inset-top)' }}
+    <main className={`mx-auto flex min-h-dvh max-w-lg flex-col ${enter === 'next' ? 'animate-in fade-in slide-in-from-bottom-10 duration-200' : enter === 'prev' ? 'animate-in fade-in slide-in-from-top-10 duration-200' : ''}`}
+      style={{ paddingTop: 'env(safe-area-inset-top)' }}
       onTouchStart={(e) => {
         const t = e.target as HTMLElement
-        // Not while typing, picking a result or scrolling a sideways strip.
-        touch.current = sheet || editing || t.closest('input, textarea, select, [data-no-swipe]') ? null : { x: e.touches[0]!.clientX, y: e.touches[0]!.clientY }
+        // Not while typing, picking a result or scrolling a strip; the page's edge is read when the finger lands.
+        touch.current = sheet || editing || t.closest('input, textarea, select, [data-no-swipe]') ? null
+          : { x: e.touches[0]!.clientX, y: e.touches[0]!.clientY, edge: scrollEdge(window.scrollY, window.innerHeight, document.documentElement.scrollHeight) }
       }}
       onTouchEnd={(e) => {
         const s0 = touch.current
         touch.current = null
         if (!s0 || !nav) return
-        const dir = swipeDir(e.changedTouches[0]!.clientX - s0.x, e.changedTouches[0]!.clientY - s0.y)
-        // Right-to-left reading: the swipe follows the page's direction.
-        const rtl = document.documentElement.dir === 'rtl'
-        const to = dir === 'next' ? (rtl ? nav.prev : nav.next) : dir === 'prev' ? (rtl ? nav.next : nav.prev) : null
-        if (to) nav.go(to)
+        const dir = swipeDir(e.changedTouches[0]!.clientX - s0.x, e.changedTouches[0]!.clientY - s0.y, s0.edge)
+        const to = dir === 'next' ? nav.next : dir === 'prev' ? nav.prev : null
+        if (to && dir) nav.go(to, dir)
       }}>
       <header className="sticky top-0 z-20 flex items-center gap-2 border-b border-border bg-background/95 px-2 py-2 backdrop-blur">
         <button type="button" onClick={onClose} aria-label={tx('Retour')} className="flex h-11 w-11 items-center justify-center rounded-full"><ChevronLeft size={24} className="rtl:rotate-180" /></button>
@@ -123,11 +133,11 @@ export default function CallScreen({ orderId, shop, canShip, canEdit = true, onC
         </div>
         {nav && nav.total > 1 && nav.pos > 0 && (
           <div className="flex shrink-0 items-center gap-1">
-            <button type="button" disabled={!nav.prev} onClick={() => nav.prev && nav.go(nav.prev)} aria-label={tx('Commande précédente')}
-              className="flex h-11 w-10 items-center justify-center rounded-full disabled:opacity-30"><ChevronLeft size={22} className="rtl:rotate-180" /></button>
+            <button type="button" disabled={!nav.prev} onClick={() => nav.prev && nav.go(nav.prev, 'prev')} aria-label={tx('Commande précédente')}
+              className="flex h-11 w-10 items-center justify-center rounded-full disabled:opacity-30"><ChevronUp size={22} /></button>
             <span className="min-w-10 text-center text-xs font-semibold text-muted-foreground" dir="ltr">{nav.pos}/{nav.total}</span>
-            <button type="button" disabled={!nav.next} onClick={() => nav.next && nav.go(nav.next)} aria-label={tx('Commande suivante')}
-              className="flex h-11 w-10 items-center justify-center rounded-full disabled:opacity-30"><ChevronRight size={22} className="rtl:rotate-180" /></button>
+            <button type="button" disabled={!nav.next} onClick={() => nav.next && nav.go(nav.next, 'next')} aria-label={tx('Commande suivante')}
+              className="flex h-11 w-10 items-center justify-center rounded-full disabled:opacity-30"><ChevronDown size={22} /></button>
           </div>
         )}
       </header>
@@ -145,7 +155,7 @@ export default function CallScreen({ orderId, shop, canShip, canEdit = true, onC
               {nav && (
                 <div className="mt-2 flex flex-wrap gap-2">
                   {siblings.map((id, i) => (
-                    <button key={id} type="button" onClick={() => nav.go(id)} className="h-9 rounded-lg border border-border bg-card px-3 font-semibold">
+                    <button key={id} type="button" onClick={() => nav.go(id, 'next')} className="h-9 rounded-lg border border-border bg-card px-3 font-semibold">
                       {siblings.length > 1 ? tx('Voir la commande {0}', [i + 2]) : tx('Voir l’autre commande')}</button>
                   ))}
                 </div>
@@ -244,6 +254,10 @@ export default function CallScreen({ orderId, shop, canShip, canEdit = true, onC
             </section>
           )}
         </div>
+      )}
+
+      {o && nav?.next && (
+        <p className="flex items-center justify-center gap-1.5 pb-4 text-xs text-muted-foreground"><ChevronUp size={14} />{tx('Glissez vers le haut : commande suivante')}</p>
       )}
 
       {o && o.decidable && (

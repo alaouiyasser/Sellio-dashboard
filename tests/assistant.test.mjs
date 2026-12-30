@@ -19,8 +19,9 @@ test('same page list as the API guide (Sellio apps/api/src/modules/assistant/gui
 
 test('every menu page has its guide and its questions', () => {
   const hrefs = [...shell.slice(shell.indexOf('const groups'), shell.indexOf('\n  ] as {', shell.indexOf('const groups'))).matchAll(/href: '([^']+)'/g)].map((m) => m[1])
-  assert.equal(hrefs.length, 25) // « Crédits » or « Facturation », one shown; « Ma boutique » builder or connected store, one shown
+  assert.equal(hrefs.length, 26) // « Crédits » or « Facturation », one shown; « Ma boutique » builder or connected store, one shown
   for (const h of hrefs) {
+    if (h === '/confirm') continue   // the team app, its own space outside the dashboard (no Aide panel there)
     const key = A.pageKeyOf(h)
     assert.ok(key, `${h} has no assistant guide: add it to ASSISTANT_PAGES and the API guide`)
     assert.equal(A.SUGGESTIONS[key].length, 3, h)
