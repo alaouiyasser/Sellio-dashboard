@@ -23,7 +23,7 @@ import { useStoreLang } from './lang'
 import { NAV_EVENT, categoryFromSearch, categorySections, navPath, navTree, type NavItem } from '@/lib/store-nav'
 import StoreImg from './StoreImg'
 import { SECTIONS } from '@/lib/store-api'
-import { AddSection, EditZone, useStoreEdit } from './edit'
+import { AddSection, EditText, EditZone, useStoreEdit } from './edit'
 
 export default function StoreHome({ data, base }: { data: StorePageData; base: string }) {
   const { store, products, preview } = data
@@ -202,7 +202,12 @@ function Catalog({ l, data, f, setF, facets, shown, tree, priorityCount = 0 }: {
   )
 
   return (
-    <Block l={l} id="catalogue" title={path ? (path.sub ? <>{path.top.name} <span style={{ opacity: 0.45, fontWeight: 400 }}>›</span> {path.sub.name}</> : path.top.name) : l.tr('Nos produits')}>
+    <Block l={l} id="catalogue" title={path
+      // In the editor the category's name is written right here (as on its tile and in the menu).
+      ? (path.sub
+        ? <><EditText k={`category:${path.top.id}`} value={path.top.name} max={60} /> <span style={{ opacity: 0.45, fontWeight: 400 }}>›</span> <EditText k={`category:${path.sub.id}`} value={path.sub.name} max={60} /></>
+        : <EditText k={`category:${path.top.id}`} value={path.top.name} max={60} />)
+      : l.tr('Nos produits')}>
       {data.products.length > 1 && (
         <div role="search" style={{ position: 'relative', marginBottom: 14 }}>
           <Search size={18} aria-hidden style={{ position: 'absolute', insetInlineStart: 14, top: '50%', transform: 'translateY(-50%)', opacity: 0.55, pointerEvents: 'none' }} />
