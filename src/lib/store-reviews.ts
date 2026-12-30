@@ -44,10 +44,10 @@ export function fmtReviewDate(d: string): string {
  */
 export function productJsonLd(p: {
   name: string; description: string | null; images: string[]; price: number; reference: string | null
-  variants: Array<{ price: number; inStock: boolean }>; rating?: unknown
+  variants: Array<{ price: number; inStock: boolean }>; rating?: unknown; pack?: { available: boolean } | null
 }, url: string): Record<string, unknown> {
   const prices = p.variants.length ? p.variants.map((v) => Number(v.price)).filter((n) => n > 0) : [Number(p.price)]
-  const inStock = p.variants.length ? p.variants.some((v) => v.inStock) : true
+  const inStock = p.pack ? p.pack.available : p.variants.length ? p.variants.some((v) => v.inStock) : true
   const low = Math.min(...prices), high = Math.max(...prices)
   const ld: Record<string, unknown> = {
     '@context': 'https://schema.org',

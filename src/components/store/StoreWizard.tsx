@@ -7,20 +7,27 @@
 // « Mettre en ligne ». From then on "Ma boutique" is a management space: Produits, Catégories,
 // Pages, Apparence, Messages automatiques, Paramètres, with the status and the link on top.
 import { useEffect, useMemo, useRef, useState } from 'react'
+import Link from 'next/link'
+import { useRouter } from 'next/navigation'
 import { toast } from 'sonner'
 import {
-  ArrowLeft, ArrowRight, Check, ExternalLink, Eye, ImagePlus, Loader2, Package, PartyPopper, Pencil, Plus, Rocket, RotateCcw, Save, Trash2, X,
+  ArrowLeft, ArrowRight, Check, ExternalLink, Eye, ImagePlus, Layers, Loader2, Package, Paintbrush, PartyPopper, Pencil, Plus, Rocket, RotateCcw, Save, Trash2, X,
 } from 'lucide-react'
 import { createClient } from '@/lib/supabase'
 import { useIsMobile } from '@/hooks/useIsMobile'
 import {
-  COLOR_LABELS, FONTS, FONTS_HREF, PALETTES, PROFILES, SETUP_DONE_KEY, SITE_TYPES, STATUS_LABEL, THEMES,
+  COLOR_LABELS, FONTS, FONTS_HREF, PALETTES, PROFILES, SETUP_DONE_KEY, SITE_TYPES, STATUS_LABEL,
   filtersFor, presetSections, profileOf, sectionsFor, storeApi, ownerStoreUrl, storePreviewUrl, storeUrl, storeUrlParts, type ProfilePreset,
   type Category, type ColorKey, type Colors, type Product, type SiteType, type Store, type StoreProfile, type StoreStatus, type ThemeId,
 } from '@/lib/store-api'
 import { tx } from '@/lib/i18n'
 import PhonePreview, { type PreviewData, type PreviewFocus } from './PhonePreview'
+import PackEditor from './PackEditor'
 import ProductEditor from './ProductEditor'
+import SizeGuideBanner from './SizeGuideBanner'
+import SizeGuidesPanel from './SizeGuidesPanel'
+import { sizedProducts } from '@/lib/size-guide'
+import { isSizeOption } from '@/lib/storefront'
 import CategoriesStep from './CategoriesStep'
 import MessagesStep from './MessagesStep'
 import ActivateStep from './ActivateStep'
@@ -28,16 +35,26 @@ import Celebration from './Celebration'
 import PagesPanel from './PagesPanel'
 import ShippingSettings from './ShippingSettings'
 import StoreVisitsCard from './StoreVisitsCard'
-import { CopyButton, btn, card, chip, choice, h2, input, label, muted } from './ui'
+import { CopyButton, btn, card, choice, h2, input, label, muted } from './ui'
 import { contrastIssues, fixColors } from '@/lib/store-contrast'
 import { priceView } from '@/lib/store-price'
+import { packProblem, packsWith, withPackView } from '@/lib/store-packs'
 import { HERO_MAX_OPACITY, heroImageOf, heroOf, type Hero } from '@/lib/store-hero'
 import { IMAGE_SHAPE_CHOICES, imageDisplayOf, photoFrame, type ImageDisplay } from '@/lib/store-photos'
 import { motionOf, type Motion } from '@/lib/store-motion'
 import MotionPicker from './MotionPicker'
+import OrderScenePicker from './OrderScenePicker'
+import BannersEditor from './BannersEditor'
+import { bannersOf, type Banner } from '@/lib/store-banners'
+import { orderAnimationOn } from '@/lib/order-scene'
+import { nicheLook } from '@/lib/niche-look'
+import { styleById, type StyleId } from '@/lib/store-styles'
+import StylePicker from './studio/StylePicker'
+import QuickCategory from './QuickCategory'
 import DomainPanel from './DomainPanel'
 import { ANNOUNCEMENT_MAX, SOCIAL_LABELS, SOCIAL_NETWORKS, announcementLink, announcementOf, socialOf, socialUrlFromInput, type Announcement, type SocialNetwork } from '@/lib/store-extras'
 import { sessionUser } from '@/lib/session-user'
+import { IMAGE_ACCEPT } from '@/lib/image-file'
 
 const CATEGORIES = 5, PRODUCTS = 6, SECTIONS_STEP = 7, MESSAGES = 8
 /**
@@ -45,8 +62,11 @@ const CATEGORIES = 5, PRODUCTS = 6, SECTIONS_STEP = 7, MESSAGES = 8
  * wizard). Values are bodyOf() indices; theme, colours, categories, sections and messages keep the niche's
  * defaults and are changed later in the tabs (Apparence, Catégories, Messages automatiques).
  */
-const FLOW = [0, PRODUCTS, 4] as const
-const FLOW_LABEL: Record<number, string> = { 0: 'Que vendez-vous ?', [PRODUCTS]: 'Votre premier produit', 4: 'Marque et infos' }
+/** Dec 2026: the style step (6 looks that change the layout, lib/store-styles.ts); then the store opens in the editor
+ * (/editeur, components/store/studio), on its first product page. */
+const STYLE_STEP = 10
+const FLOW = [0, STYLE_STEP] as const
+const FLOW_LABEL: Record<number, string> = { 0: 'Que vendez-vous ?', [STYLE_STEP]: 'Choisissez un style', [PRODUCTS]: 'Votre premier produit', 4: 'Marque et infos' }
 /** Where the phone preview goes when the merchant opens a step (data-pv ids of PhonePreview; 'top' = the header). */
 const STEP_FOCUS: Record<number, string> = { 0: 'top', 1: 'top', 2: 'top', 3: 'hero', 4: 'top', 6: 'products' }
 const OLD_ACTIVATE = 9 // the "Activer" screen of the previous wizard: a merchant saved there has finished it
@@ -54,7 +74,7 @@ const STEP_KEY = 'sellio-store-step-v2' // v2: Catégories became its own step (
 
 /** Tabs of the management space (after the first pass). */
 const TABS = [
-  { id: 'products', label: 'Produits' }, { id: 'categories', label: 'Catégories' }, { id: 'pages', label: 'Pages' },
+  { id: 'products', label: 'Produits' }, { id: 'categories', label: 'Catégories' }, { id: 'sizes', label: 'Guides des tailles' }, { id: 'pages', label: 'Pages' },
   { id: 'appearance', label: 'Apparence' }, { id: 'messages', label: 'Messages automatiques' }, { id: 'settings', label: 'Paramètres' },
 ] as const
 type Tab = typeof TABS[number]['id']
@@ -68,6 +88,8 @@ interface Draft extends PreviewData {
   announcement: Announcement
   /** what the merchant typed (a URL or @name), '' = none */
   social: Record<SocialNetwork, string>
+  /** The home slides (stores.banners, lib/store-banners.ts). */
+  banners: Banner[]
 }
 
 function fromStore(s: Store | null, fallbackName: string): Draft {
@@ -83,6 +105,7 @@ function fromStore(s: Store | null, fallbackName: string): Draft {
     hero: heroOf(s?.hero), imageDisplay: imageDisplayOf(s?.image_display), motion: motionOf(s?.motion),
     announcement: { ...announcementOf(s?.announcement), link: announcementOf(s?.announcement).link ?? '' } as Announcement,
     social: socialDraft(s?.social),
+    banners: bannersOf(s?.banners),
   }
 }
 const socialDraft = (v: unknown): Record<SocialNetwork, string> => {
@@ -92,6 +115,7 @@ const socialDraft = (v: unknown): Record<SocialNetwork, string> => {
 
 export default function StoreWizard() {
   const isMobile = useIsMobile()
+  const router = useRouter()
   const [loading, setLoading] = useState(true)
   const [store, setStore] = useState<Store | null>(null)
   const [d, setD] = useState<Draft>(fromStore(null, ''))
@@ -109,7 +133,7 @@ export default function StoreWizard() {
     if (el) pointTo(el.getAttribute('data-preview') ?? undefined)
   }
   /** Product being edited: an id, or a new product in a category ('' = landing page, no category). */
-  const [editing, setEditing] = useState<{ id: string | null; categoryId: string } | null>(null)
+  const [editing, setEditing] = useState<{ id: string | null; categoryId: string; pack?: boolean } | null>(null)
   const [uploadingLogo, setUploadingLogo] = useState(false)
   const logoRef = useRef<HTMLInputElement>(null)
   const [uploadingHero, setUploadingHero] = useState(false)
@@ -146,11 +170,12 @@ export default function StoreWizard() {
             // Shortcuts of the « Démarrer » checklist: /store?ouvrir=produits | en-ligne (once: removed from the address).
             const open = new URLSearchParams(window.location.search).get('ouvrir')
             if (open === 'produits') setTab('products')
+            if (open === 'categories') setTab('categories')
             if (open === 'en-ligne') goLive()
             if (open) window.history.replaceState(null, '', window.location.pathname)
           }
-          // Where the merchant left off: no product yet → the product step, else the name and infos.
-          setStep(p.some((x) => x.status === 'active') ? 4 : PRODUCTS)
+          // Where the merchant left off: the style step, which opens the store in the editor.
+          setStep(STYLE_STEP)
         }
       } catch (e) { toast.error((e as Error).message) }
       finally { setLoading(false) }
@@ -164,8 +189,15 @@ export default function StoreWizard() {
 
   function pickProfile(p: StoreProfile) {
     const pre = profileOf(p)
+    // A store being created starts with its niche's look (theme, palette, font: lib/niche-look.ts); an existing
+    // store keeps the look its merchant chose.
+    const look = nicheLook(p)
+    const palette = PALETTES.find((x) => x.id === look.palette) ?? PALETTES[0]
     // The niche's sections, keeping the "wizard finished" flag.
-    set({ profile: p, siteType: pre.siteType, sections: { ...presetSections(p), ...(d.sections[SETUP_DONE_KEY] && { [SETUP_DONE_KEY]: true }) } })
+    set({
+      profile: p, siteType: pre.siteType, sections: { ...presetSections(p), ...(d.sections[SETUP_DONE_KEY] && { [SETUP_DONE_KEY]: true }) },
+      ...(!store && { theme: look.theme, colors: { ...palette.colors }, font: look.font }),
+    })
   }
 
   const needsCategories = d.siteType !== 'landing'
@@ -175,14 +207,15 @@ export default function StoreWizard() {
     let s = store
     if (at === 0) {
       const body = { profile: d.profile, siteType: d.siteType, sections: d.sections }
-      s = s ? await storeApi.update(body) : await storeApi.create({ ...body, name: d.name.trim().length >= 2 ? d.name.trim() : tx('Ma boutique') })
+      // A new store is created with its niche's look (pickProfile); an existing one keeps its own.
+      s = s ? await storeApi.update(body) : await storeApi.create({ ...body, theme: d.theme, colors: d.colors, font: d.font, name: d.name.trim().length >= 2 ? d.name.trim() : tx('Ma boutique') })
       if (!store) { setD((x) => ({ ...x, slug: s!.slug, name: s!.name })); const [p, c] = await Promise.all([storeApi.products(), storeApi.categories()]); setProducts(p); setCategories(c) }
     } else if (!s) {
       toast.error(tx('Choisissez d’abord ce que vous vendez')); setStep(0); return null
     } else if (at === 1) s = await storeApi.update({ siteType: d.siteType })
-    else if (at === 2) s = await storeApi.update({ theme: d.theme, motion: d.motion })
+    else if (at === 2) s = await storeApi.update({ theme: d.theme, motion: d.motion, sections: d.sections })
     else if (at === 3) {
-      s = await storeApi.update({ colors: d.colors, font: d.font, hero: d.hero, imageDisplay: d.imageDisplay })
+      s = await storeApi.update({ colors: d.colors, font: d.font, hero: d.hero, imageDisplay: d.imageDisplay, banners: d.banners })
       // An older API (or the SQL not run yet) returns no image_display: keep the merchant's choice on screen.
       setD((x) => ({ ...x, hero: heroOf(s!.hero), ...(s!.image_display !== undefined && { imageDisplay: imageDisplayOf(s!.image_display) }) }))
     }
@@ -207,6 +240,7 @@ export default function StoreWizard() {
         ...(s!.social !== undefined && { social: socialDraft(s!.social) }),
       }))
     } else if (at === SECTIONS_STEP) s = await storeApi.update({ sections: d.sections })
+    else if (at === STYLE_STEP) s = await storeApi.update({ theme: d.theme, colors: d.colors, font: d.font })
     setStore(s)
     return s
   }
@@ -234,14 +268,19 @@ export default function StoreWizard() {
     finally { setSaving(false) }
   }
 
-  /** Last step: mark the wizard as finished, then the congratulations screen. */
-  async function finish() {
+  /** A style (lib/store-styles.ts): its layout, its palette and its font; colours and font stay editable. */
+  function pickStyle(id: StyleId) {
+    const def = styleById(id)
+    if (!def) return
+    set({ theme: id, colors: { ...(PALETTES.find((p) => p.id === def.palette) ?? PALETTES[0]).colors }, font: def.font })
+  }
+
+  /** End of the first pass: the style is saved, then the store opens in the editor, on its first product page. */
+  async function openEditor() {
     setSaving(true)
     try {
-      const s = await storeApi.update({ sections: { ...d.sections, [SETUP_DONE_KEY]: true } })
-      setStore(s); set({ sections: s.sections ?? d.sections })
-      setEditing(null)
-      setCelebrate(true)
+      if (!(await persist(step))) return
+      router.push(products.some((x) => x.status === 'active') ? '/editeur' : '/editeur?produit=nouveau')
     } catch (e) { toast.error((e as Error).message) }
     finally { setSaving(false) }
   }
@@ -263,7 +302,10 @@ export default function StoreWizard() {
   }
 
   async function removeProduct(p: Product) {
-    if (!confirm(tx('Retirer « {0} » de la boutique ?', [p.name]))) return
+    const packs = packsWith(p.id, products)
+    if (!confirm(packs.length
+      ? tx('Retirer « {0} » de la boutique ? Il fait partie de : {1}. Ces packs ne seront plus en vente tant que vous ne les modifiez pas.', [p.name, packs.map((x) => x.name).join(', ')])
+      : tx('Retirer « {0} » de la boutique ?', [p.name]))) return
     try { await storeApi.archiveProduct(p.id); setProducts((x) => x.filter((y) => y.id !== p.id)) } catch (e) { toast.error((e as Error).message) }
   }
 
@@ -285,12 +327,18 @@ export default function StoreWizard() {
   }
   const setHero = (patch: Partial<Hero>) => setD((x) => ({ ...x, hero: { ...x.hero, ...patch } }))
 
-  const preview = useMemo(() => <PhonePreview d={d} products={products.filter((p) => p.status === 'active')} categories={categories} focus={focus} />, [d, products, categories, focus])
+  /** What the store shows: active products, the packs with their articles' photos and their real « au lieu de ». */
+  const onSale = useMemo(() => withPackView(products).filter((p) => p.status === 'active'), [products])
+  const preview = useMemo(() => <PhonePreview d={d} products={onSale} categories={categories} focus={focus} />, [d, onSale, categories, focus])
 
   const urlParts = storeUrlParts()
   const tops = categories.filter((c) => !c.parent_id).sort((a, b) => a.position - b.position)
   const childrenOf = (id: string) => categories.filter((c) => c.parent_id === id).sort((a, b) => a.position - b.position)
   const known = new Set(categories.map((c) => c.id))
+  /** Clothes and shoes, or any product already sold in sizes: the store has size guides. */
+  const hasSizes = sectionsFor(d.profile, d.siteType).some((s) => s.id === 'size_guide') || sizedProducts(products, isSizeOption).length > 0
+  /** A pack needs products already on sale. */
+  const canPack = products.some((p) => !p.pack && p.status === 'active' && (p.store_variants?.length ?? 0) > 0)
 
   if (loading) return <div style={{ padding: 60, textAlign: 'center', color: 'var(--text-muted)' }}>{tx('Chargement...')}</div>
 
@@ -326,22 +374,19 @@ export default function StoreWizard() {
           </div>
         </Section>
       )
+      case STYLE_STEP: return (
+        <Section title={tx('Choisissez le style de votre boutique')} hint={tx('6 styles vraiment différents : la mise en page, les polices, les couleurs et les sections changent. Vous pourrez tout modifier ensuite, directement sur votre boutique.')}>
+          <StylePicker value={styleById(d.theme)?.id ?? null} photos={onSale.flatMap((p) => p.images?.slice(0, 1) ?? []).slice(0, 5)} name={d.name} onPick={pickStyle} />
+        </Section>
+      )
       case 2: return (
-        <Section title={tx('Thème')} hint={tx('La mise en page de votre boutique. Les couleurs viennent à l’étape suivante.')}>
-          <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : 'repeat(2, 1fr)', gap: 12 }}>
-            {THEMES.map((t) => (
-              <button key={t.id} type="button" onClick={() => set({ theme: t.id as ThemeId })} style={{ ...choice(d.theme === t.id), padding: 10 }} aria-pressed={d.theme === t.id}>
-                <div style={{ height: 250, overflow: 'hidden', display: 'flex', justifyContent: 'center', pointerEvents: 'none' }}>
-                  <div style={{ transform: 'scale(0.42)', transformOrigin: 'top center' }}>
-                    <PhonePreview d={{ ...d, theme: t.id as ThemeId }} products={products.filter((p) => p.status === 'active')} categories={categories} />
-                  </div>
-                </div>
-                <div style={{ fontWeight: 700, fontSize: 14, marginTop: 6 }}>{tx(t.label)}</div>
-                <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>{tx(t.hint)}</div>
-              </button>
-            ))}
-          </div>
+        <Section title={tx('Style')} hint={tx('La mise en page de votre boutique, avec sa palette et sa police de départ. Les couleurs se changent ensuite.')}>
+          {!styleById(d.theme) && <p style={{ ...muted, fontSize: 12.5, marginBottom: 10 }}>{tx('Votre boutique garde son style actuel tant que vous n’en choisissez pas un nouveau.')}</p>}
+          <StylePicker value={styleById(d.theme)?.id ?? null} photos={onSale.flatMap((p) => p.images?.slice(0, 1) ?? []).slice(0, 5)} name={d.name} onPick={pickStyle} />
           <MotionPicker value={d.motion} onChange={(motion) => set({ motion })} />
+          <OrderScenePicker on={orderAnimationOn(d.sections)} onChange={(on) => set({ sections: { ...d.sections, order_animation: on } })}
+            store={{ id: store?.id ?? '', slug: d.slug, name: d.name || tx('Ma boutique'), profile: d.profile, site_type: d.siteType, theme: d.theme, colors: d.colors, font: d.font, logo_url: d.logoUrl,
+              whatsapp: null, city: null, delivery_text: null, return_text: null, sections: d.sections, status: 'draft' }} />
         </Section>
       )
       case 3: return (
@@ -374,7 +419,8 @@ export default function StoreWizard() {
               photos={[...new Set(products.filter((p) => p.status === 'active').flatMap((p) => p.images ?? []))].slice(0, 12)}
               uploading={uploadingHero} onUpload={() => heroRef.current?.click()} onChange={setHero} /></div>
           )}
-          <input ref={heroRef} type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={(e) => uploadHero(e.target.files?.[0])} />
+          <input ref={heroRef} type="file" accept={IMAGE_ACCEPT} hidden onChange={(e) => uploadHero(e.target.files?.[0])} />
+          {d.siteType !== 'landing' && <BannersEditor value={d.banners} onChange={(banners) => set({ banners })} categories={categories} products={products} upload={storeApi.uploadImage} />}
           <div data-preview="products"><PhotoSettings value={d.imageDisplay} theme={d.theme} sample={products.find((p) => p.status === 'active' && p.images?.[0])?.images[0] ?? null}
             onChange={(patch) => set({ imageDisplay: { ...d.imageDisplay, ...patch } })} /></div>
           <span style={{ ...label, marginTop: 16 }}>{tx('Police')}</span>
@@ -414,7 +460,7 @@ export default function StoreWizard() {
                   {uploadingLogo ? <Loader2 size={14} className="animate-spin" /> : <ImagePlus size={14} />} {d.logoUrl ? tx('Changer') : tx('Ajouter')}
                 </button>
                 {d.logoUrl && <button type="button" onClick={() => set({ logoUrl: null })} style={btn('ghost')} aria-label={tx('Retirer')}><X size={14} /></button>}
-                <input ref={logoRef} type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={(e) => uploadLogo(e.target.files?.[0])} />
+                <input ref={logoRef} type="file" accept={IMAGE_ACCEPT} hidden onChange={(e) => uploadLogo(e.target.files?.[0])} />
               </div>
             </div>
             <div data-preview="whatsapp_button">
@@ -473,26 +519,48 @@ export default function StoreWizard() {
       )
       case CATEGORIES: return (
         <CategoriesStep profile={d.profile} siteType={d.siteType} categories={categories} onChange={setCategories}
-          preview={d} products={products.filter((p) => p.status === 'active')} onAddProduct={addProductIn} />
+          preview={d} products={onSale} catalog={products} onProducts={setProducts} onAddProduct={addProductIn} />
       )
       case PRODUCTS: return (
         <Section title={tx('Produits')} hint={needsCategories ? tx('Ajoutez vos produits dans leurs catégories, avec leurs options, prix et stock.') : tx('Ajoutez votre produit avec ses options, prix et stock.')}>
-          {editing ? (
+          {editing && (editing.pack || products.find((p) => p.id === editing.id)?.pack) ? (
+            <PackEditor key={editing.id ?? 'new-pack'} pack={products.find((p) => p.id === editing.id) ?? null} initialCategoryId={editing.categoryId}
+              products={products} categories={categories} requireCategory={needsCategories}
+              onProduct={(p) => setProducts((x) => x.map((y) => (y.id === p.id ? p : y)))}
+              onClose={() => setEditing(null)}
+              onSaved={async () => { setEditing(null); try { setProducts(await storeApi.products()) } catch {} }} />
+          ) : editing ? (
             <ProductEditor key={editing.id ?? `new:${editing.categoryId}`} productId={editing.id} initialCategoryId={editing.categoryId}
               profile={d.profile} categories={categories} requireCategory={needsCategories}
+              products={products} onProduct={(p) => setProducts((x) => x.map((y) => (y.id === p.id ? p : y)))}
               onClose={() => setEditing(null)}
               onSaved={async () => { setEditing(null); try { setProducts(await storeApi.products()) } catch {} }} />
           ) : !needsCategories ? (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-              {products.map((p) => <ProductRow key={p.id} p={p} onEdit={() => setEditing({ id: p.id, categoryId: p.category_id ?? '' })} onRemove={() => removeProduct(p)} />)}
+              <SizeGuideBanner products={products} categories={categories} onProducts={setProducts} />
+              {products.map((p) => <ProductRow key={p.id} p={p} all={products} onEdit={() => setEditing({ id: p.id, categoryId: p.category_id ?? '' })} onRemove={() => removeProduct(p)} />)}
               {products.length === 0 && <p style={muted}>{tx('Aucun produit pour l’instant.')}</p>}
-              <div><button type="button" onClick={() => setEditing({ id: null, categoryId: '' })} style={btn('primary')}>+ {tx('Ajouter un produit')}</button></div>
+              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                <button type="button" onClick={() => setEditing({ id: null, categoryId: '' })} style={btn('primary')}>+ {tx('Ajouter un produit')}</button>
+                {canPack && <button type="button" onClick={() => setEditing({ id: null, categoryId: '', pack: true })} style={btn('ghost')}><Layers size={14} /> {tx('Créer un pack')}</button>}
+              </div>
             </div>
           ) : categories.length === 0 ? (
             <QuickCategory profile={d.profile} onMore={mode === 'manage' ? toCategories : undefined}
               onCreated={(c) => { setCategories([c]); setEditing({ id: null, categoryId: c.id }) }} />
           ) : (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+              <SizeGuideBanner products={products} categories={categories} onProducts={setProducts} />
+              {canPack && (
+                <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap', padding: 14, borderRadius: 12, border: '1px solid var(--border)', background: 'color-mix(in srgb, var(--brand) 6%, transparent)' }}>
+                  <Layers size={20} style={{ color: 'var(--brand)', flexShrink: 0 }} />
+                  <div style={{ flex: '1 1 220px' }}>
+                    <strong style={{ fontSize: 14, color: 'var(--text)' }}>{tx('Vendez plusieurs produits en un seul pack')}</strong>
+                    <p style={{ ...muted, fontSize: 12.5 }}>{tx('Réunissez des produits que vous avez déjà, avec un seul prix. Le client choisit sa taille pour chaque article.')}</p>
+                  </div>
+                  <button type="button" onClick={() => setEditing({ id: null, categoryId: '', pack: true })} style={btn('primary')}><Plus size={14} /> {tx('Créer un pack')}</button>
+                </div>
+              )}
               {tops.flatMap((t) => [t, ...childrenOf(t.id)]).map((cat) => {
                 const list = products.filter((p) => p.category_id === cat.id)
                 return (
@@ -504,7 +572,7 @@ export default function StoreWizard() {
                       </button>
                     </div>
                     <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                      {list.map((p) => <ProductRow key={p.id} p={p} onEdit={() => setEditing({ id: p.id, categoryId: cat.id })} onRemove={() => removeProduct(p)} />)}
+                      {list.map((p) => <ProductRow key={p.id} p={p} all={products} onEdit={() => setEditing({ id: p.id, categoryId: cat.id })} onRemove={() => removeProduct(p)} />)}
                       {list.length === 0 && <p style={{ ...muted, fontSize: 12 }}>{tx('Aucun produit dans cette catégorie.')}</p>}
                     </div>
                   </div>
@@ -515,7 +583,7 @@ export default function StoreWizard() {
                   <strong style={{ fontSize: 14, color: 'var(--warning)' }}>{tx('À ranger dans une catégorie')}</strong>
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginTop: 6 }}>
                     {products.filter((p) => !p.category_id || !known.has(p.category_id)).map((p) => (
-                      <ProductRow key={p.id} p={p} onEdit={() => setEditing({ id: p.id, categoryId: '' })} onRemove={() => removeProduct(p)} />
+                      <ProductRow key={p.id} p={p} all={products} onEdit={() => setEditing({ id: p.id, categoryId: '' })} onRemove={() => removeProduct(p)} />
                     ))}
                   </div>
                 </div>
@@ -540,7 +608,7 @@ export default function StoreWizard() {
         </Section>
       )
       case MESSAGES: return (
-        <MessagesStep storeName={d.name} slug={d.slug} whatsapp={store?.whatsapp ?? null} products={products.filter((p) => p.status === 'active')}
+        <MessagesStep storeName={d.name} slug={d.slug} whatsapp={store?.whatsapp ?? null} products={onSale}
           onEditWhatsapp={() => (mode === 'manage' ? setTab('settings') : saveAndGo(4))} />
       )
       default: return null
@@ -567,6 +635,7 @@ export default function StoreWizard() {
     switch (tab) {
       case 'products': return bodyOf(PRODUCTS)
       case 'categories': return bodyOf(CATEGORIES)
+      case 'sizes': return <SizeGuidesPanel products={products} categories={categories} onProducts={setProducts} />
       case 'pages': return (<>
         <PagesPanel slug={d.slug} siteType={d.siteType} products={products} onSiteType={(siteType) => set({ siteType })} />
         {saveBar([1], ['siteType'])}
@@ -574,7 +643,7 @@ export default function StoreWizard() {
       case 'appearance': return (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
           {bodyOf(2)}{bodyOf(3)}{bodyOf(SECTIONS_STEP)}
-          {saveBar([2, 3, SECTIONS_STEP], ['theme', 'motion', 'colors', 'font', 'hero', 'imageDisplay', 'sections'])}
+          {saveBar([2, 3, SECTIONS_STEP], ['theme', 'motion', 'colors', 'font', 'hero', 'imageDisplay', 'banners', 'sections'])}
         </div>
       )
       case 'messages': return bodyOf(MESSAGES)
@@ -641,6 +710,7 @@ export default function StoreWizard() {
             {storeUrl(store.slug).replace(/^https?:\/\//, '')} <ExternalLink size={12} />
           </a>
           {mode === 'manage' && <CopyButton text={storeUrl(store.slug)} label={tx('Copier le lien')} />}
+          <Link href="/editeur" style={{ ...btn(mode === 'manage' && status !== 'draft' ? 'primary' : 'ghost'), textDecoration: 'none', padding: '8px 14px' }}><Paintbrush size={14} /> {tx('Modifier en direct')}</Link>
           {status !== 'online' && <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>{tx('(aperçu visible par vous seul)')}</span>}
           {mode === 'manage' && status === 'draft' && !justDone && (
             <button type="button" onClick={goLive} style={{ ...btn('primary'), marginInlineStart: 'auto', padding: '8px 14px' }}><Rocket size={14} /> {tx('Mettre en ligne')}</button>
@@ -668,7 +738,7 @@ export default function StoreWizard() {
 
         {/* Management tabs */}
         <div role="tablist" style={{ display: 'flex', gap: 6, overflowX: 'auto', paddingBottom: 6, marginBottom: 16, borderBottom: '1px solid var(--border)' }}>
-          {TABS.map((t) => {
+          {TABS.filter((t) => t.id !== 'sizes' || hasSizes).map((t) => {
             const on = t.id === tab
             return (
               <button key={t.id} type="button" role="tab" aria-selected={on} disabled={!!editing && t.id !== 'products'} onClick={() => { setTab(t.id); pointTo(TAB_FOCUS[t.id]) }}
@@ -700,19 +770,19 @@ export default function StoreWizard() {
               </button>
             )
           })}
+          <span style={{ flexShrink: 0, display: 'inline-flex', alignItems: 'center', gap: 6, padding: '6px 12px', borderRadius: 999, fontSize: 12, fontWeight: 600, border: '1px solid var(--border)', color: 'var(--text-muted)' }}>
+            <span>{FLOW.length + 1}</span> {tx('Votre boutique en direct')}
+          </span>
         </div>
 
         {layout(<>
-          <div style={{ fontSize: 12, color: 'var(--text-muted)', marginBottom: 6 }}>{tx('Étape {0} sur {1}', [pos + 1, FLOW.length])}</div>
-          {pos === FLOW.length - 1 && (
-            <p style={{ ...muted, fontSize: 12, marginBottom: 10 }}>{tx('Thème, couleurs et sections sont déjà choisis pour votre niche : vous pourrez tout changer ensuite dans Apparence.')}</p>
-          )}
+          <div style={{ fontSize: 12, color: 'var(--text-muted)', marginBottom: 6 }}>{tx('Étape {0} sur {1}', [pos + 1, FLOW.length + 1])}</div>
           {bodyOf(step)}
           <div style={{ display: 'flex', gap: 8, marginTop: 16, justifyContent: 'space-between' }}>
             <button type="button" onClick={() => saveAndGo(FLOW[pos - 1])} disabled={pos === 0 || saving} style={btn('ghost', pos === 0 || saving)}><ArrowLeft size={14} /> {tx('Retour')}</button>
             {pos === FLOW.length - 1 ? (
-              <button type="button" onClick={finish} disabled={saving || !!editing} style={btn('primary', saving || !!editing)}>
-                {saving ? <Loader2 size={14} className="animate-spin" /> : <Check size={14} />} {tx('Terminer')}
+              <button type="button" onClick={openEditor} disabled={saving || !!editing} style={btn('primary', saving || !!editing)}>
+                {saving && <Loader2 size={14} className="animate-spin" />} {tx('Voir ma boutique en direct')} <ArrowRight size={14} />
               </button>
             ) : (
               <button type="button" onClick={() => saveAndGo(FLOW[pos + 1])} disabled={saving || !!editing} style={btn('primary', saving || !!editing)}>
@@ -747,41 +817,9 @@ function NicheCard({ p, on, onPick }: { p: ProfilePreset; on: boolean; onPick: (
   )
 }
 
-/**
- * A catalogue with no category yet: one tap on a niche suggestion (or a typed name) creates the category and opens
- * the product form in it, so the first product is never more than one step away.
- */
-function QuickCategory({ profile, onCreated, onMore }: { profile: StoreProfile; onCreated: (c: Category) => void; onMore?: () => void }) {
-  const [busy, setBusy] = useState('')
-  const [name, setName] = useState('')
-  const create = async (n: string) => {
-    const v = n.replace(/\s+/g, ' ').trim()
-    if (v.length < 2 || busy) return
-    setBusy(v)
-    try { onCreated(await storeApi.createCategory(v)) }
-    catch (e) { toast.error((e as Error).message) }
-    finally { setBusy('') }
-  }
-  return (
-    <div>
-      <p style={muted}>{tx('Dans quelle catégorie rangez-vous ce produit ? Vos clients la verront dans le menu de la boutique.')}</p>
-      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 10 }}>
-        {profileOf(profile).categories.map((c) => (
-          <button key={c} type="button" disabled={!!busy} onClick={() => create(tx(c))} style={{ ...chip(false), opacity: busy && busy !== tx(c) ? 0.5 : 1 }}>
-            {busy === tx(c) ? <Loader2 size={13} className="animate-spin" /> : <Plus size={13} />} {tx(c)}
-          </button>
-        ))}
-      </div>
-      <form onSubmit={(e) => { e.preventDefault(); create(name) }} style={{ display: 'flex', gap: 8, marginTop: 12, flexWrap: 'wrap' }}>
-        <input value={name} onChange={(e) => setName(e.target.value)} maxLength={60} placeholder={tx('Autre catégorie…')} aria-label={tx('Nom de la catégorie')} style={{ ...input, flex: 1, minWidth: 180 }} />
-        <button type="submit" disabled={!!busy || name.trim().length < 2} style={btn('primary', !!busy || name.trim().length < 2)}>{tx('Créer et ajouter un produit')}</button>
-      </form>
-      {onMore && <button type="button" onClick={onMore} style={{ ...btn('ghost'), marginTop: 10 }}>{tx('Organiser toutes mes catégories')}</button>}
-    </div>
-  )
-}
-
-function ProductRow({ p, onEdit, onRemove }: { p: Product; onEdit: () => void; onRemove: () => void }) {
+function ProductRow({ p: raw, all, onEdit, onRemove }: { p: Product; /** the store's products: what a pack is made of */ all: Product[]; onEdit: () => void; onRemove: () => void }) {
+  const p = raw.pack ? withPackView(all).find((x) => x.id === raw.id) ?? raw : raw
+  const problems = p.pack ? p.pack.items.map((i) => packProblem(all.find((x) => x.id === i.product_id), i.allow)).filter(Boolean) : []
   const vs = p.store_variants ?? []
   const stock = vs.reduce((n, v) => n + (Number(v.stock) || 0), 0)
   // The price the store page shows (the lines' prices), not the editor's "Prix" field alone.
@@ -793,8 +831,13 @@ function ProductRow({ p, onEdit, onRemove }: { p: Product; onEdit: () => void; o
       <div style={{ flex: 1, minWidth: 0 }}>
         <div style={{ fontSize: 14, fontWeight: 600, color: 'var(--text)' }}>{p.name}</div>
         <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
+          {p.pack ? <>
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontWeight: 600, color: 'var(--brand)' }}><Layers size={12} /> {p.pack.items.length === 1 ? tx('Pack de 1 article') : tx('Pack de {0} articles', [p.pack.items.length])}</span> · {tx('{0} DH', [Number(p.price)])}
+            {problems.length > 0 && <span style={{ color: 'var(--warning)' }}> · {problems.some((x) => x !== 'soldOut') ? tx('un article n’est plus disponible : modifiez le pack') : tx('épuisé : un article est en rupture de stock')}</span>}
+          </> : <>
           {shown.from && <>{tx('À partir de')} </>}{tx('{0} DH · {1} variantes · stock {2}', [Math.round(shown.price * 100) / 100, vs.length, stock])}
           {vs.length === 0 && <span style={{ color: 'var(--warning)' }}> · {tx('aucune variante : pas encore commandable')}</span>}
+          </>}
         </div>
       </div>
       <button type="button" onClick={onEdit} style={btn('ghost')} aria-label={tx('Modifier')}><Pencil size={14} /></button>

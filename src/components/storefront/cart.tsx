@@ -2,6 +2,8 @@
 // Cart (boutique / both) and the COD form shared by the cart and the landing pages.
 // The cart lives in localStorage, one per store. Prices here are only shown to the buyer: the API
 // prices the order again from the merchant's variants (priceStoreOrder) and answers the real total.
+import OrderCelebration from './OrderCelebration'
+import { SCENE_MS, orderAnimationOn } from '@/lib/order-scene'
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { useRouter } from 'next/navigation'
 import { Loader2, Minus, NotebookPen, Plus, ShoppingBag, TicketPercent, Trash2, Truck, X } from 'lucide-react'
@@ -14,6 +16,7 @@ import {
 import { Img, btnStyle, type Look } from './kit'
 import { CITY_NOT_DELIVERED, CityField, EMPTY_CITY, useCityRule, type CityValue } from './CityField'
 import { freeItemsLeft, freeShippingProgress, summaryKey, type OrderSummary } from '@/lib/store-extras'
+import { packContents } from '@/lib/store-packs'
 import { orderAttribution, productEvent, track } from '@/lib/meta-pixel'
 import { couponToSend, normalizeCode, type QuoteCoupon } from '@/lib/coupons'
 import { useCoupon } from './coupon'
@@ -24,7 +27,11 @@ export interface CartLine {
   /** productId: absent from carts saved before the Meta pixel (only used for its content_ids). */
   variantId: string; productId?: string; productSlug: string; name: string; variantLabel: string; unitPrice: number
   image: string | null; quantity: number; offers: BundleOffer[]
+  /** A pack (lib/store-packs.ts): the variant of each article. Its variantId is then packLineKey(), not a real variant. */
+  pack?: { id: string; choices: Record<string, string> }
 }
+/** What the order sends for a line of the cart. */
+const toOrderLine = (x: CartLine): OrderLine => (x.pack ? { packId: x.pack.id, choices: x.pack.choices, quantity: x.quantity } : { variantId: x.variantId, quantity: x.quantity })
 
 interface CartCtx {
   lines: CartLine[]; count: number; total: number
@@ -132,7 +139,7 @@ export function CartDrawer({ l, preview }: { l: Look; preview: boolean }) {
                 <div style={{ width: 72, flexShrink: 0 }}><Img l={l} src={line.image} photo="thumb" /></div>
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <div style={{ fontWeight: 600, lineHeight: 1.3 }}>{line.name}</div>
-                  {line.variantLabel && <div style={{ fontSize: 13, opacity: 0.7 }}>{line.variantLabel}</div>}
+                  {line.variantLabel && <div style={{ fontSize: 13, opacity: 0.7, whiteSpace: 'pre-line' }}>{line.pack ? packContents(line.variantLabel) : line.variantLabel}</div>}
                   <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: 8 }}>
                     <Qty l={l} value={line.quantity} onChange={(q) => cart.setQty(line.variantId, q)} />
                     <span style={{ fontWeight: 700 }}>{l.money(lineTotal(line.unitPrice, line.quantity, line.offers))}</span>
@@ -144,9 +151,9 @@ export function CartDrawer({ l, preview }: { l: Look; preview: boolean }) {
             <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 800, fontSize: 18, margin: '16px 0 20px' }}>
               <span>{l.tr('Sous-total')}</span><span>{l.money(cart.total)}</span>
             </div>
-            <OrderForm l={l} preview={preview} lines={cart.lines.map((x) => ({ variantId: x.variantId, quantity: x.quantity }))}
+            <OrderForm l={l} preview={preview} lines={cart.lines.map(toOrderLine)}
               total={cart.total} onDone={() => { cart.clear(); cart.setOpen(false) }} contentIds={cart.lines.map((x) => x.productId ?? '')}
-              summary={cart.lines.map((x) => ({ name: x.name, variant: x.variantLabel, quantity: x.quantity, total: lineTotal(x.unitPrice, x.quantity, x.offers), image: x.image }))} />
+              summary={cart.lines.map((x) => ({ name: x.name, variant: x.variantLabel, ...(x.pack && { pack: true }), quantity: x.quantity, total: lineTotal(x.unitPrice, x.quantity, x.offers), image: x.image }))} />
           </>
         )}
       </div>
@@ -213,12 +220,14 @@ function FreeShippingBar({ l, threshold, subtotal, free }: { l: Look; threshold:
   )
 }
 
-export function OrderForm({ l, preview, lines, total, onDone, slug, contentIds = [], summary = [] }: {
+export function OrderForm({ l, preview, lines, total, onDone, slug, contentIds = [], summary = [], onIncomplete }: {
   l: Look; preview: boolean; lines: OrderLine[]; total: number; onDone?: () => void; slug?: string
   /** Product ids of the lines, for the Meta pixel's content_ids (same ids as the API's CAPI events). */
   contentIds?: string[]
   /** What /merci shows of this order (names, quantities, line totals), saved for this tab only. */
   summary?: SummaryLine[]
+  /** Nothing to order yet, but the page can show what is still to choose (a pack): the button stays on and calls it. */
+  onIncomplete?: () => void
 }) {
   const storeSlug = slug ?? l.store.slug
   const router = useRouter()
@@ -233,6 +242,9 @@ export function OrderForm({ l, preview, lines, total, onDone, slug, contentIds =
   // Promo code: the one applied for this tab (typed here or brought by a ?code= link), checked by every quote.
   const coupon = useCoupon()
   const [busy, setBusy] = useState(false)
+  // The « Commander » scene of the store's niche (OrderCelebration): from the press until the thank-you page.
+  const [celebrating, setCelebrating] = useState(false)
+  const [sent, setSent] = useState(false)
   // One id per filled form: a retry or a double click is the same order (API: clientOrderId).
   const clientOrderId = useRef<string | null>(null)
   // Meta pixel: InitiateCheckout once, at the first interaction with this form (no-op without the merchant's pixel).
@@ -279,6 +291,7 @@ export function OrderForm({ l, preview, lines, total, onDone, slug, contentIds =
   async function submit(e: React.FormEvent) {
     e.preventDefault()
     if (busy || preview) return
+    if (!lines.length && onIncomplete) return onIncomplete()
     const check = checkOrder({ ...v, city: city.text, cityKey: city.key, note }, lines)
     if (!check.ok) {
       setErrors({ [check.field === 'quantity' ? 'items' : check.field]: check.message })
@@ -291,6 +304,10 @@ export function OrderForm({ l, preview, lines, total, onDone, slug, contentIds =
     }
     setErrors({})
     setBusy(true)
+    // The scene plays while the order is sent; never when the buyer's phone asks for less motion or the merchant turned it off.
+    const play = orderAnimationOn(l.store.sections) && !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+    const started = Date.now()
+    if (play) { setSent(false); setCelebrating(true) }
     clientOrderId.current ??= newId()
     const sentCode = couponToSend(coupon.code, quote?.coupon)
     try {
@@ -318,10 +335,14 @@ export function OrderForm({ l, preview, lines, total, onDone, slug, contentIds =
         setNote('')
         // A code used by this order is not kept for the next one (most codes are once per customer).
         if (data.couponCode) coupon.apply(null)
+        // The scene ends on its own (SCENE_MS from the press): a fast answer waits for it, a slow one does not wait more.
+        // onDone after it: in the cart drawer it closes the drawer, which would cut the scene.
+        if (play) { setSent(true); await new Promise((r) => setTimeout(r, Math.max(0, SCENE_MS - (Date.now() - started)))) }
         onDone?.()
         router.push(`${l.base}/merci`)
         return
       }
+      setCelebrating(false)
       // Code refused when the order was placed (already used by this phone, limit reached meanwhile...): the buyer
       // sees why and the price without it, and presses again. Never dropped silently.
       if (data.field === 'coupon') {
@@ -334,6 +355,7 @@ export function OrderForm({ l, preview, lines, total, onDone, slug, contentIds =
       if (field && ['name', 'phone', 'city', 'address', 'items'].includes(field)) setErrors({ [field]: message })
       else setErrors({ form: message })
     } catch {
+      setCelebrating(false)
       setErrors({ form: 'Connexion impossible. Vérifiez votre connexion et réessayez.' })
     } finally { setBusy(false) }
   }
@@ -353,6 +375,7 @@ export function OrderForm({ l, preview, lines, total, onDone, slug, contentIds =
   )
   return (
     <form onSubmit={submit} onFocus={startCheckout} onInput={startCheckout} noValidate style={{ display: 'grid', gap: 12 }}>
+      {celebrating && <OrderCelebration l={l} done={sent} />}
       {quote && <FreeShippingBar l={l} threshold={quote.freeThreshold} subtotal={quote.subtotal - discount} free={quote.freeShipping} />}
       {quote && freeItemsLeft(quote) !== null && (
         <p aria-live="polite" style={{ display: 'flex', alignItems: 'center', gap: 8, margin: 0, padding: '9px 13px', borderRadius: Math.max(l.t.radius, 6), background: l.c.secondary, color: l.s.textOnSecondary, fontSize: 13.5, fontWeight: 600 }}>
@@ -382,7 +405,7 @@ export function OrderForm({ l, preview, lines, total, onDone, slug, contentIds =
           <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 800, fontSize: 16 }}><dt>{l.tr('Total')}</dt><dd style={{ margin: 0 }}>{l.money(payable)}</dd></div>
         </dl>
       )}
-      <button type="submit" disabled={busy || preview || lines.length === 0} style={btnStyle(l, { width: '100%', marginTop: 4 })}>
+      <button type="submit" disabled={busy || preview || (lines.length === 0 && !onIncomplete)} style={btnStyle(l, { width: '100%', marginTop: 4 })}>
         {busy && <Loader2 size={18} className="animate-spin" />}
         {preview ? l.tr('Commandes désactivées (aperçu)') : l.tr('Commander — {0} à la livraison', [l.money(payable)])}
       </button>
@@ -502,7 +525,7 @@ function CouponBox({ l, code, answer, checking, orderError, onApply }: {
  * - Browsers and password managers guess a field from its name, id and label: it has no id, no label
  *   and a meaningless name (`sellio_hp` is only the key of the request body).
  * - autoComplete="off" is not always obeyed, so it is also read-only until focused: autofill skips
- *   read-only fields, and a person never focuses it (off screen, tabIndex -1).
+ *   read-only fields, and a person never focuses it (clipped to nothing, tabIndex -1).
  * - The data-* attributes opt out of LastPass, 1Password, Bitwarden and Dashlane.
  */
 function Honeypot({ value, onChange }: { value: string; onChange: (v: string) => void }) {
@@ -511,8 +534,9 @@ function Honeypot({ value, onChange }: { value: string; onChange: (v: string) =>
     <input type="text" name="sf_x7q" value={value} onChange={(e) => onChange(e.target.value)}
       readOnly={locked} onFocus={() => setLocked(false)} tabIndex={-1} autoComplete="off" aria-hidden
       data-lpignore="true" data-1p-ignore="true" data-bwignore="true" data-form-type="other"
-      // inline-start: off screen on the side that never adds a scrollbar (left in French / English, right in Arabic).
-      style={{ position: 'absolute', insetInlineStart: -10000, width: 1, height: 1, opacity: 0 }} />
+      // Clipped where it stands, never moved off screen: the page is left to right around an Arabic store, and a field
+      // pushed 10 000 px to the right let the buyer scroll sideways into nothing.
+      style={{ position: 'absolute', width: 1, height: 1, padding: 0, border: 0, margin: -1, opacity: 0, clipPath: 'inset(50%)', pointerEvents: 'none' }} />
   )
 }
 

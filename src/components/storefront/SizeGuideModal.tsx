@@ -1,49 +1,46 @@
 'use client'
-// « Guide des tailles » link next to the size option of a product page. When the « Guide des tailles »
-// section shows the table on the same page, the link scrolls to it; otherwise it opens the table in a
-// modal (bottom sheet on a phone, centred box on a computer). Buyer-facing text in the buyer's language (l.tr).
-import { useEffect, useId, useRef, useState, type CSSProperties, type MouseEvent } from 'react'
-import { Ruler, X } from 'lucide-react'
-import { SizeGuideTable, type Look, type SizeGuideTableData } from './kit'
+// Size button beside the sizes (product page, each article of a pack): « Trouver ma taille » when the guide can answer from
+// the buyer's own measurements (SizeFinder), else « Guide des tailles ». It opens a modal (bottom sheet on a phone, centred
+// box on a computer) with the finder first and the full table under it. Buyer-facing text in the buyer's language (l.tr).
+import { useEffect, useId, useRef, useState } from 'react'
+import { ChevronDown, Ruler, X } from 'lucide-react'
+import { finderFields, kindOf } from '@/lib/size-guide'
+import { waLink } from '@/lib/storefront'
+import { Img, SizeGuideTable, type Look, type SizeGuideTableData } from './kit'
+import { SizeFinder } from './SizeFinder'
 
-export function SizeGuideLink({ l, data, scrollTo }: {
+interface Props {
   l: Look; data: SizeGuideTableData
-  /** id of the section that shows the table on this page: the link scrolls there instead of opening the modal. */
-  scrollTo?: string
-}) {
+  /** The guide opens under the photo and the name of its article: a pack has several. */
+  article: { name: string; image: string | null }
+  /** Sizes of the article, as the merchant wrote them. */
+  sizes: string[]
+  onPick: (size: string) => void
+}
+
+export function SizeGuideLink(props: Props) {
+  const { l, data, article } = props
   const [open, setOpen] = useState(false)
   const trigger = useRef<HTMLButtonElement>(null)
-  const look: CSSProperties = {
-    font: 'inherit', fontSize: 13, fontWeight: 600, color: 'inherit', background: 'none', border: 'none', padding: '4px 0', cursor: 'pointer',
-    display: 'inline-flex', alignItems: 'center', gap: 6, textDecoration: 'underline', textUnderlineOffset: 3, whiteSpace: 'nowrap',
-  }
-  const label = <><Ruler size={15} aria-hidden /> {l.tr('Guide des tailles')}</>
-
-  if (scrollTo) {
-    const go = (e: MouseEvent<HTMLAnchorElement>) => {
-      const target = document.getElementById(scrollTo)
-      if (!target) return // the browser follows the #anchor itself
-      e.preventDefault()
-      const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
-      target.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' })
-      // Keyboard and screen-reader users land on the section too (without a second jump).
-      if (!target.hasAttribute('tabindex')) target.setAttribute('tabindex', '-1')
-      target.focus({ preventScroll: true })
-      history.replaceState(null, '', `#${scrollTo}`)
-    }
-    return <a href={`#${scrollTo}`} onClick={go} style={look}>{label}</a>
-  }
-
+  const label = l.tr(finderFields(data.guide).length ? 'Trouver ma taille' : 'Guide des tailles')
   return (
     <>
-      <button ref={trigger} type="button" onClick={() => setOpen(true)} aria-haspopup="dialog" style={look}>{label}</button>
-      {open && <SizeGuideModal l={l} data={data} onClose={() => { setOpen(false); trigger.current?.focus() }} />}
+      <button ref={trigger} type="button" onClick={() => setOpen(true)} aria-haspopup="dialog" aria-label={`${label} : ${article.name}`} style={{
+        font: 'inherit', fontSize: 13, fontWeight: 600, color: 'inherit', background: 'none', cursor: 'pointer', whiteSpace: 'nowrap',
+        display: 'inline-flex', alignItems: 'center', gap: 6, padding: '7px 12px', borderRadius: 999, border: `1.5px solid ${l.s.text}33`,
+      }}><Ruler size={15} aria-hidden /> {label}</button>
+      {open && <SizeGuideModal {...props} onClose={() => { setOpen(false); trigger.current?.focus() }} />}
     </>
   )
 }
 
-function SizeGuideModal({ l, data, onClose }: { l: Look; data: SizeGuideTableData; onClose: () => void }) {
+function SizeGuideModal({ l, data, article, sizes, onPick, onClose }: Props & { onClose: () => void }) {
   const { c } = l
+  const finder = finderFields(data.guide).length > 0
+  // Guides made of weights say their unit in each column.
+  const allCm = data.guide.columns.every((x) => kindOf(x) !== 'weight')
+  const wa = waLink(l.store.whatsapp, l.tr('Bonjour, j’ai une question sur les tailles : ') + article.name)
+  const pick = (size: string) => { onPick(size); onClose() }
   const titleId = useId()
   const box = useRef<HTMLDivElement>(null)
   const closeBtn = useRef<HTMLButtonElement>(null)
@@ -56,7 +53,7 @@ function SizeGuideModal({ l, data, onClose }: { l: Look; data: SizeGuideTableDat
       if (e.key === 'Escape') { e.preventDefault(); close.current(); return }
       if (e.key !== 'Tab' || !box.current) return
       // Keep the focus inside the modal.
-      const f = box.current.querySelectorAll<HTMLElement>('button, [href], [tabindex]:not([tabindex="-1"])')
+      const f = box.current.querySelectorAll<HTMLElement>('button, input, summary, [href], [tabindex]:not([tabindex="-1"])')
       if (!f.length) return
       const first = f[0], last = f[f.length - 1]
       if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus() }
@@ -73,10 +70,13 @@ function SizeGuideModal({ l, data, onClose }: { l: Look; data: SizeGuideTableDat
     <div role="dialog" aria-modal="true" aria-labelledby={titleId} className="sf-sg" style={{ position: 'fixed', inset: 0, zIndex: 60 }}>
       <style>{`
         .sf-sg { display: flex; align-items: flex-end; justify-content: center }
-        .sf-sg-box { width: 100%; max-height: 88vh; border-radius: 16px 16px 0 0 }
+        .sf-sg-box { width: 100%; max-height: 88vh; max-height: 88dvh; border-radius: 16px 16px 0 0 }
+        .sf-sg-all > summary { list-style: none; cursor: pointer; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 0; font-weight: 600; font-size: 14px }
+        .sf-sg-all > summary::-webkit-details-marker { display: none }
+        .sf-sg-all[open] > summary svg { transform: rotate(180deg) }
         @media (min-width: 720px) {
           .sf-sg { align-items: center; padding: 24px }
-          .sf-sg-box { width: min(680px, 100%); max-height: 85vh; border-radius: 16px }
+          .sf-sg-box { width: min(560px, 100%); max-height: 85vh; border-radius: 16px }
         }
       `}</style>
       <div onClick={onClose} style={{ position: 'absolute', inset: 0, background: 'rgba(0,0,0,.45)' }} />
@@ -85,15 +85,25 @@ function SizeGuideModal({ l, data, onClose }: { l: Look; data: SizeGuideTableDat
         boxShadow: '0 -10px 30px rgba(0,0,0,.2)', fontFamily: l.font, overflow: 'hidden',
       }}>
         <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12, padding: '18px 20px 12px', borderBottom: line }}>
-          <div style={{ minWidth: 0 }}>
-            <h2 id={titleId} style={{ margin: 0, fontSize: 19, fontWeight: 800, lineHeight: 1.25 }}>{l.tr('Guide des tailles')}</h2>
-            <div style={{ fontSize: 13, opacity: 0.7, marginTop: 4 }}>{l.tr('{0} · mesures en cm', [data.guide.name])}</div>
+          {article.image && <div style={{ width: 52, flexShrink: 0 }}><Img l={l} src={article.image} photo="thumb" /></div>}
+          <div style={{ minWidth: 0, flex: 1 }}>
+            <h2 id={titleId} style={{ margin: 0, fontSize: 19, fontWeight: 800, lineHeight: 1.25, overflowWrap: 'anywhere' }}>{l.tr(finder ? 'Trouver ma taille' : 'Guide des tailles')}</h2>
+            <div style={{ fontSize: 13, opacity: 0.7, marginTop: 4 }}>{allCm && !finder ? l.tr('{0} · mesures en cm', [article.name]) : article.name}</div>
           </div>
           <button ref={closeBtn} type="button" onClick={onClose} aria-label={l.tr('Fermer')}
             style={{ background: 'none', border: 'none', color: 'inherit', cursor: 'pointer', padding: 6, margin: -6, flexShrink: 0 }}><X size={22} /></button>
         </div>
         <div style={{ overflowY: 'auto', padding: '14px 20px 22px' }}>
-          <SizeGuideTable l={l} data={data} />
+          {finder ? (
+            <>
+              <SizeFinder l={l} guide={data.guide} sizes={sizes} soldOut={data.soldOut} onPick={pick} />
+              <details className="sf-sg-all" style={{ marginTop: 16, borderTop: line }}>
+                <summary>{l.tr('Voir toutes les tailles')} <ChevronDown size={18} aria-hidden /></summary>
+                <SizeGuideTable l={l} data={data} onPick={pick} />
+              </details>
+            </>
+          ) : <SizeGuideTable l={l} data={data} onPick={pick} />}
+          {wa && <p style={{ margin: '14px 0 0', fontSize: 13.5 }}>{l.tr('Un doute entre deux tailles ?')} <a href={wa} target="_blank" rel="noopener noreferrer" style={{ color: l.s.accent, fontWeight: 700 }}>{l.tr('Écrivez-nous sur WhatsApp.')}</a></p>}
         </div>
       </div>
     </div>

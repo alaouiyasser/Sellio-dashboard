@@ -12,6 +12,7 @@ import type { PublicStore } from '@/lib/storefront'
 import { STAR_COLOR } from './Stars'
 import { useStoreLang } from './lang'
 import { fill } from '@/lib/store-i18n'
+import { IMAGE_ACCEPT, isPhotoFile } from '@/lib/image-file'
 
 const url = (slug: string, token: string, path = '') =>
   `${API_BASE ? `${API_BASE}/s` : '/storefront-api'}/${encodeURIComponent(slug)}/avis/${encodeURIComponent(token)}${path}`
@@ -172,7 +173,7 @@ function Photos({ l, slug, token, draft, onChange, onError }: {
     onChange((d) => ({ uploading: d.uploading + list.length }))
     for (const f of list) {
       try {
-        if (!/^image\//.test(f.type) && !/\.(heic|heif)$/i.test(f.name)) throw new Error('Choisissez une photo (JPG, PNG, WebP ou HEIC).')
+        if (!isPhotoFile(f)) throw new Error('Choisissez une photo (JPG, PNG, WebP ou HEIC).')
         // Compressed in the browser when it can (≤ 1 MB); the API re-encodes every photo anyway.
         const blob = await compressImage(f).catch(() => f)
         const fd = new FormData()
@@ -213,7 +214,7 @@ function Photos({ l, slug, token, draft, onChange, onError }: {
           </button>
         )}
       </div>
-      <input ref={ref} type="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif" multiple hidden onChange={(e) => { void pick(e.target.files); e.target.value = '' }} />
+      <input ref={ref} type="file" accept={IMAGE_ACCEPT} multiple hidden onChange={(e) => { void pick(e.target.files); e.target.value = '' }} />
     </div>
   )
 }

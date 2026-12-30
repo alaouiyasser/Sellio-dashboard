@@ -10,6 +10,9 @@ import { API_BASE } from './auth-client'
 import { STORE_ROOT_DOMAIN } from './storefront-host'
 import { ownerUrl } from './store-visits'
 import type { DescriptionDoc } from './rich-description'
+import type { StoredPack } from './store-packs'
+import { IMAGE_INPUT_MAX_BYTES, isHeicBytes, isHeicName, isPhotoFile } from './image-file'
+import type { GuideScope } from './size-guide'
 import type { MerchantReview, MerchantReviewInput } from './store-reviews'
 import type { AdjustMode, AdjustReason, Inventory, MovementsPage } from './stock'
 
@@ -20,7 +23,7 @@ export type StoreProfile =
   | 'streetwear' | 'mode' | 'modeste' | 'parfums' | 'beaute' | 'beldi' | 'bijoux'
   | 'maison' | 'enfants' | 'gadgets' | 'auto' | 'mono' | 'autre'
 export type SiteType = 'landing' | 'boutique' | 'both'
-export type ThemeId = 'impact' | 'essentiel' | 'elegance' | 'conversion'
+export type ThemeId = 'impact' | 'essentiel' | 'elegance' | 'conversion' | 'editorial' | 'vitrine' | 'naturel' | 'tech'
 export type StoreStatus = 'draft' | 'pending' | 'online' | 'suspended'
 export type ColorKey = 'primary' | 'secondary' | 'button' | 'background' | 'text'
 export type Colors = Record<ColorKey, string>
@@ -39,6 +42,8 @@ export interface Store {
   image_display?: unknown
   /** stores.motion: how blocks appear while scrolling ('aucune' … 'elegante'). Read through motionOf() (lib/store-motion.ts). */
   motion?: unknown
+  /** stores.banners: the home slides. Read through bannersOf() (lib/store-banners.ts): absent on an older API. */
+  banners?: unknown
 }
 /** Body of POST/PATCH /store (camelCase, as the API reads it). */
 export interface StoreInput {
@@ -55,6 +60,8 @@ export interface StoreInput {
   imageDisplay?: { shape?: 'auto' | 'square' | 'portrait' | 'original'; fill?: boolean }
   /** How blocks appear while scrolling (lib/store-motion.ts). */
   motion?: Motion
+  /** The home slides (lib/store-banners.ts), at most 6; [] = none. */
+  banners?: Array<{ image_url: string; title: string; text: string; cta: string; target: string }>
 }
 
 export interface Category { id: string; parent_id: string | null; name: string; image_url: string | null; position: number }
@@ -82,6 +89,8 @@ export interface Product {
   /** End of the product's countdown (ISO); shown only while in the future. */
   countdown_ends_at?: string | null
   store_variants?: Variant[]; variants?: Variant[]; fitments?: Fitment[]
+  /** This product is a pack (lib/store-packs.ts); null / absent = a normal product. */
+  pack?: StoredPack | null
 }
 export interface ProductInput {
   name?: string; description?: string | null; images?: string[]; options?: OptionDef[]; price?: number
@@ -98,33 +107,28 @@ export interface ProductInput {
   bundleOffers?: Array<{ qty: number; price: number }>
   /** ISO end date of the countdown, in the future (the API refuses a past one); null removes it. */
   countdownEndsAt?: string | null
+  /** The articles of a pack, in order. `key` keeps an article the same from one save to the next. Absent = a normal product. */
+  pack?: { items: Array<{ key?: string; productId: string; label?: string | null; allow?: Record<string, string[]> | null }> }
 }
 
 /**
- * Size guide (GET/POST/PATCH /store/size-guides): rows = sizes, columns = measurements in cm.
+ * Size guide (GET/POST/PATCH /store/size-guides): rows = sizes, columns = measurements in cm (weight in kg).
  * A column keeps its key when renamed (row values point to it). Limits: SIZE_GUIDE_LIMITS of the API.
  */
-export interface SizeGuideColumn { key: string; label: string }
+/** kind: what the buyer can find his size with (lib/size-guide.ts). */
+export interface SizeGuideColumn { key: string; label: string; kind?: 'weight' | 'height' | 'waist' | 'foot' | null }
 export interface SizeGuideRow { size: string; values: Record<string, string> }
 export interface SizeGuide {
   id: string; name: string; columns: SizeGuideColumn[]; rows: SizeGuideRow[]
   how_to_measure: string | null; image_url: string | null; position: number
+  /** Guide of the whole store for a kind of article; null = guide of one product (lib/size-guide.ts). */
+  applies_to?: GuideScope | null
 }
 export interface SizeGuideInput {
+  appliesTo?: GuideScope | null
   name?: string; columns?: SizeGuideColumn[]; rows?: SizeGuideRow[]; howToMeasure?: string | null; imageUrl?: string | null
 }
 export const SIZE_GUIDE_MAX = { columns: 8, rows: 30, label: 30, size: 20, value: 12, howToMeasure: 600 } as const
-
-/**
- * Starting points: the measurements only. Labels are buyer-facing, so French like the storefront.
- * Sizes come from the product's size option when it has one; the values are left for the merchant.
- */
-export interface SizeGuidePreset { id: 'top' | 'pants' | 'shoes'; label: string; name: string; columns: string[]; sizes: string[] }
-export const SIZE_GUIDE_PRESETS: SizeGuidePreset[] = [
-  { id: 'top', label: 'Haut (t-shirt, chemise, veste)', name: 'Hauts', columns: ['Longueur', 'Largeur (poitrine)', 'Épaules', 'Manches'], sizes: ['S', 'M', 'L', 'XL', 'XXL'] },
-  { id: 'pants', label: 'Pantalon', name: 'Pantalons', columns: ['Tour de taille', 'Longueur', 'Hanches'], sizes: ['S', 'M', 'L', 'XL', 'XXL'] },
-  { id: 'shoes', label: 'Chaussures (pointure EU)', name: 'Chaussures', columns: ['Longueur du pied'], sizes: ['38', '39', '40', '41', '42', '43', '44', '45'] },
-]
 
 /**
  * Delivery mode of a product (store_products.shipping_mode). The order pays ONE fee: the highest of what its products
@@ -228,6 +232,9 @@ export const storeApi = {
   updateCategory: (id: string, b: { name?: string; parentId?: string | null; imageUrl?: string | null }) =>
     call<{ category: Category }>(`/store/categories/${id}`, json('PATCH', b)).then((d) => d.category),
   deleteCategory: (id: string) => call(`/store/categories/${id}`, { method: 'DELETE' }),
+  /** The category holds exactly these products, in this order; the API answers with the products that moved. */
+  setCategoryProducts: (id: string, productIds: string[]) =>
+    call<{ products: Array<{ id: string; category_id: string | null; position: number }> }>(`/store/categories/${id}/products`, json('PUT', { productIds })).then((d) => d.products),
   reorderCategories: (order: Array<{ id: string; parentId: string | null; position: number }>) =>
     call<{ categories: Category[] }>('/store/categories/order', json('PUT', { order })).then((d) => d.categories),
 
@@ -251,8 +258,9 @@ export const storeApi = {
   deleteSizeGuide: (id: string) => call(`/store/size-guides/${id}`, { method: 'DELETE' }),
 
   /** Draft description by AI (gpt-4o-mini) from the first photo, name, niche and options. Nothing is saved. */
-  describeProduct: (b: { imageUrl: string; name: string; niche: StoreProfile; options: OptionDef[]; lang: string }) =>
-    call<{ description: string }>('/store/products/describe', json('POST', b)).then((d) => d.description),
+  /** AI draft from the first photo. suggest (Dec 2026): the name may be empty, and a name and one of `categories` are proposed too. */
+  describeProduct: (b: { imageUrl: string; name: string; niche: StoreProfile; options: OptionDef[]; lang: string; suggest?: boolean; categories?: Array<{ id: string; name: string }> }) =>
+    call<{ description: string; name?: string; categoryId?: string | null }>('/store/products/describe', json('POST', b)),
 
   shipping: () => call<{ shipping: ShippingSettings }>('/store/shipping').then((d) => d.shipping),
   /** `zones` is the complete list; with zones, `shippingFee` must be sent too (0 accepted). */
@@ -296,25 +304,48 @@ export const storeApi = {
 const IMAGE_MAX_SIDE = 1600
 const IMAGE_MAX_BYTES = 1024 * 1024
 
+function loadImage(src: Blob): Promise<HTMLImageElement> {
+  const url = URL.createObjectURL(src)
+  return new Promise<HTMLImageElement>((ok, ko) => {
+    const i = new Image()
+    i.onload = () => { ok(i); URL.revokeObjectURL(url) }
+    i.onerror = () => { ko(new Error('undecodable')); URL.revokeObjectURL(url) }
+    i.src = url
+  })
+}
+
+/** HEIC (iPhone) for the browsers that cannot draw it: converted here, the converter is loaded only then. */
+async function fromHeic(file: File): Promise<Blob> {
+  const { heicTo } = await import('heic-to/next')
+  return heicTo({ blob: file, type: 'image/jpeg', quality: 0.92 })
+}
+
+/**
+ * Any picture the browser can read (JPEG, PNG, WebP, AVIF, GIF: its first frame, BMP, HEIC…) → WebP, or JPEG where
+ * the browser cannot write WebP, at most 1600 px and 1 MB: what the API stores.
+ */
 export async function compressImage(file: File): Promise<Blob> {
-  if (!/^image\/(jpeg|png|webp)$/.test(file.type) && !/^image\//.test(file.type)) throw new Error(tx('Format accepté : JPEG, PNG ou WebP'))
-  const url = URL.createObjectURL(file)
+  if (!isPhotoFile(file)) throw new Error(tx('Choisissez une photo (JPG, PNG, WebP, AVIF, HEIC…)'))
+  if (file.size > IMAGE_INPUT_MAX_BYTES) throw new Error(tx('Photo trop lourde (30 Mo au maximum)'))
+  let img: HTMLImageElement
   try {
-    const img = await new Promise<HTMLImageElement>((ok, ko) => {
-      const i = new Image(); i.onload = () => ok(i); i.onerror = () => ko(new Error(tx('Image illisible'))); i.src = url
-    })
-    const scale = Math.min(1, IMAGE_MAX_SIDE / Math.max(img.naturalWidth, img.naturalHeight))
-    const canvas = document.createElement('canvas')
-    canvas.width = Math.round(img.naturalWidth * scale)
-    canvas.height = Math.round(img.naturalHeight * scale)
-    canvas.getContext('2d')!.drawImage(img, 0, 0, canvas.width, canvas.height)
-    for (const q of [0.85, 0.75, 0.6, 0.45]) {
-      const blob = await new Promise<Blob | null>((ok) => canvas.toBlob(ok, 'image/webp', q))
-      const out = blob && blob.type === 'image/webp' ? blob : await new Promise<Blob | null>((ok) => canvas.toBlob(ok, 'image/jpeg', q))
-      if (out && out.size <= IMAGE_MAX_BYTES) return out
-    }
-    throw new Error(tx('Image trop lourde, choisissez-en une plus petite'))
-  } finally { URL.revokeObjectURL(url) }
+    img = await loadImage(file)
+  } catch {
+    const heic = isHeicName(file) || isHeicBytes(new Uint8Array(await file.slice(0, 64).arrayBuffer()))
+    if (!heic) throw new Error(tx('Ce navigateur ne peut pas ouvrir cette photo : enregistrez-la en JPG ou PNG, puis réessayez'))
+    try { img = await loadImage(await fromHeic(file)) } catch { throw new Error(tx('Photo HEIC illisible : enregistrez-la en JPG, puis réessayez')) }
+  }
+  const scale = Math.min(1, IMAGE_MAX_SIDE / Math.max(img.naturalWidth, img.naturalHeight))
+  const canvas = document.createElement('canvas')
+  canvas.width = Math.max(1, Math.round(img.naturalWidth * scale))
+  canvas.height = Math.max(1, Math.round(img.naturalHeight * scale))
+  canvas.getContext('2d')!.drawImage(img, 0, 0, canvas.width, canvas.height)
+  for (const q of [0.85, 0.75, 0.6, 0.45]) {
+    const blob = await new Promise<Blob | null>((ok) => canvas.toBlob(ok, 'image/webp', q))
+    const out = blob && blob.type === 'image/webp' ? blob : await new Promise<Blob | null>((ok) => canvas.toBlob(ok, 'image/jpeg', q))
+    if (out && out.size <= IMAGE_MAX_BYTES) return out
+  }
+  throw new Error(tx('Image trop lourde, choisissez-en une plus petite'))
 }
 
 // ─── Public links ────────────────────────────────────────────────────────────
@@ -475,6 +506,10 @@ export const THEMES: Array<{ id: ThemeId; label: string; hint: string }> = [
   { id: 'essentiel', label: 'Essentiel', hint: 'Clair et simple, les produits d’abord' },
   { id: 'elegance', label: 'Élégance', hint: 'Aéré et raffiné, pour le haut de gamme' },
   { id: 'conversion', label: 'Conversion', hint: 'Formulaire de commande ouvert sur la page produit, pour vendre plus' },
+  { id: 'editorial', label: 'Éditorial', hint: 'Style magazine, très épuré' },
+  { id: 'vitrine', label: 'Vitrine', hint: 'Beaucoup de produits, promos visibles' },
+  { id: 'naturel', label: 'Naturel', hint: 'Formes douces, tons crème et vert' },
+  { id: 'tech', label: 'Tech', hint: 'Sombre et net, pour les gadgets' },
 ]
 
 export const PALETTES: Array<{ id: string; label: string; colors: Colors }> = [
@@ -484,6 +519,12 @@ export const PALETTES: Array<{ id: string; label: string; colors: Colors }> = [
   { id: 'nuit', label: 'Nuit', colors: { primary: '#facc15', secondary: '#1f2937', button: '#facc15', background: '#111827', text: '#f9fafb' } },
   { id: 'rose', label: 'Rose', colors: { primary: '#be185d', secondary: '#fdf0f6', button: '#db2777', background: '#fffafc', text: '#3a1328' } },
   { id: 'or', label: 'Noir et or', colors: { primary: '#a16207', secondary: '#f5f0e6', button: '#1c1917', background: '#fcfaf6', text: '#1c1917' } },
+  // The starting palettes of the styles (lib/store-styles.ts).
+  { id: 'encre', label: 'Encre', colors: { primary: '#111111', secondary: '#f2f1ee', button: '#111111', background: '#ffffff', text: '#111111' } },
+  { id: 'promo', label: 'Promo', colors: { primary: '#e11d48', secondary: '#fff1f2', button: '#e11d48', background: '#ffffff', text: '#18181b' } },
+  { id: 'nature', label: 'Nature', colors: { primary: '#4d7c0f', secondary: '#e8edd9', button: '#4d7c0f', background: '#f7f3e8', text: '#2b2a1f' } },
+  { id: 'neon', label: 'Néon', colors: { primary: '#38bdf8', secondary: '#141d38', button: '#38bdf8', background: '#0b1020', text: '#e5e7eb' } },
+  { id: 'flamme', label: 'Flamme', colors: { primary: '#ea580c', secondary: '#fff1e6', button: '#ea580c', background: '#fffbf7', text: '#431407' } },
 ]
 export const COLOR_LABELS: Record<ColorKey, string> = {
   primary: 'Principale', secondary: 'Secondaire', button: 'Boutons', background: 'Fond', text: 'Texte',
