@@ -112,7 +112,7 @@ test('quiet pixel in the dashboard: automatic events and page views off before i
   assert.deepEqual(globalThis.fbq.queue, [['set', 'autoConfig', false, '1234567890'], ['init', '1234567890', { em: 'h1' }]])
   scripts[0].onerror(); assert.equal(failed, 1)
   fakeBrowser()
-  installFbq('1234567890')                                                             // storefronts and /demarrer: unchanged
+  installFbq('1234567890')                                                             // storefronts: unchanged
   assert.equal(globalThis.fbq.disablePushState, undefined); assert.deepEqual(globalThis.fbq.queue, [['init', '1234567890']])
 })
 
@@ -125,7 +125,7 @@ test('« marchand sérieux »: SubmitApplication with the API\'s id; no id or a 
   sellioTrackSerious(id, '16-30')
   assert.deepEqual(globalThis.fbq.queue.at(-1), ['track', 'SubmitApplication', { orders_per_day: '16-30' }, { eventID: id }])
   const src = (p) => readFileSync(new URL(`../src/${p}`, import.meta.url), 'utf8')
-  assert.match(src('app/demarrer/page.tsx'), /if \(s\.kind === 'quiz' && s\.seriousEventId\) sellioTrackSerious\(s\.seriousEventId, s\.answers\.orders_bucket\)/)
+  assert.match(src('app/demarrer/page.tsx'), /if \(s\.kind === 'quiz'\) sellioTrackSerious\(s\.seriousEventId, s\.answers\.orders_bucket\)/)
   assert.match(src('lib/quiz-api.ts'), /seriousEventId: d\.seriousEventId \?\? null/)
 })
 
