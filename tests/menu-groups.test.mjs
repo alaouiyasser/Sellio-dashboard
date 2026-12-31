@@ -31,10 +31,11 @@ test('groups and pages in the founder’s order', () => {
 
 test('every page appears once and exists', () => {
   const hrefs = [...menu.matchAll(/href: '([^']+)'/g)].map((m) => m[1])
-  assert.equal(hrefs.length, 25) // « Crédits » (legacy billing) or « Facturation » (modular), one shown; /ma-boutique (Essentiel) or /store
-  assert.equal(new Set(hrefs).size, 25)
+  assert.equal(hrefs.length, 26) // « Crédits » (legacy billing) or « Facturation » (modular), one shown; /ma-boutique (Essentiel) or /store
+  assert.equal(new Set(hrefs).size, 26)
   assert.match(shell, /modular \|\| frozenWallets \? \{ href: '\/billing', icon: Wallet, label: tx\('Facturation'\) \} : \{ href: '\/credits'/)
-  for (const h of hrefs) assert.ok(existsSync(new URL(`../src/app/(dashboard)${h}/page.tsx`, import.meta.url)), h)
+  // « Confirmation » (30 Dec 2026) opens the team app, its own space outside the dashboard.
+  for (const h of hrefs) assert.ok(existsSync(new URL(h === '/confirm' ? '../src/app/confirm/page.tsx' : `../src/app/(dashboard)${h}/page.tsx`, import.meta.url)), h)
 })
 
 test('group and page names exist in en, ar and es', () => {

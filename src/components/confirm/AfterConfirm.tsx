@@ -5,23 +5,22 @@
 // the link goes to the customer only if the person wants (Copier / WhatsApp from her phone: Sellio's number never
 // writes to customers of manually confirmed orders). « Commande suivante » moves on.
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { CheckCircle2, ChevronRight, Clock, Copy, Loader2, MessageCircle, Send, Truck, Undo2, WifiOff, AlertTriangle } from 'lucide-react'
+import { CheckCircle2, ChevronRight, Clock, Copy, Loader2, MessageCircle, Send, Truck, WifiOff, AlertTriangle } from 'lucide-react'
 import { toast } from 'sonner'
 import { tx } from '@/lib/i18n'
 import { confirmApi, ApiError } from '@/lib/confirm-api'
-import { AFTER_POLL_MAX_MS, AFTER_POLL_MS, safeWaUrl, type AfterConfirmData } from '@/lib/confirm'
+import { AFTER_POLL_MAX_MS, AFTER_POLL_MS, safeWaUrl, scrollEdge, swipeDir, type AfterConfirmData } from '@/lib/confirm'
 
 export type AfterPhase = 'pending' | 'sent' | 'offline'
 
-export default function AfterConfirm({ orderId, name, phase, until, hasNext, onUndo, onNow, onNext }: {
-  orderId: string; name: string; phase: AfterPhase; until: number | null; hasNext: boolean
-  onUndo: () => void; onNow: () => void; onNext: () => void
+export default function AfterConfirm({ orderId, name, phase, hasNext, onNext }: {
+  orderId: string; name: string; phase: AfterPhase; hasNext: boolean; onNext: () => void
 }) {
   const [d, setD] = useState<AfterConfirmData | null>(null)
   const [err, setErr] = useState<string | null>(null)
   const [shipping, setShipping] = useState(false)
   const [waitedOut, setWaitedOut] = useState(false)
-  const [left, setLeft] = useState(0)
+  const touch = useRef<{ x: number; y: number; edge: { atTop: boolean; atBottom: boolean } } | null>(null)
   const started = useRef(0)
 
   const read = useCallback(async () => {
@@ -47,15 +46,6 @@ export default function AfterConfirm({ orderId, name, phase, until, hasNext, onU
     return () => { alive = false; if (timer) clearTimeout(timer) }
   }, [phase, read])
 
-  // The « Défaire » countdown while the confirmation waits its 5 seconds.
-  useEffect(() => {
-    if (phase !== 'pending' || !until) return
-    const f = () => setLeft(Math.max(0, Math.ceil((until - Date.now()) / 1000)))
-    f()
-    const id = setInterval(f, 250)
-    return () => clearInterval(id)
-  }, [phase, until])
-
   async function ship() {
     if (shipping) return
     setShipping(true)
@@ -76,7 +66,15 @@ export default function AfterConfirm({ orderId, name, phase, until, hasNext, onU
   const step = d?.step
 
   return (
-    <main className="mx-auto flex min-h-dvh max-w-lg flex-col px-4" style={{ paddingTop: 'calc(env(safe-area-inset-top) + 16px)', paddingBottom: 'calc(env(safe-area-inset-bottom) + 16px)' }}>
+    <main className="mx-auto flex min-h-dvh max-w-lg flex-col px-4" style={{ paddingTop: 'calc(env(safe-area-inset-top) + 16px)', paddingBottom: 'calc(env(safe-area-inset-bottom) + 16px)' }}
+      // Swipe up goes on to the next order, as on the call screen (not while a parcel is being sent).
+      onTouchStart={(e) => { touch.current = { x: e.touches[0]!.clientX, y: e.touches[0]!.clientY, edge: scrollEdge(window.scrollY, window.innerHeight, document.documentElement.scrollHeight) } }}
+      onTouchEnd={(e) => {
+        const s0 = touch.current
+        touch.current = null
+        if (!s0 || shipping) return
+        if (swipeDir(e.changedTouches[0]!.clientX - s0.x, e.changedTouches[0]!.clientY - s0.y, s0.edge) === 'next') onNext()
+      }}>
       <div className="flex flex-col items-center pt-6 text-center">
         <CheckCircle2 size={56} className="text-success" />
         <h1 className="mt-3 text-2xl font-bold">{tx('Commande confirmée')}</h1>
@@ -84,15 +82,8 @@ export default function AfterConfirm({ orderId, name, phase, until, hasNext, onU
       </div>
 
       <div className="mt-6 flex-1 space-y-3">
-        {phase === 'pending' && (
-          <section className="rounded-2xl border border-border bg-card p-4 text-center">
-            <p className="text-sm text-muted-foreground">{tx('La confirmation part dans {0} s.', [left])}</p>
-            <div className="mt-3 grid grid-cols-2 gap-2">
-              <button type="button" onClick={onUndo} className="flex h-12 items-center justify-center gap-1.5 rounded-xl border border-border font-semibold"><Undo2 size={18} />{tx('Défaire')}</button>
-              <button type="button" onClick={onNow} className="flex h-12 items-center justify-center gap-1.5 rounded-xl bg-success font-semibold text-white"><CheckCircle2 size={18} />{tx('Confirmer maintenant')}</button>
-            </div>
-          </section>
-        )}
+        {/* Sent in the background: nothing blocks « Commande suivante » (founder, 30 Dec 2026). */}
+        {phase === 'pending' && <p className="text-center text-sm text-muted-foreground">{tx('Enregistrement…')}</p>}
 
         {phase === 'offline' && (
           <section className="flex items-start gap-3 rounded-2xl border border-warning/40 bg-warning/10 p-4 text-sm">
@@ -165,8 +156,7 @@ export default function AfterConfirm({ orderId, name, phase, until, hasNext, onU
         )}
       </div>
 
-      {phase !== 'pending' && (
-        <div className="space-y-2 pt-4">
+      <div className="space-y-2 pt-4">
           {phase === 'sent' && step === 'ship' && (
             <button type="button" onClick={onNext} className="h-11 w-full text-sm font-semibold text-muted-foreground">{tx('Envoyer plus tard')}</button>
           )}
@@ -174,8 +164,7 @@ export default function AfterConfirm({ orderId, name, phase, until, hasNext, onU
             className="flex h-14 w-full items-center justify-center gap-2 rounded-xl bg-foreground text-lg font-semibold text-background disabled:opacity-60">
             {hasNext ? tx('Commande suivante') : tx('Retour à la liste')}<ChevronRight size={20} className="rtl:rotate-180" />
           </button>
-        </div>
-      )}
+      </div>
     </main>
   )
 }

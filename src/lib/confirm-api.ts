@@ -107,7 +107,9 @@ const qs = (from: string, to: string) => `from=${encodeURIComponent(from)}&to=${
 
 export const teamApi = {
   overview: () => call<TeamOverview>('/team'),
-  add: (body: MemberInput & { name: string; phone: string }) => post<{ member: Member; token: string }>('/team/members', body),
+  // With a password the login exists at once (founder, 30 Dec 2026); without, an invite link (token).
+  add: (body: MemberInput & { name: string; phone: string; password?: string }) => post<{ member: Member; token: string; password?: string }>('/team/members', body),
+  setPassword: (id: string, password: string) => post<{ member: Member; password: string }>(`/team/members/${id}/password`, { password }),
   performance: (from: string, to: string) => call<TeamPerformance>(`/team/performance?${qs(from, to)}`),
   person: (key: string, from: string, to: string) => call<PersonPerformance>(`/team/performance/${encodeURIComponent(key)}?${qs(from, to)}`),
   update: (id: string, body: MemberInput & { canShip?: boolean }) => call<Member>(`/team/members/${id}`, { method: 'PATCH', body: JSON.stringify(body) }),

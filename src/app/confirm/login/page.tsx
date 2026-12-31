@@ -35,7 +35,7 @@ export default function ConfirmLoginPage() {
       <div className="mb-2 flex justify-end"><ConfirmLangToggle /></div>
       <div className="mb-8 text-center">
         <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-brand text-brand-foreground"><Smartphone size={30} /></div>
-        <h1 className="text-2xl font-bold">Sellio Team</h1>
+        <h1 className="text-2xl font-bold">Sellio Confirmation</h1>
         <p className="mt-1 text-sm text-muted-foreground">{tx('Connectez-vous pour confirmer les commandes.')}</p>
       </div>
       <form onSubmit={submit} className="space-y-3">
