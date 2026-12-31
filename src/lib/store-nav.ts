@@ -72,3 +72,30 @@ export function categoryFromSearch(search: string, tree: NavItem[]): string | nu
 
 /** Name of the browser event a menu link sends on the home page itself (no reload): detail = the category id. */
 export const NAV_EVENT = 'sf:category'
+
+export interface NavSection<P> { id: string; name: string; products: P[] }
+
+/**
+ * A main category opened on the store (Dec 2026): its products grouped by sub-category, in the merchant's order of
+ * the sub-categories and of the products, instead of one mixed grid. The products put in the main category itself
+ * come last (`own`). `products` are the ones the page shows (already filtered to this category).
+ */
+export function categorySections<P extends Pick<PublicProduct, 'category_id' | 'position'>>(
+  top: NavItem, categories: Pick<PublicCategory, 'id' | 'parent_id'>[], products: P[],
+): { sections: NavSection<P>[]; own: P[] } {
+  const ordered = byMerchantOrder(products)
+  const under = (id: string): Set<string> => {
+    const out = new Set([id])
+    let grew = true
+    while (grew) { grew = false; for (const c of categories) if (c.parent_id && out.has(c.parent_id) && !out.has(c.id)) { out.add(c.id); grew = true } }
+    return out
+  }
+  const taken = new Set<P>()
+  const sections = top.children.map((k) => {
+    const ids = under(k.id)
+    const ps = ordered.filter((p) => p.category_id && ids.has(p.category_id))
+    ps.forEach((p) => taken.add(p))
+    return { id: k.id, name: k.name, products: ps }
+  }).filter((s) => s.products.length > 0)
+  return { sections, own: ordered.filter((p) => !taken.has(p)) }
+}

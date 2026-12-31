@@ -23,7 +23,7 @@ import {
 import { heroOf } from '@/lib/store-hero'
 import { announcementOf } from '@/lib/store-extras'
 import { bannersOf } from '@/lib/store-banners'
-import { navTree } from '@/lib/store-nav'
+import { NAV_EVENT, navTree } from '@/lib/store-nav'
 import { isSizeOption, type PublicStore } from '@/lib/storefront'
 import { tx } from '@/lib/i18n'
 import StoreShell from '@/components/storefront/StoreShell'
@@ -34,13 +34,14 @@ import { StoreEditProvider, type StoreEdit } from '@/components/storefront/edit'
 import ProductEditor, { type ProductEditorControl } from '../ProductEditor'
 import BannersEditor from '../BannersEditor'
 import QuickCategory from '../QuickCategory'
+import { CategoryPanel, NewCategory, type Run } from '../CategoriesStep'
 import CategoryProducts from '../CategoryProducts'
 import { btn, input, label, muted } from '../ui'
 import LiveFrame, { type Device } from './LiveFrame'
 import StylePicker from './StylePicker'
 import { IMAGE_ACCEPT } from '@/lib/image-file'
 
-type Page = { kind: 'home' } | { kind: 'product'; id: string | null; categoryId: string }
+type Page = { kind: 'home' } | { kind: 'product'; id: string | null; categoryId: string } | { kind: 'categories'; id: string | null }
 /** What the side panel shows when nothing on the store is chosen. */
 type Panel = 'store' | 'infos' | 'add-section' | 'quality' | 'pages'
 type SaveState = 'idle' | 'saving' | 'saved' | 'error'
@@ -162,12 +163,35 @@ export default function StoreStudio() {
   const goHome = () => { setDraft(null); setSelected(null); setPage({ kind: 'home' }) }
   const onLink = (href: string) => {
     const m = /\/products\/([^/?#]+)/.exec(href)
+    const c = /[?&]c=([^&#]+)/.exec(href)
     if (m) { const p = products.find((x) => x.slug === decodeURIComponent(m[1]!)); if (p) openProduct(p.id) }
+    // A category of the menu: its page opens here, editable (never the old step-by-step page).
+    else if (c) openCategories(decodeURIComponent(c[1]!))
     else if (/^\/?(\?.*)?$/.test(href)) goHome()
+  }
+  /** The store's catalogue shows `id` (the store's own menu event), and the frame scrolls to it. */
+  const showCategory = (id: string | null) => {
+    window.setTimeout(() => {
+      window.dispatchEvent(new CustomEvent(NAV_EVENT, { detail: id }))
+      const doc = document.querySelector<HTMLIFrameElement>('iframe[data-live-frame]')?.contentDocument
+      window.setTimeout(() => doc?.getElementById('catalogue')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60)
+    }, 40)
+  }
+  /** « Catégories » of the editor: the store in the middle, the chosen category's page shown and edited live. */
+  const openCategories = (id: string | null) => {
+    const top = id ? (categories.find((x) => x.id === id)?.parent_id ?? id) : null
+    setDraft(null); setSelected(null); setAddAfter(null)
+    setPage({ kind: 'categories', id: top })
+    if (narrow) setSheet(true)
+    showCategory(id)
   }
 
   // ─── What the store page asks (written texts, « + » boxes, Masquer…) ───────
   const select = (key: string) => {
+    if (page.kind === 'categories' && key.startsWith('category:')) {
+      const id = key.slice(9)
+      setPage({ kind: 'categories', id: categories.find((x) => x.id === id)?.parent_id ?? id })
+    }
     setSelected(key); setAddAfter(null)
     // Phone: a text is written in place (the keyboard opens on it); the sheet opens for blocks and « + » boxes only.
     const text = /^(hero\.|banner:|store\.name|announcement\.|category:|product\.)/.test(key)
@@ -255,7 +279,7 @@ export default function StoreStudio() {
     else if (q.fix === 'hero') { goHome(); select('section:hero') }
     else if (q.fix === 'products') openProduct(null, categories[0]?.id ?? '')
     else if (q.fix === 'infos') { goHome(); setSelected(null); setPanel('infos'); if (narrow) setSheet(true) }
-    else if (q.fix === 'categories') router.push('/store?ouvrir=categories')
+    else if (q.fix === 'categories') openCategories(null)
     else {
       const live = products.filter((p) => p.status === 'active' && !p.pack)
       const target = live.find((p) => q.fix === 'photos' ? (p.images?.length ?? 0) < 3 : q.fix === 'descriptions' ? !p.description?.trim() && !p.description_doc
@@ -274,10 +298,10 @@ export default function StoreStudio() {
 
   // ─── Pieces ────────────────────────────────────────────────────────────────
   const frame = (
-    <LiveFrame device={device} onLink={onLink} scrollKey={page.kind === 'home' ? 'home' : `p-${page.id}`}>
+    <LiveFrame device={device} onLink={onLink} scrollKey={page.kind === 'product' ? `p-${page.id}` : page.kind}>
       <StoreEditProvider value={edit}>
         <StoreShell store={pub} base="" preview lang="fr" nav={nav} fontClasses={STORE_FONT_CLASSES}>
-          {page.kind === 'home'
+          {page.kind !== 'product'
             ? <StoreHome data={{ store: pub, categories, products: publicProducts, preview: true }} base="" />
             : shownProduct && <ProductView key={page.id ?? 'new'} store={pub} product={shownProduct} base="" preview related={[]} />}
         </StoreShell>
@@ -285,7 +309,10 @@ export default function StoreStudio() {
     </LiveFrame>
   )
 
-  const sidePanel = page.kind === 'product'
+  const sidePanel = page.kind === 'categories'
+    ? <CategoriesPanel store={store} page={page} categories={categories} products={products} onCategories={setCategories} onProducts={setProducts}
+        onPick={(id) => { setPage({ kind: 'categories', id }); showCategory(id) }} onNewProduct={(id) => openProduct(null, id)} />
+    : page.kind === 'product'
     ? <ProductPanel key={`${page.id ?? 'new'}-${page.categoryId}`} store={store} page={page} categories={categories} products={products} control={control} draft={draft} onDraft={setDraft}
         onSaved={(p) => { setProducts((x) => (x.some((y) => y.id === p.id) ? x.map((y) => (y.id === p.id ? { ...y, ...p } : y)) : [...x, p])); setPage({ kind: 'product', id: p.id, categoryId: p.category_id ?? '' }) }}
         onProduct={(p) => setProducts((x) => x.map((y) => (y.id === p.id ? { ...y, ...p } : y)))}
@@ -293,7 +320,7 @@ export default function StoreStudio() {
         onCategory={(c) => { setCategories((x) => [...x, c]); setPage({ kind: 'product', id: page.id, categoryId: c.id }) }} />
     : <HomePanel store={store} categories={categories} products={products} selected={selected} panel={panel} addAfter={addAfter} uploading={uploading}
         onText={setText} onStyle={pickStyle} onChange={change} onUpload={(k) => (k === 'hero' ? heroFile : logoFile).current?.click()}
-        onProducts={setProducts} onNewProduct={(id) => openProduct(null, id)}
+        onProducts={setProducts} onNewProduct={(id) => openProduct(null, id)} onManageCategories={() => openCategories(null)}
         onCategoryPhoto={async (id, f) => {
           try { const url = await storeApi.uploadImage(f); const c = await storeApi.updateCategory(id, { imageUrl: url }); setCategories((x) => x.map((y) => (y.id === id ? { ...y, ...c } : y))) }
           catch (e) { toast.error((e as Error).message) }
@@ -306,7 +333,7 @@ export default function StoreStudio() {
         onDone={() => { setSelected(null); setPanel('store'); setSheet(false) }} />
 
   const pages = (
-    <Pages store={store} products={products} page={page} quality={quality} onHome={goHome} onProduct={openProduct} onFix={fixQuality}
+    <Pages store={store} products={products} page={page} quality={quality} onHome={goHome} onProduct={openProduct} onFix={fixQuality} onCategories={() => openCategories(null)}
       onPanel={(p) => { goHome(); setSelected(null); setPanel(p); if (narrow) setSheet(true) }} categories={categories} />
   )
 
@@ -361,6 +388,11 @@ export default function StoreStudio() {
         {top}{hidden}
         <div style={{ flex: 1, minHeight: 0 }}>{frame}</div>
         {saveBadge && <div style={{ position: 'fixed', top: 64, insetInlineEnd: 10, zIndex: 5 }}>{saveBadge}</div>}
+        {page.kind === 'categories' && !sheet && (
+          <button type="button" onClick={() => setSheet(true)} style={{ ...btn('primary'), position: 'fixed', bottom: 16, insetInline: 16, justifyContent: 'center', zIndex: 5 }}>
+            <LayoutTemplate size={16} /> {tx('Modifier les catégories')}
+          </button>
+        )}
         {page.kind === 'product' && !sheet && (
           <button type="button" onClick={() => setSheet(true)} style={{ ...btn('primary'), position: 'fixed', bottom: 16, insetInline: 16, justifyContent: 'center', zIndex: 5 }}>
             <Package size={16} /> {tx('Remplir la fiche produit')}
@@ -409,9 +441,10 @@ const navItem = (on: boolean): React.CSSProperties => ({
 
 // ─── Left column: pages, settings, quality ───────────────────────────────────
 
-function Pages({ store, products, categories, page, quality, onHome, onProduct, onPanel, onFix }: {
+function Pages({ store, products, categories, page, quality, onHome, onProduct, onPanel, onFix, onCategories }: {
   store: Store; products: Product[]; categories: Category[]; page: Page; quality: ReturnType<typeof storeQuality>
   onHome: () => void; onProduct: (id: string | null, categoryId?: string) => void; onPanel: (p: Panel) => void; onFix: (q: QualityItem) => void
+  onCategories: () => void
 }) {
   const live = products.filter((p) => p.status === 'active' || p.status === 'draft').sort((a, b) => a.position - b.position)
   const todo = quality.items.filter((x) => !x.done)
@@ -435,7 +468,7 @@ function Pages({ store, products, categories, page, quality, onHome, onProduct, 
       <div style={head}>{tx('Boutique')}</div>
       <button type="button" style={navItem(false)} onClick={() => onPanel('store')}><Palette size={16} /> {tx('Style et couleurs')}</button>
       <button type="button" style={navItem(false)} onClick={() => onPanel('infos')}><StoreIcon size={16} /> {tx('Infos et livraison')}</button>
-      <Link href="/store?ouvrir=categories" style={{ ...navItem(false), textDecoration: 'none' }}><LayoutTemplate size={16} /> {tx('Catégories')}</Link>
+      {store.site_type !== 'landing' && <button type="button" style={navItem(page.kind === 'categories')} onClick={onCategories}><LayoutTemplate size={16} /> {tx('Catégories')}</button>}
       <div style={{ marginTop: 16, padding: 12, borderRadius: 12, border: '1px solid color-mix(in srgb, var(--success, #16a34a) 35%, transparent)', background: 'color-mix(in srgb, var(--success, #16a34a) 7%, transparent)' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 13, fontWeight: 700, color: 'var(--text)' }}><Gauge size={15} /> {tx('Qualité de la boutique')}</div>
         <div style={{ fontSize: 24, fontWeight: 800, color: quality.score >= 80 ? 'var(--success, #16a34a)' : quality.score >= 50 ? 'var(--warning, #d97706)' : 'var(--destructive)', margin: '2px 0 4px' }}>{quality.score} %</div>
@@ -454,12 +487,13 @@ function Pages({ store, products, categories, page, quality, onHome, onProduct, 
 
 // ─── Right column (home): the chosen element, the style, the infos, « + Ajouter une section » ──
 
-function HomePanel({ store, categories, products, selected, panel, addAfter, uploading, onText, onStyle, onChange, onUpload, onCategoryPhoto, onAdd, onDone, onProducts, onNewProduct }: {
+function HomePanel({ store, categories, products, selected, panel, addAfter, uploading, onText, onStyle, onChange, onUpload, onCategoryPhoto, onAdd, onDone, onProducts, onNewProduct, onManageCategories }: {
   store: Store; categories: Category[]; products: Product[]; selected: string | null; panel: Panel; addAfter: string | null; uploading: string | null
   onText: (key: string, value: string) => void; onStyle: (id: StyleId) => void
   onChange: (key: string, next: Store, body: StoreInput | null, now?: boolean) => void
   onUpload: (k: 'hero' | 'logo') => void; onCategoryPhoto: (id: string, f: File) => void; onAdd: (id: string) => void; onDone: () => void
   onProducts: (update: (list: Product[]) => Product[]) => void; onNewProduct: (categoryId: string) => void
+  onManageCategories?: () => void
 }) {
   const hero = heroOf(store.hero)
   const photos = products.flatMap((p) => p.images?.slice(0, 1) ?? []).slice(0, 5)
@@ -586,7 +620,7 @@ function HomePanel({ store, categories, products, selected, panel, addAfter, upl
           </button>
         )}
         {infos && <Infos store={store} onChange={onChange} />}
-        {id === 'categories' && <Link href="/store?ouvrir=categories" style={{ ...btn('ghost'), textDecoration: 'none' }}><LayoutTemplate size={15} /> {tx('Gérer les catégories')}</Link>}
+        {id === 'categories' && onManageCategories && <button type="button" onClick={onManageCategories} style={btn('ghost')}><LayoutTemplate size={15} /> {tx('Gérer les catégories')}</button>}
       </div>
     )
   }
@@ -701,3 +735,67 @@ function ProductPanel({ store, page, categories, products, control, draft, onDra
   )
 }
 
+
+// ─── « Catégories » of the editor (Dec 2026) ─────────────────────────────────
+
+/**
+ * The store stays in the middle, on the chosen category's page; here: the list, a new category, and the chosen one
+ * (name, photo, sub-categories, its products: pick, order, take out, new product). Its name can also be written on the
+ * store itself. Same rules and calls as Ma boutique → Catégories (CategoriesStep), which the editor never opens.
+ */
+function CategoriesPanel({ store, page, categories, products, onCategories, onProducts, onPick, onNewProduct }: {
+  store: Store; page: Extract<Page, { kind: 'categories' }>; categories: Category[]; products: Product[]
+  onCategories: (c: Category[]) => void; onProducts: (update: (list: Product[]) => Product[]) => void
+  onPick: (id: string | null) => void; onNewProduct: (categoryId: string) => void
+}) {
+  const [busy, setBusy] = useState(false)
+  const [adding, setAdding] = useState(false)
+  const run: Run = async (fn) => {
+    setBusy(true)
+    try { await fn(); return true }
+    catch (e) { toast.error((e as Error).message); storeApi.categories().then(onCategories).catch(() => {}); return false }
+    finally { setBusy(false) }
+  }
+  const tops = categories.filter((c) => !c.parent_id).sort((a, b) => a.position - b.position)
+  const current = tops.find((c) => c.id === page.id) ?? null
+  const count = (c: Category) => {
+    const ids = new Set([c.id, ...categories.filter((k) => k.parent_id === c.id).map((k) => k.id)])
+    return products.filter((p) => p.status !== 'archived' && p.category_id && ids.has(p.category_id)).length
+  }
+  if (store.site_type === 'landing') return <p style={muted}>{tx('Une landing page présente un seul produit : pas besoin de catégories. Passez à l’étape suivante.')}</p>
+  if (adding) return <NewCategory categories={categories} busy={busy} run={run} onChange={onCategories} onDone={(c) => { setAdding(false); if (c) onPick(c.id) }} />
+  if (current) return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+      <button type="button" onClick={() => onPick(null)} style={{ ...btn('ghost'), alignSelf: 'flex-start', padding: '6px 10px' }}><ArrowLeft size={15} className="sf-flip-ui" /> {tx('Toutes les catégories')}</button>
+      <CategoryPanel key={`${current.id}:${current.name}`} cat={current} categories={categories} products={products} busy={busy} run={run} onChange={onCategories}
+        onClose={() => onPick(null)} catalog={products} onProducts={onProducts} onAddProduct={onNewProduct} />
+    </div>
+  )
+  return (
+    <div>
+      <div style={{ fontWeight: 800, fontSize: 16, color: 'var(--text)' }}>{tx('Catégories')}</div>
+      <p style={{ ...muted, fontSize: 12.5, margin: '4px 0 12px' }}>{tx('Choisissez une catégorie : sa page s’affiche sur la boutique, vous la modifiez ici ou en écrivant son nom directement dessus.')}</p>
+      <div style={{ display: 'grid', gap: 6 }}>
+        {tops.map((c) => {
+          const kids = categories.filter((k) => k.parent_id === c.id).length
+          return (
+            <button key={c.id} type="button" onClick={() => onPick(c.id)}
+              style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '8px 10px', borderRadius: 12, border: '1px solid var(--border)', background: 'var(--card)', cursor: 'pointer', font: 'inherit', textAlign: 'start', color: 'var(--text)' }}>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              {c.image_url ? <img src={c.image_url} alt="" style={{ width: 38, height: 38, borderRadius: 9, objectFit: 'cover' }} />
+                : <span style={{ width: 38, height: 38, borderRadius: 9, background: 'var(--bg)', display: 'grid', placeItems: 'center', fontWeight: 800 }}>{c.name.slice(0, 1).toUpperCase()}</span>}
+              <span style={{ flex: 1, minWidth: 0 }}>
+                <span style={{ display: 'block', fontWeight: 700, fontSize: 14 }}>{c.name}</span>
+                <span style={{ display: 'block', fontSize: 12, color: 'var(--text-muted)' }}>
+                  {tx('{0} produit(s)', [count(c)])}{kids ? ` · ${tx('{0} sous-catégorie(s)', [kids])}` : ''}
+                </span>
+              </span>
+              <ChevronRight size={16} className="sf-flip-ui" style={{ color: 'var(--text-muted)' }} />
+            </button>
+          )
+        })}
+      </div>
+      <button type="button" onClick={() => setAdding(true)} disabled={busy} style={{ ...btn('primary', busy), marginTop: 12 }}><Plus size={15} /> {tx('Nouvelle catégorie')}</button>
+    </div>
+  )
+}
