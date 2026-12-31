@@ -86,7 +86,7 @@ export default function LiveFrame({ device, onLink, children, scrollKey }: {
         : phone
         ? { width: phoneW + 20, height: h, borderRadius: 40, padding: 10, background: '#0f172a', boxShadow: '0 18px 50px rgba(15,23,42,.28)' }
         : { width: width * scale, height: h * scale, borderRadius: 12, overflow: 'hidden', boxShadow: '0 12px 36px rgba(15,23,42,.16)', background: '#fff' }}>
-        <iframe ref={frame} title={tx('Votre boutique')} onLoad={setup} srcDoc={SKELETON} style={bare
+        <iframe ref={frame} data-live-frame title={tx('Votre boutique')} onLoad={setup} srcDoc={SKELETON} style={bare
           ? { width: phoneW, height: h, border: 0, background: '#fff', display: 'block' }
           : phone
           ? { width: phoneW, height: h - 20, border: 0, borderRadius: 30, background: '#fff', display: 'block' }

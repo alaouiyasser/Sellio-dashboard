@@ -13,7 +13,7 @@ import Badge from '@/components/confirm/Badge'
 import { tx } from '@/lib/i18n'
 import { teamApi, inviteLink, ApiError, type Member, type TeamOverview, type MemberInput } from '@/lib/confirm-api'
 import {
-  BUY_SEAT_HREF, MEMBER_STATUS, PERMISSION_KEYS, PERMISSION_LABEL, ROLE_DEFAULTS, ROLE_KEYS, ROLE_LABEL, inviteText, roleKey, seatSummary, sortPerms,
+  BUY_SEAT_HREF, MEMBER_STATUS, PERMISSION_KEYS, PERMISSION_LABEL, ROLE_DEFAULTS, ROLE_KEYS, ROLE_LABEL, credentialsText, inviteText, newPassword, roleKey, seatSummary, sortPerms,
   visibleMembers, waHref, type PermissionKey, type RoleKey,
 } from '@/lib/confirm'
 import EquipeTabs from '@/components/team/EquipeTabs'
@@ -21,6 +21,7 @@ import { fmtDate } from '@/lib/tz'
 import LiveBoard from '@/components/confirm/LiveBoard'
 
 type Invite = { member: Member; token: string }
+type Creds = { member: Member; password: string }
 
 export default function TeamPage() {
   const [data, setData] = useState<TeamOverview | null>(null)
@@ -28,6 +29,8 @@ export default function TeamPage() {
   const [adding, setAdding] = useState(false)
   const [invite, setInvite] = useState<Invite | null>(null)
   const [editing, setEditing] = useState<Member | null>(null)
+  const [creds, setCreds] = useState<Creds | null>(null)
+  const [pwdFor, setPwdFor] = useState<Member | null>(null)
   const [shop, setShop] = useState('')
 
   const load = useCallback(async () => {
@@ -50,7 +53,7 @@ export default function TeamPage() {
 
   return (
     <div className="pb-16">
-      <PageHeader title={tx('Équipe')} subtitle={tx('Vos utilisateurs travaillent depuis leur téléphone avec Sellio Team, chacun selon son rôle.')} />
+      <PageHeader title={tx('Équipe')} subtitle={tx('Créez le compte de chaque utilisateur (son numéro et un mot de passe) : il se connecte à l’app Confirmation et voit seulement ce que son rôle permet.')} />
       <EquipeTabs />
       <div className="mx-auto max-w-4xl space-y-4 px-4 pt-3 md:px-6">
         {error && <p className="rounded-xl border border-border bg-card p-4 text-sm">{error} <button type="button" onClick={load} className="font-semibold text-brand underline">{tx('Réessayer')}</button></p>}
@@ -61,10 +64,10 @@ export default function TeamPage() {
             <LiveBoard />
             <section className="grid gap-3 md:grid-cols-2">
               <div className="rounded-2xl border border-border bg-card p-4">
-                <p className="flex items-center gap-2 font-semibold"><Smartphone size={18} className="text-brand" />Sellio Team</p>
-                <p className="mt-1 text-sm text-muted-foreground">{tx('L’app de l’équipe sur téléphone : chaque utilisateur voit seulement ses onglets (appels, emballage, suivi, retours). Vous pouvez l’utiliser vous aussi.')}</p>
+                <p className="flex items-center gap-2 font-semibold"><Smartphone size={18} className="text-brand" />{tx('App Confirmation')}</p>
+                <p className="mt-1 text-sm text-muted-foreground">{tx('Elle s’ouvre aussi depuis « Confirmation » dans le menu, et s’installe sur le téléphone comme une app à part, avec sa propre connexion. Chaque utilisateur voit seulement ses onglets (appels, emballage, suivi, retours).')}</p>
                 <div className="mt-3 flex flex-wrap gap-2">
-                  <a href="/confirm" className="inline-flex h-10 items-center gap-2 rounded-lg bg-brand px-4 text-sm font-semibold text-brand-foreground">{tx('Ouvrir Sellio Team')}</a>
+                  <a href="/confirm" className="inline-flex h-10 items-center gap-2 rounded-lg bg-brand px-4 text-sm font-semibold text-brand-foreground">{tx('Ouvrir la confirmation')}</a>
                   <button type="button" onClick={() => { navigator.clipboard?.writeText(`${window.location.origin}/confirm`); toast.success(tx('Lien copié')) }}
                     className="inline-flex h-10 items-center gap-2 rounded-lg border border-border px-4 text-sm font-semibold"><Copy size={15} />{tx('Copier le lien')}</button>
                 </div>
@@ -94,22 +97,24 @@ export default function TeamPage() {
                 <button type="button" onClick={() => setAdding(true)} className="inline-flex h-10 items-center gap-2 rounded-lg bg-brand px-4 text-sm font-semibold text-brand-foreground"><UserPlus size={16} />{tx('Ajouter')}</button>
               </div>
               {members.length === 0
-                ? <p className="p-6 text-center text-sm text-muted-foreground">{tx('Aucun utilisateur. Ajoutez le premier : il reçoit un lien pour installer l’app.')}</p>
-                : <ul className="divide-y divide-border">{members.map((m) => <MemberRow key={m.id} m={m} onChanged={load} onInvite={setInvite} onEdit={setEditing} />)}</ul>}
+                ? <p className="p-6 text-center text-sm text-muted-foreground">{tx('Aucun utilisateur. Ajoutez le premier : vous lui donnez son numéro et son mot de passe.')}</p>
+                : <ul className="divide-y divide-border">{members.map((m) => <MemberRow key={m.id} m={m} onChanged={load} onInvite={setInvite} onEdit={setEditing} onPassword={setPwdFor} />)}</ul>}
               <ShareNote members={members} />
             </section>
           </>
         )}
       </div>
 
-      {adding && data && <AddDialog data={data} onClose={() => setAdding(false)} onAdded={(r) => { setAdding(false); setInvite(r); load() }} />}
+      {adding && data && <AddDialog data={data} onClose={() => setAdding(false)} onAdded={(r) => { setAdding(false); if (r.password) setCreds({ member: r.member, password: r.password }); else setInvite(r); load() }} />}
+      {pwdFor && <PasswordDialog m={pwdFor} onClose={() => setPwdFor(null)} onDone={(c) => { setPwdFor(null); setCreds(c); load() }} />}
+      {creds && <CredsDialog creds={creds} shop={shop} onClose={() => setCreds(null)} />}
       {invite && <InviteDialog invite={invite} shop={shop} onClose={() => setInvite(null)} />}
       {editing && <EditDialog m={editing} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); load() }} />}
     </div>
   )
 }
 
-function MemberRow({ m, onChanged, onInvite, onEdit }: { m: Member; onChanged: () => void; onInvite: (i: Invite) => void; onEdit: (m: Member) => void }) {
+function MemberRow({ m, onChanged, onInvite, onEdit, onPassword }: { m: Member; onChanged: () => void; onInvite: (i: Invite) => void; onEdit: (m: Member) => void; onPassword: (m: Member) => void }) {
   const [busy, setBusy] = useState<string | null>(null)
   const [confirmDelete, setConfirmDelete] = useState(false)
   const st = MEMBER_STATUS[m.status] ?? MEMBER_STATUS.active!
@@ -141,7 +146,7 @@ function MemberRow({ m, onChanged, onInvite, onEdit }: { m: Member; onChanged: (
         <Action icon={<Pencil size={15} />} label={tx('Modifier')} onClick={() => onEdit(m)} />
         <Link href={`/equipe/performance/${m.id}`} className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-border px-3 text-sm font-medium"><BarChart3 size={15} />{tx('Performance')}</Link>
         {m.status === 'invited' && <Action icon={<RefreshCw size={15} />} label={tx('Nouveau lien')} busy={busy === 'invite'} onClick={async () => { const r = await run('invite', () => teamApi.reinvite(m.id)); if (r) onInvite(r as Invite) }} />}
-        {m.status === 'active' && <Action icon={<KeyRound size={15} />} label={tx('Nouveau mot de passe')} busy={busy === 'pwd'} onClick={async () => { const r = await run('pwd', () => teamApi.resetPassword(m.id)); if (r) onInvite(r as Invite) }} />}
+        {m.status !== 'disabled' && <Action icon={<KeyRound size={15} />} label={m.status === 'invited' ? tx('Donner un mot de passe') : tx('Nouveau mot de passe')} onClick={() => onPassword(m)} />}
         {m.status === 'suspended' && <Action icon={<Power size={15} />} label={tx('Réactiver')} busy={busy === 'react'} onClick={() => run('react', () => teamApi.reactivate(m.id), 'Compte réactivé')} />}
         {confirmDelete
           ? <span className="inline-flex items-center gap-2 rounded-lg bg-destructive/10 px-2 py-1 text-sm">
@@ -163,8 +168,9 @@ function Action({ icon, label, onClick, busy, danger }: { icon: React.ReactNode;
   )
 }
 
-function AddDialog({ data, onClose, onAdded }: { data: TeamOverview; onClose: () => void; onAdded: (r: Invite) => void }) {
+function AddDialog({ data, onClose, onAdded }: { data: TeamOverview; onClose: () => void; onAdded: (r: Invite & { password?: string }) => void }) {
   const [name, setName] = useState('')
+  const [password, setPassword] = useState(() => newPassword())
   const [phone, setPhone] = useState('')
   const [access, setAccess] = useState<Access>({ role: 'confirmation', perms: [...ROLE_DEFAULTS.confirmation], share: '' })
   const [busy, setBusy] = useState(false)
@@ -178,7 +184,7 @@ function AddDialog({ data, onClose, onAdded }: { data: TeamOverview; onClose: ()
     setBusy(true); setError(null)
     const body = accessBody(access)
     if (!body.permissions?.length) { setError(tx('Choisissez au moins une permission.')); setBusy(false); return }
-    try { onAdded(await teamApi.add({ name, phone, ...body })) }
+    try { onAdded(await teamApi.add({ name, phone, password: password.trim(), ...body })) }
     catch (err) { setError(err instanceof ApiError ? tx(err.message) : tx('Ajout impossible, réessayez.')); setBusy(false) }
   }
   if (!data.seats.canAdd) return (
@@ -198,6 +204,7 @@ function AddDialog({ data, onClose, onAdded }: { data: TeamOverview; onClose: ()
         <label className="block text-sm font-medium">{tx('Numéro de téléphone (son identifiant de connexion)')}
           <input required type="tel" inputMode="tel" dir="ltr" placeholder="06 12 34 56 78" value={phone} onChange={(e) => setPhone(e.target.value)} className="mt-1 h-11 w-full rounded-lg border border-border bg-background px-3" />
         </label>
+        <PasswordField value={password} onChange={setPassword} />
         <AccessFields value={access} onChange={setAccess} />
         {free
           ? <p className="rounded-lg bg-success/10 p-3 text-sm">{tx('Cet utilisateur est gratuit.')}</p>
@@ -207,6 +214,71 @@ function AddDialog({ data, onClose, onAdded }: { data: TeamOverview; onClose: ()
           {busy && <Loader2 size={16} className="animate-spin" />}{tx('Ajouter')}
         </button>
       </form>
+    </Modal>
+  )
+}
+
+/** Her password, chosen by the merchant or made for him (8 easy characters). */
+function PasswordField({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  return (
+    <label className="block text-sm font-medium">{tx('Mot de passe')}
+      <span className="mt-1 flex gap-2">
+        <input required minLength={6} maxLength={72} autoComplete="new-password" dir="ltr" value={value} onChange={(e) => onChange(e.target.value)}
+          className="h-11 min-w-0 flex-1 rounded-lg border border-border bg-background px-3 font-mono" />
+        <button type="button" onClick={() => onChange(newPassword())} aria-label={tx('Générer un autre mot de passe')}
+          className="inline-flex h-11 shrink-0 items-center gap-1.5 rounded-lg border border-border px-3 text-sm font-semibold"><RefreshCw size={15} />{tx('Générer')}</button>
+      </span>
+      <span className="mt-1 block text-xs font-normal text-muted-foreground">{tx('6 caractères au moins. Vous le voyez une seule fois, à la fin.')}</span>
+    </label>
+  )
+}
+
+function PasswordDialog({ m, onClose, onDone }: { m: Member; onClose: () => void; onDone: (c: Creds) => void }) {
+  const [password, setPassword] = useState(() => newPassword())
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  async function submit(e: React.FormEvent) {
+    e.preventDefault()
+    if (busy) return
+    setBusy(true); setError(null)
+    try { onDone(await teamApi.setPassword(m.id, password.trim())) }
+    catch (err) { setError(err instanceof ApiError ? tx(err.message) : tx('Enregistrement impossible, réessayez.')); setBusy(false) }
+  }
+  return (
+    <Modal title={tx('Mot de passe de {0}', [m.display_name])} onClose={onClose}>
+      <form onSubmit={submit} className="space-y-3">
+        <p className="text-sm text-muted-foreground">{m.status === 'invited'
+          ? tx('Son compte s’ouvre tout de suite avec ce mot de passe : plus besoin du lien.')
+          : tx('L’ancien mot de passe ne marche plus, et ses téléphones connectés sont déconnectés.')}</p>
+        <PasswordField value={password} onChange={setPassword} />
+        {error && <p role="alert" className="rounded-lg bg-destructive/10 p-3 text-sm text-destructive">{error}</p>}
+        <button type="submit" disabled={busy} className="flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-brand font-semibold text-brand-foreground disabled:opacity-60">
+          {busy && <Loader2 size={16} className="animate-spin" />}{tx('Enregistrer')}
+        </button>
+      </form>
+    </Modal>
+  )
+}
+
+/** Her login to give her: the app link, her number, her password, shown once. */
+function CredsDialog({ creds, shop, onClose }: { creds: Creds; shop: string; onClose: () => void }) {
+  const link = `${typeof window !== 'undefined' ? window.location.origin : 'https://app.sellioagency.com'}/confirm/login`
+  const text = credentialsText(creds.member.display_name, shop, link, creds.member.phone, creds.password)
+  const wa = waHref(creds.member.phone, text)
+  const row = 'flex items-center justify-between gap-3 border-t border-border py-2 text-sm first:border-t-0'
+  return (
+    <Modal title={tx('Compte de {0}', [creds.member.display_name])} onClose={onClose}>
+      <p className="text-sm text-muted-foreground">{tx('Donnez-lui ces informations : elle se connecte à l’app Confirmation avec son numéro et ce mot de passe.')}</p>
+      <div className="mt-3 rounded-lg bg-muted px-3 py-1">
+        <p className={row}><span className="text-muted-foreground">{tx('Lien')}</span><span className="truncate font-mono text-xs" dir="ltr">{link}</span></p>
+        <p className={row}><span className="text-muted-foreground">{tx('Identifiant')}</span><b dir="ltr">{creds.member.phone}</b></p>
+        <p className={row}><span className="text-muted-foreground">{tx('Mot de passe')}</span><b className="font-mono text-base" dir="ltr">{creds.password}</b></p>
+      </div>
+      <div className="mt-3 grid gap-2 sm:grid-cols-2">
+        {wa && <a href={wa} target="_blank" rel="noopener noreferrer" className="flex h-11 items-center justify-center gap-2 rounded-lg bg-[#25D366] font-semibold text-white"><MessageCircle size={18} />{tx('Envoyer sur WhatsApp')}</a>}
+        <button type="button" onClick={() => { navigator.clipboard?.writeText(text); toast.success(tx('Message copié')) }} className="flex h-11 items-center justify-center gap-2 rounded-lg border border-border font-semibold"><Copy size={16} />{tx('Copier')}</button>
+      </div>
+      <p className="mt-3 text-xs text-muted-foreground">{tx('Ce mot de passe ne s’affiche qu’une fois. Oublié ? « Nouveau mot de passe » en donne un autre.')}</p>
     </Modal>
   )
 }

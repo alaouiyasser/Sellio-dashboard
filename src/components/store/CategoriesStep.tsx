@@ -117,7 +117,7 @@ export default function CategoriesStep({ profile, siteType, categories, onChange
   )
 }
 
-type Run = (fn: () => Promise<void>) => Promise<boolean>
+export type Run = (fn: () => Promise<void>) => Promise<boolean>
 
 /** Same level (same parent), same name once case and accents are ignored → refused. */
 function taken(categories: Category[], name: string, parentId: string | null, exceptId?: string) {
@@ -125,7 +125,7 @@ function taken(categories: Category[], name: string, parentId: string | null, ex
   return categories.some((c) => (c.parent_id ?? null) === parentId && c.id !== exceptId && normName(c.name) === n)
 }
 
-function NewCategory({ categories, busy, run, onDone, onChange }: {
+export function NewCategory({ categories, busy, run, onDone, onChange }: {
   categories: Category[]; busy: boolean; run: Run; onDone: (c: Category | null) => void; onChange: (c: Category[]) => void
 }) {
   const [name, setName] = useState('')
@@ -155,7 +155,7 @@ function NewCategory({ categories, busy, run, onDone, onChange }: {
   )
 }
 
-function CategoryPanel({ cat, categories, products, busy, run, onChange, onClose, catalog, onProducts, onAddProduct }: {
+export function CategoryPanel({ cat, categories, products, busy, run, onChange, onClose, catalog, onProducts, onAddProduct }: {
   cat: Category; categories: Category[]; products: Product[]; busy: boolean; run: Run
   onChange: (c: Category[]) => void; onClose: () => void
   catalog: Product[]; onProducts: (update: (list: Product[]) => Product[]) => void; onAddProduct: (categoryId: string) => void

@@ -86,7 +86,7 @@ test('the invite token stays in the link fragment; prices come from the API (no 
 
 test('the app is installable on its own: own manifest, own worker scope, own push subscription', () => {
   const m = JSON.parse(read('../public/confirm-manifest.webmanifest'))
-  assert.equal(m.name, 'Sellio Team')
+  assert.equal(m.name, 'Sellio Confirmation')
   assert.equal(m.start_url, '/confirm')
   assert.equal(m.scope, '/confirm')
   assert.equal(m.id, '/confirm')
@@ -313,10 +313,16 @@ test('emballage, livraison, retours polish: carriers, search, next parcel, produ
 })
 
 test('after « Confirmer »: parcel and tracking link before the next order; swipe between orders', () => {
-  assert.equal(C.swipeDir(-90, 10), 'next')
-  assert.equal(C.swipeDir(90, -20), 'prev')
-  assert.equal(C.swipeDir(-50, 0), null, 'too short')
-  assert.equal(C.swipeDir(-90, 60), null, 'mostly vertical: reading the sheet')
+  // Up and down like Reels (founder, 30 Dec 2026): up = next, down = previous, only from the sheet's edge.
+  assert.equal(C.swipeDir(10, -100), 'next')
+  assert.equal(C.swipeDir(-20, 100), 'prev')
+  assert.equal(C.swipeDir(0, -50), null, 'too short')
+  assert.equal(C.swipeDir(-100, -90), null, 'mostly sideways')
+  assert.equal(C.swipeDir(0, -100, { atTop: true, atBottom: false }), null, 'still reading the sheet: it scrolls')
+  assert.equal(C.swipeDir(0, 100, { atTop: false, atBottom: true }), null, 'not at the top: it scrolls back up')
+  assert.deepEqual(C.scrollEdge(0, 800, 800), { atTop: true, atBottom: true })
+  assert.deepEqual(C.scrollEdge(300, 800, 2000), { atTop: false, atBottom: false })
+  assert.deepEqual(C.scrollEdge(1199, 800, 2000), { atTop: false, atBottom: true })
   const l = [{ id: 'a' }, { id: 'b' }, { id: 'c' }]
   assert.deepEqual(C.neighbours(l, 'b'), { prev: 'a', next: 'c', pos: 2, total: 3 })
   assert.deepEqual(C.neighbours(l, 'a'), { prev: null, next: 'b', pos: 1, total: 3 })
@@ -325,9 +331,9 @@ test('after « Confirmer »: parcel and tracking link before the next order; swi
   assert.equal(C.safeWaUrl('https://evil.example/?text=x'), null)
   assert.equal(C.safeWaUrl('javascript:alert(1)'), null)
   const app = read('../src/components/confirm/ConfirmApp.tsx')
-  assert.match(app, /if \(decision\.body\.action === 'confirm'\) \{\s*\/\/[^\n]*\n\s*setAfter\(/)
+  assert.match(app, /if \(decision\.body\.action === 'confirm'\) \{\s*(\/\/[^\n]*\n\s*)+setAfter\(/)
   assert.match(app, /<AfterConfirm key=\{after\.orderId\}/)
-  assert.match(app, /nav=\{around \? \{ \.\.\.around, go: \(id\) => setOpenId\(id\) \} : undefined\}/)
+  assert.match(app, /nav=\{around \? \{ \.\.\.around, go: \(id, dir\) => \{ setEnter\(dir\); setOpenId\(id\) \} \} : undefined\}/)
   const after = read('../src/components/confirm/AfterConfirm.tsx')
   assert.match(after, /confirmApi\.afterConfirm\(orderId\)/)
   assert.match(after, /if \(r\?\.step === 'sending'\)/)
@@ -335,7 +341,7 @@ test('after « Confirmer »: parcel and tracking link before the next order; swi
   assert.match(after, /safeWaUrl\(d\?\.share\?\.whatsappUrl\)/)
   assert.match(after, /\(facultatif\)/)
   const call = read('../src/components/confirm/CallScreen.tsx')
-  assert.match(call, /swipeDir\(e\.changedTouches\[0\]!\.clientX - s0\.x/)
+  assert.match(call, /swipeDir\(e\.changedTouches\[0\]!\.clientX - s0\.x, e\.changedTouches\[0\]!\.clientY - s0\.y, s0\.edge\)/)
   assert.match(call, /closest\('input, textarea, select, \[data-no-swipe\]'\)/)
 })
 
@@ -360,4 +366,32 @@ test('week 3 picks: injoignable count, double orders, live board, upsell page', 
   assert.match(up, /confirmApi\.upsellResult\(u\.id, accepted\)/)
   assert.match(read('../src/app/(dashboard)/equipe/page.tsx'), /<LiveBoard \/>/)
   assert.match(read('../src/components/confirm/CallScreen.tsx'), /chaque commande se décide à part/)
+})
+
+test('a confirmation never waits (founder, 30 Dec 2026): sent at once, next order free, error shown if refused', () => {
+  const app = read('../src/components/confirm/ConfirmApp.tsx')
+  const fn = app.slice(app.indexOf('function onDecide'), app.indexOf('function afterNext'))
+  const conf = fn.slice(fn.indexOf("if (decision.body.action === 'confirm')"))
+  assert.ok(conf.indexOf('void send(') > 0 && conf.indexOf('void send(') < conf.indexOf('return'), 'sent right away, no 5 s wait')
+  assert.ok(fn.indexOf('UNDO_MS') > fn.indexOf("if (decision.body.action === 'confirm')"), 'the undo wait stays for the other decisions only')
+  assert.match(app, /toast\.error\(p\.decision\.name \? `\$\{p\.decision\.name\} · \$\{why\}` : why/)
+  const after = read('../src/components/confirm/AfterConfirm.tsx')
+  assert.doesNotMatch(after, /La confirmation part dans/)
+  assert.doesNotMatch(after, /phase !== 'pending' && \(/, '« Commande suivante » is there from the first second')
+})
+
+test('the confirmation space: in the menu, installed apart as « Confirmation », accounts given by the merchant', () => {
+  const shell = read('../src/components/layout/AppShell.tsx')
+  assert.match(shell, /\{ href: '\/confirm', icon: PhoneCall, label: tx\('Confirmation'\) \}/)
+  const m = JSON.parse(read('../public/confirm-manifest.webmanifest'))
+  assert.equal(m.short_name, 'Confirmation')
+  assert.equal(m.id, '/confirm', 'phones that installed it keep it')
+  const p = C.newPassword()
+  assert.match(p, /^[a-hj-km-np-z2-9]{4}-[a-hj-km-np-z2-9]{4}$/)
+  assert.notEqual(C.newPassword(), p)
+  const t = C.credentialsText('Salma Idrissi', 'Nexa', 'https://app.sellioagency.com/confirm/login', '0612345678', 'k7m2-q9fa')
+  for (const part of ['Bonjour Salma', 'de Nexa', '/confirm/login', 'Identifiant : 0612345678', 'Mot de passe : k7m2-q9fa']) assert.ok(t.includes(part), part)
+  const page = read('../src/app/(dashboard)/equipe/page.tsx')
+  assert.match(page, /teamApi\.add\(\{ name, phone, password: password\.trim\(\), \.\.\.body \}\)/)
+  assert.match(page, /teamApi\.setPassword\(m\.id, password\.trim\(\)\)/)
 })

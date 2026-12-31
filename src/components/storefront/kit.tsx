@@ -5,7 +5,7 @@
 // Buyer-facing text follows the buyer's language (French, English, Arabic: lib/store-i18n.ts, through l.t); the
 // merchant's own texts are shown as written. Not the dashboard language.
 import Link from 'next/link'
-import type { CSSProperties, ReactNode } from 'react'
+import { useState, type CSSProperties, type ReactNode } from 'react'
 import { Banknote, CircleCheck, House, ImageIcon, Layers, MapPin, MessageCircle, PackageCheck, Ruler, Sparkles, Truck } from 'lucide-react'
 import { type Colors, type ThemeId } from '@/lib/store-api'
 import { EDIT_CSS, EditText, useStoreEdit } from './edit'
@@ -15,7 +15,7 @@ import { WEB_THEME, type ThemeTokens } from '@/lib/store-theme'
 import { contrastRatio, onColor, resolveColors, type SafeColors } from '@/lib/store-contrast'
 import { heroOverlay, heroOf, type Hero as HeroSetting } from '@/lib/store-hero'
 import { priceView, type PriceView } from '@/lib/store-price'
-import { imageDisplayOf, photoFrame, type ImageDisplay, type PhotoSpot } from '@/lib/store-photos'
+import { imageDisplayOf, photoFrame, smartFit, type ImageDisplay, type PhotoSpot } from '@/lib/store-photos'
 import { colorOptionOf, swatchColors } from '@/lib/store-colors'
 import { announcementHref, announcementOf, socialLinks, socialOf, type SocialNetwork } from '@/lib/store-extras'
 import Swatch from './Swatch'
@@ -106,6 +106,12 @@ export function Img({ l, src, h, alt = '', ratio, photo, priority }: {
 }) {
   const frame = photo ? photoFrame(l.photos, l.theme, photo) : { ratio, fit: 'cover' as const }
   const natural = !!photo && !frame.ratio
+  // Product photos in a fixed frame: filled when their proportions are close to the frame's, else shown whole
+  // (lib/store-photos.ts smartFit), so a grid of photos of different shapes still looks even.
+  const [size, setSize] = useState<{ w: number; h: number; src: string } | null>(null)
+  const smart = !!photo && !!frame.ratio
+  const fit = smart ? smartFit(size && size.src === src ? size : null, frame.ratio, l.photos.fill) : frame.fit
+  const onSize = (x: { w: number; h: number }) => setSize((o) => (o && o.src === src && o.w === x.w && o.h === x.h ? o : { ...x, src: src ?? '' }))
   const box: CSSProperties = {
     width: '100%', height: frame.ratio || natural ? 'auto' : h, aspectRatio: frame.ratio, borderRadius: l.t.imgRadius, display: 'block',
     // The big photo in its own proportions: never taller than the screen (the whole photo, centred).
@@ -113,7 +119,7 @@ export function Img({ l, src, h, alt = '', ratio, photo, priority }: {
   }
   return src
     // The copy that fits the screen (lib/store-image.ts), the original when it has none.
-    ? <StoreImg src={src} alt={alt} spot={photo ?? 'banner'} priority={priority} style={{ ...box, objectFit: frame.fit, background: l.c.secondary }} />
+    ? <StoreImg src={src} alt={alt} spot={photo ?? 'banner'} priority={priority} onSize={smart ? onSize : undefined} style={{ ...box, objectFit: fit, background: l.c.secondary }} />
     : <div aria-hidden style={{ ...box, aspectRatio: box.aspectRatio ?? '1 / 1', background: l.c.secondary, display: 'grid', placeItems: 'center', color: l.s.textOnSecondary, opacity: 0.5 }}><ImageIcon size={28} /></div>
 }
 

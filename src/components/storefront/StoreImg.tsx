@@ -6,8 +6,10 @@
 import { useCallback, useState, type CSSProperties } from 'react'
 import { imageSizes, variantSrcSet, type ImageSpot } from '@/lib/store-image'
 
-export default function StoreImg({ src, alt = '', spot, priority = false, style, className }: {
+export default function StoreImg({ src, alt = '', spot, priority = false, style, className, onSize }: {
   src: string; alt?: string; spot: ImageSpot; priority?: boolean; style?: CSSProperties; className?: string
+  /** The photo's own size once loaded (the product card chooses how to frame it). */
+  onSize?: (size: { w: number; h: number }) => void
 }) {
   const srcSet = variantSrcSet(src)
   // The src whose copies failed to load: that image is then shown from its original.
@@ -17,12 +19,15 @@ export default function StoreImg({ src, alt = '', spot, priority = false, style,
   // empty while a lazy image has not started loading, so only a real failed request counts.
   const ref = useCallback((img: HTMLImageElement | null) => {
     if (img && withCopies && img.complete && img.naturalWidth === 0 && img.currentSrc) setFailed(src)
-  }, [src, withCopies])
+    // Already loaded before React hydrated: onLoad will not fire.
+    if (img && onSize && img.complete && img.naturalWidth) onSize({ w: img.naturalWidth, h: img.naturalHeight })
+  }, [src, withCopies, onSize])
   return (
     // eslint-disable-next-line @next/next/no-img-element
     <img ref={ref} src={src} alt={alt} className={className} style={style}
       srcSet={withCopies ? srcSet : undefined} sizes={withCopies ? imageSizes(spot) : undefined}
       loading={priority ? 'eager' : 'lazy'} fetchPriority={priority ? 'high' : undefined} decoding={priority ? undefined : 'async'}
+      onLoad={onSize ? (e) => { const i = e.currentTarget; if (i.naturalWidth) onSize({ w: i.naturalWidth, h: i.naturalHeight }) } : undefined}
       onError={() => { if (withCopies) setFailed(src) }} />
   )
 }

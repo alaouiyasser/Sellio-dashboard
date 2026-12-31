@@ -50,3 +50,21 @@ test('menu: every buyer text is translated, the header holds the menu, a landing
   // No hover zoom on category photos (photos move only when the buyer zooms them).
   assert.doesNotMatch(read('../src/components/storefront/kit.tsx'), /sf-cat-tile:hover img/)
 })
+
+test('a main category opened: its products grouped by sub-category, in the merchant order, own products last', async () => {
+  const { navTree, categorySections } = await import('../src/lib/store-nav.ts')
+  const cats = [
+    { id: 'h', parent_id: null, name: 'Homme', image_url: null, position: 0 },
+    { id: 'p', parent_id: 'h', name: 'Pantalons', image_url: null, position: 1 },
+    { id: 't', parent_id: 'h', name: 'T-shirts', image_url: null, position: 0 },
+  ]
+  const P = (id, category_id, position) => ({ id, category_id, position, images: [] })
+  const products = [P('jean', 'p', 1), P('tee2', 't', 5), P('own', 'h', 0), P('cargo', 'p', 0), P('tee1', 't', 2)]
+  const [top] = navTree(cats, products)
+  const { sections, own } = categorySections(top, cats, products)
+  assert.deepEqual(sections.map((s) => [s.name, s.products.map((p) => p.id)]), [['T-shirts', ['tee1', 'tee2']], ['Pantalons', ['cargo', 'jean']]])
+  assert.deepEqual(own.map((p) => p.id), ['own'])
+  // Only what the page shows (a search, a filter) is grouped; an empty sub-category is left out.
+  const some = categorySections(top, cats, products.filter((p) => p.id !== 'tee1' && p.id !== 'tee2'))
+  assert.deepEqual(some.sections.map((s) => s.name), ['Pantalons'])
+})

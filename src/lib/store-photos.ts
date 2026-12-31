@@ -15,7 +15,7 @@ export const IMAGE_SHAPE_CHOICES: Array<{ id: ImageShape; label: string; hint: s
   { id: 'auto', label: 'Automatique', hint: 'Le cadre du thème (carré, 4:5 en Élégance)' },
   { id: 'square', label: 'Carré', hint: '1:1, idéal pour les photos carrées' },
   { id: 'portrait', label: 'Portrait', hint: '3:4, idéal pour les vêtements et les flacons' },
-  { id: 'original', label: 'Originale', hint: 'Chaque photo garde ses proportions' },
+  { id: 'original', label: 'Originale', hint: 'La page produit garde les proportions de chaque photo ; les grilles restent alignées' },
 ]
 
 /** Any stored value → a complete, valid setting. Never throws. */
@@ -45,7 +45,27 @@ export function photoFrame(display: ImageDisplay, theme: string | null | undefin
   switch (display.shape) {
     case 'square': return { ratio: '1 / 1', fit }
     case 'portrait': return { ratio: '3 / 4', fit }
-    case 'original': return { ratio: undefined, fit: 'contain' }
-    default: return { ratio: spot === 'card' && theme === 'elegance' ? '4 / 5' : '1 / 1', fit }
+    // « Originale »: the product page keeps each photo's own proportions; cards keep one frame so a grid stays even
+    // (a tall photo next to a wide one looked untidy, Dec 2026).
+    case 'original': return spot === 'card' ? { ratio: themeCardRatio(theme), fit } : { ratio: undefined, fit: 'contain' }
+    default: return { ratio: spot === 'card' ? themeCardRatio(theme) : '1 / 1', fit }
   }
+}
+
+/** The card frame of a theme: portrait for the fashion-like styles, square otherwise. */
+function themeCardRatio(theme: string | null | undefined): string {
+  return theme === 'elegance' || theme === 'editorial' || theme === 'naturel' ? '4 / 5' : '1 / 1'
+}
+
+/**
+ * The whole photo or the frame filled, decided per photo once it has loaded (Dec 2026): a photo whose proportions
+ * are close to the frame's (within 18 %) fills it, its edges barely cut, so cards look even; a much taller or wider
+ * one is shown whole on the soft background rather than cropped. `fill` (the merchant's « Remplir le cadre ») always fills.
+ */
+export function smartFit(photo: { w: number; h: number } | null, frameRatio: string | undefined, fill: boolean): 'contain' | 'cover' {
+  if (fill) return 'cover'
+  if (!photo || !frameRatio || !photo.w || !photo.h) return 'contain'
+  const [a, b] = frameRatio.split('/').map((x) => Number(x.trim()))
+  if (!a || !b) return 'contain'
+  return Math.abs(Math.log((photo.w / photo.h) / (a / b))) <= Math.log(1.18) ? 'cover' : 'contain'
 }

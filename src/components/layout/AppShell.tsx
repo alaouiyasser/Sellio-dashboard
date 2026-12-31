@@ -10,7 +10,7 @@ import { usePathname, useRouter } from 'next/navigation'
 import {
   LayoutGrid, Package, Boxes, Undo2, MessageSquare, BarChart3, Coins, Banknote, Tag, TicketPercent, Store, Star, Bot,
   Truck, UserX, ShoppingBag, Wallet, Settings, Search, Menu, X, LogOut, ShieldCheck,
-  TrendingUp, Users, Sparkles, Radar, Headset, type LucideIcon } from 'lucide-react'
+  TrendingUp, Users, Sparkles, Radar, Headset, PhoneCall, type LucideIcon } from 'lucide-react'
 import { adminApi } from '@/lib/admin-api'
 import { gateApi, GATE_OK_KEY } from '@/lib/onboarding-gate-api'
 import { needsProfile } from '@/lib/call-first'
@@ -92,6 +92,8 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
     ] },
     { title: tx('Ventes'), guide: 'nav-sales', items: [
       { href: '/orders', icon: Package, label: t('nav.orders'), badge: 'orders' },
+      // The confirmation space in one click (founder, 30 Dec 2026): the same app the team installs on the phone.
+      { href: '/confirm', icon: PhoneCall, label: tx('Confirmation') },
       { href: '/offers', icon: Tag, label: t('nav.offers') },
       { href: '/coupons', icon: TicketPercent, label: tx('Codes promo') },
       // Users of the team (roles, permissions) and the phone app « Sellio Team » (20 Dec 2026).
