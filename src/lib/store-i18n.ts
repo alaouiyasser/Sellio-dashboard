@@ -500,6 +500,8 @@ export const STORE_DICT: Record<string, StoreTranslation> = {
   'Tous les produits': { en: 'All products', ar: 'جميع المنتجات' },
   'Tout voir': { en: 'See all', ar: 'عرض الكل' },
   'Tout {0}': { en: 'All {0}', ar: 'كل {0}' },
+  'Tout voir ({0})': { en: 'See all ({0})', ar: 'عرض الكل ({0})' },
+  'Autres produits {0}': { en: 'More in {0}', ar: 'منتجات أخرى في {0}' },
   'Filtres': { en: 'Filters', ar: 'التصفية' },
   'Filtres ({0})': { en: 'Filters ({0})', ar: 'التصفية ({0})' },
   'Prix maximum : {0}': { en: 'Maximum price: {0}', ar: 'السعر الأقصى: {0}' },
